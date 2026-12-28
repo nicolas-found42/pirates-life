@@ -4,3 +4,7 @@ obj/
 .godot/
 TestResults/
 .DS_Store
+
+# Python, for tools/audio
+.venv/
+__pycache__/
