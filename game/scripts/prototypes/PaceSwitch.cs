@@ -9,6 +9,9 @@ namespace OnTheAccount.Game;
 /// </summary>
 public partial class PaceSwitch : SeaStage
 {
+    public const string Keys = "A / D  steer      W / S  full or reduced sail\nSpace  open fire      C  give chase\nQ / E  turn camera      wheel or R / F  zoom\nV  swap the view      T  tuning      Esc  menu";
+    public const string Pad = "Left stick  steer      D-pad up / down  full or reduced sail\n{R1} or {R2}  open fire      {L1}  give chase\nRight stick  turn camera and zoom\n{B}  swap the view      {View}  tuning      {Menu}  menu";
+
     private const float FadeSeconds = 0.35f;
 
     private static readonly (string Tag, string Class, string Colour)[] Cast =
@@ -30,7 +33,8 @@ public partial class PaceSwitch : SeaStage
         AddChild(smoke);
         BuildHud();
         Launch();
-        fading = DevCapture.Argument("view") == "fade";
+        // Pick up the playtest where it stopped: the easing camera first, then the fade.
+        fading = DevCapture.Argument("view") == "fade" || Playtest.Met("easing") && !Playtest.Met("fade");
         Send(new Command.CutClock(fading));
         Rig.EaseSeconds = 1;
         Rig.Distance = 520;
@@ -83,7 +87,10 @@ public partial class PaceSwitch : SeaStage
                 ChangeView(battle: true);
                 break;
             case WorldEvent.EngagementEnded:
-                Tell("Clear water. Back to travelling");
+                Playtest.Count(fading ? "fade" : "easing");
+                Tell(!fading && Playtest.Met("easing") && !Playtest.Met("fade")
+                    ? Controls.Pad ? Controls.Named("Now press {B} for the fade") : "Now press V for the fade"
+                    : "Clear water. Back to travelling");
                 ChangeView(battle: false);
                 break;
             case WorldEvent.ShotFired shot:
@@ -151,7 +158,7 @@ public partial class PaceSwitch : SeaStage
         var start = new DateTime(1690, 3, 1).AddDays(World.Day);
         state.Text = $"{start:d MMMM yyyy}\n{Cast[nearest.Id].Tag}: {away.Length:0} m\n"
             + (World.Engagement is { ApartFor: > 0 } e ? $"Escaping: {World.Tuning.Engagement.EscapeSeconds - e.ApartFor:0} s" : World.Engagement is null ? "" : $"Escape beyond {World.Tuning.Engagement.EscapeRange:0} m");
-        style.Text = $"V  view: {(fading ? "fade" : "easing camera")}";
+        style.Text = $"View: {(fading ? "fade" : "easing camera")}";
         newsLeft -= delta;
         news.GetParent<Control>().Visible = newsLeft > 0;
     }
@@ -169,11 +176,11 @@ public partial class PaceSwitch : SeaStage
 
         var help = new VBoxContainer();
         Hud.Panel(Control.LayoutPreset.TopLeft).AddChild(help);
-        help.Text("A / D  steer      W / S  full or reduced sail\nSpace  open fire      C  give chase\nQ / E  turn camera      wheel or R / F  zoom\nT  tuning      Esc  back", 16);
+        help.Hint(Keys, Pad);
         style = help.Text(size: 16, colour: Ui.Red);
-        news = Hud.Panel(Control.LayoutPreset.CenterTop, 30).Text(size: 26);
+        news = Hud.Panel(Control.LayoutPreset.CenterTop, 72).Text(size: 26);
 
-        var tuning = new TuningPanel();
+        var tuning = Dials = new TuningPanel();
         Hud.AddChild(tuning);
         tuning.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.Minsize, 20);
         tuning.GrowHorizontal = Control.GrowDirection.Begin;
