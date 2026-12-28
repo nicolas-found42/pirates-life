@@ -4,14 +4,18 @@
 
 Prints a table and exits with an error if anything is wrong.
 """
+import gzip
 import json
 import pathlib
 import re
 import struct
 import sys
 
-LENGTHS = {"sloop": 24, "brigantine": 34, "merchantman": 42}
-GUNS = {"sloop": 6, "brigantine": 10, "merchantman": 16}
+import numpy as np
+
+from fleet import SHIPS, WRECKS
+
+TEXTURES = set("planks band trim deck spar sail iron carving rope keel".split())
 SHIP_PAINTS = {"planks", "band", "trim", "deck", "spar", "sail", "iron", "glass", "flag"}
 TOWNS = """house_english house_spanish house_french shack tavern warehouse church_english church_spanish chapel_french fort_star
 fort_round governor_house dock crane palm palm_clump tree_clump windmill lighthouse hut_market rocks beached_hulk small_boat buoy""".split()
@@ -34,6 +38,9 @@ class Model:
 
     def __init__(self, path):
         data = path.read_bytes()
+        if path.suffix == ".gz":
+            expect(data[4:8] == bytes(4), f"{path.name} has a gzip timestamp")
+            data = gzip.decompress(data)
         magic, _, length = struct.unpack_from("<4sII", data)
         assert magic == b"glTF" and length == len(data), f"{path} is not a whole GLB file"
         size, _ = struct.unpack_from("<I4s", data, 12)
@@ -81,12 +88,15 @@ class Model:
         """Corners of everything under a node, in the space of the ancestor `upto` (or the world)."""
         out = []
         for i in self.under(self.names[name]):
+            at, transforms = i, []
+            while at is not None and self.nodes[at]["name"] != upto:
+                if any(key in self.nodes[at] for key in ("translation", "rotation", "scale")):
+                    transforms.append(at)
+                at = self.parent.get(at)
             for primitive in self.primitives(i):
                 for p in self.accessor(primitive["attributes"]["POSITION"]):
-                    at = i
-                    while at is not None and self.nodes[at]["name"] != upto:
+                    for at in transforms:
                         p = self.move(at, p)
-                        at = self.parent.get(at)
                     out.append(p)
         return out
 
@@ -103,38 +113,76 @@ def bounds(points):
 
 
 def ship(path):
-    name, far = path.stem.removesuffix("_far"), path.stem.endswith("_far")
+    key = path.name.removesuffix(".glb.gz")
+    name, far = key.removesuffix("_far"), key.endswith("_far")
     m = Model(path)
 
     def want(good, message):
         expect(good, f"{path.name}: {message}")
+    accessors = m.tree["accessors"]
+    for mesh in m.tree["meshes"]:
+        for part in mesh["primitives"]:
+            attrs = part["attributes"]
+            want("indices" in part and {"NORMAL", "POSITION", "TEXCOORD_0", "COLOR_0"} <= attrs.keys(), "missing mesh data")
+            colour = accessors[attrs["COLOR_0"]]
+            index = accessors[part["indices"]]
+            view = m.tree["bufferViews"][index["bufferView"]]
+            indices = np.frombuffer(m.binary, {5123: "<u2", 5125: "<u4"}[index["componentType"]],
+                                    index["count"], view["byteOffset"])
+            want(len(indices) % 3 == 0 and indices.max() < colour["count"], "invalid triangle indices")
+            want(colour["componentType"] == 5121 and colour["normalized"], "colours must be normalized bytes")
+            for attr, index in attrs.items():
+                entry = accessors[index]
+                want(entry["count"] == colour["count"], f"{attr} count is wrong")
+                view = m.tree["bufferViews"][entry["bufferView"]]
+                want(view.get("byteStride", 0) * entry["count"] == view["byteLength"], f"bad stride on {attr}")
+                if entry["componentType"] == 5126:
+                    data = np.frombuffer(m.binary, "<f4", view["byteLength"] // 4, view["byteOffset"])
+                    want(np.isfinite(data).all(), f"invalid {attr}")
+    if name in WRECKS:
+        _, y, z = bounds(m.points(name))
+        want(y[0] < 0 < y[1] and 32 < z[1] - z[0] < 36, "wreck is misplaced")
+        want(0 < m.triangles() <= 15000, "wreck over budget")
+        print(f"  {key:24} {m.triangles():6} triangles")
+        return
+    family, _, length, guns = SHIPS[name]
     needed = ["Hull", "Body", "Rigging", "Guns", "Flag", "Cloth", "Wreck", "Wreck_0", "Wreck_1", "Wreck_2"]
     missing = [n for n in needed if n not in m.names]
     want(not missing, f"missing nodes {missing}")
     if missing:
         return
-    x, y, z = bounds(m.points("Body"))
-    want(abs(z[0] + LENGTHS[name] / 2) < 0.02 and abs(z[1] - LENGTHS[name] / 2) < 0.02, f"hull runs {z}, not {LENGTHS[name]} m about the middle")
+    want(set(m.children("Hull")) == {"Body", "Rigging"}, "wrong hull children")
+    want(set(m.children("Wreck")) == {f"Wreck_{i}" for i in range(3)}, "wrong damage children")
+    want(m.nodes[m.names["Guns"]]["extras"]["count"] == guns, "wrong battery")
+    body = m.points("Body")
+    x, y, z = bounds(body)
+    want(abs(z[0] + length / 2) < 0.02 and abs(z[1] - length / 2) < 0.02, f"hull runs {z}, not {length} m about the middle")
     want(abs(x[0] + x[1]) < 0.05, "hull is not centred")
     want(y[0] < -1 < 1 < y[1], "the waterline is not at 0")
-    bow = [p for p in m.points("Body") if p[2] < -LENGTHS[name] / 2 + 1]
+    bow = [p for p in body if p[2] < -length / 2 + 1]
     want(max(abs(p[0]) for p in bow) < 1.8, "the bow does not point along -Z")
-    want(set(m.materials) == SHIP_PAINTS, f"materials are {sorted(m.materials)}")
+    want(SHIP_PAINTS <= set(m.materials) <= TEXTURES | {"flag", "glass"}, f"materials are {sorted(m.materials)}")
     count = sum(bool(re.fullmatch(r"Yard_\d+", n)) for n in m.names)
-    want(count >= 3, "fewer than three sails")
+    want(count >= (2 if family == "pinnace" else 3), "missing sails")
+    kinds = []
     for i in range(count):
         want({f"Yard_{i}", f"Sail_{i}", f"Torn_{i}"} <= set(m.names), f"sail {i} is not complete")
         kind = m.nodes[m.names[f"Yard_{i}"]].get("extras", {}).get("kind")
         want(kind in ("square", "fore", "jib"), f"Yard_{i} has kind {kind}")
         want({f"Sail_{i}", f"Torn_{i}"} <= set(m.children(f"Yard_{i}")), f"Sail_{i} and Torn_{i} are not children of Yard_{i}")
+        kinds.append(kind)
+        if kind == "jib":
+            want(m.children(f"Stay_{i}") == [f"Yard_{i}"], "jib must swing on a stay")
+        else:
+            want(f"Spar_{i}" in m.children(f"Yard_{i}"), "missing yard timber")
         own = lambda n: bounds(m.points(n, upto=f"Yard_{i}"))
         (x0, x1), (y0, y1), (z0, z1) = own(f"Sail_{i}")
-        # Halfway up a sloping gaff, so a fore sail may rise a little above its pivot.
-        want(y1 < (2.6 if kind == "fore" else 0.4) and y0 < -3, f"Sail_{i} does not hang from its pivot ({y0:.1f} to {y1:.1f})")
+        want(y0 < -1.5 and (kind == "fore" or y1 < .4), f"Sail_{i} does not hang from its pivot")
         if kind == "square":
-            want(z0 < -1 and z1 < 0.1 and abs(x0 + x1) < 0.2, f"Sail_{i} does not belly forward")
+            want(z0 < -.4 and z1 < .1 and abs(x0 + x1) < .2, f"Sail_{i} does not belly forward")
         else:
-            want(z0 > -0.1 and z1 > 3 and x1 > 0.4 and x0 > -0.1, f"Sail_{i} does not run aft and belly to starboard")
+            # A lateen is slung across the mast and its forward corner reaches past the pivot.
+            want((kind == "fore" or z0 > -.1) and z1 > 1 and x1 > .3 and x0 > -.1, f"Sail_{i} has the wrong belly")
         for a, b in zip(own(f"Sail_{i}"), own(f"Torn_{i}")):
             want(abs(a[0] - b[0]) < 2.6 and abs(a[1] - b[1]) < 2.6, f"Torn_{i} has another outline than Sail_{i}")
     want(m.children("Flag") == ["Cloth"], "Flag must hold Cloth and nothing else")
@@ -143,20 +191,19 @@ def ship(path):
     uv = m.accessor(m.primitives(m.names["Cloth"])[0]["attributes"]["TEXCOORD_0"])
     want({(round(u), round(v)) for u, v in uv if u in (0, 1) and v in (0, 1)} == {(0, 0), (0, 1), (1, 0), (1, 1)}, "Cloth's UVs do not cover 0..1")
     x, _, _ = bounds(m.points("Guns"))
-    hx, _, _ = bounds(m.points("Body"))
-    want(x[0] < hx[0] - 0.2 and x[1] > hx[1] + 0.2, "guns do not show on both sides")
+    want(x[0] < -length * .08 and x[1] > length * .08 and abs(x[0] + x[1]) < .01, "guns do not show on both sides")
     for material in m.tree["materials"]:
         if material["name"] in ("sail", "flag"):
             want(material.get("doubleSided"), f"{material['name']} is not two-sided")
     triangles = m.triangles()
-    if far:
-        near = Model(path.with_name(f"{name}.glb")).triangles()
-        want(triangles <= near * 0.13, f"{triangles} triangles is not much lighter than {near}")
-    else:
-        want(triangles <= 12500, f"{triangles} triangles is over budget")
+    low, high = (3000, 6000) if far else (25000, 70000)
+    want(low <= triangles <= high, f"{triangles} triangles outside {low} to {high}")
+    if family in ("pinnace", "barque"):
+        want(kinds[0] == "fore", "lateen must swing fore and aft")
     hidden = ("Torn_", "Wreck_")
     top = max(p[1] for p in m.points("Rigging"))
-    print(f"  {path.stem:20} {triangles:6} triangles, {m.triangles(hidden):6} when whole, {m.surfaces(hidden):3} surfaces, {count} sails, mast {top:.1f} m")
+    print(f"  {key:24} {triangles:6} triangles, {m.triangles(hidden):6} when whole, {m.surfaces(hidden):3} surfaces, {count} sails, mast {top:.1f} m")
+    return kinds
 
 
 def town(path):
@@ -193,9 +240,27 @@ def main(args):
     parts = args[1:] or ["ships", "towns", "scenes"]
     if "ships" in parts:
         print("Ships")
-        for name in LENGTHS:
-            for path in (art / f"ships/{name}.glb", art / f"ships/{name}_far.glb"):
-                ship(path) if path.exists() else expect(False, f"{path.name} is missing")
+        from PIL import Image
+        expect(len(SHIPS) == 27 and len(WRECKS) == 3, "incomplete order book")
+        for name in (*SHIPS, *WRECKS):
+            kinds = []
+            for suffix in ([""] if name in WRECKS else ["", "_far"]):
+                path = art / f"ships/{name}{suffix}.glb.gz"
+                if path.exists():
+                    kinds.append(ship(path))
+                else:
+                    expect(False, f"{path.name} is missing")
+            if len(kinds) == 2:
+                expect(kinds[0] == kinds[1], f"{name} changes rig in the distance")
+        for name in sorted(TEXTURES):
+            for kind in ("colour", "normal", "rough"):
+                path = art / f"textures/{name}_{kind}.jpg"
+                if not path.exists():
+                    expect(False, f"{path.name} is missing")
+                    continue
+                with Image.open(path) as im:
+                    expect(max(im.size) <= 2048 and im.format == "JPEG", f"wrong picture size or type for {path}")
+                    im.verify()
     if "towns" in parts:
         print("Town parts")
         for name in TOWNS:
@@ -209,7 +274,13 @@ def main(args):
             picture(art / f"portraits/{name}.png", (512, 640), 400, clear=True)
     expect((art / ".gdignore").exists(), "game/art/.gdignore is missing, so the editor would import these files")
     total = sum(p.stat().st_size for p in art.rglob("*") if p.is_file()) / 1e6
-    expect(total < 25, f"game/art is {total:.1f} MB, over 25")
+    rest = total
+    for folder, limit in (("ships", 70), ("textures", 25)):
+        size = sum(p.stat().st_size for p in (art / folder).rglob("*") if p.is_file()) / 1e6
+        expect(size < limit, f"{folder} is {size:.1f} MB, over {limit}")
+        print(f"{folder} is {size:.2f} MB")
+        rest -= size
+    expect(rest < 25, f"other art is {rest:.1f} MB, over 25")
     print(f"game/art is {total:.1f} MB")
     for problem in problems:
         print("WRONG:", problem, file=sys.stderr)

@@ -2,8 +2,10 @@
 
     blender --background --factory-startup --python tools/blender/preview.py -- <game/art> <output folder> [sheet ...]
 
-Sheets: outlines, travel, battle, close, damaged, hurt, far, towns.
+Sheets: outlines, travel, battle, close, damaged, hurt, far, towns, wrecks, or a family name from fleet.py.
 """
+import gzip
+import tempfile
 import math
 import pathlib
 import sys
@@ -11,9 +13,11 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 from kit import fresh, linear
+from fleet import CLASSES, WRECKS, SHIPS as FLEET
 
 SHIPS = ["sloop", "brigantine", "merchantman"]
 
@@ -35,7 +39,7 @@ def stage(wide, high, sea=True, sun=(48, -35)):
     fresh()
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x, scene.render.resolution_y = wide, high
+    scene.render.resolution_x, scene.render.resolution_y = wide * 2, high * 2
     scene.view_settings.view_transform = "Standard"
     scene.eevee.taa_render_samples = 16
     world = scene.world = bpy.data.worlds.new("World")
@@ -56,7 +60,13 @@ def stage(wide, high, sea=True, sun=(48, -35)):
 def load(path, at=(0, 0, 0), turn=0, torn=0, lost=0, wreck=0, nation=None, swing=0):
     """Brings in a model. `torn` and `lost` count sails from the highest number down."""
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=str(path))
+    if path.parent.name == "ships":
+        with tempfile.NamedTemporaryFile(suffix=".glb") as f:
+            f.write(gzip.decompress(path.with_suffix(".glb.gz").read_bytes()))
+            f.flush()
+            bpy.ops.import_scene.gltf(filepath=f.name)
+    else:
+        bpy.ops.import_scene.gltf(filepath=str(path))
     new = [o for o in bpy.data.objects if o not in before]
     names = {o.name.split(".")[0]: o for o in new}
     holder = bpy.data.objects.new("Holder", None)
@@ -77,12 +87,55 @@ def load(path, at=(0, 0, 0), turn=0, torn=0, lost=0, wreck=0, nation=None, swing
     for i in range(3):
         if f"Wreck_{i}" in names:
             names[f"Wreck_{i}"].hide_render = i >= wreck
-    if nation:
-        for o in new:
-            for slot in o.material_slots:
-                key = slot.material.name.split(".")[0]
-                if key in nation:
-                    slot.material = paint(key, nation[key])
+    if "Flag" in names:
+        names["Flag"].rotation_euler.z = math.radians(168)
+    seen = set()
+    for obj in new:
+        for slot in obj.material_slots:
+            m = slot.material
+            if m in seen:
+                continue
+            seen.add(m)
+            key = m.name.split(".")[0]
+            nodes, links = m.node_tree.nodes, m.node_tree.links
+            bs = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+            colour = bs.inputs["Base Color"]
+            if key == "flag" and path.parent.name == "ships":
+                # The player's gold hourglass, as painted by Flags.cs in the game.
+                flag = bpy.data.images.new("Hourglass", 320, 192)
+                y, x = np.mgrid[-96:96, -160:160] / 192
+                gold = (abs(x) < .12 + abs(y) * .62) & (abs(y) < .34)
+                flag.pixels.foreach_set(np.where(gold[..., None], (.91, .7, .24, 1),
+                                                   (.11, .10, .11, 1)).astype("f").ravel())
+                tile = nodes.new("ShaderNodeTexImage")
+                tile.image = flag
+                links.new(tile.outputs[0], colour)
+            for kind, socket in (("colour", colour), ("normal", bs.inputs["Normal"]), ("rough", bs.inputs["Roughness"])):
+                image = path.parents[1] / "textures" / f"{key}_{kind}.jpg"
+                if not image.exists():
+                    continue
+                tile = nodes.new("ShaderNodeTexImage")
+                tile.image = bpy.data.images.load(str(image.resolve()), check_existing=True)
+                value = tile.outputs[0]
+                if kind != "colour":
+                    tile.image.colorspace_settings.name = "Non-Color"
+                if kind == "normal":
+                    normal = nodes.new("ShaderNodeNormalMap")
+                    links.new(value, normal.inputs["Color"])
+                    value = normal.outputs[0]
+                if kind == "colour":
+                    mix = nodes.new("ShaderNodeMixRGB")
+                    mix.blend_type = "MULTIPLY"
+                    mix.inputs[0].default_value = 1
+                    if nation and key in nation:
+                        mix.inputs[1].default_value = (*linear(nation[key]), 1)
+                    elif colour.is_linked:
+                        links.new(colour.links[0].from_socket, mix.inputs[1])
+                    else:
+                        mix.inputs[1].default_value = colour.default_value
+                    links.new(value, mix.inputs[2])
+                    value = mix.outputs[0]
+                links.new(value, socket)
     return holder
 
 
@@ -107,9 +160,9 @@ def shoot(scene, path):
     bpy.ops.render.render(write_still=True)
 
 
-ENGLISH = {"planks": "9a5a30", "band": "2f5d86"}
-SPANISH = {"planks": "b87a35", "band": "e0a92e"}
-FRENCH = {"planks": "8a5534", "band": "e9e2cf"}
+ENGLISH = {"band": "c03a2b"}
+SPANISH = {"band": "e0a92e"}
+FRENCH = {"band": "27468f"}
 
 
 def outlines(art, out):
@@ -166,13 +219,32 @@ def damaged(art, out):
     shoot(scene, out / "damaged.png")
 
 
+def portrait(art, out, name):
+    """Fit a single ship in the frame, including projecting yards and the end of her flag."""
+    scene = stage(1600, 1200)
+    load(art / "ships" / f"{name}.glb", swing=23, nation={"band": "a8472c"})
+    camera(scene, (0, 0, 0), 300, 27, -53, ortho=80)
+    bpy.context.view_layer.update()
+    cam = scene.camera
+    points = []
+    for obj in scene.objects:
+        if obj.type != "MESH" or not obj.parent or obj.hide_render:
+            continue
+        vertices = np.empty(len(obj.data.vertices) * 3, dtype="f")
+        obj.data.vertices.foreach_get("co", vertices)
+        view = np.asarray(cam.matrix_world.inverted() @ obj.matrix_world)
+        points.append(vertices.reshape(-1, 3) @ view[:2, :3].T + view[:2, 3])
+    p = np.concatenate(points)
+    w, h = np.ptp(p, axis=0)
+    cam.data.ortho_scale = max(w, h * 4 / 3) * 1.14
+    x, y = (p.max(0) + p.min(0)) / 2
+    cam.location += cam.rotation_euler.to_matrix() @ Vector((x, y, 0))
+    shoot(scene, out / f"close_{name}.png")
+
+
 def close(art, out):
-    for name, back in zip(SHIPS, (44, 62, 80)):
-        for view, yaw in (("bow", 145), ("stern", 38)):
-            scene = stage(1400, 1000)
-            load(art / "ships" / f"{name}.glb", swing=0)
-            camera(scene, (0, 0, back * 0.24), back, 24, yaw)
-            shoot(scene, out / f"close_{name}_{view}.png")
+    for name in FLEET:
+        portrait(art, out, name)
 
 
 def hurt(art, out):
@@ -205,12 +277,29 @@ def towns(art, out):
         shoot(scene, out / f"{sheet}.png")
 
 
+def group(art, out, title, names):
+    scene = stage(1920, 1140)
+    step = 48 if title == "wrecks" else CLASSES[title][-1][1] * 1.54
+    for row, angle in enumerate((-63, 130)):
+        for i, name in enumerate(names):
+            load(art / "ships" / f"{name}.glb", ((i - 1) * step, (.5 - row) * step * 1.22, 0),
+                 angle, swing=19, nation={"band": "a8472c"})
+    camera(scene, (0, 0, step * (.08 if title == "wrecks" else .26)), step * 5, 42, ortho=step * (3.38 if title == "sloop" else 3.15))
+    shoot(scene, out / f"{title}.png")
+
+
 def main(args):
     art, out = pathlib.Path(args[0]), pathlib.Path(args[1])
     out.mkdir(parents=True, exist_ok=True)
     sheets = {f.__name__: f for f in (outlines, travel, battle, close, damaged, hurt, far, towns)}
-    for name in args[2:] or sheets:
-        sheets[name](art, out)
+    for name in args[2:] or [*CLASSES, "wrecks", *sheets]:
+        if name.startswith("close_"):
+            portrait(art, out, name.removeprefix("close_"))
+        elif name in CLASSES or name == "wrecks":
+            names = WRECKS if name == "wrecks" else [key for key, _, _ in CLASSES[name]]
+            group(art, out, name, names)
+        else:
+            sheets[name](art, out)
 
 
 main(sys.argv[sys.argv.index("--") + 1:])

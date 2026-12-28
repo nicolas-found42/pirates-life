@@ -171,7 +171,9 @@ public partial class ShipView : Node3D
                 _ => -swing,
             };
             yard.Rotation = yard.Rotation with { Y = Mathf.DegToRad(turn) };
-            whole.Scale = torn.Scale = rig == "square" ? new Vector3(1, set, fill) : new Vector3(fill * (side > 0 ? -1 : 1), set, 1);
+            // The sloping yard and boom have to follow their canvas as it comes in.
+            if (rig == "fore") yard.Scale = new Vector3(1, set, 1);
+            whole.Scale = torn.Scale = rig == "square" ? new Vector3(1, set, fill) : new Vector3(fill * (side > 0 ? -1 : 1), rig == "fore" ? 1 : set, 1);
         }
     }
 
