@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Godot;
 using FileAccess = Godot.FileAccess;
 
@@ -16,21 +17,49 @@ public static class Art
         {
             using var document = new GltfDocument();
             using var state = new GltfState();
-            var bytes = FileAccess.GetFileAsBytes($"res://art/{name}.glb");
+            var bytes = Read(name);
             if (bytes.Length == 0 || document.AppendFromBuffer(bytes, "", state) != Error.Ok || document.GenerateScene(state) is not Node3D made)
                 throw new InvalidOperationException($"Could not load res://art/{name}.glb. Run tools/blender/build to make it again.");
             foreach (var mesh in Meshes(made))
                 for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                     if (mesh.Mesh.SurfaceGetMaterial(i) is BaseMaterial3D material)
                     {
-                        material.DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Toon;
                         material.VertexColorUseAsAlbedo = true;
+                        Surface(material);
                     }
 
             Models[name] = model = made;
         }
 
         return (Node3D)model.Duplicate();
+    }
+
+    private static byte[] Read(string name)
+    {
+        var packed = FileAccess.GetFileAsBytes($"res://art/{name}.glb.gz");
+        if (packed.Length == 0) return FileAccess.GetFileAsBytes($"res://art/{name}.glb");
+        using var from = new GZipStream(new MemoryStream(packed), CompressionMode.Decompress);
+        using var to = new MemoryStream();
+        from.CopyTo(to);
+        return to.ToArray();
+    }
+
+    /// <summary>
+    /// Lays the shared pictures of a surface on a material, going by its name: planks_colour.jpg, planks_normal.jpg and
+    /// planks_rough.jpg in res://art/textures. Models only carry shapes, so all ships share one set of planks.
+    /// </summary>
+    private static void Surface(BaseMaterial3D material)
+    {
+        var name = $"textures/{material.ResourceName}";
+        if (!FileAccess.FileExists($"res://art/{name}_colour.jpg"))
+        {
+            material.DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Toon;
+            return;
+        }
+
+        (material.AlbedoTexture, material.TextureFilter) = (Picture($"{name}_colour.jpg"), BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic);
+        if (FileAccess.FileExists($"res://art/{name}_normal.jpg")) (material.NormalEnabled, material.NormalTexture) = (true, Picture($"{name}_normal.jpg"));
+        if (FileAccess.FileExists($"res://art/{name}_rough.jpg")) (material.RoughnessTexture, material.Roughness) = (Picture($"{name}_rough.jpg"), 1);
     }
 
     /// <summary>Lets go of everything, so that the game closes cleanly.</summary>
