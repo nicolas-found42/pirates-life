@@ -2,7 +2,7 @@
 
 Play the four prototypes and answer one question about each, in [issue #9](https://github.com/nicolas-found42/pirates-life/issues/9). Allow about an hour. Nothing here has been judged by a person yet: the notes below come from tests and simulations.
 
-Double-click `Play.command` in the repository (or run `tools/godot`) and choose **Start the playtest**. It takes you through the four prototypes in order, then asks everything on one page. A controller does all of it. Only written notes need the keyboard.
+Double-click `Play.command` in the repository (or run `tools/godot`) and choose **Stage 0 prototypes**, then **Start the playtest**. It takes you through the four prototypes in order, then asks everything on one page. A controller does all of it. Only written notes need the keyboard.
 
 - **Options** (Menu on other controllers, or Esc) pauses. From there you can go on to the next part, or stop and carry on another day.
 - The screen names the buttons on your controller, and shows how much is left to play.

@@ -3,8 +3,11 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Stage 1 playtest guide](docs/playtests/stage-1.md)
 - [Stage 0 playtest guide](docs/playtests/stage-0.md)
 - [Work in progress](https://github.com/nicolas-found42/pirates-life/issues)
+
+Choose **New career** to leave Tortuga with a sloop, 40 men and 700 pesos. Trade at six ports, take prizes, change flagships and divide the plunder. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
 
 ## Set up (macOS, Apple Silicon)
 
@@ -22,6 +25,9 @@ An original single-player age-of-sail game set in the Caribbean of 1690 to 1722,
 | `tools/godot` | The same, from a terminal |
 | `tools/godot --editor` | Builds and opens the Godot editor |
 | `dotnet test --project tests/OnTheAccount.Tests` | Runs the rule tests, without Godot |
+| `tools/capture /tmp/sloop --scene=ships --shots=3` | Saves a silent, windowless Metal capture on macOS |
+| `tools/capture --stress` | Measures frame times in the storm with at least 12 other ships in sight |
+| `tools/blender/build` | Remakes and checks the [models, paintings and textures](docs/art.md) |
 | `tools/audio/build` | Remakes every sound and piece of music. See [docs/audio.md](docs/audio.md) |
 
 **"Failed to load .NET runtime"** means Godot was opened directly and .NET is outside the folders it searches. Double-click `Play.command` or run `tools/godot` instead: both find .NET themselves.
@@ -40,5 +46,6 @@ sudo mkdir -p /etc/dotnet && dirname "$(readlink -f "$(which dotnet)")" | sudo t
 | `tests/OnTheAccount.Tests` | Tests of those rules, run against the real data files |
 | `game` | Godot project: scenes, input, camera and interface |
 | `game/data` | Tuning numbers and content, checked when loaded |
+| `game/art` | Ship and town models, textures, shore scenes and portraits |
 | `game/audio` | Sound and music, made by the scripts in `tools/audio` |
 | `docs` | Design, research and agent instructions |
