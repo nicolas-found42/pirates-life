@@ -1,0 +1,13 @@
+{
+  "clock": {
+    "travelSecondsPerDay": 2.5,
+    "engagementSecondsPerDay": 180
+  },
+  "wind": {
+    "usualFrom": 80,
+    "wander": 30,
+    "minStrength": 0.7,
+    "maxStrength": 1.3,
+    "shiftSeconds": 45
+  }
+}

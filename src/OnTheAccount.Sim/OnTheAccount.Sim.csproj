@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <!-- The rules must run and be tested without the engine. -->
+  <Target Name="ForbidGodot" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <GodotReference Include="@(ReferencePath)" Condition="$([System.String]::new('%(Filename)').StartsWith('Godot'))" />
+    </ItemGroup>
+    <Error Condition="'@(GodotReference)' != ''" Text="OnTheAccount.Sim must not reference Godot, but it uses: @(GodotReference->'%(Filename)')" />
+  </Target>
+</Project>
