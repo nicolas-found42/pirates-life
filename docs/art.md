@@ -24,7 +24,7 @@ blender --background --factory-startup --python tools/blender/preview.py -- game
 | `game/art/towns/*.glb.gz` | `tools/blender/towns.py`, `nature.py` and `craft.py` | Our own |
 | World surfaces in `game/art/textures/` | `tools/blender/ground.py` | Our own |
 | `game/art/scenes/chart_paper.jpg` | `tools/blender/ink.py` | Our own |
-| `game/art/scenes/*.jpg`, all others | `tools/blender/scenes.py`, painted by `ink.py` | Our own |
+| `game/art/scenes/*.jpg`, all others | `tools/blender/scenes.py` and `scene_ships.py`, painted by `ink.py` | Our own |
 | `game/art/portraits/*.png` | `tools/blender/portraits.py` | Our own |
 
 Every shape and colour comes from these scripts. No outside image, model or font is used.

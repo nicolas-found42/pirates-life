@@ -14,10 +14,10 @@ import numpy
 from mathutils import Matrix, Vector
 
 import kit
-import ships
+import scene_ships
 import towns
 from kit import Block, fresh, lerp, linear, pivot
-from ships import SIDES, barrel, lantern, slab
+from scene_ships import SIDES, barrel, lantern, slab
 from towns import beam, crate, sack
 
 WIDE, HIGH = 1920, 1080
@@ -90,7 +90,7 @@ class Set:
         """`sails` is how far they are let down: 0.1 is furled."""
         holder = pivot(name, self.root, at, (0, 0, math.radians(turn)))
         holder.scale = (size,) * 3
-        ships.build(name, far, holder)
+        scene_ships.build(name, far, holder)
         doomed = []
         for o in descend(holder):
             kind = o.name.split(".")[0]
