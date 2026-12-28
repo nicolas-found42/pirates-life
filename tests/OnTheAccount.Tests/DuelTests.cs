@@ -74,6 +74,50 @@ public class DuelTests
         Assert.All(boarded, r => Assert.True(r.Report.End is DuelEnd.Boarded or DuelEnd.ThrownBack or DuelEnd.Overrun, $"{r.Report.End}"));
     }
 
+    /// <summary>A fight that has just come to a boarding.</summary>
+    private static Duel Alongside(ulong seed)
+    {
+        var duel = New("proud", seed);
+        for (var limit = 5; duel.Boarding is null && duel.Report is null && limit <= 120; limit += 5)
+            Bot.Ram.Fight(duel, limit, stopAtBoarding: true);
+        return duel;
+    }
+
+    [Fact]
+    public void Thinking_during_a_boarding_does_not_lengthen_the_fight()
+    {
+        var duel = Enumerable.Range(1, 20).Select(s => Alongside((ulong)s)).First(d => d.Boarding is not null);
+        var (seconds, where) = (duel.Seconds, duel.Hers.Position);
+        for (var i = 0; i < 60 * 30; i++) duel.Step();
+        Assert.Equal(seconds, duel.Seconds);
+        Assert.Equal(where, duel.Hers.Position);
+
+        while (duel.Report is null) duel.Choose(duel.Boarding!.Now!.Choices.First(c => c.Closed is null).Key);
+        Assert.Equal(seconds, duel.Report.Seconds);
+    }
+
+    [Fact]
+    public void Offering_terms_costs_part_of_the_prize()
+    {
+        var settled = 0;
+        for (ulong seed = 1; seed <= 60; seed++)
+        {
+            var duel = Alongside(seed);
+            while (duel.Boarding is not null && duel.Report is null)
+            {
+                var open = duel.Boarding.Now!.Choices.Where(c => c.Closed is null).ToArray();
+                duel.Choose((open.FirstOrDefault(c => c.Key == "terms") ?? open.FirstOrDefault(c => c.Key == "all") ?? open[0]).Key);
+            }
+
+            if (duel.Boarding?.Result is not { End: BoardingEnd.CapturedOnTerms }) continue;
+            settled++;
+            var whole = 100 * (0.35 + 0.5 * duel.Hers.Hull + 0.15 * duel.Hers.Sails);
+            Assert.InRange(duel.Report!.Prize - whole * GameData.Boardings.Tuning.PrizeOnTerms, -1, 1);
+        }
+
+        Assert.True(settled > 0, "nobody accepted terms");
+    }
+
     [Fact]
     public void Every_result_comes_with_reasons()
     {

@@ -26,13 +26,14 @@ public sealed class Bot(string name, Func<Duel, Shot> choose, Func<Duel, double>
     public string Name => name;
 
     /// <param name="watch">Called after every tick, for following a fight closely.</param>
-    public DuelReport Fight(Duel duel, double limit = 480, Action<Duel>? watch = null)
+    public DuelReport Fight(Duel duel, double limit = 480, Action<Duel>? watch = null, bool stopAtBoarding = false)
     {
         List<Command> orders = [];
         while (duel.Report is null && duel.Seconds < limit)
         {
             if (duel.Boarding?.Now is { } step)
             {
+                if (stopAtBoarding) break;
                 // Everyone over the rail, every time.
                 duel.Choose(step.Choices.First(c => c.Key is "broadside" or "all" or "press").Key);
                 continue;

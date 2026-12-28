@@ -44,6 +44,7 @@ public sealed class Duel
     private readonly long began;
     private readonly BoardingTuning boardingTuning;
     private readonly ulong seed;
+    private long waited;
     private double? sailsGone, sheRan;
     private bool yielded;
 
@@ -84,7 +85,9 @@ public sealed class Duel
     public Temperament Temperament { get; }
     public Ship Mine => World.Ships[0];
     public Ship Hers => World.Ships[1];
-    public double Seconds => (World.Tick - began) * World.TickSeconds;
+
+    /// <summary>How long the ships have fought. Time spent on choices in a boarding is not counted.</summary>
+    public double Seconds => (World.Tick - began - waited) * World.TickSeconds;
     public DuelReport? Report { get; private set; }
 
     /// <summary>The fight on deck, once the ships have touched. The world waits for it.</summary>
@@ -110,6 +113,7 @@ public sealed class Duel
         if (Boarding is not null)
         {
             World.Step(new Command.SetClock(ClockSpeed.Paused));
+            waited++;
             return;
         }
 
@@ -151,9 +155,11 @@ public sealed class Duel
             : DuelEnd.BrokeOff;
 
         // A sound prize is worth the most. A sunk one leaves only what floats.
+        var worth = 0.35 + 0.5 * Hers.Hull + 0.15 * Hers.Sails;
         var prize = end switch
         {
-            DuelEnd.Captured or DuelEnd.Boarded => (int)Math.Round(100 * (0.35 + 0.5 * Hers.Hull + 0.15 * Hers.Sails)),
+            DuelEnd.Captured => (int)Math.Round(100 * worth),
+            DuelEnd.Boarded => (int)Math.Round(Boarding!.Result!.Prize * worth), // terms leave her crew a share
             DuelEnd.SunkHer => 10,
             _ => 0,
         };
