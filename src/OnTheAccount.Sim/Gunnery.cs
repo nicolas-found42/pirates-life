@@ -4,47 +4,61 @@ public enum Shot { Round, Chain, Grape }
 
 public enum Side { Port, Starboard }
 
-/// <summary>One kind of shot. Each ball that hits harms one thing, and the first four numbers are the relative chances of which.</summary>
+/// <summary>One kind of shot. Each ball that hits harms one thing at most, and the last five numbers are the relative chances of which.</summary>
 public sealed record ShotData
 {
     /// <summary>Metres a ball carries.</summary>
     [Limits(20, 1000)] public required double Range { get; init; }
+
+    /// <summary>Metres per second.</summary>
+    [Limits(10, 1000)] public required double Speed { get; init; }
+    [Limits(0, 100)] public required double Nothing { get; init; }
     [Limits(0, 100)] public required double Hull { get; init; }
     [Limits(0, 100)] public required double Sails { get; init; }
     [Limits(0, 100)] public required double Guns { get; init; }
     [Limits(0, 100)] public required double Crew { get; init; }
-
-    /// <summary>Men lost to a ball that hits the crew.</summary>
-    [Limits(1, 20)] public required double MenPerHit { get; init; }
 }
 
 public sealed record GunneryTuning
 {
     public required Dictionary<Shot, ShotData> Shots { get; init; }
 
-    /// <summary>Seconds to load one gun with enough men. They are loaded one after another.</summary>
-    [Limits(0.05, 5)] public required double SecondsPerGun { get; init; }
+    /// <summary>Seconds to load every gun with enough men. More guns need more men, not more time.</summary>
+    [Limits(0.5, 60)] public required double SecondsToLoad { get; init; }
 
-    /// <summary>Men needed for each gun, on top of those sailing the ship, to load at full speed.</summary>
+    /// <summary>Men needed for each gun to load at full speed.</summary>
     [Limits(0.5, 20)] public required double MenPerGun { get; init; }
 
-    /// <summary>Slowest loading gets, as a share of full speed, with hardly anyone left.</summary>
-    [Limits(0.05, 1)] public required double SlowestReload { get; init; }
-
-    /// <summary>Metres per second.</summary>
-    [Limits(50, 1000)] public required double BallSpeed { get; init; }
-
     /// <summary>
-    /// Guns fire straight out from the side. The crew swings them this many degrees at most towards where
-    /// the target will be. The rest of the aiming is done with the helm.
+    /// The crew points a gun straight at where the target will be, as long as that is within this many degrees
+    /// of straight out from the side. Otherwise it fires straight out. The rest of the aiming is done with the helm.
     /// </summary>
     [Limits(0, 80)] public required double AimHelp { get; init; }
 
-    /// <summary>Usual error in degrees when the ship holds steady.</summary>
+    /// <summary>Largest error of an aimed ball, in degrees.</summary>
     [Limits(0, 30)] public required double Spread { get; init; }
 
-    /// <summary>Extra error for each degree per second the firing ship is turning.</summary>
-    [Limits(0, 2)] public required double SpreadWhenTurning { get; init; }
+    /// <summary>
+    /// Largest error of a ball that was not aimed, in degrees, for the poorest crew. Morale divides it, and a
+    /// broken hull makes it worse.
+    /// </summary>
+    [Limits(0, 90)] public required double UnaimedSpread { get; init; }
+
+    /// <summary>Guns can't be pointed at anything closer than this. The balls pass over.</summary>
+    [Limits(0, 200)] public required double LeastRange { get; init; }
+
+    /// <summary>Largest error in how long a ball stays up, in seconds.</summary>
+    [Limits(0, 5)] public required double FlightError { get; init; }
+
+    /// <summary>A ball can only hit in its last seconds, as it comes down, and the lower it is the likelier.</summary>
+    [Limits(0, 10)] public required double ComingDown { get; init; }
+
+    /// <summary>Chance of an enemy ball hitting the player, as a share of the ordinary chance. 1 is even.</summary>
+    [Limits(0, 1)] public required double EnemyLuck { get; init; }
+
+    /// <summary>A ball that finds the crew kills one man, and at most this many more plus a share of those aboard.</summary>
+    [Limits(0, 50)] public required double MenPerHit { get; init; }
+    [Limits(0, 1)] public required double CrewPerHit { get; init; }
 
     /// <summary>Full close-range bonus inside the first distance, falling to none at the second. 1 is no bonus.</summary>
     [Limits(0, 500)] public required double CloseRange { get; init; }
@@ -55,16 +69,17 @@ public sealed record GunneryTuning
     [Limits(1, 80)] public required double RakeAngle { get; init; }
     [Limits(1, 5)] public required double RakeBonus { get; init; }
 
-    /// <summary>Below this share of hull a ship starts to slow. 0 means damage never slows her until she sinks.</summary>
-    [Limits(0, 1)] public required double FloodingBelow { get; init; }
-
-    /// <summary>Share of speed a ship keeps with every sail shot away, so nobody is ever stuck for good.</summary>
-    [Limits(0, 1)] public required double JuryRig { get; init; }
+    /// <summary>Share of speed gone when every sail is, and just before the hull is.</summary>
+    [Limits(0, 1)] public required double SpeedLostWithSails { get; init; }
+    [Limits(0, 1)] public required double SpeedLostWithHull { get; init; }
 
     /// <summary>Share of sail damage taken under reduced sail.</summary>
     [Limits(0.1, 1)] public required double ReducedSailDamage { get; init; }
 
-    /// <summary>A crew outnumbered this many times gives up as soon as the ships touch.</summary>
+    /// <summary>
+    /// A crew outnumbered more than this many times, counting men by their morale, may give up as soon as the
+    /// ships touch. At twice this it does half the time.
+    /// </summary>
     [Limits(1, 50)] public required double YieldWhenOutnumbered { get; init; }
 }
 
@@ -82,6 +97,9 @@ public sealed class Ball(Ship by, Ship at, Shot shot, Vec2 from, Vec2 velocity, 
 
     /// <summary>Metres it flies before dropping into the sea.</summary>
     public double Carries { get; } = carries;
+
+    /// <summary>Seconds until it drops into the sea.</summary>
+    public double Left => (Carries - Flown) / Velocity.Length;
 
     internal void Fly(double seconds)
     {
@@ -123,11 +141,11 @@ internal sealed class Gunnery
     private static double Beam(Ship by, Side side) => by.Heading + (side == Side.Port ? -90 : 90);
 
     /// <summary>Where a point on the target will be when a ball gets there, if she holds her course.</summary>
-    public static Vec2 Lead(Vec2 from, Ship at, double along, GunneryTuning tuning)
+    public static Vec2 Lead(Vec2 from, Ship at, double along, double ballSpeed)
     {
         var part = at.Position + Vec2.FromBearing(at.Heading, along * at.Class.Length);
         var aim = part;
-        for (var i = 0; i < 2; i++) aim = part + Vec2.FromBearing(at.Heading, at.Speed * (aim - from).Length / tuning.BallSpeed);
+        for (var i = 0; i < 4; i++) aim = part + Vec2.FromBearing(at.Heading, at.Speed * (aim - from).Length / ballSpeed);
         return aim;
     }
 
@@ -136,7 +154,7 @@ internal sealed class Gunnery
     {
         var beam = Beam(by, Facing(by, at));
         foreach (var along in (ReadOnlySpan<double>)[0, -0.4, 0.4])
-            if (Angles.Between((Lead(by.Position, at, along, tuning) - by.Position).Bearing, beam) <= tuning.AimHelp + 1) return true;
+            if (Angles.Between((Lead(by.Position, at, along, tuning.Shots[by.Shot].Speed) - by.Position).Bearing, beam) <= tuning.AimHelp + 1) return true;
         return false;
     }
 
@@ -148,15 +166,15 @@ internal sealed class Gunnery
         var side = Facing(by, at);
         var beam = Beam(by, side);
         var data = tuning.Shots[by.Shot];
-        var spread = (tuning.Spread + tuning.SpreadWhenTurning * Math.Abs(by.TurnSpeed)) * by.Unsteadiness;
         var balls = by.Broadside;
         for (var gun = 0; gun < balls; gun++)
         {
-            var from = by.Position + Vec2.FromBearing(by.Heading, ((gun + 0.5) / balls - 0.5) * by.Class.Length * 0.6);
-            var swing = Math.Clamp(Angles.Wrap180((Lead(from, at, 0, tuning) - from).Bearing - beam), -tuning.AimHelp, tuning.AimHelp);
-            // Two rolls added together make small errors more common than large ones.
-            var error = (random.Range(-1, 1) + random.Range(-1, 1)) * spread * 1.2;
-            this.balls.Add(new Ball(by, at, by.Shot, from, Vec2.FromBearing(beam + swing + error, tuning.BallSpeed * random.Range(0.94, 1.06)), data.Range * random.Range(0.95, 1.05)));
+            var from = by.Position + Vec2.FromBearing(by.Heading, ((gun + 0.5) / balls - 0.5) * by.Class.Length * 0.67);
+            var to = Lead(from, at, 0, data.Speed) - from;
+            var aimed = Angles.Between(to.Bearing, beam) <= tuning.AimHelp && random.Range(0, 1) < by.AimedShare;
+            var error = random.Range(-1, 1) * (aimed ? tuning.Spread : tuning.UnaimedSpread / (by.Morale * (0.5 + by.Hull)));
+            var carries = Math.Clamp(to.Length, Math.Min(tuning.LeastRange, data.Range), data.Range) + random.Range(-1, 1) * tuning.FlightError * data.Speed;
+            this.balls.Add(new Ball(by, at, by.Shot, from, Vec2.FromBearing((aimed ? to.Bearing : beam) + error, data.Speed), carries));
         }
 
         by.Tally.Broadsides++;
@@ -172,7 +190,13 @@ internal sealed class Gunnery
         {
             var ball = balls[i];
             ball.Fly(seconds);
-            var struck = ships.FirstOrDefault(s => s != ball.By && s.Fate != Fate.Sunk && s.Covers(ball.Position));
+            var struck = ball.Left > tuning.ComingDown ? null : ships.FirstOrDefault(s => s != ball.By && s.Fate != Fate.Sunk && s.Covers(ball.Position));
+            if (struck is not null)
+            {
+                var chance = Math.Min(1, 2 * seconds / Math.Max(1e-6, ball.Left)) * (struck.Id == 0 ? tuning.EnemyLuck : 1);
+                if (random.Range(0, 1) >= chance) struck = null;
+            }
+
             if (struck is null && ball.Flown < ball.Carries) continue;
 
             balls.RemoveAt(i);

@@ -39,7 +39,7 @@ public sealed record DuelReport(DuelEnd End, double Seconds, int Prize, Shot Mai
 /// </summary>
 public sealed class Duel
 {
-    public const double ChaseLostBeyond = 450;
+    public const double ChaseLostBeyond = 400;
 
     private readonly long began;
     private readonly BoardingTuning boardingTuning;
@@ -66,8 +66,13 @@ public sealed class Duel
         var offWind = Angles.Wrap180(heading - World.Wind.From);
         if (Math.Abs(offWind) < 50) heading = World.Wind.From + (offWind < 0 ? -50 : 50);
         World.AddShip(mine, default, heading);
-        var her = World.AddShip(hers, Vec2.FromBearing(bearing, random.Range(200, 260)), World.Wind.From + random.Range(70, 290));
-        foreach (var ship in World.Ships) ship.UnderWay(World.Wind.From, World.Wind.Strength);
+
+        // Merchants sail with anything from half their guns and men.
+        double Aboard(double most) => most * random.Range(temperament.Manned, 1);
+        hers = hers with { Crew = Math.Max(1, (int)Aboard(hers.Crew)), Guns = (int)Math.Ceiling(Aboard(hers.Guns) / 2) * 2 };
+        var her = World.AddShip(hers, Vec2.FromBearing(bearing, random.Range(160, 220)), World.Wind.From + random.Range(70, 290));
+        Mine.UnderWay(4.8);
+        her.UnderWay(3.2);
         World.AddCaptain(her, Behaviour.Trader, temperament);
         World.Step(new Command.CutClock(true), new Command.Engage(her.Id, WithGunfire: false));
         World.Step(new Command.CutClock(false));
@@ -126,7 +131,8 @@ public sealed class Duel
 
     private void Touch()
     {
-        if (Mine.Crew >= Hers.Crew * World.Tuning.Gunnery.YieldWhenOutnumbered)
+        var odds = Mine.Crew * Mine.Morale / (Hers.Crew * Hers.Morale);
+        if (new SimRandom(seed * 104729 + 3).Range(0, 1) < 1 - World.Tuning.Gunnery.YieldWhenOutnumbered / odds)
         {
             yielded = true;
             World.Strike(Hers);
@@ -135,7 +141,8 @@ public sealed class Duel
 
         BoardingSide Side(Ship ship) => new()
         {
-            Crew = Math.Max(1, (int)ship.Crew), Morale = 1, Officers = 1, Condition = 0.7 + 0.3 * ship.Hull, Guns = Math.Min(60, ship.Broadside),
+            // A good crew of 4 counts in full, and a merchant's 1 fights a good deal worse.
+            Crew = Math.Max(1, (int)ship.Crew), Morale = 0.5 + ship.Morale / 8, Officers = 1, Condition = 0.7 + 0.3 * ship.Hull, Guns = Math.Min(60, ship.Broadside),
         };
         Boarding = new Boarding(new BoardingSituation
         {
@@ -195,12 +202,13 @@ public sealed class Duel
         var won = end is DuelEnd.Captured or DuelEnd.Boarded or DuelEnd.SunkHer;
         var raked = (double)my.RakingHits / Math.Max(1, my.Hits);
         var rakedMe = (double)her.RakingHits / Math.Max(1, her.Hits);
-        Say(won && raked > 0.25, 3 + raked * 4, $"You raked her: {Percent(raked)} of your hits ran the length of the ship.");
-        Say(rakedMe > 0.25, won ? 2 : 4 + rakedMe * 4, $"She raked you: {Percent(rakedMe)} of her hits came over your bow or stern.");
+        var rakingCounts = World.Tuning.Gunnery.RakeBonus > 1;
+        Say(rakingCounts && won && raked > 0.25, 3 + raked * 4, $"You raked her: {Percent(raked)} of your hits ran the length of the ship.");
+        Say(rakingCounts && rakedMe > 0.25, won ? 2 : 4 + rakedMe * 4, $"She raked you: {Percent(rakedMe)} of her hits came over your bow or stern.");
         var closeCounts = World.Tuning.Gunnery.CloseBonus > 1;
         Say(closeCounts && won && my.CloseHits > my.Hits * 0.5 && my.Hits > 8, 3, "You held your fire until you were close, where every ball does more.");
         Say(closeCounts && my.CloseHits < my.Hits * 0.15 && my.Balls > 12, won ? 1 : 4, "You fought at long range, where each ball does least.");
-        Say(my.Balls > 8 && my.Accuracy < 0.35, won ? 1.5 : 4.5, $"Only {Percent(my.Accuracy)} of your shots hit. Your guns fire straight out, so line your side up with where she will be.");
+        Say(my.Balls > 8 && my.Accuracy < 0.35, won ? 1.5 : 4.5, $"Only {Percent(my.Accuracy)} of your shots hit. Your guns fire nearly straight out, so line your side up with where she will be.");
         Say(!won && sailsGone is not null, 3, $"You had her sails in ribbons by {Clock(sailsGone ?? 0)}. That was the moment to close in with grape and board.");
         Say(won && sailsGone is not null, 4, $"Her sails were in ribbons by {Clock(sailsGone ?? 0)}, so she could neither run nor turn well.");
         Say(sheRan is not null && won && sailsGone is null, 2, $"She turned to run at {Clock(sheRan ?? 0)}, but you kept up.");

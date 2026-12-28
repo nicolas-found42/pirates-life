@@ -31,7 +31,7 @@ public abstract record Command
     /// <summary>Replaces the tuning while the world runs. Used by prototypes.</summary>
     public sealed record SetTuning(Tuning Tuning) : Command;
 
-    /// <summary>Replaces the numbers of one ship while it sails. Used by prototypes.</summary>
+    /// <summary>Replaces the numbers of one ship while it sails, except the men and guns it began with. Used by prototypes.</summary>
     public sealed record Refit(int Ship, ShipClass Class) : Command;
 }
 
@@ -94,7 +94,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
     public Captain AddCaptain(Ship ship, Behaviour behaviour, Temperament? temperament, params Vec2[] route)
     {
         var captain = new Captain(ship, behaviour, route) { Temperament = temperament };
-        if (temperament is not null) ship.Unsteadiness = temperament.Unsteadiness;
+        if (temperament is not null) (ship.Morale, ship.AimedShare) = (temperament.Morale, temperament.AimedShare);
         captains.Add(captain);
         return captain;
     }
@@ -198,7 +198,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
             case Command.Fire: if (NearestOpponent() is { } target) Fire(ships[0], target); break;
             case Command.CutClock c: cut = c.Cut; break;
             case Command.SetTuning c: Tuning = c.Tuning; break;
-            case Command.Refit c: ships[c.Ship].Class = c.Class; break;
+            case Command.Refit c: ships[c.Ship].Class = c.Class with { Guns = ships[c.Ship].Class.Guns, Crew = ships[c.Ship].Class.Crew }; break;
         }
     }
 }

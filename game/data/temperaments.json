@@ -1,41 +1,38 @@
 {
   "proud": {
     "name": "Proud",
-    "fleeBelow": 0.12,
-    "fightAbove": 0.25,
-    "strikeBelow": 0.08,
-    "boardAbove": 1.2,
+    "worseSails": 0.667,
+    "worseCrew": 0.5,
+    "worseGuns": 0.5,
     "fightRange": 90,
-    "holdFireBeyond": 280,
+    "holdFireBeyond": 200,
     "guile": 0.3,
-    "corneredRange": 200,
-    "corneredSeconds": 6,
-    "unsteadiness": 1.2
+    "morale": 1,
+    "aimedShare": 0.3,
+    "manned": 0.5
   },
   "cautious": {
     "name": "Cautious",
-    "fleeBelow": 0.75,
-    "fightAbove": 0.85,
-    "strikeBelow": 0.25,
-    "boardAbove": 4,
-    "fightRange": 200,
-    "holdFireBeyond": 300,
+    "worseSails": 0.667,
+    "worseCrew": 0.5,
+    "worseGuns": 1.3,
+    "fightRange": 130,
+    "holdFireBeyond": 200,
     "guile": 0,
-    "corneredRange": 110,
-    "corneredSeconds": 14,
-    "unsteadiness": 1.6
+    "morale": 1,
+    "aimedShare": 0.3,
+    "manned": 0.5
   },
   "hunter": {
     "name": "Ruthless",
-    "fleeBelow": 0.05,
-    "fightAbove": 0.12,
-    "strikeBelow": 0.03,
-    "boardAbove": 1.15,
+    "worseSails": 0.667,
+    "worseCrew": 0.5,
+    "worseGuns": 0.667,
     "fightRange": 90,
-    "holdFireBeyond": 300,
+    "holdFireBeyond": 200,
     "guile": 0.6,
-    "corneredRange": 200,
-    "corneredSeconds": 3,
-    "unsteadiness": 1
+    "morale": 3,
+    "aimedShare": 0.5,
+    "manned": 1
   }
 }

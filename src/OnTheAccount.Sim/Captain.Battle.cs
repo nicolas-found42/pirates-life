@@ -3,34 +3,61 @@ namespace OnTheAccount.Sim;
 public sealed partial class Captain
 {
     /// <summary>Seconds before a captain can change its mind again, so it commits to what it chose.</summary>
-    private const double Resolve = 6;
+    private const double Resolve = 3;
 
-    private double sinceDecided = Resolve, held, untilThought, wantedHeading;
+    /// <summary>
+    /// The 2004 game's table. Rows are her sails and then her crew, columns are her guns, and each goes from
+    /// worse than yours to even to better.
+    /// </summary>
+    private static readonly Goal[] Plans =
+    [
+        // Her sails are worse, so she can't run.
+        Goal.Surrender, Goal.Outgun, Goal.Outgun,
+        Goal.Board, Goal.Outgun, Goal.Outgun,
+        Goal.Board, Goal.Outgun, Goal.Outgun,
+
+        // Even.
+        Goal.Flee, Goal.Outgun, Goal.Outgun,
+        Goal.Board, Goal.Outgun, Goal.Outgun,
+        Goal.Board, Goal.Board, Goal.Outgun,
+
+        // Better.
+        Goal.Flee, Goal.Outgun, Goal.Outgun,
+        Goal.Board, Goal.Board, Goal.Outgun,
+        Goal.Board, Goal.Board, Goal.Board,
+    ];
+
+    private double sinceDecided = Resolve, untilThought, wantedHeading;
+
+    /// <summary>What a captain of this temper would do against that ship.</summary>
+    public static Goal Weigh(Ship ship, Ship enemy, Temperament temperament)
+    {
+        static int Compare(double hers, double yours, double worse) => hers < yours * worse ? 0 : yours < hers * worse ? 2 : 1;
+        // It takes two men to fight a gun.
+        static double Usable(Ship s) => Math.Min(s.Guns, Math.Floor(s.Crew / 2));
+
+        if (ship.Dismasted) return Goal.Surrender;
+        var sails = Compare(ship.Sails, enemy.Sails, temperament.WorseSails);
+        var crew = Compare(ship.Crew * ship.Morale, enemy.Crew * enemy.Morale, temperament.WorseCrew);
+        var guns = Compare(Usable(ship), Usable(enemy), temperament.WorseGuns);
+
+        var plan = Plans[(sails * 3 + crew) * 3 + guns];
+        return plan == Goal.Outgun && ship.Guns == 0 ? Goal.Flee : plan;
+    }
 
     private void Fight(World world, Ship enemy, Temperament temperament, double seconds)
     {
         var tuning = world.Tuning.Gunnery;
         var range = (enemy.Position - Ship.Position).Length;
         sinceDecided += seconds;
-        held = range < temperament.CorneredRange ? held + seconds : 0;
+        if (sinceDecided >= Resolve || Ship.Dismasted) Choose(world, Weigh(Ship, enemy, temperament));
 
-        var mine = Ship.Strength(tuning);
-        var odds = mine / Math.Max(1e-6, mine + enemy.Strength(tuning));
-        var caught = range < world.Tuning.Engagement.TakeRange * 3 && Ship.Pace(tuning) < enemy.Pace(tuning);
-        if (Ship.Dismasted || odds < temperament.StrikeBelow && caught)
+        // Running is over once she has been caught, if nobody is still shooting.
+        if (Goal == Goal.Surrender || Goal == Goal.Flee && range < world.Tuning.Engagement.TakeRange && world.Balls.Count == 0)
         {
             Choose(world, Goal.Surrender);
             world.Strike(Ship);
             return;
-        }
-
-        if (sinceDecided >= Resolve)
-        {
-            var cornered = held >= temperament.CorneredSeconds;
-            var men = Ship.Crew / Math.Max(1, enemy.Crew);
-            Choose(world, odds < (Goal == Goal.Flee ? temperament.FightAbove : temperament.FleeBelow) && !cornered ? Goal.Flee
-                : men > temperament.BoardAbove * (Goal == Goal.Board ? 0.8 : 1) && Ship.Guns <= enemy.Guns ? Goal.Board
-                : Goal.Outgun);
         }
 
         // Slow them from the middle distance, thin the crew from close by, and use round shot from far off.
@@ -43,8 +70,8 @@ public sealed partial class Captain
         untilThought -= seconds;
         if (untilThought <= 0)
         {
-            untilThought = 0.5;
-            var meet = enemy.Position + Vec2.FromBearing(enemy.Heading, enemy.Speed * Math.Min(12, range / Ship.Class.Speed));
+            untilThought = 0.3;
+            var meet = enemy.Position + Vec2.FromBearing(enemy.Heading, enemy.Speed * Math.Min(8, range / Ship.Class.Speed));
             wantedHeading = Goal switch
             {
                 Goal.Flee => Seamanship.BestHeading(world, Ship, (Ship.Position - enemy.Position).Bearing, 0.9),
@@ -55,7 +82,7 @@ public sealed partial class Captain
             };
         }
 
-        Ship.Helm = Math.Clamp(Angles.Wrap180(wantedHeading - Ship.Heading) / 12, -1, 1);
+        Ship.Helm = Math.Clamp(Angles.Wrap180(wantedHeading - Ship.Heading) / 20, -1, 1);
 
         // Nobody loads while the sails are being worked, so don't keep changing them.
         if (Goal != Goal.Outgun || range > temperament.FightRange * 1.9) Ship.Sail = Sail.Full;
@@ -78,7 +105,7 @@ public static partial class Seamanship
     /// <summary>The nearer heading that points a side straight at where the target will be.</summary>
     public static double LineUp(World world, Ship ship, Ship target)
     {
-        var bearing = (Gunnery.Lead(ship.Position, target, 0, world.Tuning.Gunnery) - ship.Position).Bearing;
+        var bearing = (Gunnery.Lead(ship.Position, target, 0, world.Tuning.Gunnery.Shots[ship.Shot].Speed) - ship.Position).Bearing;
         return Angles.Between(bearing - 90, ship.Heading) < Angles.Between(bearing + 90, ship.Heading) ? bearing - 90 : bearing + 90;
     }
 
@@ -96,7 +123,7 @@ public static partial class Seamanship
         var distance = (target.Position - ship.Position).Length;
         if (distance > range * 1.4)
         {
-            var meet = target.Position + Vec2.FromBearing(target.Heading, target.Speed * Math.Min(20, distance / ship.Class.Speed));
+            var meet = target.Position + Vec2.FromBearing(target.Heading, target.Speed * Math.Min(10, distance / ship.Class.Speed));
             return BestHeading(world, ship, (meet - ship.Position).Bearing);
         }
 
@@ -104,11 +131,11 @@ public static partial class Seamanship
         var astern = Angles.Wrap180((ship.Position - target.Position).Bearing - target.Heading);
         if (Math.Abs(astern) > 125 && target.Speed > ship.Speed * 0.6)
         {
-            var abeam = target.Position + Vec2.FromBearing(target.Heading + (astern < 0 ? -90 : 90), range * 0.6) + Vec2.FromBearing(target.Heading, target.Speed * 8);
+            var abeam = target.Position + Vec2.FromBearing(target.Heading + (astern < 0 ? -90 : 90), range * 0.6) + Vec2.FromBearing(target.Heading, target.Speed * 4);
             return BestHeading(world, ship, (abeam - ship.Position).Bearing);
         }
 
-        const double ahead = 5;
+        const double ahead = 3;
         var arc = world.Tuning.Gunnery.AimHelp;
         var there = target.Position + Vec2.FromBearing(target.Heading, target.Speed * ahead);
         var (best, bestScore) = (ship.Heading, double.MinValue);

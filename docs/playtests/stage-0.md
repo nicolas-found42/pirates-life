@@ -45,7 +45,7 @@ Figures from every duel and boarding are saved beside your answers, in `duels.cs
 
 ## Starting values
 
-Sailing and fighting start from the 2004 game. [This comparison](../research/2004-handling-and-battle.md) shows what matches it, what is a guess, and how simulated fights came out.
+Sailing and fighting start from the 2004 game. [This comparison](../research/2004-handling-and-battle.md) lists its exact numbers, what is still ours, and how simulated fights came out.
 
 **To tune while you play:** press **Create** or **T** in prototypes 1, 2 and 3.
 
@@ -56,21 +56,23 @@ Sailing and fighting start from the 2004 game. [This comparison](../research/200
 
 | Value | Now | In the design |
 |---|---|---|
-| Travel speed | 5 × battle speed | About 5 × |
+| Travel speed | 2.5 × battle speed. Battle speeds doubled, so ships cross the map as fast as before | About 5 × |
 | A day passes | 2.5 s travelling, 180 s in battle | Same |
 | Slowing into battle | 1 s | About 1 s |
-| Start a chase, or open fire | Within 380 m, or 320 m | Not set |
-| Escape | 800 m for 10 s. The duel uses 450 m | 800 m for 10 s |
-| Top speed: sloop, brigantine, merchantman | 100, 88, 68 | 100, 94, 74 |
-| Turning: sloop, brigantine, merchantman | 100, 73, 37 | 100, 84, 56 |
+| Start a chase, or open fire | Within 380 m, or 240 m | Not set |
+| Escape | 800 m for 10 s. The duel uses 400 m | 800 m for 10 s |
+| Top speed: sloop, brigantine, merchantman | 100, 85, 85 | 100, 94, 74 |
+| Turning under full sail: sloop, brigantine, merchantman | 100, 86, 58 | 100, 84, 56 |
 | Loading a sloop's 12 guns with a full crew | 6 s | Not set |
-| Range: round, chain, grape | 320 m, 160 m, 80 m | Long, medium, short |
+| Range: round, chain, grape | 240 m, 120 m, 80 m | Long, medium, short |
 
 ## What to watch for
 
-- **Chain shot alone may be too strong.** Simulated players who only fired chain, then collected her, won almost every fight.
-- **Sinking her is safe but poor.** Round shot from a distance wins, and usually costs most of the prize.
-- **Boarding a fresh crew is a gamble.** It worked about 7 times in 10 against a merchantman, and never against the brigantine.
+- **Everything is faster and deadlier than before.** Ships move about twice as fast, and five hull hits sink your sloop.
+- **A cautious captain often gets away.** Simulated players caught about half of them. Straight downwind a merchantman is faster than you, so cut the corner early, or slow her with chain.
+- **Get within 60 m of a ship that is running and she gives up**, as in 2004.
+- **Chain from 80 to 120 m is the best plan against a warship.** Her grape can't reach you there. It won 9 fights in 10 against the brigantine, so it may be too strong.
+- **Boarding a fresh crew is a gamble.** It worked about 6 times in 10 against a proud merchantman, and 1 or 2 in 10 against the brigantine.
 - **Boarding with everyone wins most often, and risks your ship.** Is that a real choice, or do you always send everyone?
 
 For a harder fight, play the duel on its own and press **L1** or **Tab** until you meet the ruthless captain in a brigantine. She isn't part of the ten playtest fights.

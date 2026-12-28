@@ -14,32 +14,37 @@ public sealed partial class Ship
     public double CrewShare => Crew / Class.Crew;
     public Fate Fate { get; internal set; }
 
-    /// <summary>With her sails gone a ship can only creep.</summary>
+    /// <summary>All her sails are gone, and most of her speed with them.</summary>
     public bool Dismasted => Sails <= 0;
 
-    /// <summary>Multiplies aiming errors. 1 is a practised crew.</summary>
-    public double Unsteadiness { get; internal set; } = 1;
+    /// <summary>1 is a poor crew and 4 a good one. It steadies the guns and decides who gives up when boarded.</summary>
+    public double Morale { get; internal set; } = 4;
+
+    /// <summary>Share of balls that are aimed. The rest go straight out from the side, only roughly.</summary>
+    public double AimedShare { get; internal set; } = 1;
 
     /// <summary>Guns still working, on both sides together.</summary>
     public int Guns { get; private set; } = shipClass.Guns;
 
+    /// <summary>How far through loading she is, from 0 to 1.</summary>
+    private double loading = 1;
+
     /// <summary>
-    /// Guns loaded so far. One crew serves both sides, so a broadside from either side empties them all,
-    /// and half of what is loaded goes out of the side that fires.
+    /// Guns loaded so far. The first come slowly and the last quickly. One crew serves both sides, so a
+    /// broadside from either side empties them all, and half of what is loaded goes out of the side that fires.
     /// </summary>
-    public double Loaded { get; private set; } = shipClass.Guns;
-    public bool Ready => Guns > 0 && Loaded >= Guns;
+    public double Loaded => Guns * loading * loading;
+    public bool Ready => Guns > 0 && loading >= 1;
 
     /// <summary>Balls that would fly if she fired now.</summary>
-    public int Broadside => ((int)Loaded + 1) / 2;
+    public int Broadside => Loaded < 1 ? 0 : Math.Max(1, (int)Loaded / 2);
 
     /// <summary>The shot in use. Changing it takes no time, even with the guns loaded.</summary>
     public Shot Shot { get; internal set; }
     public Tally Tally { get; } = new();
 
-    /// <summary>Share of full loading speed, given the men left over from sailing her.</summary>
-    public double Hands(GunneryTuning tuning) => Guns == 0 ? 1
-        : Math.Clamp((Crew - Class.MinCrew) / (Guns * tuning.MenPerGun), tuning.SlowestReload, 1);
+    /// <summary>Loading speed. 1 is men enough for every gun, give or take a couple, and fewer load more slowly.</summary>
+    public double Hands(GunneryTuning tuning) => Guns == 0 ? 1 : (Math.Min(Crew, Guns * tuning.MenPerGun) + 2) / (Guns * tuning.MenPerGun);
 
     /// <summary>Rough fighting power, for a captain weighing up the odds.</summary>
     public double Strength(GunneryTuning tuning) => (Guns * Hands(tuning) + Crew * 0.1) * Class.Hull * Hull * (0.4 + 0.6 * Sails);
@@ -56,21 +61,19 @@ public sealed partial class Ship
             && Math.Abs(off.X * right.X + off.Z * right.Z) <= Class.Length * 0.15;
     }
 
-    /// <summary>Guns are loaded one after another.</summary>
     internal void Reload(GunneryTuning tuning, double seconds)
     {
-        if (Fate == Fate.Afloat && !ChangingSail) Loaded = Math.Min(Guns, Loaded + seconds * Hands(tuning) / tuning.SecondsPerGun);
+        if (Fate == Fate.Afloat && !ChangingSail) loading = Math.Min(1, loading + seconds * Hands(tuning) / tuning.SecondsToLoad);
     }
 
-    internal void Emptied() => Loaded = 0;
+    internal void Emptied() => loading = 0;
 
     /// <summary>Starts a ship already moving, as it would be when first seen.</summary>
-    internal void UnderWay(double windFrom, double windStrength) =>
-        Speed = Class.Speed * Class.WindShare(Angles.Between(Heading, windFrom)) * windStrength;
+    internal void UnderWay(double speed) => Speed = speed;
 
-    internal void Prepare(Shot shot) => (Shot, Loaded) = (shot, Guns);
+    internal void Prepare(Shot shot) => (Shot, loading) = (shot, 1);
 
-    /// <summary>Takes a hit. Each ball harms one thing: the hull, the sails, a gun or some of the crew.</summary>
+    /// <summary>Takes a hit. Each ball harms one thing at most: the hull, the sails, a gun or some of the crew.</summary>
     /// <returns>True when it raked the ship from end to end.</returns>
     internal bool Take(Ball ball, GunneryTuning tuning, SimRandom random)
     {
@@ -78,7 +81,10 @@ public sealed partial class Ship
         var came = Angles.Between(ball.Velocity.Bearing, Heading);
         var raking = Math.Min(came, 180 - came) <= tuning.RakeAngle;
         var near = 1 - Math.Clamp((ball.Flown - tuning.CloseRange) / (tuning.OrdinaryRange - tuning.CloseRange), 0, 1);
-        var force = (1 + (tuning.CloseBonus - 1) * near) * (raking ? tuning.RakeBonus : 1) * random.Range(0.8, 1.2);
+        var force = (1 + (tuning.CloseBonus - 1) * near) * (raking ? tuning.RakeBonus : 1);
+
+        // Anything from a scratch to twice the usual.
+        double Harm(double hits, double share) => force * (0.01 + random.Range(0, 1) * Math.Max(0, 2 / hits - 0.02) * share);
 
         var tally = ball.By.Tally;
         tally.Hits++;
@@ -86,30 +92,31 @@ public sealed partial class Ship
         if (near > 0.5) tally.CloseHits++;
         if (Fate == Fate.Sunk) return raking;
 
-        var roll = random.Range(0, data.Hull + data.Sails + data.Guns + data.Crew);
+        var roll = random.Range(0, data.Nothing + data.Hull + data.Sails + data.Guns + data.Crew);
+        if ((roll -= data.Nothing) < 0) return raking;
         if ((roll -= data.Sails) < 0)
         {
-            var lost = Math.Min(Sails, force * (tuning.ReducedSailDamage + (1 - tuning.ReducedSailDamage) * SailSet) / Class.Rigging);
+            var lost = Math.Min(Sails, Harm(Class.Rigging, tuning.ReducedSailDamage + (1 - tuning.ReducedSailDamage) * SailSet));
             Sails = Sails - lost < 1e-9 ? 0 : Sails - lost;
             tally.Sails += lost;
         }
         else if ((roll -= data.Crew) < 0)
         {
             // Somebody is always left to haul down the colours.
-            var lost = Math.Min(Crew - 1, Math.Max(1, Math.Round(data.MenPerHit * force)));
+            var lost = Math.Min(Crew - 1, Math.Round(force * (1 + Math.Floor(random.Range(0, tuning.MenPerHit + Crew * tuning.CrewPerHit)))));
             Crew -= lost;
             tally.Crew += lost;
             if (raking) tally.CrewByRaking += lost;
         }
-        else if ((roll -= data.Guns) < 0 && Guns > 0)
+        else if ((roll -= data.Guns) < 0)
         {
+            if (Guns == 0) return raking;
             Guns--;
-            Loaded = Math.Min(Loaded, Guns);
             tally.Guns++;
         }
         else
         {
-            var lost = Math.Min(Hull, force / Class.Hull);
+            var lost = Math.Min(Hull, Harm(Class.Hull, 1));
             Hull -= lost;
             tally.Hull += lost;
             if (raking) tally.HullByRaking += lost;
@@ -118,9 +125,9 @@ public sealed partial class Ship
         return raking;
     }
 
-    /// <summary>Share of ordinary speed left after damage and losses.</summary>
-    private double Drive(GunneryTuning tuning) => Math.Max(Sails, tuning.JuryRig) * Math.Clamp(Crew / Class.MinCrew, 0.3, 1)
-        * (Hull >= tuning.FloodingBelow ? 1 : 0.5 + 0.5 * Hull / tuning.FloodingBelow);
+    /// <summary>Share of ordinary speed left after damage.</summary>
+    private double Drive(GunneryTuning tuning) =>
+        Math.Max(0, 1 - tuning.SpeedLostWithSails * (1 - Sails) - tuning.SpeedLostWithHull * (1 - Hull));
 
     private void Glance(Vec2 towards, double along, double seconds)
     {

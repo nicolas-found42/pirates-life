@@ -43,7 +43,9 @@ public partial class WindDial : Control
             lobe[i] = At(i * 5, reach * Math.Max(0.02, ship.Class.WindShare(Angles.Between(i * 5, windFrom))));
         DrawColoredPolygon(lobe, new Color(Ui.Green, 0.35f));
         DrawPolyline([.. lobe, lobe[0]], Ui.Green, 2, true);
-        DrawColoredPolygon([middle, At(windFrom - 30, reach), At(windFrom - 15, reach * 1.02), At(windFrom, reach * 1.03), At(windFrom + 15, reach * 1.02), At(windFrom + 30, reach)], new Color(Ui.Red, 0.28f));
+        var stalls = Enumerable.Range(0, 90).FirstOrDefault(a => ship.Class.WindShare(a) > 0);
+        if (stalls > 0)
+            DrawColoredPolygon([middle, .. Enumerable.Range(-2, 5).Select(i => At(windFrom + stalls * i / 2.0, reach * 1.02))], new Color(Ui.Red, 0.28f));
 
         // Wind arrows blow inwards. More arrows mean more wind.
         var arrows = windStrength < 0.85 ? 1 : windStrength < 1.15 ? 2 : 3;

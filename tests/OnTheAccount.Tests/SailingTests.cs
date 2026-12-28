@@ -50,11 +50,36 @@ public class SailingTests
         return (east - west) / 2;
     }
 
+    /// <summary>
+    /// The 2004 game's own table, in the knots it shows for an undamaged ship under full sail in the usual wind.
+    /// One of its knots is 1.613 m/s here, and a set of full sails is worth 1.5 × 1.25 of the figure in the table.
+    /// </summary>
+    [Theory]
+    [InlineData("sloop", 33.75, 3), InlineData("sloop", 56.25, 4), InlineData("sloop", 78.75, 6), InlineData("sloop", 112.5, 7), InlineData("sloop", 168.75, 5)]
+    [InlineData("brigantine", 33.75, 2), InlineData("brigantine", 56.25, 4), InlineData("brigantine", 78.75, 5), InlineData("brigantine", 101.25, 6), InlineData("brigantine", 180, 6)]
+    [InlineData("merchantman", 33.75, 2), InlineData("merchantman", 56.25, 3), InlineData("merchantman", 101.25, 5), InlineData("merchantman", 123.75, 6), InlineData("merchantman", 180, 6)]
+    public void Ships_make_the_speeds_they_make_in_2004(string ship, double offWind, double knots) =>
+        Assert.InRange(SettledSpeed(ship, offWind) / (knots * 1.5 * 1.25 * 1.613), 0.99, 1.01);
+
     [Theory, MemberData(nameof(AllShips))]
-    public void No_ship_does_more_than_creep_into_the_wind(string ship)
+    public void A_ship_pointed_at_the_wind_is_driven_back_until_her_head_falls_off(string ship)
     {
-        foreach (var heading in (double[])[0, 10, 20, 340, 350])
-            Assert.InRange(SettledSpeed(ship, heading) / GameData.Ships[ship].Speed, 0, 0.22);
+        var world = Launch(ship, 5);
+        Run(world, 1);
+        Assert.True(world.Ships[0].Speed < 0 && world.Ships[0].InIrons);
+        Assert.True(world.Ships[0].Position.Z > 0, "she should drift downwind");
+        Run(world, 30);
+        Assert.False(world.Ships[0].InIrons);
+        Assert.InRange(world.Ships[0].Heading, 22, 90);
+    }
+
+    [Theory, MemberData(nameof(AllShips))]
+    public void Nothing_moves_in_a_calm(string ship)
+    {
+        var world = Launch(ship, 0);
+        world.Step(new Command.HoldWind(NorthWind, 0));
+        Run(world, 30);
+        Assert.InRange(world.Ships[0].Position.Length, 0, 1);
     }
 
     [Theory, MemberData(nameof(AllShips))]
@@ -89,13 +114,10 @@ public class SailingTests
     }
 
     [Fact]
-    public void Each_ship_has_its_own_best_wind()
+    public void A_merchantman_outruns_a_sloop_only_straight_downwind()
     {
-        double Best(string ship) => Enumerable.Range(0, 37).Select(i => i * 5.0).MaxBy(a => SettledSpeed(ship, a));
-
-        Assert.InRange(Best("sloop"), 105, 125);
-        Assert.InRange(Best("brigantine"), 125, 145);
-        Assert.InRange(Best("merchantman"), 150, 170);
+        Assert.True(SettledSpeed("sloop", 110) > SettledSpeed("merchantman", 110) * 1.25);
+        Assert.True(SettledSpeed("sloop", 168.75) < SettledSpeed("merchantman", 168.75) * 0.9);
     }
 
     [Fact]
@@ -118,40 +140,33 @@ public class SailingTests
         for (var i = 1; i < order.Length; i++)
         {
             Assert.True(radii[i] > radii[i - 1] * 1.05, seen);
-            Assert.True(times[i] > times[i - 1] * 1.3, seen);
+            Assert.True(times[i] > times[i - 1] * 1.1, seen);
         }
     }
 
-    [Fact]
-    public void Reduced_sail_helps_big_ships_turn_and_hardly_helps_a_sloop()
+    /// <summary>What 2004's own formulas settle at on a ship's best heading, in degrees a second.</summary>
+    [Theory]
+    [InlineData("sloop", 25.4, 27.7), InlineData("brigantine", 21.9, 24.2), InlineData("merchantman", 14.8, 16.4)]
+    public void Ships_turn_as_fast_as_in_2004(string ship, double full, double reduced)
     {
-        static double TurnsFaster(string ship)
+        double Steady(Sail sail)
         {
-            static double Rate(string ship, Sail sail)
-            {
-                var world = Launch(ship, 120);
-                world.Step(new Command.SetSail(0, sail));
-                Run(world, 30);
-                world.Step(new Command.SetHelm(0, 1));
-                Run(world, 3);
-                return world.Ships[0].TurnSpeed;
-            }
-
-            return Rate(ship, Sail.Reduced) / Rate(ship, Sail.Full);
+            // The same wind on every heading, so the turn can settle.
+            var steady = GameData.Ships[ship] with { WindCurve = [.. ShipClass.CurveAngles.Select(_ => 1.0)] };
+            var world = new World(GameData.Tuning with { Wind = GameData.Tuning.Wind with { Gusts = 0 } }, GameData.EmptySea, 1);
+            world.AddShip(steady, default, 90);
+            world.Step(new Command.SetClock(ClockSpeed.Engagement), new Command.HoldWind(NorthWind, 1), new Command.SetSail(0, sail), new Command.SetHelm(0, 1));
+            Run(world, 60);
+            return world.Ships[0].TurnSpeed;
         }
 
-        Assert.InRange(TurnsFaster("sloop"), 0.95, 1.15);
-        Assert.InRange(TurnsFaster("brigantine"), 1.25, 1.6);
-        Assert.InRange(TurnsFaster("merchantman"), 1.25, 1.6);
-        Assert.True(TurningRadius("merchantman", Sail.Reduced) < TurningRadius("merchantman", Sail.Full) * 0.6);
+        Assert.InRange(Steady(Sail.Full), full - 0.3, full + 0.3);
+        Assert.InRange(Steady(Sail.Reduced), reduced - 0.3, reduced + 0.3);
     }
 
-    [Fact]
-    public void A_sloop_creeps_upwind_where_a_merchantman_stops()
-    {
-        Assert.True(SettledSpeed("sloop", 25) > 1.5);
-        Assert.True(SettledSpeed("merchantman", 25) < 0.3);
-    }
+    [Theory, MemberData(nameof(AllShips))]
+    public void Reduced_sail_turns_in_much_less_room(string ship) =>
+        Assert.InRange(TurningRadius(ship, Sail.Reduced) / TurningRadius(ship, Sail.Full), 0.45, 0.8);
 
     [Theory, MemberData(nameof(AllShips))]
     public void Running_ashore_never_traps_a_ship(string ship)

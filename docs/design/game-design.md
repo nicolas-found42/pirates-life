@@ -187,22 +187,22 @@ Eight hull families, each in a light and a heavy version, make 16 ships. ◇ Eve
 ### The fight
 
 - Guns fire broadsides, nearly straight out from the side. You aim with the helm.
-- One crew loads both sides, gun by gun. Firing either side empties both, and loading stops while sails are changed.
+- One crew loads both sides, and the last guns load fastest. Firing either side empties both, and loading stops while sails are changed.
 - You can change shot at any moment.
-- Crossing an enemy's bow or stern does more damage.
+- Sitting off an enemy's bow or stern keeps you clear of her guns. Extra raking damage is off to begin with, as in 2004, and has a dial.
 - Each ball that hits harms one thing: the hull, the sails, a gun or some of the crew.
-- When hulls touch, a boarding begins. A ship that strikes must be reached before she is yours.
+- When hulls touch, a boarding begins. A ship that strikes must be reached before she is yours, and one that is running gives up when you get within 60 m.
 
 | Shot | Range | Best against | Cost of using it |
 |---|---|---|---|
-| **Round** | Long | Hull and guns | Can sink the prize |
-| **Chain** | Medium | Sails | Barely hurts hull or crew |
+| **Round** | Long | Guns, then hull | Can sink the prize |
+| **Chain** | Medium | Sails | Never hurts the hull |
 | **Grape** | Short | Crew | Fewer hands to recruit later |
 
 | Part damaged | Effect |
 |---|---|
-| **Hull** | No effect until zero, when she sinks with her cargo |
-| **Sails** | Speed and turning drop steadily. With none left she can only creep, and an enemy strikes |
+| **Hull** | Costs up to a quarter of her speed. At zero she sinks with her cargo |
+| **Sails** | Costs up to three quarters of her speed, and turning with it. With none left an enemy strikes |
 | **Guns** | Fewer shots |
 | **Crew** | Slower reloading and weaker boarding |
 
