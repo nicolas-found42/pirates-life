@@ -10,6 +10,7 @@ public sealed class DataFileException(string file, string field, string problem)
 {
     public string File { get; } = file;
     public string Field { get; } = field;
+    public string Problem { get; } = problem;
 }
 
 /// <summary>Allowed range for a number read from a data file.</summary>

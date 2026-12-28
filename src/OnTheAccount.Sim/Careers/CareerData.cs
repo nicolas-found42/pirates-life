@@ -34,6 +34,9 @@ public sealed record StartData
     public required string Ship { get; init; }
     public required string ShipName { get; init; }
     public required string Captain { get; init; }
+
+    /// <summary>Names to pick from, for players who would rather not think of one.</summary>
+    public required string[] OtherNames { get; init; }
     [Limits(1, 500)] public required int Crew { get; init; }
     [Limits(0, 100000)] public required double Fortune { get; init; }
 

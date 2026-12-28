@@ -32,7 +32,7 @@ public static class Playtest
     public static PlaytestPart Now => Guide.Parts[Log!.Part];
 
     /// <summary>A capture is not a person playing, so it only keeps a log where `--log=` says.</summary>
-    private static string? LogPath => DevCapture.Argument("log") ?? (DevCapture.Argument("capture") is null ? "user://playtest.json" : null);
+    private static string? LogPath => DevCapture.Argument("log") ?? (!DevCapture.Rehearsing ? "user://playtest.json" : null);
 
     public static void Start(SceneTree tree)
     {
@@ -108,7 +108,7 @@ public static class Playtest
     /// <summary>Adds a row to a CSV file, one row for each fight or boarding.</summary>
     public static void Record(string name, string[] headings, params object[] row)
     {
-        if (DevCapture.Argument("capture") is not null) return;
+        if (DevCapture.Rehearsing) return;
         var path = $"user://{name}.csv";
         var fresh = !FileAccess.FileExists(path);
         using var file = FileAccess.Open(path, fresh ? FileAccess.ModeFlags.Write : FileAccess.ModeFlags.ReadWrite);

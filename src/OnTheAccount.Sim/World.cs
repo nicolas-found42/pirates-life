@@ -13,6 +13,10 @@ public abstract record Command
     public sealed record HoldWind(double From, double Strength) : Command;
     public sealed record ReleaseWind : Command;
 
+    /// <summary>Puts a storm somewhere at once, or sets the time of day. For trying things out.</summary>
+    public sealed record Brew(Vec2 At, double Radius, double Seconds) : Command;
+    public sealed record SetHour(double Hour) : Command;
+
     /// <summary>The player starts an engagement with a ship in reach, by chasing it or by firing.</summary>
     public sealed record Engage(int Target, bool WithGunfire) : Command;
 
@@ -288,6 +292,8 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
             case Command.SetSail c: Find(c.Ship)!.Sail = c.Sail; break;
             case Command.HoldWind c: Wind.Hold(c.From, c.Strength); break;
             case Command.ReleaseWind: Wind.Release(); break;
+            case Command.Brew c: Weather?.Brew(c.At, c.Radius, c.Seconds); break;
+            case Command.SetHour c: Weather?.SetHour(c.Hour); break;
             case Command.Engage c: if (Find(c.Target) is { } prey) Engage(ships[0], prey, c.WithGunfire); break;
             case Command.LoadShot c: Find(c.Ship)!.Shot = c.Shot; break;
             case Command.PrepareGuns c: Find(c.Ship)!.Prepare(c.Shot); break;

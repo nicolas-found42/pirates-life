@@ -1,0 +1,423 @@
+using Godot;
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+/// <summary>
+/// A career being played: the sea around the flagship, with paper screens on top of it for ports, prizes, the chart
+/// and everything else that stops the clock.
+/// </summary>
+public partial class CareerStage(Career career) : SeaStage
+{
+    private const double SaveSeconds = 180;
+
+    private readonly Smoke smoke = new();
+    private readonly GunArcs arcs = new();
+    private readonly Shots shots = new();
+    private CareerHud? hud;
+    private LogLine? lastLine;
+    private Vector3 ahead;
+    private float dressedFor;
+    private double sinceSaved, sinceShot = 100, toldWind, wait;
+    private int gunsLoaded;
+    private bool wasReady, stormTold, asked, wasInPort = true;
+
+    public Career Career => career;
+    public Sheets Sheets { get; } = new();
+    public Ship? Target { get; private set; }
+
+    /// <summary>Where the player means to go, by its key on the chart. Points the way on the dial.</summary>
+    public string? Course { get; set; }
+    public bool Halted { get; private set; }
+    public float Yaw => Rig.Yaw;
+    public double Sight => career.Rules.Weather.Sight * World.Clearness;
+
+    /// <summary>Other ships near enough to see, nearest first.</summary>
+    public IEnumerable<Ship> InSight => World.Ships.Where(s => s != Player && s.Fate != Fate.Sunk && Gap(s) < Sight).OrderBy(Gap);
+    public double Gap(Ship ship) => (ship.Position - Player.Position).Length;
+    public bool Hunting(Ship ship) => World.Engagement?.Opponents.Contains(ship) == true || career.VesselOf(ship) is not null && World.Captains.Any(c => c.Ship == ship && c.Behaviour == Behaviour.Raider);
+
+    public override void _Ready()
+    {
+        base._Ready();
+        Open(career.World);
+        Raise(career.Rules.Chart, key => career.Rules.Data.Towns[key].Nation);
+        AddChild(smoke);
+        AddChild(arcs);
+        AddChild(shots);
+        AddChild(Sheets);
+        Dress();
+        Rig.Tilt = 40;
+        Rig.Distance = 270;
+        Rig.DistanceLimits = new Vector2(90, 620);
+        Rig.Snap();
+        lastLine = career.Log.LastOrDefault();
+        toldWind = World.Wind.From;
+        wasInPort = career.State.InPort is not null;
+        Sky.Lightning += after =>
+        {
+            Sound.Play(after < 0.6 ? "thunder_1" : "thunder_2", 0.9f, after: after);
+            if (after < 0.6) Rig.Jolt(0.25f);
+        };
+        GetWindow().CloseRequested += SaveNow;
+    }
+
+    /// <summary>Builds the display, and builds it again when the text size has changed.</summary>
+    private void Dress()
+    {
+        hud?.QueueFree();
+        Hud.AddChild(hud = new CareerHud(this));
+        dressedFor = Ui.Scale;
+    }
+
+    public override void _ExitTree()
+    {
+        GetWindow().CloseRequested -= SaveNow;
+        Sound.Quiet();
+        Sound.Play(Music.None);
+        base._ExitTree();
+    }
+
+    protected override (string Look, Livery Livery) LookOf(Ship ship) =>
+        (ship.Kind, ship == Player || career.PrizeOf(ship) is not null ? Livery.Yours : career.VesselOf(ship) is { } vessel ? Livery.Of(vessel.Nation) : Livery.Yours);
+
+    protected override float SeenFrom(Ship ship) => ship == Player || Gap(ship) < Sight * 1.1 ? 1 : 0;
+
+    protected override void Advance(Command[] commands) => career.Step(commands);
+
+    // The menu is on the way out, so leaving is always a choice made there.
+    protected override bool Leaving() => false;
+
+    public void Quit()
+    {
+        SaveNow();
+        GetTree().ChangeSceneToFile("res://main.tscn");
+    }
+
+    private void SaveNow()
+    {
+        if (career.CanSave) Session.Save(career, Session.AutomaticName(career));
+    }
+
+    public override void _Process(double delta)
+    {
+        Settle(delta);
+        Frozen = Sheets.Any || Halted || wait > 0;
+        if (!Sheets.Any && dressedFor != Ui.Scale) Dress();
+        hud!.Visible = !Sheets.Any;
+        base._Process(delta);
+        ReadLog();
+        Listen();
+        if (Frozen || !career.CanSave) return;
+        sinceSaved += delta;
+        if (sinceSaved < SaveSeconds) return;
+        sinceSaved = 0;
+        SaveNow();
+    }
+
+    /// <summary>Opens the screen that whatever just happened calls for.</summary>
+    private void Settle(double delta)
+    {
+        // Let a sinking or a boarding be seen before paper covers it.
+        if (wait > 0 && (wait -= delta) > 0) return;
+        if (Sheets.Any) return;
+        if (career.Loss is not null) Sheets.Open(new LossSheet(this));
+        else if (career.Scene is not null) Sheets.Open(new SceneSheet(this));
+        else if (career.Spoils is not null) Sheets.Open(new PrizeSheet(this));
+        else if (career.State.InPort is { } port)
+        {
+            if (!wasInPort || sinceSaved >= 0) SaveNow();
+            wasInPort = true;
+            Halted = false;
+            if (Course == port) Course = null;
+            Sheets.Open(new PortSheet(this));
+        }
+        else wasInPort = false;
+    }
+
+    // Orders
+
+    protected override void ReadInput(float delta)
+    {
+        if (Sheets.Any) return;
+        if (Input.IsActionJustPressed("back")) Sheets.Open(new PauseSheet(this));
+        else if (Input.IsActionJustPressed("chart")) Sheets.Open(new ChartSheet(this));
+        else if (Input.IsActionJustPressed("papers")) Sheets.Open(new PapersSheet(this));
+        if (Input.IsActionJustPressed("detail"))
+        {
+            Options.Change(o => o.Figures = !o.Figures);
+            hud!.Tell(Options.Now.Figures ? "Figures shown" : "Figures hidden", 1);
+        }
+
+        if (Input.IsActionJustPressed("halt")) Halted = !Halted;
+        if (Sheets.Any || wait > 0) return;
+        base.ReadInput(delta);
+        if (Input.IsActionJustPressed("sail_full") && Player.Sail != Sail.Full) Sound.Play("sail_set", 0.8f);
+        if (Input.IsActionJustPressed("sail_reduced") && Player.Sail != Sail.Reduced) Sound.Play("sail_reef", 0.8f);
+
+        // On a controller the shot buttons have other work until there is a fight.
+        if (World.Engagement is not null || !Controls.Pad)
+            foreach (var shot in Enum.GetValues<Shot>())
+                if (Input.IsActionJustPressed($"shot_{shot.ToString().ToLowerInvariant()}") && Player.Shot != shot)
+                {
+                    Send(new Command.LoadShot(Player.Id, shot));
+                    Sound.Play("page", 0.5f);
+                }
+
+        if (Input.IsActionJustPressed("target")) NextTarget();
+        if (Input.IsActionJustPressed("attack") && World.Engagement is null) Attack();
+        if (Input.IsActionJustPressed("fire")) Fire();
+        if (Input.IsActionJustPressed("port")) PutIn();
+    }
+
+    private void NextTarget()
+    {
+        var seen = InSight.Where(s => career.PrizeOf(s) is null).ToList();
+        if (seen.Count == 0)
+        {
+            hud!.Tell("Nobody in sight", 1);
+            return;
+        }
+
+        Target = seen[(Target is null ? 0 : seen.IndexOf(Target) + 1) % seen.Count];
+        Sound.Play("ui_move", 0.5f);
+        Learn("target");
+    }
+
+    private void Attack()
+    {
+        var her = Target ?? InSight.FirstOrDefault(s => career.VesselOf(s) is not null);
+        if (her is null)
+        {
+            hud!.Tell("Nobody in sight to go after", 1);
+            return;
+        }
+
+        Target = her;
+        var reach = World.Tuning.Engagement.CommitRange * World.Clearness;
+        if (Gap(her) > reach)
+        {
+            hud!.Tell($"She is {Gap(her):0} m away. Get within {reach:0} m", 1);
+            Sound.Play("ui_refuse", 0.6f);
+            return;
+        }
+
+        Send(new Command.Engage(her.Id, WithGunfire: false));
+        asked = true;
+        Learn("attack");
+    }
+
+    private void Fire()
+    {
+        if (World.Engagement is null)
+        {
+            var reach = Math.Min(World.Tuning.Engagement.FireRange, World.Tuning.Gunnery.Shots[Player.Shot].Range);
+            var her = Target is { } chosen && Gap(chosen) < reach ? chosen : InSight.FirstOrDefault(s => career.VesselOf(s) is not null && Gap(s) < reach);
+            if (her is null)
+            {
+                hud!.Tell("Nothing in range", 1);
+                return;
+            }
+
+            Target = her;
+            Send(new Command.Engage(her.Id, WithGunfire: true));
+            asked = true;
+        }
+
+        if (Player.Broadside == 0) hud!.Tell("Still loading", 1);
+        else Send(new Command.Fire());
+    }
+
+    private void PutIn()
+    {
+        var port = career.Offing;
+        var reply = career.EnterPort();
+        if (reply.Done)
+        {
+            Sound.Play("ship_bell");
+            Learn("port");
+            return;
+        }
+
+        hud!.Tell(port is null ? "No harbour here. Sail in among the buoys first" : reply.Text, 2);
+        Sound.Play("ui_refuse", 0.6f);
+    }
+
+    // What happens
+
+    protected override void OnEvent(WorldEvent happened)
+    {
+        switch (happened)
+        {
+            case WorldEvent.BroadsideFired fired:
+                sinceShot = 0;
+                var out_ = Vec2.FromBearing(fired.By.Heading + (fired.Side == Sim.Side.Port ? -90 : 90)).ToScene();
+                var along = Vec2.FromBearing(fired.By.Heading).ToScene();
+                var from = fired.By.Position.ToScene(4);
+                for (var i = -1; i <= 1; i++) smoke.Burst(from + out_ * 6 + along * i * 7, out_, 3);
+                if (fired.By == Player)
+                {
+                    Sound.Play("broadside_*");
+                    Rig.Jolt(0.45f);
+                }
+                else if (Gap(fired.By) < 260) Sound.Play("broadside_*", Sound.From(Gap(fired.By)) * 0.8f, 0.92f);
+                else Sound.Play("cannon_far", Sound.From(Gap(fired.By)));
+                break;
+            case WorldEvent.BallHit hit:
+                smoke.Burst(hit.Ball.Position.ToScene(5), -hit.Ball.Velocity.ToScene().Normalized(), 2, "8a6140", 0.55f);
+                Sound.Play(hit.Ball.Shot switch { Shot.Chain => "hit_sail_*", Shot.Grape => "hit_crew", _ => GD.Randf() < 0.2f ? "hit_guns" : "hit_hull_*" }, Sound.From(Gap(hit.Ship)));
+                if (hit.Ship == Player) Rig.Jolt(0.35f);
+                break;
+            case WorldEvent.BallSplashed splash:
+                smoke.Burst(splash.Ball.Position.ToScene(1), Vector3.Up * 0.8f, 1, "eaf7f5", 0.6f);
+                Sound.Play("splash_*", 0.4f * Sound.From((splash.Ball.Position - Player.Position).Length));
+                break;
+            case WorldEvent.ShipsTouched when career.Scene is not null || career.Spoils is not null:
+                Sound.Play("grapple");
+                Rig.Jolt(0.7f);
+                wait = 0.9;
+                hud!.Tell("The hulls meet!", 3);
+                break;
+            case WorldEvent.GoalChanged change when World.Engagement?.Opponents.Contains(change.Captain.Ship) == true && change.Goal != Goal.Surrender:
+                hud!.Tell($"The {career.NameOf(change.Captain.Ship)} {change.Goal switch { Goal.Flee => "turns to run", Goal.Board => "means to board you", _ => "turns to fight" }}", 2);
+                break;
+            case WorldEvent.ShipStruck struck when struck.Ship != Player: hud!.Tell("She strikes her colours! Come alongside to take her", 3); break;
+            case WorldEvent.ShipSunk sunk:
+                Sound.Play("sink", Sound.From(Gap(sunk.Ship)));
+                hud!.Tell(sunk.Ship == Player ? "Your ship is going down" : $"The {career.NameOf(sunk.Ship)} is going down", 4);
+                if (sunk.Ship == Player) wait = 3;
+                break;
+            case WorldEvent.EngagementStarted started:
+                sinceShot = 100;
+                Target = started.Engagement.Opponents.FirstOrDefault() ?? Target;
+                Sound.Play("sighted");
+                break;
+        }
+    }
+
+    /// <summary>Tells the player each new line of the log, and gives some of them a sound.</summary>
+    private void ReadLog()
+    {
+        var log = career.Log;
+        if (log.Count == 0 || log[^1] == lastLine) return;
+        var from = log.Count - 1;
+        while (from > 0 && log[from - 1] != lastLine && log.Count - from < 8) from--;
+        for (var i = from; i < log.Count; i++)
+        {
+            hud!.Note(log[i]);
+            if (log[i].Text.StartsWith("You have taken the")) Sound.Play("sting_victory");
+        }
+
+        lastLine = log[^1];
+    }
+
+    /// <summary>What the captain should hear, and the warnings that go with it.</summary>
+    private void Listen()
+    {
+        var delta = GetProcessDeltaTime();
+        sinceShot += delta;
+        var ashore = career.State.InPort is not null;
+        var fury = (float)(World.Weather?.Fury(Player.Position) ?? 0);
+        var strength = (float)World.WindAt(Player.Position);
+        var chart = career.Rules.Chart;
+        var harbour = ashore ? 0.6f : (float)Math.Clamp(1 - (chart.Map.Harbours.Values.Min(h => (h.Anchorage() - Player.Position).Length) - 60) / 220, 0, 1) * 0.5f;
+        var busy = Sheets.Any && !ashore ? 0.4f : 1;
+        Sound.Loop("harbour", harbour);
+        Sound.Loop("sea_calm", ashore ? 0 : (0.55f - 0.4f * fury) * busy);
+        Sound.Loop("sea_storm", ashore ? 0 : fury * 0.9f * busy);
+        Sound.Loop("rain", ashore ? 0 : Mathf.Clamp(fury * 1.5f - 0.1f, 0, 0.8f) * busy);
+        Sound.Loop("wind", ashore ? 0 : Mathf.Clamp(0.12f + 0.3f * (strength - 0.6f), 0.05f, 0.9f) * busy, 0.8f + 0.25f * strength);
+        Sound.Loop("hull_creak", ashore ? 0 : (0.12f + 0.25f * fury) * busy);
+        Sound.Loop("shoal_surf", ashore ? 0 : (float)Math.Clamp(1 - chart.FromShoal(Player.Position) / 90, 0, 1) * (Player.Class.Draught == Draught.Shallow ? 0.18f : 0.6f) * busy);
+
+        var fight = World.Engagement;
+        var chased = InSight.Any(s => Hunting(s) && Gap(s) < 550);
+        Sound.Play(ashore ? Music.Port : fight is not null && (sinceShot < 25 || fight.Opponents.Any(o => Gap(o) < 170)) ? Music.Battle : fight is not null || chased ? Music.Chase : Music.Calm);
+
+        if (Frozen) return;
+        if (Player.Ready && !wasReady && fight is not null) Sound.Play("guns_ready", 0.9f);
+        else if ((int)Player.Loaded > gunsLoaded && fight is not null) Sound.Play("gun_loaded", 0.8f);
+        (wasReady, gunsLoaded) = (Player.Ready, (int)Player.Loaded);
+
+        if (Angles.Between(World.Wind.From, toldWind) > 22)
+        {
+            toldWind = World.Wind.From;
+            Sound.Play("wind_shift", 0.8f);
+            hud!.Tell($"The wind has gone round to the {Compass(toldWind)}", 1);
+        }
+
+        var storm = World.Weather?.Storm;
+        if (storm is not null && !stormTold && (storm.Position - Player.Position).Length - storm.Radius < career.Rules.Weather.Sight)
+        {
+            stormTold = true;
+            Sound.Play("thunder_2", 0.6f);
+            hud!.Tell($"A storm to the {Compass((storm.Position - Player.Position).Bearing)}. Steer clear, or take in sail", 3);
+        }
+        else if (storm is null) stormTold = false;
+
+        if (asked)
+        {
+            if (fight is null && World.Tick % 30 == 0) hud!.Tell("Give the crew a moment to clear the decks", 1);
+            asked = fight is null && World.Tick % 30 != 0;
+        }
+    }
+
+    /// <summary>What lies in the ship's path, in time to turn: land for everyone, and shallows for those that draw too much.</summary>
+    public string? Danger()
+    {
+        var chart = career.Rules.Chart;
+        for (var i = 1; i <= 12; i++)
+        {
+            var spot = Player.Position + Vec2.FromBearing(Player.Heading, i * 14);
+            if (chart.FromShore(spot) < Player.Class.Length * 0.5) return career.Offing is null ? "Land ahead!" : null;
+            if (Player.Class.Draught != Draught.Shallow && chart.FromShoal(spot) < 0) return "Shoals ahead!";
+        }
+
+        return Player.InShoals && Player.Class.Draught != Draught.Shallow ? "In the shallows!" : null;
+    }
+
+    public void Learn(string lesson) => Options.Learn(lesson);
+
+    public static string Compass(double bearing) =>
+        ((string[])["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"])[(int)Math.Round(Angles.Wrap360(bearing) / 45) % 8];
+
+    // The view
+
+    protected override Vector3 Focus(float delta)
+    {
+        var me = ViewOf(Player).Position;
+        var foe = World.Engagement?.Opponents.Where(o => o.Fate != Fate.Sunk).MinBy(Gap);
+        var towards = foe is not null ? (foe.Position.ToScene() - me).LimitLength(340) * 0.5f : Vec2.FromBearing(Player.Heading, 55).ToScene();
+        ahead = ahead.Lerp(towards with { Y = 0 }, 1 - Mathf.Exp(-delta * (foe is null ? 1.1f : 2.2f)));
+        Rig.Framing = career.Scene is Boarding or Repel ? 130 : foe is null ? null : Rig.ToSeeBoth((foe.Position - Player.Position).ToScene());
+        Rig.Tilt = foe is null ? 40 : 46;
+        return me + ahead;
+    }
+
+    protected override void ShowHud(float delta)
+    {
+        smoke.Drift(Vec2.FromBearing(World.Wind.From + 180, 6 * World.Wind.Strength).ToScene(), Frozen ? 0 : delta);
+        shots.Show(World.Balls);
+        if (Target is { } t && (World.Find(t.Id) != t || t.Fate == Fate.Sunk || Gap(t) > Sight * 1.15)) Target = null;
+        if (World.Engagement is { } fight && (Target is null || !fight.Opponents.Contains(Target))) Target = fight.Opponents.Where(o => o.Fate != Fate.Sunk).MinBy(Gap);
+
+        arcs.Visible = World.Engagement is not null || Target is not null && Gap(Target) < 260;
+        if (arcs.Visible) arcs.Show(ViewOf(Player), World.Tuning.Gunnery, Target is not null && World.Bears(Player, Target) && Gap(Target) < World.Tuning.Gunnery.Shots[Player.Shot].Range);
+
+        foreach (var ship in World.Ships)
+        {
+            var view = ViewOf(ship);
+            var (look, livery) = LookOf(ship);
+            view.Livery = livery;
+            var vessel = career.VesselOf(ship);
+            var hunting = vessel is not null && Hunting(ship);
+            view.TagColour = hunting ? new Color("ffb59b") : ship == Target ? new Color("ffe28a") : Ui.Paper;
+            view.Tag = ship == Player || ship.Fate == Fate.Sunk || Gap(ship) > 520 && ship != Target && !hunting ? ""
+                : vessel is null ? $"{career.NameOf(ship)}\nyour prize"
+                : !hunting && ship != Target && Gap(ship) > 200 && InSight.Count() > 4 ? vessel.Name
+                : $"{(hunting ? "▲ " : ship == Target ? "◆ " : "")}{vessel.Name}\n{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? ", after you" : "")}";
+        }
+
+        if (hud!.Visible) hud!.Show(delta);
+    }
+}

@@ -4,7 +4,7 @@
     "port": "tortuga",
     "ship": "sloop",
     "shipName": "Good Intent",
-    "captain": "Captain",
+    "captain": "Tom Blackwood", "otherNames": ["Mary Harker", "Josiah Flood", "Anne Callow", "Ezekiel Marsh", "Robin Tregarth", "Isabel Drummond", "Nathaniel Pike", "Judith Vane"],
     "crew": 40,
     "fortune": 700,
     "provisions": 10,

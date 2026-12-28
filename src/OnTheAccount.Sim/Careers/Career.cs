@@ -16,7 +16,7 @@ public sealed partial class Career
     private readonly SimRandom luck;
     private readonly Dictionary<int, Vessel> near = [];
 
-    public Career(CareerRules rules, ulong seed, bool singleSave = false)
+    public Career(CareerRules rules, ulong seed, bool singleSave = false, string? captain = null)
     {
         Rules = rules;
         World = new World(rules.Tuning, rules.Sea, seed, rules.Weather);
@@ -24,7 +24,7 @@ public sealed partial class Career
         var start = rules.Data.Start;
         State = new CareerState
         {
-            Captain = start.Captain, Flagship = start.ShipName, SingleSave = singleSave, Luck = 0, NextVessel = 1, Calendar = 0, Moved = 0,
+            Captain = captain ?? start.Captain, Flagship = start.ShipName, SingleSave = singleSave, Luck = 0, NextVessel = 1, Calendar = 0, Moved = 0,
             Company = new Company
             {
                 Chest = 0, Fortune = start.Fortune, Morale = 72, Began = 0, Shares = start.Crew, Pride = 0, Grief = 0, Hungry = 0, Repute = 1, Told = Mood.Content,
@@ -284,6 +284,28 @@ public sealed partial class Career
             // She keeps out of a fight, and a slow prize gets a tow so she is never lost behind a headland.
             var lag = (station - follower.Position).Length - (World.Engagement is null ? 70 : 350);
             if (lag > 0) follower.Tow(station, lag * World.TickSeconds * World.Flow);
+        }
+    }
+
+    /// <summary>Puts the flagship somewhere at sea. For rehearsals, not for play.</summary>
+    public void Stand(Vec2 at, double heading)
+    {
+        LeavePort();
+        Player.MoveTo(Rules.Chart.Clear(at), heading, Flagship.Speed * 0.6);
+    }
+
+    /// <summary>Brings ships from all over the map together around the flagship, to see how the game copes.</summary>
+    public void Muster(int ships, double within = 260)
+    {
+        State.Peace = double.MaxValue;
+        foreach (var vessel in State.Vessels.Where(v => v.Ship < 0).Take(ships - World.Ships.Count).ToArray())
+        {
+            var at = Player.Position + Vec2.FromBearing(luck.Range(0, 360), luck.Range(within * 0.27, within));
+            vessel.Lying = false;
+            vessel.Position = Rules.Chart.Clear(at);
+            vessel.Way = Rules.Chart.RouteFrom(vessel.Position, vessel.To);
+            vessel.Along = 0;
+            Appear(vessel);
         }
     }
 

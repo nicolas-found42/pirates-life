@@ -17,6 +17,9 @@ public static class DevCapture
         return OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith(prefix))?[prefix.Length..];
     }
 
+    /// <summary>True when nobody is playing, so the player's own options, saves and answers must be left alone.</summary>
+    public static bool Rehearsing { get; } = Argument("capture") is not null || Argument("scene") == "stress";
+
     public static async void AttachIfRequested(SceneTree tree)
     {
         if (Argument("capture") is not { } path) return;

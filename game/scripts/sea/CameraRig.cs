@@ -5,9 +5,9 @@ namespace OnTheAccount.Game;
 /// <summary>Tilted camera that follows a point. Rotates and zooms with mouse, keys or right stick.</summary>
 public partial class CameraRig : Node3D
 {
-    private readonly Camera3D camera = new() { Fov = 42, Near = 1, Far = 9000 };
+    private readonly Camera3D camera = new() { Fov = 42, Near = 2, Far = 6000 };
     private bool dragging;
-    private float shownDistance, shownTilt, framingZoom = 1;
+    private float shownDistance, shownTilt, framingZoom = 1, shake;
 
     public float Yaw { get; set; }
     public float Tilt { get; set; } = 48;
@@ -27,8 +27,23 @@ public partial class CameraRig : Node3D
         Snap();
     }
 
+    public Vector3 Eye => camera.IsInsideTree() ? camera.GlobalPosition : Vector3.Zero;
+
     /// <summary>Far enough back to see two ships this many metres apart.</summary>
     public static float ToSeeBoth(float gap) => Mathf.Clamp(gap * 1.5f + 90, 190, 640);
+
+    /// <summary>The same for a camera that looks at the point between them. The screen is wider than it is high, so it matters which way they lie.</summary>
+    public float ToSeeBoth(Vector3 gap)
+    {
+        gap = gap.Rotated(Vector3.Up, Mathf.DegToRad(Yaw));
+        return Mathf.Clamp(Mathf.Max(Mathf.Abs(gap.Z) * 1.75f, Mathf.Abs(gap.X) * 1.2f) + 60, 175, 640);
+    }
+
+    /// <summary>Shakes for a moment, unless the player asked for a calm camera.</summary>
+    public void Jolt(float much)
+    {
+        if (!Options.Now.CalmCamera) shake = Mathf.Max(shake, much);
+    }
 
     public void Snap() => (shownDistance, shownTilt) = (Wanted, Tilt);
 
@@ -54,7 +69,9 @@ public partial class CameraRig : Node3D
     {
         Yaw += (Input.GetAxis("camera_left", "camera_right")) * 90 * delta;
         Zoom(1 + Input.GetAxis("camera_in", "camera_out") * delta * 1.4f);
-        var ease = 1 - Mathf.Exp(-delta * 3 / EaseSeconds);
+        // A calm camera still has to move, but slowly enough that nothing sweeps past.
+        var ease = 1 - Mathf.Exp(-delta * 3 / (Options.Now.CalmCamera ? 2.5f : EaseSeconds));
+        shake = Mathf.Max(0, shake - delta * 2.2f);
         shownDistance = Mathf.Lerp(shownDistance, Wanted, ease);
         shownTilt = Mathf.Lerp(shownTilt, Tilt, ease);
 
@@ -63,6 +80,7 @@ public partial class CameraRig : Node3D
         var tilt = Mathf.DegToRad(shownTilt);
         camera.Position = new Vector3(0, Mathf.Sin(tilt), Mathf.Cos(tilt)) * shownDistance;
         camera.Rotation = new Vector3(-tilt, 0, 0);
+        if (shake > 0) camera.Position += new Vector3(GD.Randf() - 0.5f, GD.Randf() - 0.5f, 0) * shake * shake * shownDistance * 0.03f;
     }
 
     private void Zoom(float by)

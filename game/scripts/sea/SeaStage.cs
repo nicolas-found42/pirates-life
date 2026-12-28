@@ -4,30 +4,35 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>
-/// Shows a <see cref="Sim.World"/> in 3D and feeds it the player's helm and sails. Each prototype
-/// builds on this and adds its own rules, camera and display.
+/// Shows a <see cref="Sim.World"/> in 3D and feeds it the player's helm and sails. The career and each prototype
+/// build on this and add their own rules, camera and display.
 /// </summary>
 public abstract partial class SeaStage : Node3D
 {
     private readonly ShaderMaterial water = new() { Shader = GD.Load<Shader>("res://shaders/sea.gdshader") };
     private readonly Dictionary<int, ShipView> views = [];
     private readonly List<Command> pending = [];
+    private readonly List<Town> towns = [];
+    private (string Look, Livery Livery)[] looks = [];
     private MeshInstance3D sea = null!;
     private Vector2 windOffset;
     private double unspent;
-    private float clock;
 
     protected static Tuning Data => Feeling.Now.Tuning;
     protected static IReadOnlyDictionary<string, ShipClass> Classes => Feeling.Now.Ships;
     protected Sim.World World { get; private set; } = null!;
     protected CameraRig Rig { get; } = new();
+    protected Sky Sky { get; } = new();
     protected CanvasLayer Hud { get; } = new();
-    protected Ship Player => World.Ships[0];
+    protected Ship Player => World.Player;
+
+    /// <summary>Seconds since the scene opened, for everything that sways.</summary>
+    protected float Clock { get; private set; }
 
     /// <summary>The sliders, if this prototype has any. They borrow the D-pad while open.</summary>
     protected TuningPanel? Dials { get; set; }
 
-    /// <summary>Freezes the rules without changing their clock, for example behind a fade.</summary>
+    /// <summary>Freezes the rules without changing their clock, for example behind a fade or a menu.</summary>
     protected bool Frozen { get; set; }
 
     protected static SeaData LoadSea(string name) => GameData.Load<Dictionary<string, SeaData>>("seas.json")[name];
@@ -36,39 +41,17 @@ public abstract partial class SeaStage : Node3D
 
     public override void _Ready()
     {
-        AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color("bfe3e6"),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color("cfe6ee"),
-                AmbientLightEnergy = 0.55f,
-                FogEnabled = true,
-                FogMode = Godot.Environment.FogModeEnum.Depth,
-                FogLightColor = new Color("bfe3e6"),
-                FogDepthBegin = 1500,
-                FogDepthEnd = 5500,
-                TonemapMode = Godot.Environment.ToneMapper.Filmic,
-            },
-        });
-        AddChild(new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-48, -35, 0),
-            LightColor = new Color("fff0d2"),
-            LightEnergy = 1.25f,
-            ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 1400,
-        });
+        AddChild(Sky);
         sea = this.Add(new PlaneMesh { Size = new Vector2(12000, 12000), SubdivideDepth = 400, SubdivideWidth = 400 }, material: water);
+        sea.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(Rig);
         AddChild(Hud);
     }
 
-    /// <summary>Puts a world on stage, replacing any earlier one.</summary>
-    protected void Open(Sim.World world, params (string Look, string Colour)[] looks)
+    /// <summary>Puts a world on stage, replacing any earlier one. Looks are for its ships, in order.</summary>
+    protected void Open(Sim.World world, params (string Look, string Colour)[] ships)
     {
+        looks = [.. ships.Select((s, i) => (s.Look, new Livery(new Color(s.Colour), i == 0 ? Flags.Yours : Flags.Of(Nation.England))))];
         foreach (var child in GetChildren())
             if (child is ShipView || child.HasMeta("island")) child.QueueFree();
         views.Clear();
@@ -82,53 +65,106 @@ public abstract partial class SeaStage : Node3D
             AddChild(island);
         }
 
-        for (var i = 0; i < world.Ships.Count; i++)
-        {
-            var view = new ShipView(world.Ships[i], looks[i].Look, looks[i].Colour);
-            views[i] = view;
-            AddChild(view);
-        }
-
+        MeetShips();
         water.SetShaderParameter("islands", world.Sea.Islands.Select(i => new Vector4((float)i.X, (float)i.Z, (float)i.Radius, (float)i.Shoal)).ToArray());
         water.SetShaderParameter("island_roughness", world.Sea.Islands.Select(i => (float)i.Roughness).ToArray());
         water.SetShaderParameter("island_count", world.Sea.Islands.Length);
     }
 
+    /// <summary>Raises the land of a chart, builds its towns and colours the water by its depths.</summary>
+    protected void Raise(Chart chart, Func<string, Nation> nation)
+    {
+        var depths = Image.CreateEmpty(chart.Columns, chart.Rows, false, Image.Format.Rgf);
+        for (var r = 0; r < chart.Rows; r++)
+            for (var c = 0; c < chart.Columns; c++)
+                depths.SetPixel(c, r, new Color(chart.Shore[r * chart.Columns + c], chart.Shoal[r * chart.Columns + c], 0));
+        water.SetShaderParameter("chart", ImageTexture.CreateFromImage(depths));
+        water.SetShaderParameter("chart_origin", new Vector2((float)chart.Left, (float)chart.Top));
+        water.SetShaderParameter("chart_cell", Chart.Cell);
+        water.SetShaderParameter("charted", true);
+
+        var land = new Land(chart);
+        AddChild(land);
+        foreach (var (key, harbour) in chart.Map.Harbours)
+        {
+            var town = new Town(harbour, nation(key), chart, land);
+            towns.Add(town);
+            AddChild(town);
+        }
+    }
+
+    /// <summary>What a ship looks like: her model and her colours.</summary>
+    protected virtual (string Look, Livery Livery) LookOf(Ship ship) => looks[ship.Id];
+
     protected ShipView ViewOf(Ship ship) => views[ship.Id];
+
+    /// <summary>How well a ship can be seen, from 0 to 1.</summary>
+    protected virtual float SeenFrom(Ship ship) => 1;
+
+    /// <summary>Puts new ships on stage and takes away those that have gone.</summary>
+    private void MeetShips()
+    {
+        foreach (var gone in views.Keys.Where(id => World.Find(id) is null).ToArray())
+        {
+            views[gone].QueueFree();
+            views.Remove(gone);
+        }
+
+        foreach (var ship in World.Ships)
+        {
+            if (views.TryGetValue(ship.Id, out var known) && known.Ship == ship) continue;
+            known?.QueueFree();
+            var (look, livery) = LookOf(ship);
+            AddChild(views[ship.Id] = new ShipView(ship, look, livery));
+        }
+    }
 
     public override void _Process(double delta)
     {
-        if (!Playtest.Running && Input.IsActionJustPressed("back"))
-        {
-            GetTree().ChangeSceneToFile("res://main.tscn");
-            return;
-        }
-
+        if (Leaving()) return;
         ReadInput((float)delta);
         if (!Frozen) unspent = Math.Min(unspent + delta, 0.1);
+        else unspent = 0;
         while (unspent >= Sim.World.TickSeconds)
         {
             unspent -= Sim.World.TickSeconds;
             Advance([.. pending]);
             pending.Clear();
+            MeetShips();
             foreach (var view in views.Values) view.Remember();
-            foreach (var happened in World.Events) OnEvent(happened);
+            foreach (var happened in World.Events.ToArray()) OnEvent(happened);
             if (Frozen) unspent = 0;
         }
 
+        if (Frozen) MeetShips();
         var frame = (float)delta;
-        clock += frame;
-        var blend = (float)(unspent / Sim.World.TickSeconds);
-        const float waves = 0.8f;
+        Clock += frame;
+        var blend = Frozen ? 1 : (float)(unspent / Sim.World.TickSeconds);
+        var fury = (float)(World.Weather?.Fury(Player.Position) ?? 0);
+        Swell.Now = Mathf.Lerp(Swell.Now, 0.8f + 1.5f * fury, 1 - Mathf.Exp(-frame));
         foreach (var view in views.Values)
-            view.Show(blend, clock, waves, World.Wind.From, World.Wind.StrengthAt(view.Ship.Position, World.Tuning.Wind), frame);
+        {
+            view.Visible = SeenFrom(view.Ship) > 0;
+            if (view.Visible)
+                view.Show(blend, Clock, Swell.Now, World.Wind.From, World.WindAt(view.Ship.Position), frame, view.Position.DistanceTo(Rig.Eye));
+        }
 
         var focus = Focus(frame);
         Rig.Follow(focus, frame);
         // Move the water in whole cells so its corners never swim under the camera.
         sea.Position = new Vector3(Mathf.Snapped(focus.X, 60), 0, Mathf.Snapped(focus.Z, 60));
-        ShowWater(frame, waves);
+        Sky.Show((float)(World.Weather?.Hour ?? 0.32), (float)(World.Weather?.Darkness ?? 0), fury, (float)World.Clearness, focus, frame);
+        foreach (var town in towns) town.Fly(World.Wind.From, Clock);
+        ShowWater(frame);
         ShowHud(frame);
+    }
+
+    /// <summary>Goes back to the menu when asked. True when the scene is over.</summary>
+    protected virtual bool Leaving()
+    {
+        if (Playtest.Running || !Input.IsActionJustPressed("back")) return false;
+        GetTree().ChangeSceneToFile("res://main.tscn");
+        return true;
     }
 
     /// <summary>Runs one tick of the rules.</summary>
@@ -143,23 +179,25 @@ public abstract partial class SeaStage : Node3D
 
     protected virtual void ReadInput(float delta)
     {
-        Send(new Command.SetHelm(0, Input.GetAxis("helm_port", "helm_starboard")));
+        Send(new Command.SetHelm(Player.Id, Input.GetAxis("helm_port", "helm_starboard")));
         if (Controls.Pad && Dials is { Visible: true }) return;
-        if (Input.IsActionJustPressed("sail_full")) Send(new Command.SetSail(0, Sail.Full));
-        if (Input.IsActionJustPressed("sail_reduced")) Send(new Command.SetSail(0, Sail.Reduced));
+        if (Input.IsActionJustPressed("sail_full")) Send(new Command.SetSail(Player.Id, Sail.Full));
+        if (Input.IsActionJustPressed("sail_reduced")) Send(new Command.SetSail(Player.Id, Sail.Reduced));
     }
 
-    private void ShowWater(float delta, float waves)
+    private void ShowWater(float delta)
     {
         var to = Vec2.FromBearing(World.Wind.From + 180);
         var wind = new Vector2((float)to.X, (float)to.Z);
-        windOffset += wind * (float)World.Wind.Strength * 14 * delta;
-        water.SetShaderParameter("clock", clock);
-        water.SetShaderParameter("wave_height", waves);
+        var strength = World.WindAt(Player.Position);
+        windOffset += wind * (float)strength * 14 * delta;
+        water.SetShaderParameter("clock", Clock);
+        water.SetShaderParameter("wave_height", Swell.Now);
         water.SetShaderParameter("wind_to", wind);
-        water.SetShaderParameter("wind_strength", World.Wind.Strength);
+        water.SetShaderParameter("wind_strength", strength);
         water.SetShaderParameter("wind_offset", windOffset);
         water.SetShaderParameter("gusts", World.Wind.Gusts.Select(g => g.Position.ToScene((float)g.Radius)).Select(v => new Vector3(v.X, v.Z, v.Y)).ToArray());
         water.SetShaderParameter("gust_count", World.Wind.Gusts.Count);
+        water.SetShaderParameter("storm", World.Weather?.Storm is { } storm ? new Vector4((float)storm.Position.X, (float)storm.Position.Z, (float)storm.Radius, (float)storm.Power) : Vector4.Zero);
     }
 }

@@ -210,6 +210,7 @@ public sealed partial class Career
             heard.Add($"The pirate {pirate.Name} is prowling off {Nearest(pirate.Position)}.");
         var hunters = State.Vessels.Where(v => v.Trade == Trade.Warship && State.Standing[v.Nation] <= Rules.Data.Standing.Hostile && !v.Lying).Take(1);
         heard.AddRange(hunters.Select(v => $"The {Adjective(v.Nation)} {v.Name} has orders to find you. She is off {Nearest(v.Position)}."));
+        if (heard.Count == 0) heard.Add("Nothing worth repeating. It has been a quiet month.");
         return heard;
     }
 
