@@ -44,7 +44,7 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
     {
         var apart = opponents.All(o => (o.Position - player.Position).Length > tuning.EscapeRange);
         ApartFor = apart ? ApartFor + seconds : 0;
-        return ApartFor >= tuning.EscapeSeconds;
+        return apart && ApartFor >= tuning.EscapeSeconds;
     }
 }
 

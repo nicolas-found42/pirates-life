@@ -21,6 +21,7 @@ public partial class PaceSwitch : SeaStage
     private readonly ColorRect curtain = new() { Color = new Color("173a45", 0), MouseFilter = Control.MouseFilterEnum.Ignore };
     private Label pace = null!, state = null!, news = null!, style = null!;
     private float newsLeft, lean;
+    private Vector3 gap;
     private bool fading;
 
     public override void _Ready()
@@ -120,7 +121,8 @@ public partial class PaceSwitch : SeaStage
         Rig.Framing = battle ? BattleDistance() : null;
     }
 
-    private Vector3 Gap() => World.Engagement is { } e ? ViewOf(e.Opponents[0]).Position - ViewOf(Player).Position : default;
+    /// <summary>From the player to the opponent. Keeps the last one after a battle, so the view can ease away from it.</summary>
+    private Vector3 Gap() => gap = World.Engagement is { } e ? ViewOf(e.Opponents[0]).Position - ViewOf(Player).Position : gap;
 
     private float BattleDistance() => Mathf.Clamp(Gap().Length() * 1.5f + 90, 190, 640);
 
@@ -139,15 +141,15 @@ public partial class PaceSwitch : SeaStage
         var wind = Vec2.FromBearing(World.Wind.From + 180, 6 * World.Wind.Strength).ToScene();
         smoke.Drift(wind, delta);
         var nearest = Nearest();
-        var gap = nearest.Position - Player.Position;
-        dial.Show(Player, World.Wind.From, World.Wind.Strength, Rig.Yaw, gap.Bearing);
+        var away = nearest.Position - Player.Position;
+        dial.Show(Player, World.Wind.From, World.Wind.Strength, Rig.Yaw, away.Bearing);
 
         foreach (var ship in World.Ships.Skip(1))
             ViewOf(ship).Tag = Cast[ship.Id].Tag;
         pace.Text = World.Clock == ClockSpeed.Engagement ? "Battle" : "Open sea";
         pace.AddThemeColorOverride("font_color", World.Clock == ClockSpeed.Engagement ? Ui.Red : Ui.Ink);
         var start = new DateTime(1690, 3, 1).AddDays(World.Day);
-        state.Text = $"{start:d MMMM yyyy}\n{Cast[nearest.Id].Tag}: {gap.Length:0} m\n"
+        state.Text = $"{start:d MMMM yyyy}\n{Cast[nearest.Id].Tag}: {away.Length:0} m\n"
             + (World.Engagement is { ApartFor: > 0 } e ? $"Escaping: {World.Tuning.Engagement.EscapeSeconds - e.ApartFor:0} s" : World.Engagement is null ? "" : $"Escape beyond {World.Tuning.Engagement.EscapeRange:0} m");
         style.Text = $"V  view: {(fading ? "fade" : "easing camera")}";
         newsLeft -= delta;

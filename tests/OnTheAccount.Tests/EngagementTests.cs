@@ -107,6 +107,16 @@ public class EngagementTests
     }
 
     [Fact]
+    public void No_escape_delay_still_needs_distance()
+    {
+        var world = Meet(200, cut: true);
+        var tuning = GameData.Tuning;
+        world.Step(new Command.SetTuning(tuning with { Engagement = tuning.Engagement with { EscapeSeconds = 0 } }), new Command.Engage(1, false));
+        for (var i = 0; i < 60; i++) world.Step();
+        Assert.NotNull(world.Engagement);
+    }
+
+    [Fact]
     public void A_bystander_keeps_to_its_route_through_a_battle()
     {
         var world = Meet(200, cut: false, Narrows);
