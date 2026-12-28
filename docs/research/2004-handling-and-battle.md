@@ -12,7 +12,7 @@ Everything here is for the **Adventurer** difficulty, the middle of five. Lower 
 - **There is no bonus for raking or for close range.** Crossing her bow only keeps you out of her guns.
 - **Straight downwind a merchantman outruns a sloop.** Across the wind the sloop is about 40% faster.
 - **Reduced sail gains every ship only about a tenth in turning.** It turns in far less room because it goes slower. A ship starting a turn feels a bigger gain.
-- **You get help.** At Adventurer, her shots that should hit you do so 3 times in 8.
+- **You get help.** At Adventurer, only 3 in 8 of her balls that reach you do any harm. The rest are spent.
 - **A running ship gives up** when you come within about 60 m with no shots in the air.
 
 ## Units
@@ -138,14 +138,14 @@ Simulated players fought each opponent 200 times in a sloop, giving up after 5 m
 
 | Plan | Proud merchantman | Cautious merchantman | Ruthless brigantine |
 |---|---|---|---|
-| Round shot from close by | 87%, prize 64 | 44%, prize 42 | 17%, prize 6 |
-| Round shot from her bow or stern | 79%, prize 62 | 46%, prize 44 | 28%, prize 9 |
-| Chain only, then collect her | 86%, prize 73 | 25%, prize 24 | 89%, prize 76 |
-| Chain, grape, board | 70%, prize 64 | 23%, prize 23 | 47%, prize 41 |
-| Board at once | 62%, prize 62 | 52%, prize 52 | 15%, prize 15 |
+| Round shot from close by | 97%, prize 73 | 50%, prize 48 | 46%, prize 15 |
+| Round shot from her bow or stern | 89%, prize 70 | 51%, prize 49 | 40%, prize 16 |
+| Chain only, then collect her | 99%, prize 84 | 41%, prize 37 | 100%, prize 85 |
+| Chain, grape, board | 87%, prize 80 | 39%, prize 37 | 80%, prize 70 |
+| Board at once | 63%, prize 63 | 61%, prize 61 | 18%, prize 18 |
 
 "Prize" is the average share of her worth you keep, counting lost fights as nothing.
 
-- **No plan wins everywhere.** With our earlier estimates, chain alone won nearly every fight.
+- **Adventurer is forgiving.** Most plans take a proud merchantman, because so few of her balls count.
 - **The cautious merchantman is the hard one**, because she runs and often gets away.
-- **Chain alone still beats the brigantine.** From 80 to 120 m you can reach her sails and her grape can't reach you.
+- **Chain alone is too strong against anyone who stands and fights.** It beat the brigantine every time. From 80 to 120 m you can reach her sails and her grape can't reach you. **Her chance to hit** is the first dial to turn up.

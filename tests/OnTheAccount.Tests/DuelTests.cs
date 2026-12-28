@@ -35,7 +35,7 @@ public class DuelTests
     [Fact]
     public void A_proud_merchantman_can_be_taken_several_ways()
     {
-        foreach (var bot in Bot.All.Except([Bot.Ram])) Assert.InRange(Wins("proud", bot), 0.6, 0.97);
+        foreach (var bot in Bot.All.Except([Bot.Ram])) Assert.InRange(Wins("proud", bot), 0.75, 1);
         Assert.True(Wins("proud", Bot.Classic) > Wins("proud", Bot.Ram), "boarding at once should be riskier");
     }
 
@@ -51,10 +51,10 @@ public class DuelTests
     }
 
     [Fact]
-    public void A_warship_is_no_ship_to_board()
+    public void A_warship_must_be_worn_down_before_boarding()
     {
         Assert.InRange(Wins("hunter", Bot.Ram), 0, 0.3);
-        Assert.InRange(Wins("hunter", Bot.Classic), 0, 0.6);
+        Assert.True(Wins("hunter", Bot.Classic) > Wins("hunter", Bot.Ram) + 0.3);
     }
 
     /// <summary>The 2004 captain's choices, as strikes, fights, boards or runs. Rows are sails, then crew, then guns.</summary>

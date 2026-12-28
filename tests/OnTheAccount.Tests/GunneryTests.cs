@@ -146,6 +146,29 @@ public class GunneryTests
         for (var i = 0; i < 4; i++) Assert.InRange(harmed[i] / (double)hits, expected[i] / 5.0 - 0.06, expected[i] / 5.0 + 0.06);
     }
 
+    /// <summary>As in 2004, a ball that reaches you and has no luck is spent. It must not try again on the next tick.</summary>
+    [Fact]
+    public void Her_luck_counts_once_for_each_ball_that_reaches_you()
+    {
+        static double Accuracy(double luck)
+        {
+            double hits = 0, balls = 0;
+            for (ulong seed = 1; seed <= 150; seed++)
+            {
+                var world = Face(70, seed: seed);
+                world.AddCaptain(world.Ships[1], Behaviour.Trader, GameData.Temperaments["hunter"]);
+                world.Step(new Command.SetTuning(GameData.Tuning with { Gunnery = Guns with { EnemyLuck = luck } }));
+                Wait(world, 15);
+                (hits, balls) = (hits + world.Ships[1].Tally.Hits, balls + world.Ships[1].Tally.Balls);
+            }
+
+            Assert.True(balls > 1000, $"only {balls} balls");
+            return hits / balls;
+        }
+
+        Assert.InRange(Accuracy(0.375) / Accuracy(1), 0.32, 0.43);
+    }
+
     [Fact]
     public void Raking_and_close_range_do_more_only_when_the_dials_say_so()
     {

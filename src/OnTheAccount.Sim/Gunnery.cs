@@ -53,7 +53,7 @@ public sealed record GunneryTuning
     /// <summary>A ball can only hit in its last seconds, as it comes down, and the lower it is the likelier.</summary>
     [Limits(0, 10)] public required double ComingDown { get; init; }
 
-    /// <summary>Chance of an enemy ball hitting the player, as a share of the ordinary chance. 1 is even.</summary>
+    /// <summary>Chance that an enemy ball does anything when it reaches the player. The rest are spent. 1 is even.</summary>
     [Limits(0, 1)] public required double EnemyLuck { get; init; }
 
     /// <summary>A ball that finds the crew kills one man, and at most this many more plus a share of those aboard.</summary>
@@ -193,8 +193,14 @@ internal sealed class Gunnery
             var struck = ball.Left > tuning.ComingDown ? null : ships.FirstOrDefault(s => s != ball.By && s.Fate != Fate.Sunk && s.Covers(ball.Position));
             if (struck is not null)
             {
-                var chance = Math.Min(1, 2 * seconds / Math.Max(1e-6, ball.Left)) * (struck.Id == 0 ? tuning.EnemyLuck : 1);
-                if (random.Range(0, 1) >= chance) struck = null;
+                if (random.Range(0, 1) >= 2 * seconds / Math.Max(1e-6, ball.Left)) struck = null;
+                else if (struck.Id == 0 && random.Range(0, 1) >= tuning.EnemyLuck)
+                {
+                    // Luck is tried once. A ball that fails is spent, and doesn't get another go further on.
+                    balls.RemoveAt(i);
+                    events.Add(new WorldEvent.BallSplashed(ball));
+                    continue;
+                }
             }
 
             if (struck is null && ball.Flown < ball.Carries) continue;
