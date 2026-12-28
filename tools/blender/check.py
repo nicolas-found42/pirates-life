@@ -18,7 +18,9 @@ from fleet import SHIPS, WRECKS
 TEXTURES = set("planks band trim deck spar sail iron carving rope keel".split())
 SHIP_PAINTS = {"planks", "band", "trim", "deck", "spar", "sail", "iron", "glass", "flag"}
 TOWNS = """house_english house_spanish house_french shack tavern warehouse church_english church_spanish chapel_french fort_star
-fort_round governor_house dock crane palm palm_clump tree_clump windmill lighthouse hut_market rocks beached_hulk small_boat buoy""".split()
+fort_round governor_house dock crane palm palm_clump tree_clump windmill lighthouse hut_market rocks beached_hulk small_boat buoy
+cart well garden cottage_english cottage_spanish cottage_french cottage_pirate grove_far banana mangrove bush cactus grass sea_grape
+stack driftwood rock_arch skull_rock waterfall idol cabin dead_tree gull dolphin""".split()
 SCENES = """port_english port_spanish port_french port_pirate merchant tavern shipwright governor divide prize jail marooned
 chart_paper title""".split()
 PORTRAITS = """governor_english governor_spanish governor_french governor_pirate merchant tavern_contact shipwright captain_proud
@@ -210,11 +212,22 @@ def town(path):
     m = Model(path)
     points = [p for i, n in enumerate(m.nodes) if i not in m.parent for p in m.points(n["name"])]
     x, y, z = bounds(points)
-    expect(m.triangles() <= 3000, f"{path.name}: {m.triangles()} triangles is over budget")
+    name = path.name.split(".")[0]
+    if name in ("fort_star", "fort_round", "governor_house"):
+        expect("Flag" in m.names and "Cloth" in m.children("Flag"), f"{name}: flag missing")
+    if name == "windmill":
+        expect("Arms" in m.names, "windmill: Arms missing")
+    for i in range(len(m.nodes)):
+        for part in m.primitives(i):
+            expect("TEXCOORD_0" in part["attributes"], f"{name}: missing UVs")
+    limit = 14000 if name == "fort_star" else 10500 if name.startswith(("church", "governor")) else 6500
+    expect(m.triangles() <= limit, f"{path.name}: {m.triangles()} triangles is over budget")
     expect(y[1] > 0.5, f"{path.name}: nothing above the ground")
     expect(y[0] > -8, f"{path.name}: base is far below the ground")
-    if path.stem == "dock":
+    if name == "dock":
         expect(abs(z[0] + 45) < 0.6 and z[1] < 1, f"dock: runs {z}, not 45 m along -Z")
+    elif name in ("palm", "banana"):
+        expect(any(abs(a) < 1 and abs(c) < 1 and b <= 0 for a, b, c in points), f"{name}: trunk misses the origin")
     else:
         expect(abs(x[0] + x[1]) < (x[1] - x[0]) * 0.4 and abs(z[0] + z[1]) < (z[1] - z[0]) * 0.5, f"{path.name}: origin is not at the middle of the base")
     print(f"  {path.stem:20} {m.triangles():6} triangles, {x[1] - x[0]:5.1f} wide, {y[1]:5.1f} high, {z[1] - z[0]:5.1f} deep   {' '.join(sorted(m.materials))}")
@@ -264,8 +277,20 @@ def main(args):
     if "towns" in parts:
         print("Town parts")
         for name in TOWNS:
-            path = art / f"towns/{name}.glb"
+            path = art / f"towns/{name}.glb.gz"
             town(path) if path.exists() else expect(False, f"{path.name} is missing")
+        from ground import CHANNELS, SURFACES
+        pictures = art / "textures"
+        for key, n in SURFACES.items():
+            for layer in ("colour", "normal", "rough"):
+                side = min(n, 512) if layer == "rough" else n
+                picture(pictures / f"{key}_{layer}.jpg", (side, side), 1800)
+        for key, n in CHANNELS.items():
+            picture(pictures / f"{key}.jpg", (n, n), 1200)
+        picture(pictures / "leaves.png", (2048, 2048), 5500, clear=True)
+        expect(sum(p.stat().st_size for p in (art / "towns").glob("*")) < 40e6, "Town models exceed 40 MB")
+        surfaces = set(SURFACES) | set(CHANNELS) | {"leaves"}
+        expect(sum(p.stat().st_size for p in pictures.glob("*") if p.stem.split("_")[0] in surfaces) < 25e6, "World textures exceed 25 MB")
     if "scenes" in parts:
         print("Scenes and portraits")
         for name in SCENES:
@@ -274,13 +299,11 @@ def main(args):
             picture(art / f"portraits/{name}.png", (512, 640), 400, clear=True)
     expect((art / ".gdignore").exists(), "game/art/.gdignore is missing, so the editor would import these files")
     total = sum(p.stat().st_size for p in art.rglob("*") if p.is_file()) / 1e6
-    rest = total
-    for folder, limit in (("ships", 70), ("textures", 25)):
-        size = sum(p.stat().st_size for p in (art / folder).rglob("*") if p.is_file()) / 1e6
-        expect(size < limit, f"{folder} is {size:.1f} MB, over {limit}")
-        print(f"{folder} is {size:.2f} MB")
-        rest -= size
-    expect(rest < 25, f"other art is {rest:.1f} MB, over 25")
+    ship_bytes = sum(p.stat().st_size for p in (art / "ships").glob("*"))
+    paint_bytes = sum(p.stat().st_size for p in (art / "textures").glob("*") if p.stem.split("_")[0] in TEXTURES)
+    expect(ship_bytes < 70e6, "Ship models exceed 70 MB")
+    expect(paint_bytes < 25e6, "Ship textures exceed 25 MB")
+    expect(total < 90, f"game/art is {total:.1f} MB, over 90")
     print(f"game/art is {total:.1f} MB")
     for problem in problems:
         print("WRONG:", problem, file=sys.stderr)

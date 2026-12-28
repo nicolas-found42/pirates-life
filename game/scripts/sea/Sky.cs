@@ -20,8 +20,13 @@ public partial class Sky : Node3D
     /// <summary>Raised when lightning strikes, with seconds until its thunder.</summary>
     public event Action<float>? Lightning;
 
+    internal bool Daylight => darkness < 0.4f;
+
     public override void _Ready()
     {
+        var sea = GD.Load<Shader>("res://shaders/sea.gdshader");
+        foreach (var name in new[] { "ripples", "seabed", "froth" })
+            sea.SetDefaultTextureParameter(name, Art.Picture($"textures/{(name == "froth" ? "foam" : name)}.jpg"));
         AddChild(new WorldEnvironment { Environment = air });
         AddChild(sun);
         rain = new GpuParticles3D

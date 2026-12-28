@@ -11,8 +11,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 
 from mathutils import Matrix, Vector
 
-from kit import Block, curve, export, fresh, lerp, pivot
-from ships import barrel, lantern, rail, ships_boat, slab
+import craft
+import nature
+from kit import curve, fresh, lerp, pivot
+from craft import Work as Block, barrel, card, flagstaff, hull, lantern, rail, export_part, slab, tuft
 
 SIDES = (1, -1)
 
@@ -29,6 +31,9 @@ def gable(b, at, size, rise, paint, over=0.6, turn=0, wall="wall", thick=0.35, c
         for s in SIDES:  # the wall under the slope
             piece.solid(slab([(s * (w - 0.02), -d, 0), (s * (w - 0.02), d, 0), (s * (w - 0.02), 0, rise)], (-s * 0.3, 0, 0)), wall)
     slope = rise / d
+    if not craft.PLAIN and paint in craft.ROWS:
+        courses = max(courses, round(math.hypot(1, slope) * (d + over) * craft.ROWS[paint] / craft.SPANS[paint]))
+        thick = min(thick, 0.32 if paint == "thatch" else 0.155)
     for side in SIDES:
         for i in range(courses):
             lo, hi = lerp(d + over, 0, i / courses), lerp(d + over, 0, (i + 1) / courses)
@@ -46,6 +51,11 @@ def gable(b, at, size, rise, paint, over=0.6, turn=0, wall="wall", thick=0.35, c
         for s in SIDES:
             e = w + over * 0.8
             piece.face([(s * e, -d - over, -over * slope + thick * 0.5), (s * e, d + over, -over * slope + thick * 0.5), (s * ridge, 0, rise + thick * 0.4)], paint, 0.94, out=(s, 0, 0.5))
+    if paint == "roof" and not craft.PLAIN:
+        count = max(1, round(ridge * 3))
+        for i in range(count):
+            x = ridge * (2 * i / count - 1)
+            piece.stick((x, 0, rise + 0.22), (x + 2 * ridge / count, 0, rise + 0.22), 0.23, 0.19, paint, 7, b.vary(0.08))
     b.add(piece, at, turn)
 
 
@@ -63,6 +73,21 @@ def pyramid(b, at, size, rise, paint, over=0.5, courses=3, flare=0.0):
 def opening(b, at, facing, wide, high, paint="glass", frame="wood", shutters=None, arch=False, sill=True):
     """A window or door on a wall. `facing` is degrees: 0 is the front (+Y)."""
     p = Block(4)
+    if not craft.PLAIN:
+        if paint in ("dark", "glass") and high < 3.7:
+            paint = "pane"
+            p.box((0, 0.16, 0), (0.09, 0.11, high), frame)
+            p.box((0, 0.16, 0), (wide, 0.11, 0.09), frame)
+        if paint == "door":
+            for h in (-0.32, 0.25):
+                p.box((0, 0.17, high * h), (wide * 0.96, 0.08, 0.12), "ironwork")
+            p.lump((wide * 0.32, 0.24, -0.16), 0.12, "gold", detail=0)
+        for side in SIDES:
+            if not arch:
+                p.box((side * (wide / 2 + 0.06), 0.1, 0), (0.13, 0.2, high), frame)
+            if shutters:
+                for h in (-0.35, 0.35):
+                    p.box((side * (wide * 0.78 + 0.06), 0.2, h * high), (wide * 0.52, 0.08, 0.12), frame)
     if arch:
         n = 6 if wide > 2 else 4
         curve = [(wide / 2 * math.cos(math.pi * i / n), 0, high / 2 - wide / 2 + wide / 2 * math.sin(math.pi * i / n)) for i in range(n + 1)]
@@ -71,7 +96,11 @@ def opening(b, at, facing, wide, high, paint="glass", frame="wood", shutters=Non
         outer = [(x * (1 + 0.36 / wide * 2 * 0.5), -0.02, z + (0.2 if z > high / 2 - wide / 2 else 0)) for x, _, z in curve]
         p.sweep([(wide / 2 + 0.15, 0.08, -high / 2)] + [(x, 0.08, z) for x, _, z in outer] + [(-wide / 2 - 0.15, 0.08, -high / 2)], 0.3, 0.3, frame, up=(0, 1, 0))
     else:
-        p.box((0, 0.04, 0), (wide, 0.16, high), paint)
+        if paint == "pane":
+            p.face([(-wide/2, 0.12, -high/2), (wide/2, 0.12, -high/2), (wide/2, 0.12, high/2), (-wide/2, 0.12, high/2)],
+                   paint, out=(0, 1, 0), uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        else:
+            p.box((0, 0.04, 0), (wide, 0.16, high), paint)
         p.box((0, 0.08, high / 2 + 0.12), (wide + 0.5, 0.3, 0.26), frame)
     if sill and not arch:
         p.box((0, 0.12, -high / 2 - 0.1), (wide + 0.5, 0.42, 0.22), frame)
@@ -145,22 +174,9 @@ def cannon(b, at, turn, size=1.0):
     for s in SIDES:
         for y in (-0.9, 0.4):
             p.stick((s * 0.4, y, 0.35), (s * 0.7, y, 0.35), 0.35, 0.35, "wood", sides=5, shade=0.7)
-    p.stick((0, -1.2, 0.95), (0, 1.6, 1.15), 0.42, 0.28, "iron", sides=6)
-    p.stick((0, 1.5, 1.14), (0, 1.8, 1.16), 0.36, 0.36, "iron", sides=6)
+    p.stick((0, -1.2, 0.95), (0, 1.6, 1.15), 0.42, 0.28, "ironwork", sides=6)
+    p.stick((0, 1.5, 1.14), (0, 1.8, 1.16), 0.36, 0.36, "ironwork", sides=6)
     b.add(p, at, turn, size)
-
-
-def flagstaff(root, at, high, wide=5.0, tall=3.0):
-    """A pole with the same Flag and Cloth nodes the ships have."""
-    from ships import Rig
-    pole = Block(8)
-    x, y, z = at
-    pole.stick((x, y, z), (x, y, z + high), 0.26, 0.15, "wood", sides=6)
-    pole.lathe((x, y, z + high), [(0.3, -0.1), (0.34, 0.15), (0.1, 0.4)], "gold", sides=6)
-    pole.build("Flagpole", root)
-    rig = Rig(root, False)
-    rig.flag(y, z + high, wide, tall)
-    root.children[-1].location.x = x
 
 
 # --- houses ---------------------------------------------------------------------------------------
@@ -172,7 +188,7 @@ def house_english(root):
     b.box((0, 0, 4.0), (12, 8.6, 7.0), "brick")
     for z in (3.9, 7.4):
         b.box((0, 0, z), (12.35, 8.95, 0.36), "wall", 0.95)
-    gable(b, (0, 0, 7.5), (10.8, 8.6), 4.2, "slate", wall="brick")
+    gable(b, (0, 0, 7.5), (10.8, 8.6), 4.2, "shingle", wall="brick")
     for s in SIDES:  # stepped gable ends
         for i, (w, z) in enumerate(((8.8, 0.0), (6.4, 1.3), (4.0, 2.6), (1.7, 3.9))):
             b.box((s * 6.1, 0, 7.4 + z + 0.7), (0.7, w, 1.5), "brick", 0.96 - i * 0.01)
@@ -190,7 +206,15 @@ def house_english(root):
     for s in SIDES:
         opening(b, (s * 6, 2.2, 5.7), -90 * s, 1.2, 1.6, frame="wall")
         opening(b, (s * 6, -2.2, 2.3), -90 * s, 1.2, 1.6, frame="wall")
-    b.build("House", root)
+    for side in SIDES:
+        for i in range(10):
+            b.box((side * 5.82, 4.18, 0.94 + 0.65 * i), (0.5 + 0.36 * (i % 2), 0.48, 0.6), "stone")
+        x = side * 2.5
+        b.box((x, 2.8, 9.1), (1.8, 2.1, 1.6), "wall")
+        gable(b, (x, 2.8, 9.9), (2.2, 1.8), 1.05, "shingle", turn=90, over=0.25)
+        opening(b, (x, 3.85, 9.1), 0, 1, 1.22, frame="timber")
+    awning(b, (3.8, 4.3, 3.66), (3.65, 1.65), 0.63, "cloth_red")
+    b.build("House", root, wobble=0.05)
 
 
 def house_spanish(root):
@@ -202,7 +226,19 @@ def house_spanish(root):
     for x in (-5.4, -2.6, 0.2, 3.0, 5.8):
         b.box((x, 6.3, 1.55), (0.6, 0.6, 3.1), "wall")
     for x0, x1 in ((-5.4, -2.6), (-2.6, 0.2), (0.2, 3.0), (3.0, 5.8)):
-        b.box(((x0 + x1) / 2, 6.3, 3.0), (2.3, 0.5, 0.5), "wall", 0.96)
+        for j in range(10):
+            a, c = (math.pi * k / 10 for k in (j, j + 1))
+            def voussoir(t, radius):
+                return ((x0 + x1) / 2 + radius * math.cos(t), 6.0, 2.0 + radius * math.sin(t))
+            b.solid(slab([voussoir(a, 1.08), voussoir(c, 1.08), voussoir(c, 1.4), voussoir(a, 1.4)], (0, 0.63, 0)), "wall", b.vary())
+    for x in (-5.4, -2.6, 0.2, 3, 5.8):
+        for z in (0.25, 2.03):
+            b.box((x, 6.3, z), (0.84, 0.86, 0.32), "plaster")
+    for x in (-4, 0, 4):
+        b.box((x, 5.12, 4.5), (3.1, 1.4, 0.2), "timber")
+        rail(b, [(x - 1.42, 4.5, 4.6), (x - 1.42, 5.7, 4.6), (x + 1.42, 5.7, 4.6), (x + 1.42, 4.5, 4.6)], 0.84, 13)
+        if not craft.PLAIN:
+            card(b, "vine", (x, 5.87, 4.13), (0, 0, 1.4), (2, 0, 0))
     p = Block(7)
     p.random = b.random
     for i in range(3):  # lean-to tiles
@@ -295,7 +331,12 @@ def shack(root):
         b.box((-0.85, 3.6 + i * 0.42, 1.15 - i * 0.32), (1.7, 0.44, 0.22), "wood", 0.88)
     barrel(b, (3.0, 4.7, 0), 1.25, "wood")
     crate(b, (-3.4, 4.8, 0), 1.3, 20)
-    b.build("Shack", root)
+    if not craft.PLAIN:
+        card(b, "net", (-2.6, 3.25, 1), (0, 0, 2.85), (2.3, 0, 0))
+    for j in range(24):
+        x = -4.5 + j * 0.39
+        b.stick((x, 3.16, 3.45), (x + 0.14, 3.62, b.random.uniform(2.63, 3.1)), 0.18, 0.06, "thatch", 4)
+    b.build("Shack", root, wobble=0.14)
 
 
 def tavern(root):
@@ -587,6 +628,17 @@ def fort_star(root):
     gable(b, (0, 18.0, 11.1), (9, 4.4), 2.4, "roof", over=0.5, courses=2)
     opening(b, (0, 20.2, 2.8), 0, 3.6, 5.4, "door", "wall", arch=True, sill=False)
     b.box((0, 24.0, 0.35), (4.4, 8.4, 0.5), "wood")
+    b.box((0, 2, 7.44), (17.6, 22, 0.12), "cobble")
+    for i in range(16):
+        b.box((6.8, -2 + 0.45 * i, 12.1 - 0.3 * i), (2.3, 0.54, 0.42), "stone")
+    for x in (-6.5, -4.9):
+        barrel(b, (x, 3, 7.5), 1.4)
+        crate(b, (x, 5, 7.5), 1.52)
+    for x in (-23.3, 23.3):
+        for y in (-23.3, 23.3):
+            for a in range(0, 360, 60):
+                t = math.radians(a)
+                b.box((x - math.sin(t) * 1.32, y + math.cos(t) * 1.32, 9.45), (0.38, 0.12, 1.22), "dark", turn=a)
     big = Block(1).add(b, scale=1.2)
     big.build("Fort", root)
     flagstaff(root, (0, -9.6, 21.3), 14.0, 5.0, 3.0)
@@ -727,7 +779,14 @@ def dock(root):
     b.stick((4.6, 38.0, z), (4.6, 38.0, z + 4), 0.16, 0.13, "timber", sides=5)
     beam(b, (4.6, 38.0, z + 3.9), (3.6, 38.0, z + 3.9), 0.14)
     lantern(b, (3.7, 38.0, z + 1.9), 0.9)
-    b.build("Dock", root)
+    for y in (6, 23, 31):
+        barrel(b, (-1.75, y, z), 1.15)
+        crate(b, (-1.84, y + 1.4, z), 1.12, 8)
+    if not craft.PLAIN:
+        card(b, "net", (-2.79, 18.9, 0.32), (0.1, 0, 2.8), (0, 6.4, 0))
+        sailor(b, (1.3, 31, z))
+        sailor(b, (-1.2, 43, z), "cloth_red")
+    b.build("Dock", root, ground=None)
 
 
 def crane(root):
@@ -764,8 +823,7 @@ def crane(root):
 
 def small_boat(root):
     b = Block(19)
-    ships_boat(b, (0, 0, -0.35), 7.2, 2.9)
-    b.repaint({"deck": "wood", "trim": "wall", "band": "cloth_blue"})
+    hull(b, (0, 0, 0), 7.2, 2.9, gunwale="cloth_blue")
     b.stick((0, 1.0, 0.0), (0, 0.8, 6.8), 0.17, 0.11, "timber", sides=5)
     b.stick((0.12, 0.8, 5.4), (0.3, -2.9, 6.6), 0.1, 0.07, "timber", sides=4)
     # A little spritsail, patched.
@@ -928,24 +986,131 @@ def beached_hulk(root):
     turned.build("Hulk", root)
 
 
+def sailor(b, at, coat="cloth_blue"):
+    p = Block()
+    for s in SIDES:
+        p.stick((0.19 * s, 0, 0), (0.1 * s, 0, 0.87), 0.12, 0.15, "timber")
+        p.stick((0.36 * s, 0.15, 0.81), (0.25 * s, 0, 1.32), 0.09, 0.11, coat)
+    p.lathe((0, 0, 0), [(0.3, 0.68), (0.32, 1.3), (0.15, 1.42)], coat)
+    p.lump((0, 0, 1.56), 0.21, "wood", detail=0)
+    p.lathe((0, 0, 1.69), [(0.4, 0), (0.4, 0.06), (0.23, 0.08), (0.2, 0.26)], "thatch")
+    b.add(p, at, b.random.uniform(-140, 140))
+
+
+def cart(root):
+    b = Block(31)
+    b.box((0, 0, 1), (2.3, 3.4, 0.25), "wood")
+    for side in SIDES:
+        x = side * 1.32
+        for i in range(3):
+            b.box((side * 1.12, 0, 1.25 + 0.3 * i), (0.13, 3.4, 0.25), "wood")
+        for i in range(12):
+            y, z = math.sin(i * math.pi / 6), math.cos(i * math.pi / 6)
+            b.stick((x, 0, 1), (x, y, 1 + z), 0.07, 0.06, "wood", 4)
+            b.box((x, y, 1 + z), (0.23, 0.56, 0.14), "timber", tilt=-30 * i)
+        beam(b, (side, -1.75, 0.8), (side, 4.3, 0.45), 0.18)
+    b.stick((-1.62, 0, 1), (1.62, 0, 1), 0.22, 0.22, "timber")
+    for i in range(6):
+        sack(b, ((i % 2) - 0.5, i // 2 - 1, 1.1), 0.95)
+    sailor(b, (-2, 1, 0))
+    b.build("Cart", root)
+
+
+def well(root):
+    b = Block(32)
+    for row in range(4):
+        for i in range(12):
+            a = (i + row / 2) * math.pi / 6
+            b.box((1.4 * math.cos(a), 1.4 * math.sin(a), row * 0.38 + 0.17), (0.53, 0.81, 0.36), "rubble", b.vary(), math.degrees(a))
+    b.lathe((0, 0, 0), [(1.3, 0), (1.3, 0.75)], "dark")
+    for x in (-1.4, 1.4):
+        b.box((x, 0, 2.1), (0.25, 0.24, 4.2), "timber")
+    b.stick((-1.8, 0, 2.82), (1.8, 0, 2.82), 0.21, 0.21, "wood")
+    b.stick((0, 0, 0.53), (0, 0, 3), 0.05, 0.05, "cord")
+    gable(b, (0, 0, 3.55), (3.6, 2.4), 1.25, "roof", wall="wood")
+    sailor(b, (2.1, 0, 0), "cloth_red")
+    b.build("Well", root)
+
+
+def garden(root):
+    b = Block(33)
+    b.box((0, 0, -0.24), (12, 9, 0.64), "earth")
+    for s in SIDES:
+        for i in range(9):
+            b.box((6 * s, i - 4, 0.58), (0.15, 0.28, b.random.uniform(1.55, 1.8)), "wood")
+        for z in (0.46, 1.12):
+            b.box((6 * s, 0, z), (0.24, 9, 0.16), "timber")
+        b.stick((s * 4.5, 3, 0), (s * 4.5, 3, 3.6), 0.12, 0.09, "wood")
+    def line(x):
+        return (x, 3, 2.75 + 0.036 * x * x)
+    for i in range(9):
+        x = i - 4.5
+        beam(b, line(x), line(x + 1), 0.044, "cord")
+        a, c = Vector(line(x)), Vector(line(x + 0.88))
+        drop = Vector((0, b.random.uniform(0.12, 0.6), -b.random.uniform(0.83, 1.7)))
+        b.face([a, c, c + drop, a + drop], ("cloth_red", "cloth_blue", "cloth_yellow")[i % 3])
+    for x in range(-5, 6):
+        for y in range(-3, 3):
+            tuft(b, (x, y, 0.04), "corn" if x < 0 else "cane", b.random.uniform(1.6, 2.5), 1.5, 2)
+    b.build("Garden", root)
+
+
+def cottage(root, style):
+    b = Block(40 + style)
+    wall, tile, rise, cloth = [("plaster", "thatch", 4, "cloth_red"), ("wall", "roof", 2, "cloth_yellow"),
+                               ("plaster", "slate", 5, "cloth_blue"), ("wood", "thatch", 3, "cloth_red")][style]
+    b.box((0, 0, -0.2), (10.4, 8.4, 1.5), "rubble")
+    b.box((0, 0, 2.65), (10, 8, 4.3), wall)
+    gable(b, (0, 0, 4.8), (10, 8), rise, tile, wall=wall, hip=0.6 if style else 0)
+    for x in (-3.2, 3.2):
+        opening(b, (x, 4, 2.36), 0, 1.36, 1.8, shutters="shutter")
+        opening(b, (x, -4, 2.36), 180, 1.36, 1.8)
+    opening(b, (0, 4, 2.08), 0, 1.68, 3.12, "door", arch=style == 1)
+    if style == 0:
+        for x in (-4.92, -1.65, 1.65, 4.92):
+            b.box((x, 4, 2.7), (0.26, 0.24, 4.3), "timber")
+        for s in SIDES:
+            beam(b, (5 * s, -3.9, 0.5), (5 * s, 3.9, 4.6), 0.26)
+            beam(b, (5 * s, 3.9, 0.5), (5 * s, -3.9, 4.6), 0.26)
+    if style != 3:
+        chimney(b, (-3.1, -1.5, 4.8), rise + 0.75, wall)
+    awning(b, (0, 4.05, 4.15), (6, 2.2), 0.92, cloth, legs=4.25)
+    b.box((0, 4.8, 0.2), (3, 1.6, 0.48), "rubble")
+    for i in range(3):
+        tuft(b, (3 + i, 5.2, -0.15), "flower", 1.62, 1.85)
+    b.build("Cottage", root, wobble=0.06)
+
+
 PARTS = [house_english, house_spanish, house_french, shack, tavern, warehouse, church_english, church_spanish, chapel_french, fort_star,
          fort_round, governor_house, dock, crane, palm, palm_clump, tree_clump, windmill, lighthouse, hut_market, rocks, beached_hulk, small_boat, buoy]
 
 
+COTTAGES = ["cottage_english", "cottage_spanish", "cottage_french", "cottage_pirate"]
+
+
 def build(name, root=None):
+    # The illustrated menus use flat paint and solid leaves.
+    craft.PLAIN = root is not None
     root = root or pivot("".join(w.capitalize() for w in name.split("_")))
-    globals()[name](root)
+    if name in COTTAGES:
+        cottage(root, COTTAGES.index(name))
+    elif not craft.PLAIN and name in nature.PARTS:
+        nature.build(name, root)
+    else:
+        globals()[name](root)
     return root
 
 
-def main(out):
+def main(out, names):
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    for part in PARTS:
+    parts = [part.__name__ for part in PARTS + [cart, well, garden]] + COTTAGES + nature.PARTS
+    for name in names or dict.fromkeys(parts):
         fresh()
-        build(part.__name__)
-        export(out / f"{part.__name__}.glb")
+        build(name)
+        export_part(out / name)
 
 
 if __name__ == "__main__":
-    main(sys.argv[sys.argv.index("--") + 1])
+    args = sys.argv[sys.argv.index("--") + 1:]
+    main(args[0], args[1:])
