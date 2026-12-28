@@ -17,8 +17,8 @@ public abstract partial class SeaStage : Node3D
     private double unspent;
     private float clock;
 
-    protected Tuning Data { get; } = GameData.Load<Tuning>("tuning.json");
-    protected Dictionary<string, ShipClass> Classes { get; } = GameData.Load<Dictionary<string, ShipClass>>("ships.json");
+    protected static Tuning Data => Feeling.Now.Tuning;
+    protected static IReadOnlyDictionary<string, ShipClass> Classes => Feeling.Now.Ships;
     protected Sim.World World { get; private set; } = null!;
     protected CameraRig Rig { get; } = new();
     protected CanvasLayer Hud { get; } = new();

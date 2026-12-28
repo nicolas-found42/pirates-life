@@ -6,7 +6,7 @@ namespace OnTheAccount.Game;
 /// <summary>Prototype for issue #6: is steering with the wind fun with no enemies around?</summary>
 public partial class Handling : SeaStage
 {
-    public const string Keys = "A / D  steer      W / S  full or reduced sail\nQ / E  turn camera      wheel or R / F  zoom\nTab  next ship      P  travel or battle pace\nT  tuning      Esc  menu";
+    public const string Keys = "A / D  steer      W / S  full or reduced sail\nQ / E  turn camera      wheel or Z / X  zoom\nTab  next ship      P  travel or battle pace\nT  tuning      Esc  menu";
     public const string Pad = "Left stick  steer      D-pad up / down  full or reduced sail\nRight stick  turn camera and zoom\n{Y}  next ship      {X}  travel or battle pace\n{View}  tuning      {Menu}  menu";
 
     private static readonly (string Class, string Colour)[] Choices = [("sloop", "a8552f"), ("brigantine", "3f6b57"), ("merchantman", "6d4a7a")];
@@ -40,6 +40,15 @@ public partial class Handling : SeaStage
         tuning.GrowHorizontal = Control.GrowDirection.Begin;
         tuning.Row("Wind from", 0, 360, () => World.Wind.From, v => Send(new Command.HoldWind(v, World.Wind.Strength)), "0°");
         tuning.Row("Wind strength", 0.4, 1.8, () => World.Wind.Strength, v => Send(new Command.HoldWind(World.Wind.From, v)));
+        foreach (var (name, _) in Choices) tuning.Add(Feel.ShipDials(name)[..3], Retune);
+        tuning.Add([.. Feel.Rules.Where(d => d.Key is "sailChangeSeconds" or "reducedSailSpeed")], Retune);
+        tuning.Swapping(Retune);
+    }
+
+    private void Retune()
+    {
+        Send(new Command.SetTuning(Data));
+        Send(new Command.Refit(0, Classes[Choices[choice].Class]));
     }
 
     private void Launch(Vec2 at, double heading, ClockSpeed pace)

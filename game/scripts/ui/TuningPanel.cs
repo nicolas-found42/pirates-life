@@ -1,4 +1,5 @@
 using Godot;
+using OnTheAccount.Sim;
 
 namespace OnTheAccount.Game;
 
@@ -7,7 +8,10 @@ public partial class TuningPanel : PanelContainer
 {
     private readonly GridContainer grid = new() { Columns = 3 };
     private readonly List<(Label Name, HSlider Slider, Label Shown, Func<double> Read, string Format)> rows = [];
-    private bool refreshing;
+    private readonly VBoxContainer column = new();
+    private Label? kept;
+    private Action? swapped;
+    private bool refreshing, unsaved;
     private int chosen;
     private double untilRepeat;
 
@@ -15,12 +19,43 @@ public partial class TuningPanel : PanelContainer
     {
         Visible = false;
         AddThemeStyleboxOverride("panel", Ui.Sheet());
-        var column = new VBoxContainer();
         AddChild(column);
         column.Text("Tuning", 20);
         column.Hint("Drag to change      T  close", "D-pad  choose and change      {View}  close", colour: Ui.Faded);
         grid.AddThemeConstantOverride("h_separation", 14);
+        grid.AddThemeConstantOverride("v_separation", 0);
         column.AddChild(grid);
+    }
+
+    /// <summary>Adds sliders for numbers in <see cref="Feeling"/>, which are kept between sessions.</summary>
+    public void Add(IEnumerable<Dial> dials, Action changed)
+    {
+        foreach (var dial in dials) Add(dial.Name, () => dial, changed);
+    }
+
+    /// <summary>Adds a slider for whichever dial is wanted at the time, such as one of the ship being fought.</summary>
+    public void Add(string name, Func<Dial> dial, Action changed) =>
+        Row(name, dial().Min, dial().Max, () => Feeling.Now.Read(dial()), value =>
+        {
+            Feeling.Now.Set(dial(), value);
+            unsaved = true;
+            changed();
+        }, dial().Format);
+
+    /// <summary>Adds the switch between the player's own values and the starting ones.</summary>
+    public void Swapping(Action changed)
+    {
+        swapped = changed;
+        kept = column.Text(size: 16, colour: Ui.Faded);
+        column.Hint("Backspace  swap your values and the starting ones", "{L3}  swap your values and the starting ones", colour: Ui.Faded);
+    }
+
+    public override void _ExitTree() => Save();
+
+    private void Save()
+    {
+        if (unsaved) Feeling.Save();
+        unsaved = false;
     }
 
     public void Row(string name, double min, double max, Func<double> read, Action<double> write, string format = "0.##")
@@ -43,8 +78,23 @@ public partial class TuningPanel : PanelContainer
 
     public override void _Process(double delta)
     {
-        if (Input.IsActionJustPressed("tuning")) Visible = !Visible;
+        if (Input.IsActionJustPressed("tuning"))
+        {
+            Visible = !Visible;
+            Save();
+        }
+
         if (!Visible) return;
+        if (swapped is not null && Input.IsActionJustPressed("tuning_swap") && (Feeling.Now.Changed > 0 || Feeling.Now.HasSetAside))
+        {
+            Feeling.Now.Swap();
+            unsaved = true;
+            swapped();
+        }
+
+        if (kept is not null)
+            kept.Text = Feeling.Now.Changed > 0 ? $"Playing with {Feeling.Now.Changed} of your own values. They are kept."
+                : Feeling.Now.HasSetAside ? "Playing with the starting values. Yours are set aside." : "Playing with the starting values.";
         TurnDials(delta);
         refreshing = true;
         foreach (var (_, slider, shown, read, format) in rows)

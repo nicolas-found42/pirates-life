@@ -16,8 +16,8 @@ public sealed partial class Captain
 
         var mine = Ship.Strength(tuning);
         var odds = mine / Math.Max(1e-6, mine + enemy.Strength(tuning));
-        var beaten = Ship.Hull <= temperament.StrikeAtHull || Ship.CrewShare <= temperament.StrikeAtCrew;
-        if (beaten && odds < 0.5)
+        var caught = range < world.Tuning.Engagement.TakeRange * 3 && Ship.Pace(tuning) < enemy.Pace(tuning);
+        if (Ship.Dismasted || odds < temperament.StrikeBelow && caught)
         {
             Choose(world, Goal.Surrender);
             world.Strike(Ship);
@@ -27,12 +27,16 @@ public sealed partial class Captain
         if (sinceDecided >= Resolve)
         {
             var cornered = held >= temperament.CorneredSeconds;
-            if (Goal == Goal.Outgun && odds < temperament.FleeBelow && !cornered) Choose(world, Goal.Flee);
-            else if (Goal == Goal.Flee && (odds > temperament.FightAbove || cornered)) Choose(world, Goal.Outgun);
+            var men = Ship.Crew / Math.Max(1, enemy.Crew);
+            Choose(world, odds < (Goal == Goal.Flee ? temperament.FightAbove : temperament.FleeBelow) && !cornered ? Goal.Flee
+                : men > temperament.BoardAbove * (Goal == Goal.Board ? 0.8 : 1) && Ship.Guns <= enemy.Guns ? Goal.Board
+                : Goal.Outgun);
         }
 
-        Ship.NextShot = Goal == Goal.Flee && temperament.ChainWhenRunning ? Shot.Chain
-            : range < temperament.GrapeWithin ? Shot.Grape
+        // Slow them from the middle distance, thin the crew from close by, and use round shot from far off.
+        double Reach(Shot shot) => tuning.Shots[shot].Range * 0.92;
+        Ship.Shot = enemy.Sails > 0.35 && range < Reach(Shot.Chain) && range > Reach(Shot.Grape) ? Shot.Chain
+            : range < Reach(Shot.Grape) && enemy.Crew > enemy.Class.MinCrew ? Shot.Grape
             : Shot.Round;
 
         // Think a few times a second. It is enough to fight well and leaves room to be outmanoeuvred.
@@ -40,27 +44,25 @@ public sealed partial class Captain
         if (untilThought <= 0)
         {
             untilThought = 0.5;
-            wantedHeading = Goal == Goal.Flee
-                ? Seamanship.BestHeading(world, Ship, (Ship.Position - enemy.Position).Bearing, 0.9)
-                : Seamanship.FightHeading(world, Ship, enemy, temperament.FightRange, temperament.Guile);
-        }
-
-        // Alongside, sheer off first. Ships that rub together can neither turn nor aim.
-        if (range < (Ship.Class.Length + enemy.Class.Length) * 0.5)
-        {
-            var away = Angles.Wrap180((enemy.Position - Ship.Position).Bearing - Ship.Heading) < 0 ? 1 : -1;
-            wantedHeading = Ship.Heading + away * 40;
+            var meet = enemy.Position + Vec2.FromBearing(enemy.Heading, enemy.Speed * Math.Min(12, range / Ship.Class.Speed));
+            wantedHeading = Goal switch
+            {
+                Goal.Flee => Seamanship.BestHeading(world, Ship, (Ship.Position - enemy.Position).Bearing, 0.9),
+                Goal.Board => Seamanship.BestHeading(world, Ship, (meet - Ship.Position).Bearing),
+                // Work into position while loading, then swing round to fire.
+                _ when Ship.Ready && Seamanship.WellPlaced(Ship, enemy) && range < Math.Min(temperament.FightRange * 1.4, Reach(Ship.Shot)) => Seamanship.LineUp(world, Ship, enemy),
+                _ => Seamanship.FightHeading(world, Ship, enemy, temperament.FightRange, temperament.Guile),
+            };
         }
 
         Ship.Helm = Math.Clamp(Angles.Wrap180(wantedHeading - Ship.Heading) / 12, -1, 1);
-        Ship.Sail = Goal == Goal.Outgun && range < temperament.FightRange * 1.3 ? Sail.Reduced : Sail.Full;
 
-        foreach (var side in (ReadOnlySpan<Side>)[Side.Port, Side.Starboard])
-        {
-            var battery = Ship.Battery(side);
-            var reach = Math.Min(temperament.HoldFireBeyond, tuning.Shots[battery.Loaded].Range * 0.92);
-            if (battery.Ready && range < reach && world.Bears(Ship, enemy, side)) world.Fire(Ship, enemy);
-        }
+        // Nobody loads while the sails are being worked, so don't keep changing them.
+        if (Goal != Goal.Outgun || range > temperament.FightRange * 1.9) Ship.Sail = Sail.Full;
+        else if (range < temperament.FightRange * 1.2 && Ship.Class.ReducedTurning > 1.2) Ship.Sail = Sail.Reduced;
+
+        // Unlike you, they always wait for every gun.
+        if (Ship.Ready && range < Math.Min(temperament.HoldFireBeyond, Reach(Ship.Shot)) && world.Bears(Ship, enemy)) world.Fire(Ship, enemy);
     }
 
     private void Choose(World world, Goal goal)
@@ -73,6 +75,17 @@ public sealed partial class Captain
 
 public static partial class Seamanship
 {
+    /// <summary>The nearer heading that points a side straight at where the target will be.</summary>
+    public static double LineUp(World world, Ship ship, Ship target)
+    {
+        var bearing = (Gunnery.Lead(ship.Position, target, 0, world.Tuning.Gunnery) - ship.Position).Bearing;
+        return Angles.Between(bearing - 90, ship.Heading) < Angles.Between(bearing + 90, ship.Heading) ? bearing - 90 : bearing + 90;
+    }
+
+    /// <summary>False when turning to fire would only let a running target draw ahead.</summary>
+    public static bool WellPlaced(Ship ship, Ship target) =>
+        Angles.Between((ship.Position - target.Position).Bearing, target.Heading) <= 140 || target.Speed <= ship.Speed * 0.6;
+
     /// <summary>
     /// The heading that best brings a loaded side to bear at the wanted range.
     /// </summary>
@@ -87,8 +100,16 @@ public static partial class Seamanship
             return BestHeading(world, ship, (meet - ship.Position).Bearing);
         }
 
+        // A stern chase brings no guns to bear, so draw level with a ship that is running before turning to fire.
+        var astern = Angles.Wrap180((ship.Position - target.Position).Bearing - target.Heading);
+        if (Math.Abs(astern) > 125 && target.Speed > ship.Speed * 0.6)
+        {
+            var abeam = target.Position + Vec2.FromBearing(target.Heading + (astern < 0 ? -90 : 90), range * 0.6) + Vec2.FromBearing(target.Heading, target.Speed * 8);
+            return BestHeading(world, ship, (abeam - ship.Position).Bearing);
+        }
+
         const double ahead = 5;
-        var arc = world.Tuning.Gunnery.Arc;
+        var arc = world.Tuning.Gunnery.AimHelp;
         var there = target.Position + Vec2.FromBearing(target.Heading, target.Speed * ahead);
         var (best, bestScore) = (ship.Heading, double.MinValue);
         for (var heading = 0; heading < 360; heading += 10)
@@ -103,10 +124,9 @@ public static partial class Seamanship
             var off = Angles.Wrap180(gap.Bearing - heading);
             var near = Math.Min(1, Math.Pow(range * 1.3 / Math.Max(1, gap.Length), 2));
 
-            // Closing matters most from far away, and showing a loaded side matters most up close.
-            var side = ship.Battery(off < 0 ? Side.Port : Side.Starboard);
+            // Closing matters most from far away, and lining up loaded guns matters most up close.
             var bearing = 1 - Math.Max(0, Math.Abs(Math.Abs(off) - 90) - arc * 0.4) / 90;
-            var score = bearing * near * (0.5 + 0.5 * side.Load) * (side.Guns > 0 ? 1.4 : 0.2)
+            var score = bearing * near * (0.5 + 0.5 * ship.Loaded / Math.Max(1, ship.Guns)) * 1.8
                 - Math.Abs(gap.Length - range) / 45
                 + share * 0.6
                 - turn / 180 * 0.5

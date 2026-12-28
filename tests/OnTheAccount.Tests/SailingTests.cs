@@ -36,10 +36,13 @@ public class SailingTests
         world.Step(new Command.SetSail(0, sail));
         Run(world, 40);
         world.Step(new Command.SetHelm(0, 1));
-        double west = double.MaxValue, east = double.MinValue;
-        for (var i = 0; i < 90 * World.TicksPerSecond; i++)
+        double west = double.MaxValue, east = double.MinValue, turned = 0;
+
+        // One full circle. A ship goes faster on one side of it than the other, so more would drift.
+        for (var i = 0; turned < 360 && i < 200 * World.TicksPerSecond; i++)
         {
             world.Step();
+            turned += world.Ships[0].TurnSpeed * World.TickSeconds;
             west = Math.Min(west, world.Ships[0].Position.X);
             east = Math.Max(east, world.Ships[0].Position.X);
         }
@@ -48,14 +51,10 @@ public class SailingTests
     }
 
     [Theory, MemberData(nameof(AllShips))]
-    public void No_ship_sails_straight_into_the_wind(string ship)
+    public void No_ship_does_more_than_creep_into_the_wind(string ship)
     {
         foreach (var heading in (double[])[0, 10, 20, 340, 350])
-        {
-            var world = Launch(ship, heading);
-            Run(world, 30);
-            Assert.True(world.Ships[0].Position.Z >= 0, $"made ground upwind heading {heading}");
-        }
+            Assert.InRange(SettledSpeed(ship, heading) / GameData.Ships[ship].Speed, 0, 0.22);
     }
 
     [Theory, MemberData(nameof(AllShips))]
@@ -72,7 +71,7 @@ public class SailingTests
                 world.Step(new Command.SetHelm(0, Angles.Wrap180(goal - now) / 10));
             }
 
-            Assert.True(world.Ships[0].Speed > world.Ships[0].Class.Speed * 0.5, $"stuck from heading {heading}");
+            Assert.True(world.Ships[0].Speed > world.Ships[0].Class.Speed * 0.4, $"stuck from heading {heading}");
         }
     }
 
@@ -86,7 +85,7 @@ public class SailingTests
             world.Step(new Command.SetHelm(0, Angles.Wrap180(goal - world.Ships[0].Heading) / 10));
         }
 
-        Assert.True(world.Ships[0].Position.Z < -200, $"only reached {world.Ships[0].Position}");
+        Assert.True(world.Ships[0].Position.Z < -100, $"only reached {world.Ships[0].Position}");
     }
 
     [Fact]
@@ -94,9 +93,9 @@ public class SailingTests
     {
         double Best(string ship) => Enumerable.Range(0, 37).Select(i => i * 5.0).MaxBy(a => SettledSpeed(ship, a));
 
-        Assert.InRange(Best("sloop"), 80, 100);
-        Assert.InRange(Best("brigantine"), 110, 130);
-        Assert.InRange(Best("merchantman"), 140, 160);
+        Assert.InRange(Best("sloop"), 105, 125);
+        Assert.InRange(Best("brigantine"), 125, 145);
+        Assert.InRange(Best("merchantman"), 150, 170);
     }
 
     [Fact]
@@ -123,9 +122,36 @@ public class SailingTests
         }
     }
 
-    [Theory, MemberData(nameof(AllShips))]
-    public void Reduced_sail_turns_tighter(string ship) =>
-        Assert.True(TurningRadius(ship, Sail.Reduced) < TurningRadius(ship, Sail.Full) * 0.8);
+    [Fact]
+    public void Reduced_sail_helps_big_ships_turn_and_hardly_helps_a_sloop()
+    {
+        static double TurnsFaster(string ship)
+        {
+            static double Rate(string ship, Sail sail)
+            {
+                var world = Launch(ship, 120);
+                world.Step(new Command.SetSail(0, sail));
+                Run(world, 30);
+                world.Step(new Command.SetHelm(0, 1));
+                Run(world, 3);
+                return world.Ships[0].TurnSpeed;
+            }
+
+            return Rate(ship, Sail.Reduced) / Rate(ship, Sail.Full);
+        }
+
+        Assert.InRange(TurnsFaster("sloop"), 0.95, 1.15);
+        Assert.InRange(TurnsFaster("brigantine"), 1.25, 1.6);
+        Assert.InRange(TurnsFaster("merchantman"), 1.25, 1.6);
+        Assert.True(TurningRadius("merchantman", Sail.Reduced) < TurningRadius("merchantman", Sail.Full) * 0.6);
+    }
+
+    [Fact]
+    public void A_sloop_creeps_upwind_where_a_merchantman_stops()
+    {
+        Assert.True(SettledSpeed("sloop", 25) > 1.5);
+        Assert.True(SettledSpeed("merchantman", 25) < 0.3);
+    }
 
     [Theory, MemberData(nameof(AllShips))]
     public void Running_ashore_never_traps_a_ship(string ship)

@@ -1,8 +1,12 @@
 namespace OnTheAccount.Sim;
 
-public enum Goal { Outgun, Flee, Surrender }
+public enum Goal { Outgun, Board, Flee, Surrender }
 
-/// <summary>How a captain fights. Loaded from game/data/temperaments.json.</summary>
+/// <summary>
+/// How a captain fights. Loaded from game/data/temperaments.json. Everyone follows the same plan: with more
+/// guns stand off, with more men try to board, when outmatched run, and when there is no hope strike.
+/// Temperament sets where one turns into the next.
+/// </summary>
 public sealed record Temperament
 {
     public required string Name { get; init; }
@@ -14,9 +18,11 @@ public sealed record Temperament
     [Limits(0, 1)] public required double FleeBelow { get; init; }
     [Limits(0, 1)] public required double FightAbove { get; init; }
 
-    /// <summary>Strikes its colours at this share of hull or crew, unless the enemy looks weaker still.</summary>
-    [Limits(0, 1)] public required double StrikeAtHull { get; init; }
-    [Limits(0, 1)] public required double StrikeAtCrew { get; init; }
+    /// <summary>Strikes its colours below this share of strength, once it is also too slow to get away.</summary>
+    [Limits(0, 1)] public required double StrikeBelow { get; init; }
+
+    /// <summary>Boards when it has this many times your men and no more guns than you.</summary>
+    [Limits(0.5, 20)] public required double BoardAbove { get; init; }
 
     /// <summary>Distance it likes to fight at, and the longest range it fires at.</summary>
     [Limits(20, 500)] public required double FightRange { get; init; }
@@ -31,10 +37,4 @@ public sealed record Temperament
 
     /// <summary>How wild this crew's aim is. 1 is a practised crew.</summary>
     [Limits(0.2, 5)] public required double Unsteadiness { get; init; }
-
-    /// <summary>Loads grape for a target this close.</summary>
-    [Limits(0, 500)] public required double GrapeWithin { get; init; }
-
-    /// <summary>Whether it cuts at your sails while running.</summary>
-    public required bool ChainWhenRunning { get; init; }
 }

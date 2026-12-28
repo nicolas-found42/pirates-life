@@ -12,6 +12,9 @@ public sealed record EngagementTuning
     [Limits(100, 5000)] public required double EscapeRange { get; init; }
     [Limits(0, 120)] public required double EscapeSeconds { get; init; }
 
+    /// <summary>A ship that has struck is taken once the player comes this close.</summary>
+    [Limits(1, 1000)] public required double TakeRange { get; init; }
+
     /// <summary>Seconds for the clock to ease between travel and battle pace.</summary>
     [Limits(0, 10)] public required double EaseSeconds { get; init; }
 
@@ -42,7 +45,8 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
     /// <returns>True when the engagement is over.</returns>
     internal bool Step(Ship player, EngagementTuning tuning, double seconds)
     {
-        var left = opponents.Where(o => o.Fate == Fate.Afloat).ToArray();
+        var left = opponents.Where(o => o.Fate == Fate.Afloat
+            || o.Fate == Fate.Struck && (o.Position - player.Position).Length > tuning.TakeRange).ToArray();
         if (left.Length == 0 || player.Fate != Fate.Afloat) return true;
         var apart = left.All(o => (o.Position - player.Position).Length > tuning.EscapeRange);
         ApartFor = apart ? ApartFor + seconds : 0;
@@ -62,6 +66,7 @@ public abstract record WorldEvent
     public sealed record BallHit(Ball Ball, Ship Ship, bool Raking) : WorldEvent;
     public sealed record BallSplashed(Ball Ball) : WorldEvent;
     public sealed record GoalChanged(Captain Captain, Goal Goal) : WorldEvent;
+    public sealed record ShipsTouched(Ship One, Ship Other) : WorldEvent;
     public sealed record ShipStruck(Ship Ship) : WorldEvent;
     public sealed record ShipSunk(Ship Ship) : WorldEvent;
 }

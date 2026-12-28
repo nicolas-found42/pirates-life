@@ -4,7 +4,7 @@
     "engagementSecondsPerDay": 180
   },
   "wind": {
-    "usualFrom": 80,
+    "usualFrom": 90,
     "wander": 30,
     "minStrength": 0.7,
     "maxStrength": 1.3,
@@ -16,10 +16,10 @@
   "sailing": {
     "travelSpeed": 5,
     "travelAgility": 2,
-    "reducedSailSpeed": 0.55,
-    "reducedSailTurning": 1.4,
+    "reducedSailSpeed": 0.6,
+    "sailChangeSeconds": 2.5,
     "turningWhenStopped": 0.35,
-    "drift": 0.5,
+    "drift": 0,
     "mediumInShoals": 0.7,
     "deepInShoals": 0.4
   },
@@ -28,33 +28,32 @@
     "fireRange": 320,
     "escapeRange": 800,
     "escapeSeconds": 10,
+    "takeRange": 60,
     "easeSeconds": 1,
     "restSeconds": 6,
     "patienceSeconds": 25
   },
   "gunnery": {
     "shots": {
-      "round": { "range": 330, "reloadSeconds": 9, "hull": 8, "sails": 1.5, "crew": 0.3, "gunChance": 0.05 },
-      "chain": { "range": 230, "reloadSeconds": 9, "hull": 1, "sails": 20, "crew": 0.2, "gunChance": 0 },
-      "grape": { "range": 130, "reloadSeconds": 8, "hull": 0.5, "sails": 1.5, "crew": 1.2, "gunChance": 0 }
+      "round": { "range": 320, "hull": 55, "sails": 18, "guns": 12, "crew": 15, "menPerHit": 1 },
+      "chain": { "range": 160, "hull": 0, "sails": 85, "guns": 0, "crew": 15, "menPerHit": 1 },
+      "grape": { "range": 80, "hull": 0, "sails": 8, "guns": 0, "crew": 92, "menPerHit": 2 }
     },
-    "ballSpeed": 190,
-    "arc": 38,
-    "spread": 4,
-    "spreadWhenTurning": 0.12,
+    "secondsPerGun": 0.5,
+    "menPerGun": 3,
+    "slowestReload": 0.2,
+    "ballSpeed": 130,
+    "aimHelp": 10,
+    "spread": 6.5,
+    "spreadWhenTurning": 0,
     "closeRange": 60,
     "ordinaryRange": 180,
-    "closeBonus": 1.6,
-    "spentForce": 0.55,
+    "closeBonus": 1,
     "rakeAngle": 32,
-    "rakeBonus": 1.8,
-    "menPerGun": 5,
-    "slowestReload": 0.3,
-    "speedWithoutSails": 0.4,
-    "floodingBelow": 0.3,
-    "reducedSailDamage": 0.6,
-    "repairSailsTo": 0.45,
-    "repairSailsPerSecond": 0.01,
-    "crewBreaks": 0.12
+    "rakeBonus": 1.5,
+    "floodingBelow": 0,
+    "juryRig": 0.12,
+    "reducedSailDamage": 0.5,
+    "yieldWhenOutnumbered": 3
   }
 }

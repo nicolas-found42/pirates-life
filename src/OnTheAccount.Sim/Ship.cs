@@ -7,8 +7,11 @@ public enum Sail { Full, Reduced }
 /// <summary>One kind of ship. Loaded from game/data/ships.json. Speeds are at battle pace.</summary>
 public sealed record ShipClass
 {
-    /// <summary>Angles off the wind that <see cref="WindCurve"/> describes. 0 is straight into it.</summary>
-    public static readonly double[] CurveAngles = [0, 30, 45, 60, 90, 120, 150, 180];
+    /// <summary>
+    /// Angles off the wind that <see cref="WindCurve"/> describes: the nine points of sail. 0 is straight
+    /// into it, 90 is across it and 180 is straight before it.
+    /// </summary>
+    public static readonly double[] CurveAngles = [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5, 180];
 
     public required string Name { get; init; }
 
@@ -17,6 +20,9 @@ public sealed record ShipClass
 
     /// <summary>Degrees per second at good speed under full sail.</summary>
     [Limits(1, 90)] public required double Turning { get; init; }
+
+    /// <summary>Multiplies turning under reduced sail. Square-rigged ships gain a lot and small ones hardly anything.</summary>
+    [Limits(1, 3)] public required double ReducedTurning { get; init; }
 
     /// <summary>Seconds to gain or lose most of a change in speed.</summary>
     [Limits(0.5, 60)] public required double SpeedSeconds { get; init; }
@@ -30,15 +36,18 @@ public sealed record ShipClass
     public required Draught Draught { get; init; }
     [Limits(5, 100)] public required double Length { get; init; }
 
-    /// <summary>Damage the hull takes before the ship sinks.</summary>
-    [Limits(10, 5000)] public required double Hull { get; init; }
+    /// <summary>Ordinary hits to the hull that sink her.</summary>
+    [Limits(1, 500)] public required double Hull { get; init; }
 
-    /// <summary>Damage the sails and rigging take before nothing is left.</summary>
-    [Limits(10, 5000)] public required double Rigging { get; init; }
+    /// <summary>Ordinary hits to the sails, when fully set, that leave her dismasted.</summary>
+    [Limits(1, 500)] public required double Rigging { get; init; }
 
     /// <summary>Guns on both sides together.</summary>
     [Limits(0, 100)] public required int Guns { get; init; }
     [Limits(1, 500)] public required int Crew { get; init; }
+
+    /// <summary>Men needed to sail her. Only the rest can load guns.</summary>
+    [Limits(1, 200)] public required int MinCrew { get; init; }
 
     /// <summary>Share of best speed when sailing this many degrees off the wind.</summary>
     public double WindShare(double offWind)
@@ -63,7 +72,9 @@ public sealed record SailingTuning
     [Limits(1, 20)] public required double TravelAgility { get; init; }
 
     [Limits(0.1, 1)] public required double ReducedSailSpeed { get; init; }
-    [Limits(1, 3)] public required double ReducedSailTurning { get; init; }
+
+    /// <summary>Seconds a full crew takes to reduce sail or set it again. Nobody loads guns meanwhile.</summary>
+    [Limits(0, 20)] public required double SailChangeSeconds { get; init; }
 
     /// <summary>Share of turning left when stopped, so a ship can always turn out of trouble.</summary>
     [Limits(0.05, 1)] public required double TurningWhenStopped { get; init; }
@@ -79,7 +90,7 @@ public sealed record SailingTuning
 public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, double heading)
 {
     public int Id { get; } = id;
-    public ShipClass Class { get; } = shipClass;
+    public ShipClass Class { get; internal set; } = shipClass;
     public Vec2 Position { get; private set; } = position;
 
     /// <summary>Degrees clockwise from north.</summary>
@@ -93,7 +104,13 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
 
     /// <summary>-1 is hard to port, 1 is hard to starboard.</summary>
     public double Helm { get; internal set; }
+
+    /// <summary>The sail that was ordered. <see cref="SailSet"/> follows it.</summary>
     public Sail Sail { get; internal set; } = Sail.Full;
+
+    /// <summary>1 is all sail set and 0 is reduced sail. In between, the crew is aloft and not at the guns.</summary>
+    public double SailSet { get; private set; } = 1;
+    public bool ChangingSail => SailSet != (Sail == Sail.Full ? 1 : 0);
 
     public bool InShoals { get; private set; }
 
@@ -109,18 +126,16 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
         }
 
         var quick = seconds * agility;
-        var handling = Handling(gunnery);
+        WorkSails(tuning, quick);
         var offWind = Angles.Between(Heading, windFrom);
         var share = Class.WindShare(offWind);
         InIrons = share < 0.05;
 
-        var target = Fate == Fate.Struck ? 0 : Class.Speed * share * windStrength * handling;
-        var turning = Class.Turning * (0.4 + 0.6 * handling) * (tuning.TurningWhenStopped + (1 - tuning.TurningWhenStopped) * Math.Min(1, Speed / (Class.Speed * 0.5)));
-        if (Sail == Sail.Reduced)
-        {
-            target *= tuning.ReducedSailSpeed;
-            turning *= tuning.ReducedSailTurning;
-        }
+        var reduced = 1 - SailSet;
+        var target = Fate == Fate.Struck ? 0 : Class.Speed * share * windStrength * Drive(gunnery)
+            * (1 + (tuning.ReducedSailSpeed - 1) * reduced);
+        var turning = Class.Turning * (0.1 + 0.9 * Drive(gunnery)) * (1 + (Class.ReducedTurning - 1) * reduced)
+            * (tuning.TurningWhenStopped + (1 - tuning.TurningWhenStopped) * Math.Min(1, Speed / (Class.Speed * 0.5)));
 
         if (InShoals)
             target *= Class.Draught switch
@@ -138,6 +153,15 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
         Position += Vec2.FromBearing(Heading, Speed * speedScale * seconds)
             + Vec2.FromBearing(windFrom + 180, drift * speedScale * seconds);
         StayAfloat(sea);
+    }
+
+    private void WorkSails(SailingTuning tuning, double seconds)
+    {
+        var goal = Sail == Sail.Full ? 1.0 : 0;
+        // Twice the men needed to sail her is a full crew aloft. Fewer take longer.
+        var hands = Math.Clamp(Crew / (Class.MinCrew * 2.0), 0.25, 1);
+        var step = tuning.SailChangeSeconds <= 0 ? 1 : seconds * hands / tuning.SailChangeSeconds;
+        SailSet = goal > SailSet ? Math.Min(goal, SailSet + step) : Math.Max(goal, SailSet - step);
     }
 
     /// <summary>Slides along the shore instead of crossing it, and turns back at the edge of the sea.</summary>

@@ -1,32 +1,41 @@
 {
   "proud": {
     "name": "Proud",
-    "fleeBelow": 0.1,
+    "fleeBelow": 0.12,
     "fightAbove": 0.25,
-    "strikeAtHull": 0.18,
-    "strikeAtCrew": 0.3,
+    "strikeBelow": 0.08,
+    "boardAbove": 1.2,
     "fightRange": 90,
-    "holdFireBeyond": 150,
+    "holdFireBeyond": 280,
     "guile": 0.3,
     "corneredRange": 200,
     "corneredSeconds": 6,
-    "unsteadiness": 1.2,
-    "grapeWithin": 70,
-    "chainWhenRunning": false
+    "unsteadiness": 1.2
   },
   "cautious": {
     "name": "Cautious",
     "fleeBelow": 0.75,
     "fightAbove": 0.85,
-    "strikeAtHull": 0.35,
-    "strikeAtCrew": 0.55,
+    "strikeBelow": 0.25,
+    "boardAbove": 4,
     "fightRange": 200,
-    "holdFireBeyond": 320,
+    "holdFireBeyond": 300,
     "guile": 0,
     "corneredRange": 110,
     "corneredSeconds": 14,
-    "unsteadiness": 1.8,
-    "grapeWithin": 0,
-    "chainWhenRunning": true
+    "unsteadiness": 1.6
+  },
+  "hunter": {
+    "name": "Ruthless",
+    "fleeBelow": 0.05,
+    "fightAbove": 0.12,
+    "strikeBelow": 0.03,
+    "boardAbove": 1.15,
+    "fightRange": 90,
+    "holdFireBeyond": 300,
+    "guile": 0.6,
+    "corneredRange": 200,
+    "corneredSeconds": 3,
+    "unsteadiness": 1
   }
 }

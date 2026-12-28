@@ -7,7 +7,7 @@ public class DuelTests
     private const int Fights = 80;
 
     private static Duel New(string captain, ulong seed) =>
-        new(GameData.Tuning, GameData.Ships["sloop"], GameData.Ships["merchantman"], GameData.Temperaments[captain], seed);
+        new(GameData.Tuning, GameData.Ships["sloop"], GameData.Ships[captain == "hunter" ? "brigantine" : "merchantman"], GameData.Temperaments[captain], GameData.Boardings.Tuning, seed);
 
     private static readonly Lazy<Dictionary<(string Captain, string Bot), (DuelReport Report, Duel Duel)[]>> All = new(() =>
         GameData.Temperaments.Keys.SelectMany(c => Bot.All.Select(b => (c, b))).ToDictionary(x => (x.c, x.b.Name), x =>
@@ -32,33 +32,46 @@ public class DuelTests
         Assert.Equal(a.Reasons, b.Reasons);
     }
 
+    /// <summary>This is how 2004 plays, and it is the starting point on purpose.</summary>
     [Theory, InlineData("proud"), InlineData("cautious")]
-    public void More_than_one_way_to_win_works(string captain)
+    public void Chain_then_grape_then_boarding_reliably_takes_a_merchantman(string captain)
     {
-        var working = Bot.All.Where(b => Wins(captain, b) >= 0.6).Select(b => b.Name).ToArray();
-        Assert.True(working.Length >= 2, $"only {string.Join(", ", working)} worked");
+        Assert.InRange(Wins(captain, Bot.Classic), 0.75, 1);
+        Assert.True(Wins(captain, Bot.Classic) > Wins(captain, Bot.Ram) + 0.05, "boarding at once should be riskier");
     }
 
-    [Theory, InlineData("proud"), InlineData("cautious")]
-    public void Chain_then_grape_is_not_always_the_answer(string captain)
+    [Fact]
+    public void Pounding_a_proud_ship_wins_but_costs_the_prize() =>
+        Assert.True(Prize("proud", Bot.Batter) < Prize("proud", Bot.Classic) * 0.6);
+
+    [Fact]
+    public void A_warship_is_no_ship_to_board()
     {
-        // Something else wins clearly more often without giving up much of the prize.
-        var better = Bot.All.Where(b => Wins(captain, b) > Wins(captain, Bot.ChainThenGrape) + 0.08 && Prize(captain, b) > Prize(captain, Bot.ChainThenGrape) * 0.9);
-        Assert.NotEmpty(better);
+        Assert.InRange(Wins("hunter", Bot.Ram), 0, 0.2);
+        Assert.InRange(Wins("hunter", Bot.Classic), 0, 0.5);
     }
 
     [Fact]
     public void Temperaments_fight_differently()
     {
-        double Share(string captain, Func<Duel, double> of) => All.Value[(captain, Bot.Batter.Name)].Average(r => of(r.Duel));
+        // Ten seconds in, before anyone is hurt, one is running and the other is not.
+        int Running(string captain) => Enumerable.Range(1, 20).Count(seed =>
+        {
+            var duel = New(captain, (ulong)seed);
+            Bot.Ram.Fight(duel, 10);
+            return duel.World.Captains[0].Goal == Goal.Flee;
+        });
 
-        // The cautious captain runs and cuts at your sails. The proud one stands and batters your hull.
-        Assert.True(Share("cautious", d => d.Hers.Tally.Fired[Shot.Chain]) > 3 * Share("proud", d => d.Hers.Tally.Fired[Shot.Chain]) + 1);
-        Assert.True(Share("cautious", d => d.World.Captains[0].Goal == Goal.Outgun ? 1 : 0) < 0.5);
+        var (cautious, proud) = (Running("cautious"), Running("proud"));
+        Assert.True(cautious >= 15 && proud <= 3, $"cautious captains ran {cautious} times of 20 and proud ones {proud}");
+    }
 
-        // One gives up much sooner than the other.
-        double HullAtSurrender(string captain) => All.Value[(captain, Bot.Batter.Name)].Where(r => r.Report.End == DuelEnd.Captured).Average(r => r.Duel.Hers.Hull);
-        Assert.True(HullAtSurrender("cautious") > HullAtSurrender("proud") + 0.1);
+    [Fact]
+    public void Touching_hulls_start_a_boarding_that_decides_the_fight()
+    {
+        var boarded = All.Value.Values.SelectMany(r => r).Where(r => r.Duel.Boarding is not null).ToArray();
+        Assert.NotEmpty(boarded);
+        Assert.All(boarded, r => Assert.True(r.Report.End is DuelEnd.Boarded or DuelEnd.ThrownBack or DuelEnd.Overrun, $"{r.Report.End}"));
     }
 
     [Fact]
@@ -76,7 +89,7 @@ public class DuelTests
         var duel = New("cautious", 2);
         List<WorldEvent> last = [];
         Assert.Equal(DuelEnd.Captured, Bot.Batter.Fight(duel, watch: d => last = [.. d.World.Events]).End);
-        Assert.Contains(last, e => e is WorldEvent.ShipStruck);
+        Assert.Contains(last, e => e is WorldEvent.EngagementEnded);
 
         for (var i = 0; i < 120; i++) duel.Step();
         Assert.Equal(1, duel.World.BattlePace);

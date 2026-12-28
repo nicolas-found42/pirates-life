@@ -9,8 +9,8 @@ namespace OnTheAccount.Game;
 /// </summary>
 public partial class PaceSwitch : SeaStage
 {
-    public const string Keys = "A / D  steer      W / S  full or reduced sail\nSpace  open fire      C  give chase\nQ / E  turn camera      wheel or R / F  zoom\nV  swap the view      T  tuning      Esc  menu";
-    public const string Pad = "Left stick  steer      D-pad up / down  full or reduced sail\n{R1} or {R2}  open fire      {L1}  give chase\nRight stick  turn camera and zoom\n{B}  swap the view      {View}  tuning      {Menu}  menu";
+    public const string Keys = "A / D  steer      W / S  full or reduced sail\nSpace  open fire      C  give chase\nQ / E  turn camera      wheel or Z / X  zoom\nV  swap the view      T  tuning      Esc  menu";
+    public const string Pad = "Left stick  steer      D-pad up / down  full or reduced sail\n{A} or {R2}  open fire      {L1}  give chase\nRight stick  turn camera and zoom\n{B}  swap the view      {View}  tuning      {Menu}  menu";
 
     private const float FadeSeconds = 0.35f;
 

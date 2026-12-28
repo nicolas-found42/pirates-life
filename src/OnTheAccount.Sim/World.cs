@@ -16,13 +16,13 @@ public abstract record Command
     /// <summary>The player starts an engagement with a ship in reach, by chasing it or by firing.</summary>
     public sealed record Engage(int Target, bool WithGunfire) : Command;
 
-    /// <summary>Chooses what goes into the guns at the next reload.</summary>
+    /// <summary>Changes the shot in use, at once.</summary>
     public sealed record LoadShot(int Ship, Shot Shot) : Command;
 
-    /// <summary>Fills both sides at once. Used to set up a fight.</summary>
+    /// <summary>Loads every gun at once. Used to set up a fight.</summary>
     public sealed record PrepareGuns(int Ship, Shot Shot) : Command;
 
-    /// <summary>The player fires whichever loaded side faces the nearest opponent.</summary>
+    /// <summary>The player fires every loaded gun on the side that faces the nearest opponent.</summary>
     public sealed record Fire : Command;
 
     /// <summary>Jump between travel and battle pace instead of easing, for a view that fades between them.</summary>
@@ -30,6 +30,9 @@ public abstract record Command
 
     /// <summary>Replaces the tuning while the world runs. Used by prototypes.</summary>
     public sealed record SetTuning(Tuning Tuning) : Command;
+
+    /// <summary>Replaces the numbers of one ship while it sails. Used by prototypes.</summary>
+    public sealed record Refit(int Ship, ShipClass Class) : Command;
 }
 
 /// <summary>
@@ -129,8 +132,8 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
         rest = Tuning.Engagement.RestSeconds;
     }
 
-    /// <summary>True when a loaded or loading side of one ship points at another.</summary>
-    public bool Bears(Ship by, Ship at, Side side) => Gunnery.Bears(by, at, side, Tuning.Gunnery);
+    /// <summary>True when a broadside fired now would go towards the other ship.</summary>
+    public bool Bears(Ship by, Ship at) => Gunnery.Bears(by, at, Tuning.Gunnery);
 
     internal bool Fire(Ship by, Ship at) => gunnery.Fire(by, at, Tuning.Gunnery, random, events);
 
@@ -140,19 +143,16 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
     {
         for (var i = 0; i < ships.Count; i++)
             for (var j = i + 1; j < ships.Count; j++)
-                if (ships[i].Fate != Fate.Sunk && ships[j].Fate != Fate.Sunk) Ship.Fend(ships[i], ships[j], TickSeconds);
+                if (ships[i].Fate != Fate.Sunk && ships[j].Fate != Fate.Sunk && Ship.Fend(ships[i], ships[j], TickSeconds))
+                    events.Add(new WorldEvent.ShipsTouched(ships[i], ships[j]));
 
         foreach (var ship in ships) ship.Reload(Tuning.Gunnery, TickSeconds);
         gunnery.Step(ships, Tuning.Gunnery, random, events, TickSeconds);
         foreach (var ship in ships)
         {
-            if (ship.Fate == Fate.Sunk) continue;
-            if (ship.Hull <= 0)
-            {
-                ship.Fate = Fate.Sunk;
-                events.Add(new WorldEvent.ShipSunk(ship));
-            }
-            else if (ship.CrewShare <= Tuning.Gunnery.CrewBreaks) Strike(ship);
+            if (ship.Fate == Fate.Sunk || ship.Hull > 1e-9) continue;
+            ship.Fate = Fate.Sunk;
+            events.Add(new WorldEvent.ShipSunk(ship));
         }
     }
 
@@ -164,7 +164,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
         events.Add(new WorldEvent.ShipStruck(ship));
     }
 
-    private Ship? NearestOpponent() => Engagement?.Opponents.Where(o => o.Fate == Fate.Afloat)
+    private Ship? NearestOpponent() => Engagement?.Opponents.Where(o => o.Fate != Fate.Sunk)
         .MinBy(o => (o.Position - ships[0].Position).Length);
 
     private void Engage(Ship by, Ship opponent, bool withGunfire)
@@ -193,11 +193,12 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
             case Command.HoldWind c: Wind.Hold(c.From, c.Strength); break;
             case Command.ReleaseWind: Wind.Release(); break;
             case Command.Engage c: Engage(ships[0], ships[c.Target], c.WithGunfire); break;
-            case Command.LoadShot c: ships[c.Ship].NextShot = c.Shot; break;
+            case Command.LoadShot c: ships[c.Ship].Shot = c.Shot; break;
             case Command.PrepareGuns c: ships[c.Ship].Prepare(c.Shot); break;
             case Command.Fire: if (NearestOpponent() is { } target) Fire(ships[0], target); break;
             case Command.CutClock c: cut = c.Cut; break;
             case Command.SetTuning c: Tuning = c.Tuning; break;
+            case Command.Refit c: ships[c.Ship].Class = c.Class; break;
         }
     }
 }
