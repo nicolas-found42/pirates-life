@@ -33,7 +33,16 @@ touch "$art/.gdignore" # the game loads these files itself, so the editor must n
 jobs=
 for part in $parts; do
   case $part in
-    ships) echo "Carving ships"; carve ships ships.py "$art/ships" & jobs="$jobs $!" ;;
+    ships)
+      echo "Carving ships and painting their surfaces"
+      python "$here/surfaces.py" "$art/textures" & jobs="$jobs $!"
+      # Each group of three goes to one Blender. Keep the other parts of the build room to work.
+      python "$here/fleet.py" >"$work/ships"
+      (
+        xargs -P 3 -n 3 "$blender" --background --threads 2 --factory-startup --python-exit-code 1 \
+          --python "$here/ships.py" -- "$art/ships" <"$work/ships" >"$work/ships.log" 2>&1 ||
+          { cat "$work/ships.log" >&2; exit 1; }
+      ) & jobs="$jobs $!" ;;
     towns) echo "Building town parts"; carve towns towns.py "$art/towns" & jobs="$jobs $!" ;;
     scenes)
       echo "Setting scenes and cutting portraits"

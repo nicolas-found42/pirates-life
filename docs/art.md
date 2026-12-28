@@ -3,7 +3,7 @@
 One command makes all the art, then checks it:
 
 ```sh
-tools/blender/build                # everything, about 20 seconds
+tools/blender/build                # everything
 tools/blender/build ships          # one part: ships, towns or scenes (scenes includes the portraits)
 ```
 
@@ -19,7 +19,8 @@ blender --background --factory-startup --python tools/blender/preview.py -- game
 
 | Files | Made by | Source and licence |
 |---|---|---|
-| `game/art/ships/*.glb` | `tools/blender/ships.py` | Our own |
+| `game/art/ships/*.glb.gz` | `tools/blender/ships.py` | Our own |
+| `game/art/textures/*.jpg` | `tools/blender/surfaces.py` | Our own |
 | `game/art/towns/*.glb` | `tools/blender/towns.py` | Our own |
 | `game/art/scenes/chart_paper.jpg` | `tools/blender/ink.py` | Our own |
 | `game/art/scenes/*.jpg`, all others | `tools/blender/scenes.py`, painted by `ink.py` | Our own |
@@ -31,32 +32,62 @@ Every shape and colour comes from these scripts. No outside image, model or font
 
 ## Ships
 
-`sloop`, `brigantine` and `merchantman`, each with a `_far` version of about a tenth of the triangles or a little more. The names below are the same in both.
+The shipyard builds 27 ships, each with a lighter `_far` model for distances over 480 m. Both versions have the same moving parts. The three reef wrecks are separate models. Their broken planks, bare ribs and leaning spars show the same hull in three stages of decay.
 
-Measurements are in metres, as seen in Godot: the bow points along -Z, starboard is +X, and 0,0,0 is at the waterline amidships. The hulls are exactly 24, 34 and 42 m long, without the bowsprit.
+`tools/blender/fleet.py` lists every file key, hull length and gun count. The ships in each row below appear from left to right on the corresponding contact sheet. The numbers are metres of hull, from the stern to the figurehead, without the bowsprit.
+
+| Sheet | Small | Medium | Large | What to look for |
+|---|---|---|---|---|
+| `pinnace` | War Canoe 18 | Pinnace 20 | Mail Runner 22 | Low sides, a long lateen yard and a jib. The canoe carries ten pairs of oars |
+| `sloop` | Sloop 24 | Sloop of War 26 | Royal Sloop 28 | One mast, a wide gaff sail and a fan of jibs |
+| `brig` | Brigantine 34 | Brig 36 | Brig of War 39 | Square sails forward, a gaff aft and a red gun deck |
+| `barque` | Coastal Barque 30 | Barque 32 | Ocean Barque 34 | Three lateens, brown planks and a long, fine prow |
+| `fluyt` | Fluyt 36 | Large Fluyt 39 | West Indiaman 42 | Round belly, narrow deck and cream ribs over tan planks |
+| `merchant` | Merchantman 42 | Large Merchantman 45 | East Indiaman 48 | Broad stern, windowed galleries and a spritsail |
+| `frigate` | Frigate 44 | Large Frigate 47 | Ship of the Line 52 | Low red and black hull, two batteries and a tall spread of square sails |
+| `war` | Fast Galleon 42 | War Galleon 45 | Flag Galleon 49 | Four masts, two lateens aft, red castles and a gilded stern |
+| `treasure` | Trade Galleon 46 | Royal Galleon 50 | Treasure Galleon 54 | Green castles, black and cream chevrons and two sails on the bowsprit |
+
+The ship sits at the waterline amidships. In Godot the bow points along -Z and starboard is +X. In the scripts the bow points along +Y and height is Z. `shape.py` makes the turn when it writes the file.
+
+To work on a single ship, build both versions and render the one you want to inspect. The preview reads the finished files and applies the shared textures.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/ships.py -- game/art/ships flag_galleon
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/preview.py -- game/art /tmp/sheets close_flag_galleon war wrecks
+python3 tools/blender/check.py game/art ships
+```
+
+A family sheet gives two views from 42 degrees above the water at 3840 × 2280. Use `close` for all 27 individual views at 3200 × 2400, or `close_<key>` for just one. The `damaged`, `hurt` and `far` sheets show the other states.
+
+### Moving parts
 
 | Node | What it is |
 |---|---|
 | `Hull` | Holds `Body` (the hull and everything on deck) and `Rigging` (masts, bowsprit and ropes) |
-| `Guns` | Ports, lids and muzzles |
+| `Guns` | Carriages, lids and muzzles. The extra `count` gives the total on both sides |
 | `Yard_<n>` | What a sail turns about. Turn it about its own Y. Its glTF extra `kind` is `square`, `fore` or `jib` |
 | `Sail_<n>`, `Torn_<n>` | Children of `Yard_<n>`: the whole sail and the ragged one. Show one at a time |
 | `Spar_<n>` | The timber that turns with the sail. Jibs have none |
 | `Stay_<n>` | Parent of a jib's `Yard_<n>`, leaning along its rope |
 | `Flag` | At the masthead, holding `Cloth`: 5 x 3 m, streaming along -Z, with UVs from 0 to 1 |
-| `Wreck` | Holds `Wreck_0`, `Wreck_1` and `Wreck_2`: holes, broken rail and splinters. Hide them until she is hurt |
+| `Wreck` | Holds `Wreck_0`, `Wreck_1` and `Wreck_2`: scorch marks and splinters. Hide them until she is hurt |
 
 **The game must hide `Torn_<n>` and `Wreck_<n>` when it loads a ship.** The files show everything.
 
 - **Losing sails:** take the highest number first. `Sail_0` goes last.
 - **Square sails** hang down and belly towards -Z. Scale Z to fill them.
 - **Fore-and-aft sails and jibs** run back along +Z and belly towards +X. Scale X by -1 to change sides.
-- **Reefing:** scale Y, and the sail draws up. The pivot of a `fore` sail is halfway up its sloping gaff, so the outer top corner is a little above the pivot.
+- **Reefing** draws a square sail or jib up by scaling its own Y. For a gaff or lateen, scale Y on the yard instead. This keeps the canvas on the sloping timber. A lateen extends ahead of the mast as well as aft.
 - **Jibs:** set only the turn of `Yard_<n>` and leave `Stay_<n>` alone. The sail then swings about its rope instead of leaving it. Because it leans, its own Y runs along the rope, not straight up. Small turns look best: 30 degrees or less.
 
-Materials, which the game recolours by nation: `planks`, `band`, `trim`, `deck`, `spar`, `sail`, `iron`, `glass`, `flag`. `band` is the painted stripe, the lookout tops and the stern board, so it shows from above.
+### Surfaces and budgets
 
-Shades between planks are vertex colours that multiply the material. If the game replaces a material instead of changing its colour, turn on `VertexColorUseAsAlbedo`.
+`hull.py` builds the planking, castles and batteries. `fittings.py` puts the boats, crew and gear aboard. `rig.py` hangs the sails. The writer joins fixed pieces by material, shares indexed corners and stores the shade under rails and galleries in byte vertex colours. Every GLB is packed with gzip and a zero timestamp.
+
+`Art.cs` paints each material from three shared JPEGs ending in `_colour`, `_normal` and `_rough`. The ten names are `planks`, `band`, `trim`, `deck`, `spar`, `sail`, `iron`, `carving`, `rope` and `keel`. The surface dimensions in metres are in `shape.TILE`. The grain runs along U. The game tints `band` by nation, lights the windows with `glass` and supplies its own picture for `flag`. Keep `VertexColorUseAsAlbedo` on for the painted surfaces.
+
+The checker counts whole and torn sails together. Allow 25,000 to 70,000 triangles close up, 3,000 to 6,000 at a distance and at most 15,000 per reef wreck. All the packed models together must stay under 70 MB and the shared surfaces under 25 MB.
 
 ## Town parts
 
