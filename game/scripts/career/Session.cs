@@ -20,7 +20,18 @@ public static class Session
     public static string DatedName(Career career) => $"{career.State.Captain} - {career.Date:d MMMM yyyy}";
 
     /// <summary>True when a captain of this name already has a save.</summary>
-    public static bool Taken(string captain) => Saves.All.Any(s => s.Name == captain || s.Name.StartsWith($"{captain} - "));
+    public static bool Taken(string captain)
+    {
+        var stem = SaveFolder.FileStem(captain);
+        return Saves.All.Any(s => string.Equals(s.Name, stem, StringComparison.OrdinalIgnoreCase)
+            || s.Name.StartsWith($"{stem} - ", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string FirstFreeName()
+    {
+        var start = Rules.Data.Start;
+        return start.OtherNames.Prepend(start.Captain).FirstOrDefault(n => !Taken(n)) ?? "";
+    }
 
     /// <summary>Saves a career.</summary>
     /// <returns>What went wrong, or null.</returns>

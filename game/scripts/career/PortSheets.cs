@@ -148,7 +148,7 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Picture => "scenes/shipwright.jpg";
     protected override string Portrait => "shipwright";
     protected override string Title => "The shipwright";
-    protected override string Subtitle => $"The {Career.State.Flagship}, {Career.Flagship.Name.ToLowerInvariant()}: hull {Career.Player.Hull:P0}, sails {Career.Player.Sails:P0}, {Career.Player.Guns} of {Career.Flagship.Guns} guns.";
+    protected override string Subtitle => $"The {Career.State.Flagship}, {Career.Flagship.Called}: hull {Career.Player.Hull:P0}, sails {Career.Player.Sails:P0}, {Career.Player.Guns} of {Career.Flagship.Guns} guns.";
 
     protected override void Fill()
     {

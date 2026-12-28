@@ -114,7 +114,7 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override string Picture => "scenes/prize.jpg";
     protected override string Title => $"The {Spoils.Name} is yours";
-    protected override string Subtitle => $"{Career.Adjective(Spoils.Nation)} {Spoils.Ship.Class.Name.ToLowerInvariant()}, hull {Spoils.Ship.Hull:P0}, sails {Spoils.Ship.Sails:P0}, {Spoils.Ship.Guns} guns. {Spoils.Gold:N0} pesos were aboard, and they are in the chest.";
+    protected override string Subtitle => $"{Career.Adjective(Spoils.Nation)} {Spoils.Ship.Class.Called}, hull {Spoils.Ship.Hull:P0}, sails {Spoils.Ship.Sails:P0}, {Spoils.Ship.Guns} guns. {Spoils.Gold:N0} pesos were aboard, and they are in the chest.";
     protected override bool CanGoBack => false;
     protected override (float Left, float Right) Place => (0.42f, 0.975f);
 

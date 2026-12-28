@@ -38,13 +38,19 @@ public partial class StressStage() : CareerStage(Gather())
     private const double Settling = 3, Seconds = 15;
     private readonly List<double> frames = [];
     private double clock;
+    private int fewest = int.MaxValue;
+    private double mildest = 1;
+    private ulong previous;
 
     private static Career Gather()
     {
         var career = new Career(Session.Rules, 12);
         career.Stand(new Vec2(900, -760), 270);
-        career.Muster(12);
-        career.Step(new Command.SetHour(0.66), new Command.Brew(career.Player.Position, 600, 3600));
+        // Sail at battle pace so that the convoy stays together for the whole measurement.
+        career.Muster(16, 135);
+        career.Step(new Command.CutClock(true), new Command.SetClock(ClockSpeed.Engagement),
+            new Command.SetHour(0.66), new Command.Brew(career.Player.Position, 900, 3600));
+        career.Step([.. career.World.Ships.Select(s => new Command.SetSail(s.Id, Sail.Reduced))]);
         return career;
     }
 
@@ -52,6 +58,8 @@ public partial class StressStage() : CareerStage(Gather())
     {
         base._Ready();
         // Measure what the machine can do, and not how fast the screen asks for it.
+        Rig.Distance = 500;
+        Rig.Snap();
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;
     }
@@ -59,13 +67,26 @@ public partial class StressStage() : CareerStage(Gather())
     public override void _Process(double delta)
     {
         base._Process(delta);
-        clock += delta;
-        if (clock > Settling) frames.Add(delta * 1000);
+        var now = Time.GetTicksUsec();
+        if (previous == 0) previous = now;
+        var elapsed = (now - previous) / 1e6;
+        previous = now;
+        clock += elapsed;
+        if (clock > Settling)
+        {
+            frames.Add(elapsed * 1000);
+            fewest = Math.Min(fewest, InSight.Count());
+            mildest = Math.Min(mildest, World.Weather!.Fury(Player.Position));
+        }
+
         if (clock < Settling + Seconds || DevCapture.Argument("capture") is not null) return;
         frames.Sort();
-        double At(double share) => frames[(int)((frames.Count - 1) * share)];
-        GD.Print($"stress: {Career.World.Ships.Count} ships, {frames.Count / (frames.Sum() / 1000):0} frames a second. Milliseconds: middle {At(0.5):0.0}, 95 in 100 under {At(0.95):0.0}, 99 in 100 under {At(0.99):0.0}, worst {At(1):0.0}. "
-            + (At(0.99) < 1000.0 / 60 ? "Holds 60." : "Does not hold 60."));
-        GetTree().Quit(At(0.99) < 1000.0 / 60 ? 0 : 1);
+        double At(double share) => frames[(int)Math.Ceiling(frames.Count * share) - 1];
+        var tested = fewest >= 12 && mildest >= 0.8 && DisplayServer.GetName() != "headless";
+        var holds = At(0.99) < 1000.0 / 60;
+        GD.Print($"stress: at least {fewest} other ships in sight, storm strength ≥ {mildest:0.00}, {frames.Count} frames, {frames.Count * 1000 / frames.Sum():0} fps. "
+            + $"Milliseconds: median {At(0.5):0.0}, p95 {At(0.95):0.0}, p99 {At(0.99):0.0}, worst {At(1):0.0}. "
+            + (!tested ? "Invalid run." : holds ? "Holds 60." : "Does not hold 60."));
+        GetTree().Quit(tested && holds ? 0 : 1);
     }
 }

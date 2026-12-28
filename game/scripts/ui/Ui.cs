@@ -49,7 +49,7 @@ public static class Ui
             : corner is Control.LayoutPreset.CenterTop or Control.LayoutPreset.CenterBottom or Control.LayoutPreset.Center ? Control.GrowDirection.Both
             : Control.GrowDirection.End;
         panel.GrowVertical = corner is Control.LayoutPreset.BottomLeft or Control.LayoutPreset.BottomRight or Control.LayoutPreset.CenterBottom ? Control.GrowDirection.Begin
-            : corner is Control.LayoutPreset.Center ? Control.GrowDirection.Both
+            : corner is Control.LayoutPreset.Center or Control.LayoutPreset.CenterLeft or Control.LayoutPreset.CenterRight ? Control.GrowDirection.Both
             : Control.GrowDirection.End;
         return panel;
     }

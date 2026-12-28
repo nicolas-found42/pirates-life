@@ -11,6 +11,7 @@ public partial class CameraRig : Node3D
 
     public float Yaw { get; set; }
     public float Tilt { get; set; } = 48;
+    public float FocusHeight { get; set; }
     public float Distance { get; set; } = 210;
     public Vector2 DistanceLimits { get; set; } = new(70, 700);
 
@@ -36,7 +37,7 @@ public partial class CameraRig : Node3D
     public float ToSeeBoth(Vector3 gap)
     {
         gap = gap.Rotated(Vector3.Up, Mathf.DegToRad(Yaw));
-        return Mathf.Clamp(Mathf.Max(Mathf.Abs(gap.Z) * 1.75f, Mathf.Abs(gap.X) * 1.2f) + 60, 175, 640);
+        return Mathf.Clamp(Mathf.Max(Mathf.Abs(gap.Z) * 1.75f, Mathf.Abs(gap.X) * 1.2f) + 75, 175, 1000);
     }
 
     /// <summary>Shakes for a moment, unless the player asked for a calm camera.</summary>
@@ -75,7 +76,7 @@ public partial class CameraRig : Node3D
         shownDistance = Mathf.Lerp(shownDistance, Wanted, ease);
         shownTilt = Mathf.Lerp(shownTilt, Tilt, ease);
 
-        Position = target with { Y = 0 };
+        Position = target with { Y = FocusHeight };
         Rotation = new Vector3(0, Mathf.DegToRad(-Yaw), 0);
         var tilt = Mathf.DegToRad(shownTilt);
         camera.Position = new Vector3(0, Mathf.Sin(tilt), Mathf.Cos(tilt)) * shownDistance;

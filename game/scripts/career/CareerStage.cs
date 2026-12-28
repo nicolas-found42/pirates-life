@@ -20,7 +20,7 @@ public partial class CareerStage(Career career) : SeaStage
     private float dressedFor;
     private double sinceSaved, sinceShot = 100, toldWind, wait;
     private int gunsLoaded;
-    private bool wasReady, stormTold, asked, wasInPort = true;
+    private bool wasReady, stormTold, asked;
 
     public Career Career => career;
     public Sheets Sheets { get; } = new();
@@ -53,7 +53,6 @@ public partial class CareerStage(Career career) : SeaStage
         Rig.Snap();
         lastLine = career.Log.LastOrDefault();
         toldWind = World.Wind.From;
-        wasInPort = career.State.InPort is not null;
         Sky.Lightning += after =>
         {
             Sound.Play(after < 0.6 ? "thunder_1" : "thunder_2", 0.9f, after: after);
@@ -88,15 +87,22 @@ public partial class CareerStage(Career career) : SeaStage
     // The menu is on the way out, so leaving is always a choice made there.
     protected override bool Leaving() => false;
 
-    public void Quit()
+    public string? Quit()
     {
-        SaveNow();
+        if (career.CanSave && Session.Save(career, Session.AutomaticName(career)) is { } error) return error;
         GetTree().ChangeSceneToFile("res://main.tscn");
+        return null;
     }
 
     private void SaveNow()
     {
-        if (career.CanSave) Session.Save(career, Session.AutomaticName(career));
+        if (!career.CanSave) return;
+        if (Session.Save(career, Session.AutomaticName(career)) is { } error)
+        {
+            GD.PushWarning(error);
+            hud?.Tell("Could not save. Open the menu to try again.", 4);
+        }
+        sinceSaved = 0;
     }
 
     public override void _Process(double delta)
@@ -126,13 +132,11 @@ public partial class CareerStage(Career career) : SeaStage
         else if (career.Spoils is not null) Sheets.Open(new PrizeSheet(this));
         else if (career.State.InPort is { } port)
         {
-            if (!wasInPort || sinceSaved >= 0) SaveNow();
-            wasInPort = true;
+            SaveNow();
             Halted = false;
             if (Course == port) Course = null;
             Sheets.Open(new PortSheet(this));
         }
-        else wasInPort = false;
     }
 
     // Orders
@@ -387,7 +391,7 @@ public partial class CareerStage(Career career) : SeaStage
     {
         var me = ViewOf(Player).Position;
         var foe = World.Engagement?.Opponents.Where(o => o.Fate != Fate.Sunk).MinBy(Gap);
-        var towards = foe is not null ? (foe.Position.ToScene() - me).LimitLength(340) * 0.5f : Vec2.FromBearing(Player.Heading, 55).ToScene();
+        var towards = foe is not null ? (foe.Position.ToScene() - me) * 0.5f : Vec2.FromBearing(Player.Heading, 55).ToScene();
         ahead = ahead.Lerp(towards with { Y = 0 }, 1 - Mathf.Exp(-delta * (foe is null ? 1.1f : 2.2f)));
         Rig.Framing = career.Scene is Boarding or Repel ? 130 : foe is null ? null : Rig.ToSeeBoth((foe.Position - Player.Position).ToScene());
         Rig.Tilt = foe is null ? 40 : 46;

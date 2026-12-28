@@ -26,7 +26,10 @@ public partial class PauseSheet(CareerStage stage) : CareerSheet(stage)
 
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
         Choice("Options", () => Pile.Open(new OptionsSheet()));
-        Choice(Career.CanSave ? "Save and leave" : "Leave\nYou will go on from the last save", Stage.Quit);
+        Choice(Career.CanSave ? "Save and leave" : "Leave\nYou will go on from the last save", () =>
+        {
+            if (Stage.Quit() is { } problem) Say(Reply.No(problem));
+        });
         Foot.Say("Esc  go on", "{B}  go on");
     }
 }
@@ -80,7 +83,7 @@ public partial class SavesSheet : Sheet
 public partial class NewCareerSheet : Sheet
 {
     private readonly StartData start = Session.Rules.Data.Start;
-    private string captain = Session.Rules.Data.Start.Captain;
+    private string captain = Session.FirstFreeName();
     private int names;
     private bool single;
     private LineEdit box = null!;

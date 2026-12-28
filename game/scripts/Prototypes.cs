@@ -22,7 +22,7 @@ public static class Prototypes
         var last = tree.CurrentScene;
         tree.Root.AddChild(next);
         tree.CurrentScene = next;
-        Main.ToPrototypes = next is not CareerStage;
+        Main.ToPrototypes = next is not (CareerStage or SeaTrials);
         last?.QueueFree();
     }
 }

@@ -7,6 +7,9 @@ namespace OnTheAccount.Game;
 public partial class CareerHud(CareerStage stage) : Control
 {
     private const float LineSeconds = 11;
+    // The smallest canvas is 1440 × 900, including at the largest type size.
+    private const float CentreWidth = 480;
+    private static float SideWidth => Math.Min(380, 325 * Ui.Scale);
 
     private sealed class Told(Control row)
     {
@@ -21,8 +24,8 @@ public partial class CareerHud(CareerStage stage) : Control
     private readonly ProgressBar load = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 12) };
     private Label date = null!, purse = null!, food = null!, crew = null!, share = null!, sailing = null!, loaded = null!, news = null!, herWhat = null!, warning = null!;
     private HintLabel prompt = null!, lesson = null!;
-    private Control guns = null!, helm = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!;
-    private VBoxContainer sights = null!, feed = null!, middle = null!;
+    private Control guns = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!;
+    private VBoxContainer sights = null!, feed = null!;
     private TextureRect herFlag = null!;
     private float newsLeft, newsWeight, sinceListed = 1;
     private int listed = -1;
@@ -43,40 +46,48 @@ public partial class CareerHud(CareerStage stage) : Control
         crew = voyage.Text(size: 17);
         share = voyage.Text(size: 17);
 
-        feedPanel = this.Panel(LayoutPreset.CenterLeft);
+        foreach (var label in new[] { purse, food, crew, share }) Wrap(label, SideWidth);
+
+        feedPanel = this.Panel(LayoutPreset.TopLeft);
         feed = Column(feedPanel, 4);
-        feed.CustomMinimumSize = new Vector2(430, 0) * Ui.Scale;
+        feed.CustomMinimumSize = new Vector2(SideWidth, 0);
 
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 14);
-        helm = this.Panel(LayoutPreset.BottomLeft);
+        var helm = this.Panel(LayoutPreset.BottomLeft);
         helm.AddChild(row);
         row.AddChild(dial);
         sailing = row.Text(size: 17);
-        sailing.CustomMinimumSize = new Vector2(150, 0) * Ui.Scale;
+        dial.CustomMinimumSize = new Vector2(184, 184);
+        Wrap(sailing, Math.Min(182, 150 * Ui.Scale));
 
-        middle = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        var middle = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
         middle.AddThemeConstantOverride("separation", 8);
         AddChild(middle);
         middle.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, 20);
         (middle.GrowHorizontal, middle.GrowVertical) = (GrowDirection.Both, GrowDirection.Begin);
         lessonPanel = Boxed(middle, out var lessonColumn);
         lesson = lessonColumn.Hint("", "", 19, Ui.Ink);
-        lesson.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        lesson.CustomMinimumSize = new Vector2(540, 0) * Ui.Scale;
+        Wrap(lesson, CentreWidth);
         promptPanel = Boxed(middle, out var promptColumn);
         prompt = promptColumn.Hint("", "", 20, Ui.Red);
+        Wrap(prompt, CentreWidth);
+        prompt.HorizontalAlignment = HorizontalAlignment.Center;
         guns = Boxed(middle, out var gunColumn);
-        var kinds = new HBoxContainer();
+        var kinds = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         kinds.AddThemeConstantOverride("separation", 16);
         gunColumn.AddChild(kinds);
-        foreach (var (shot, use) in new[] { (Shot.Round, "guns and hull"), (Shot.Chain, "sails"), (Shot.Grape, "crew") })
+        foreach (var shot in Enum.GetValues<Shot>())
         {
-            var text = $"[shot_{shot.ToString().ToLowerInvariant()}]  {shot} ({use})";
-            shotNames[(int)shot] = kinds.Hint(text, text, 18);
+            var item = kinds.Hint("", "", 17);
+            shotNames[(int)shot] = item;
+            item.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            item.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            item.HorizontalAlignment = HorizontalAlignment.Center;
         }
 
         loaded = gunColumn.Text(size: 16);
+        Wrap(loaded, CentreWidth);
         load.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
         load.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Ui.Red });
         gunColumn.AddChild(load);
@@ -93,6 +104,7 @@ public partial class CareerHud(CareerStage stage) : Control
         herColumn.AddChild(title);
         herFlag = title.Icon(Flags.White, 22);
         herWhat = title.Text(size: 17);
+        Wrap(herWhat, SideWidth - 45);
         herColumn.AddChild(hers);
         sightPanel = Boxed(right, out var sightColumn, SizeFlags.ShrinkEnd);
         sightColumn.Text("In sight", 16, Ui.Faded);
@@ -104,10 +116,18 @@ public partial class CareerHud(CareerStage stage) : Control
         top.GrowHorizontal = GrowDirection.Both;
         Boxed(top, out var newsColumn);
         news = newsColumn.Text(size: 26);
+        Wrap(news, CentreWidth);
         news.HorizontalAlignment = HorizontalAlignment.Center;
         Boxed(top, out var warningColumn);
         warning = warningColumn.Text(size: 24, colour: Ui.Red);
+        Wrap(warning, CentreWidth);
         warning.HorizontalAlignment = HorizontalAlignment.Center;
+    }
+
+    private static void Wrap(Label text, float width)
+    {
+        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        text.CustomMinimumSize = new Vector2(width, 0);
     }
 
     private static VBoxContainer Column(Node parent, int gap)
@@ -145,7 +165,8 @@ public partial class CareerHud(CareerStage stage) : Control
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         feed.AddChild(row);
         lines.Add(new Told(row));
-        while (lines.Count > 5) Drop(lines[0]);
+        // The journal keeps the whole exchange, even when a broadside makes several entries at once.
+        while (lines.Count > (Ui.Scale > 1.15f ? 1 : 3)) Drop(lines[0]);
     }
 
     public static string Mark(LogKind kind) => kind switch { LogKind.Battle => "✕", LogKind.Crew => "☻", LogKind.Nation => "⚑", LogKind.Trade => "⚖", LogKind.Port => "⚓", _ => "~" };
@@ -160,14 +181,14 @@ public partial class CareerHud(CareerStage stage) : Control
     {
         var company = Career.Company;
         date.Text = $"{Career.Date:d MMMM yyyy}";
-        purse.Text = $"Chest {company.Chest:N0}   Your own {company.Fortune:N0} pesos";
+        purse.Text = $"Chest {company.Chest:N0}   Yours {company.Fortune:N0}";
         var months = Career.MonthsOfFood;
         food.Text = $"Food for {(months < 1 ? $"{months * 30.4:0} days" : $"{months:0.#} months")}{(months < 1.5 ? "  ! low" : "")}";
         food.AddThemeColorOverride("font_color", months < 1.5 ? Ui.Red : Ui.Ink);
         var heading = Career.MoraleTarget - company.Morale;
-        crew.Text = $"{Career.Men:0} men, {Career.Mood.ToString().ToLowerInvariant()}{(heading > 4 ? " ▲" : heading < -4 ? " ▼" : "")}{(Options.Now.Figures ? $" ({company.Morale:0} going to {Career.MoraleTarget:0})" : "")}";
+        crew.Text = $"{Career.Men:0} men, {Career.Mood.ToString().ToLowerInvariant()}{(heading > 4 ? " ▲" : heading < -4 ? " ▼" : "")}{(Options.Now.Figures ? $" ({company.Morale:0} → {Career.MoraleTarget:0})" : "")}";
         crew.AddThemeColorOverride("font_color", Career.Mood <= Mood.Unhappy ? Ui.Red : Ui.Ink);
-        share.Text = $"Each has {Career.EachHas:N0} and hopes for {Career.EachExpects:N0}";
+        share.Text = $"Share {Career.EachHas:N0}   Expected {Career.EachExpects:N0}";
 
         ShowSailing();
         ShowGuns();
@@ -190,8 +211,6 @@ public partial class CareerHud(CareerStage stage) : Control
             if (line.Left <= 0) Drop(line);
         }
 
-        // With large text there is no room between the panels in the corners, so the middle goes above them.
-        middle.OffsetBottom = Ui.Scale > 1.05f || middle.Size.X > Size.X - helm.Size.X * 2 - 50 ? -helm.Size.Y - 32 : -20;
         feedPanel.Visible = lines.Count > 0;
         feedPanel.Position = new Vector2(20, date.GetParent().GetParent<Control>().Size.Y + 34);
         feedPanel.Size = Vector2.Zero;
@@ -207,11 +226,11 @@ public partial class CareerHud(CareerStage stage) : Control
         dial.Show(Player, World.Wind.From, World.WindAt(Player.Position), stage.Yaw, stage.Target is { } t ? (t.Position - Player.Position).Bearing : null);
         var wind = World.WindAt(Player.Position);
         sailing.Text = $"{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}\n"
-            + $"{(Player.InIrons ? "In irons! Turn away from the wind" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely moving", < 0.55 => "Slow", < 0.85 => "Good speed", _ => "Flying" })}\n"
+            + $"{(Player.InIrons ? "In irons! Bear away" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely moving", < 0.55 => "Slow", < 0.85 => "Good speed", _ => "Flying" })}\n"
             + $"{(wind < 0.7 ? "Light airs" : wind < 1.2 ? "Fair breeze" : wind < 1.6 ? "Strong wind" : "Gale")} from the {CareerStage.Compass(World.Wind.From)}"
             + (stage.Course is { } to ? $"\nTo {Career.PlaceName(to)}:\nabout {ChartSheet.Days(Career, to):0} days" : "")
-            + (Options.Now.Figures ? $"\n{Player.Speed:0.0} of {Player.Class.Speed:0.0} m/s, wind ×{wind:0.0#}" : "");
-        sailing.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            + (Options.Now.Figures ? $"\n{Player.Speed:0.0} of {Player.Class.Speed:0.0} m/s\nWind ×{wind:0.0#}" : "");
+
     }
 
     /// <summary>Which way to steer for a place: along the route, and not straight through an island.</summary>
@@ -233,14 +252,14 @@ public partial class CareerHud(CareerStage stage) : Control
         foreach (var shot in Enum.GetValues<Shot>())
         {
             shotNames[(int)shot].AddThemeColorOverride("font_color", Player.Shot == shot ? Ui.Red : Ui.Faded);
-            var name = $"{(Player.Shot == shot ? "▶ " : "")}[shot_{shot.ToString().ToLowerInvariant()}]  {shot} ({shot switch { Shot.Round => "guns and hull", Shot.Chain => "sails", _ => "crew" }})";
+            var name = $"{(Player.Shot == shot ? "▶ " : "")}[shot_{shot.ToString().ToLowerInvariant()}] {shot}";
             shotNames[(int)shot].Say(name, name);
         }
 
         var reach = World.Tuning.Gunnery.Shots[Player.Shot].Range;
         var gap = stage.Target is { } her ? stage.Gap(her) : 0;
-        loaded.Text = $"{(int)Player.Loaded} of {Player.Guns} guns loaded" + (Player.ChangingSail && !Player.Ready ? ", waiting for the sails"
-            : gap > reach ? $".  Out of range: she is {gap:0} m off, not {reach:0}" : Player.Ready ? ".  Ready" : "");
+        loaded.Text = $"{(int)Player.Loaded} of {Player.Guns} loaded" + (Player.ChangingSail && !Player.Ready ? ", waiting for the sails"
+            : gap > reach ? $".  {gap:0} m off, range {reach:0} m" : Player.Ready ? ".  Ready" : "");
         load.Value = Player.Guns == 0 ? 0 : Player.Loaded / Player.Guns;
     }
 
@@ -253,13 +272,14 @@ public partial class CareerHud(CareerStage stage) : Control
             var temper = Options.Now.Figures && vessel is not null ? $", {Career.Rules.Temperaments[vessel.Temper].Name.ToLowerInvariant()} captain" : "";
             herFlag.Texture = vessel is null ? Flags.Yours : Flags.Of(vessel.Nation);
             var hostile = vessel is not null && Career.State.Standing.TryGetValue(vessel.Nation, out var standing) ? Opinion(standing, Career) : "nobody's friend";
-            herWhat.Text = vessel is null ? "Your prize" : $"{Career.Adjective(vessel.Nation)} {her.Class.Name.ToLowerInvariant()}, {vessel.Trade.ToString().ToLowerInvariant()}{temper}\n"
+            herWhat.Text = vessel is null ? "Your prize" : $"{Career.Adjective(vessel.Nation)} {her.Class.Called}, {vessel.Trade.ToString().ToLowerInvariant()}{temper}\n"
                 + $"{Career.Of(vessel.Nation)}: {hostile}.  {stage.Gap(her):0} m off{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
             hers.Show(Career.NameOf(her), her);
         }
 
         sinceListed += delta;
-        var seen = stage.InSight.Where(s => s != stage.Target && Career.VesselOf(s) is not null).Take(6).ToArray();
+        var seen = stage.InSight.Where(s => s != stage.Target && Career.VesselOf(s) is not null)
+            .Take(World.Engagement is not null ? 0 : Ui.Scale > 1.15f ? 3 : 5).ToArray();
         sightPanel.Visible = seen.Length > 0;
         if (sinceListed < 0.4f && listed == seen.Length) return;
         (sinceListed, listed) = (0, seen.Length);
@@ -271,7 +291,9 @@ public partial class CareerHud(CareerStage stage) : Control
             sights.AddChild(row);
             row.Icon(Flags.Of(vessel.Nation), 16);
             var hunting = stage.Hunting(ship);
-            row.Text($"{(hunting ? "▲ " : "")}{ship.Class.Name} {vessel.Name}, {CareerStage.Compass((ship.Position - Player.Position).Bearing)} {stage.Gap(ship):0} m{(hunting ? ", after you" : "")}", 15, hunting ? Ui.Red : Ui.Ink);
+            var bearing = CareerStage.Compass((ship.Position - Player.Position).Bearing);
+            var contact = row.Text($"{(hunting ? "▲ " : "")}{ship.Class.Name}, {bearing} {stage.Gap(ship):0} m", 15, hunting ? Ui.Red : Ui.Ink);
+            Wrap(contact, SideWidth - 45);
         }
     }
 
@@ -299,15 +321,16 @@ public partial class CareerHud(CareerStage stage) : Control
         var learnt = Options.Now.Learnt;
         if (Mathf.Abs(Input.GetAxis("helm_port", "helm_starboard")) > 0.5f && !learnt.Contains("steer") && World.Tick > 240) stage.Learn("steer");
         if (Player.Sail == Sail.Reduced && !learnt.Contains("sail")) stage.Learn("sail");
-        var text = !Options.Now.Teaching ? "" : !learnt.Contains("steer") ? "[helm_port] and [helm_starboard] steer. The green lobe on the dial shows which headings are fast in this wind"
+        var text = !Options.Now.Teaching ? ""
+            : World.Engagement is not null ? learnt.Contains("fight") ? "" : "[fire] fires a broadside. Chain hits sails, grape hits crew. Touch hulls to board."
+            : !learnt.Contains("steer") ? "[helm_port] and [helm_starboard] steer. The green lobe on the dial shows which headings are fast in this wind"
             : !learnt.Contains("chart") ? "[chart] opens the chart. Choose somewhere to go, and the gold mark on the dial points the way"
             : !learnt.Contains("sail") && World.Tick > 60 * 30 ? "[sail_reduced] takes in sail, for storms and tight corners. [sail_full] sets it again"
             : World.Engagement is null && stage.InSight.Any() && !learnt.Contains("target") ? "[target] picks out a ship and tells you who she is"
             : World.Engagement is null && stage.Target is not null && !learnt.Contains("attack") ? "[attack] goes after her once you are close. Attacking a nation's ships makes an enemy of it"
-            : World.Engagement is not null && !learnt.Contains("fight") ? "[fire] fires the side facing her. Chain shot stops her, grape thins her crew. Touch her hull to board"
             : Career.Offing is not null && !learnt.Contains("port") ? "Between the buoys, [port] puts into port" : "";
         if (World.Engagement is not null && Player.Tally.Broadsides > 2 && !learnt.Contains("fight")) stage.Learn("fight");
-        lessonPanel.Visible = text != "";
+        lessonPanel.Visible = text != "" && !promptPanel.Visible;
         lesson.Say(text, text);
     }
 }

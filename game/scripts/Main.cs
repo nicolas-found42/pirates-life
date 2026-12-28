@@ -48,6 +48,7 @@ public partial class Main : Control
         if (latest is not null) menu.Add(column.Button($"Continue\n{latest.Name}", () => Continue(latest.Name)));
         menu.Add(column.Button("New career", () => sheets.Open(new NewCareerSheet())));
         if (latest is not null) menu.Add(column.Button("Saved careers", () => sheets.Open(new SavesSheet())));
+        menu.Add(column.Button("Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials())));
         menu.Add(column.Button("Options", () => sheets.Open(new OptionsSheet())));
         menu.Add(column.Button("Stage 0 prototypes", () => sheets.Open(new PrototypesSheet())));
         menu.Add(column.Button("Quit", () => GetTree().Quit()));
@@ -70,6 +71,7 @@ public partial class Main : Control
         var wanted = DevCapture.Argument("scene") ?? "";
         if (wanted == "playtest") Callable.From(() => Playtest.Continue(GetTree())).CallDeferred();
         else if (wanted == "career") Callable.From(() => Prototypes.Show(GetTree(), new CareerStage(Rehearsal.Career()))).CallDeferred();
+        else if (wanted == "ships") Callable.From(() => Prototypes.Show(GetTree(), new SeaTrials())).CallDeferred();
         else if (wanted == "stress") Callable.From(() => Prototypes.Show(GetTree(), new StressStage())).CallDeferred();
         else if (Prototypes.All.TryGetValue(wanted, out var match)) Callable.From(() => Prototypes.Show(GetTree(), match.Make())).CallDeferred();
     }

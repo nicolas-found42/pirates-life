@@ -56,6 +56,12 @@ public partial class Sound : Node
         SetVolumes();
     }
 
+    public override void _ExitTree()
+    {
+        Options.Changed -= SetVolumes;
+        heard = null;
+    }
+
     private static void SetVolumes()
     {
         var now = Options.Now;
