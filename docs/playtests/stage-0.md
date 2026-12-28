@@ -2,16 +2,20 @@
 
 Play the four prototypes and answer one question about each, in [issue #9](https://github.com/nicolas-found42/pirates-life/issues/9). Allow about an hour. Nothing here has been judged by a person yet: the notes below come from tests and simulations.
 
-Start with `tools/godot` and pick a prototype from the menu. **Esc** goes back.
+Double-click `Play.command` in the repository (or run `tools/godot`) and choose **Start the playtest**. It takes you through the four prototypes in order, then asks everything on one page. A controller does all of it. Only written notes need the keyboard.
+
+- **Options** (Menu on other controllers, or Esc) pauses. From there you can go on to the next part, or stop and carry on another day.
+- The screen names the buttons on your controller, and shows how much is left to play.
+- Your answers are saved as `stage-0-answers-….md` in `~/Library/Application Support/Godot/app_userdata/On the Account/`, ready to paste into #9.
 
 | # | Prototype | Play | Question |
 |---|---|---|---|
-| 1 | Steering with the wind | 10 minutes, all three ships (**Tab**) | Is it fun with no enemies around? |
-| 2 | From travel to battle | 5 fights in each view (**V** swaps them) | Does it feel natural on one sea, or confusing? |
+| 1 | Steering with the wind | 10 minutes, all three ships (**Triangle** or **Tab**) | Is it fun with no enemies around? |
+| 2 | From travel to battle | 5 fights in each view (**Circle** or **V** swaps them) | Does it feel natural on one sea, or confusing? |
 | 3 | One duel | 10 fights in a row, unknown captain | Is it still interesting the tenth time? |
 | 4 | Boarding | All eight situations | Does it feel like a fitting end to a fight? |
 
-After each duel and boarding you're asked if it was dull, fine or fun. Your answers and the figures are saved to `duels.csv` and `boardings.csv` in `~/Library/Application Support/Godot/app_userdata/On the Account/`.
+Figures from every duel and boarding are saved beside your answers, in `duels.csv` and `boardings.csv`. You can also play any prototype on its own from the menu. Then each fight ends by asking if it was dull, fine or fun.
 
 ## What to look for
 
@@ -37,24 +41,11 @@ After each duel and boarding you're asked if it was dull, fine or fun. Your answ
 
 - Is it too short, too long or about right?
 - Did you ever hold men back, and were you glad?
-- Are the odds in words enough, or did you want the figures (**I**)?
-
-## Answer in issue #9
-
-Copy this into a comment. "Yes", "no" or "yes, with changes" is enough.
-
-```text
-1. Steering is fun on its own:
-2. Travel to battle feels natural:        Better view (easing or fade):
-3. The duel holds up ten times:           Dull from fight number:
-4. Boarding is a fitting end:
-Numbers I changed with the sliders:
-Anything else:
-```
+- Are the odds in words enough, or did you want the figures (**Square** or **I**)?
 
 ## Starting values
 
-These are the numbers the prototypes use now. **T** opens sliders for prototypes 1 and 2. The rest are in `game/data`.
+These are the numbers the prototypes use now. **Create** or **T** opens sliders for prototypes 1 and 2. The rest are in `game/data`.
 
 | Value | Now | In the design |
 |---|---|---|
@@ -82,5 +73,5 @@ The simulated players steer well and never panic, so expect your own results to 
 
 ## Not checked
 
-- Controller buttons are set up, but no controller has been connected.
+- The controller was checked with simulated presses. Godot recognises a DualSense, but nobody has played with one yet.
 - There is no sound, and every ship and figure is a placeholder.

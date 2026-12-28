@@ -6,6 +6,7 @@ namespace OnTheAccount.Game;
 /// Development helper for checking the game without a person at the keyboard.
 /// `-- --scene=handling --keys=D@1-3,S@4 --shots=2,5 --capture=/path/shot` holds D from 1 to 3 seconds,
 /// taps S at 4, saves /path/shot-1.png and /path/shot-2.png, prints the frame rate and quits.
+/// `pad.A` and `pad.LeftX-` press a controller button or push a stick instead, and `unplug` drops the controller.
 /// Add `--speed=5` to run the game five times faster.
 /// </summary>
 public static class DevCapture
@@ -42,11 +43,30 @@ public static class DevCapture
     {
         var began = Time.GetTicksMsec();
         var (key, times) = (press.Split('@')[0], press.Split('@')[1].Split('-'));
-        var code = OS.FindKeycodeFromString(key);
         await Until(tree, began + times[0].ToFloat() * 1000);
-        Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = true });
+        if (key == "unplug")
+        {
+            Input.Singleton.EmitSignal(Input.SignalName.JoyConnectionChanged, 0, false);
+            return;
+        }
+
+        Input.ParseInputEvent(Event(key, true));
         await Until(tree, began + (times.Length > 1 ? times[1].ToFloat() : times[0].ToFloat() + 0.1) * 1000);
-        Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = false });
+        Input.ParseInputEvent(Event(key, false));
+    }
+
+    private static InputEvent Event(string name, bool pressed)
+    {
+        if (!name.StartsWith("pad."))
+        {
+            var code = OS.FindKeycodeFromString(name);
+            return new InputEventKey { Keycode = code, PhysicalKeycode = code, Unicode = name.Length == 1 ? name.ToLowerInvariant()[0] : 0, Pressed = pressed };
+        }
+
+        name = name[4..];
+        return name[^1] is '+' or '-'
+            ? new InputEventJoypadMotion { Axis = Enum.Parse<JoyAxis>(name[..^1]), AxisValue = !pressed ? 0 : name[^1] == '-' ? -1 : 1 }
+            : new InputEventJoypadButton { ButtonIndex = Enum.Parse<JoyButton>(name), Pressed = pressed };
     }
 
     private static async Task Until(SceneTree tree, double milliseconds)

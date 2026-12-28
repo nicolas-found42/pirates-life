@@ -24,6 +24,9 @@ public abstract partial class SeaStage : Node3D
     protected CanvasLayer Hud { get; } = new();
     protected Ship Player => World.Ships[0];
 
+    /// <summary>The sliders, if this prototype has any. They borrow the D-pad while open.</summary>
+    protected TuningPanel? Dials { get; set; }
+
     /// <summary>Freezes the rules without changing their clock, for example behind a fade.</summary>
     protected bool Frozen { get; set; }
 
@@ -95,7 +98,7 @@ public abstract partial class SeaStage : Node3D
 
     public override void _Process(double delta)
     {
-        if (Input.IsActionJustPressed("back"))
+        if (!Playtest.Running && Input.IsActionJustPressed("back"))
         {
             GetTree().ChangeSceneToFile("res://main.tscn");
             return;
@@ -141,6 +144,7 @@ public abstract partial class SeaStage : Node3D
     protected virtual void ReadInput(float delta)
     {
         Send(new Command.SetHelm(0, Input.GetAxis("helm_port", "helm_starboard")));
+        if (Controls.Pad && Dials is { Visible: true }) return;
         if (Input.IsActionJustPressed("sail_full")) Send(new Command.SetSail(0, Sail.Full));
         if (Input.IsActionJustPressed("sail_reduced")) Send(new Command.SetSail(0, Sail.Reduced));
     }

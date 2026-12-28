@@ -32,6 +32,9 @@ public static class DataFile
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
+    /// <summary>The same format that <see cref="Parse{T}"/> reads.</summary>
+    public static string Write<T>(T value) => JsonSerializer.Serialize(value, Options);
+
     public static T Load<T>(string path) => Parse<T>(File.ReadAllText(path), Path.GetFileName(path));
 
     public static T Parse<T>(string json, string fileName)

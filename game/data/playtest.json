@@ -1,0 +1,84 @@
+{
+  "parts": [
+    {
+      "key": "handling",
+      "title": "Steering with the wind",
+      "question": "Is steering fun on its own, with no enemies around?",
+      "goal": "About 10 minutes. Sail all three ships.",
+      "tries": [
+        "Work out where the wind is, and how to go faster, without reading anything.",
+        "Sail upwind for a while. Is it a puzzle or a chore?"
+      ],
+      "goals": [
+        { "key": "sloop", "label": "Sloop", "target": 3, "unit": " min" },
+        { "key": "brigantine", "label": "Brigantine", "target": 3, "unit": " min" },
+        { "key": "merchantman", "label": "Merchantman", "target": 3, "unit": " min" }
+      ],
+      "asks": [
+        { "key": "verdict", "ask": "Is steering fun on its own?", "options": ["Yes", "Yes, with changes", "No"] },
+        { "key": "wind", "ask": "Could you tell where the wind was?", "options": ["Always", "Mostly", "Rarely"] },
+        { "key": "ships", "ask": "The three ships feel", "options": ["Clearly different", "Slightly different", "The same"] },
+        { "key": "upwind", "ask": "Sailing upwind is", "options": ["A puzzle", "Fine", "A chore"] }
+      ]
+    },
+    {
+      "key": "switch",
+      "title": "From travel to battle",
+      "question": "Does moving into battle on one sea feel natural, or confusing?",
+      "goal": "Five fights in each view: the easing camera, then the fade.",
+      "tries": [
+        "Get close to a ship, then open fire or give chase. A fight ends when you get clear.",
+        "Notice whether you ever lose track of where you are, or which way you were heading."
+      ],
+      "goals": [
+        { "key": "easing", "label": "Easing camera", "target": 5, "unit": "" },
+        { "key": "fade", "label": "Fade", "target": 5, "unit": "" }
+      ],
+      "asks": [
+        { "key": "verdict", "ask": "Does it feel natural?", "options": ["Yes", "Yes, with changes", "No"] },
+        { "key": "view", "ask": "Which view is better?", "options": ["Easing camera", "Fade", "No preference"] },
+        { "key": "lost", "ask": "Did you lose track of where you were?", "options": ["Never", "Sometimes", "Often"] },
+        { "key": "escape", "ask": "Breaking off a fight is", "options": ["Too quick", "About right", "Too slow"] }
+      ]
+    },
+    {
+      "key": "duel",
+      "title": "One duel",
+      "question": "Is it still interesting the tenth time?",
+      "goal": "Ten fights in a row. You won't know who commands her.",
+      "tries": [
+        "Guess whether her captain is proud or cautious before the report tells you.",
+        "Remember the number of the fight where it starts to get dull."
+      ],
+      "goals": [
+        { "key": "fights", "label": "Fights", "target": 10, "unit": "" }
+      ],
+      "asks": [
+        { "key": "verdict", "ask": "Does it hold up ten times?", "options": ["Yes", "Yes, with changes", "No"] },
+        { "key": "dull", "ask": "Dull from fight number", "options": ["Never", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"] },
+        { "key": "captain", "ask": "Could you guess her captain's temper?", "options": ["Usually", "Sometimes", "Rarely"] },
+        { "key": "approach", "ask": "Did you change your approach?", "options": ["Often", "Sometimes", "Same every time"] },
+        { "key": "report", "ask": "Did the report match what you felt?", "options": ["Yes", "Partly", "No"] }
+      ]
+    },
+    {
+      "key": "boarding",
+      "title": "Boarding",
+      "question": "Does a one-minute choice feel like a fitting end to a fight?",
+      "goal": "All eight situations, about a minute each.",
+      "tries": [
+        "Try holding some men back at least once.",
+        "Notice whether odds in words are enough, or whether you want the figures."
+      ],
+      "goals": [
+        { "key": "situations", "label": "Situations", "target": 8, "unit": "" }
+      ],
+      "asks": [
+        { "key": "verdict", "ask": "Is it a fitting end?", "options": ["Yes", "Yes, with changes", "No"] },
+        { "key": "length", "ask": "Its length is", "options": ["Too short", "About right", "Too long"] },
+        { "key": "reserve", "ask": "Did you hold men back?", "options": ["Yes, and was glad", "Yes, and regretted it", "Never"] },
+        { "key": "odds", "ask": "Were odds in words enough?", "options": ["Yes", "I wanted the figures"] }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,9 @@ namespace OnTheAccount.Game;
 /// <summary>Prototype for issue #6: is steering with the wind fun with no enemies around?</summary>
 public partial class Handling : SeaStage
 {
+    public const string Keys = "A / D  steer      W / S  full or reduced sail\nQ / E  turn camera      wheel or R / F  zoom\nTab  next ship      P  travel or battle pace\nT  tuning      Esc  menu";
+    public const string Pad = "Left stick  steer      D-pad up / down  full or reduced sail\nRight stick  turn camera and zoom\n{Y}  next ship      {X}  travel or battle pace\n{View}  tuning      {Menu}  menu";
+
     private static readonly (string Class, string Colour)[] Choices = [("sloop", "a8552f"), ("brigantine", "3f6b57"), ("merchantman", "6d4a7a")];
 
     private readonly WindDial dial = new();
@@ -29,9 +32,9 @@ public partial class Handling : SeaStage
         state = column.Text();
 
         var help = Hud.Panel(Control.LayoutPreset.TopLeft);
-        help.Text("A / D  steer      W / S  full or reduced sail\nQ / E  turn camera      wheel or R / F  zoom\nTab  next ship      P  travel or battle pace\nT  tuning      Esc  back", 16);
+        help.Hint(Keys, Pad);
 
-        var tuning = new TuningPanel();
+        var tuning = Dials = new TuningPanel();
         Hud.AddChild(tuning);
         tuning.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.Minsize, 20);
         tuning.GrowHorizontal = Control.GrowDirection.Begin;
@@ -62,6 +65,7 @@ public partial class Handling : SeaStage
 
     protected override void ShowHud(float delta)
     {
+        Playtest.Count(Choices[choice].Class, delta / 60);
         dial.Show(Player, World.Wind.From, World.Wind.Strength, Rig.Yaw);
         title.Text = Player.Class.Name;
         var share = Player.Speed / Player.Class.Speed;

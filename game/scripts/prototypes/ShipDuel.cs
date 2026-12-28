@@ -10,6 +10,9 @@ namespace OnTheAccount.Game;
 /// </summary>
 public partial class ShipDuel : SeaStage
 {
+    public const string Keys = "A / D  steer      W / S  full or reduced sail\nSpace  fire the side facing her\n1 2 3  choose the next load\nQ / E  turn camera      R / F  zoom      Esc  menu";
+    public const string Pad = "Left stick  steer      D-pad up / down  full or reduced sail\n{R1} or {R2}  fire the side facing her\n{X}  choose the next load\nRight stick  turn camera and zoom      {Menu}  menu";
+
     private sealed record Fought(string Captain, DuelReport Report, string Verdict);
 
     private static readonly List<Fought> History = [];
@@ -30,6 +33,8 @@ public partial class ShipDuel : SeaStage
     private readonly ProgressBar[] loads = new ProgressBar[2];
     private Label state = null!, news = null!, report = null!, past = null!;
     private PanelContainer reportPanel = null!;
+    private Label verdictAsk = null!;
+    private Button usual = null!, onward = null!;
     private Duel duel = null!;
     private float newsLeft, newsWeight, over;
     private bool closed;
@@ -43,6 +48,7 @@ public partial class ShipDuel : SeaStage
         AddChild(smoke);
         AddChild(arcs);
         BuildHud();
+        if (Playtest.Running) chosen = null;
         if (DevCapture.Argument("captain") is { } wanted) chosen = wanted;
         if (DevCapture.Argument("seed") is { } fixedSeed) seed = ulong.Parse(fixedSeed);
         Rig.Tilt = 46;
@@ -62,7 +68,7 @@ public partial class ShipDuel : SeaStage
         Rig.Framing = CameraRig.ToSeeBoth((float)(duel.Hers.Position - duel.Mine.Position).Length);
         Rig.Yaw = (float)(duel.Hers.Position - duel.Mine.Position).Bearing;
         Rig.Snap();
-        Tell(!known ? "A merchantman. Who commands her?" : $"A merchantman under a {duel.Temperament.Name.ToLowerInvariant()} captain", 1);
+        Tell(!known ? (Playtest.Running ? $"Fight {Playtest.Counted("fights") + 1}. Who commands her?" : "A merchantman. Who commands her?") : $"A merchantman under a {duel.Temperament.Name.ToLowerInvariant()} captain", 1);
     }
 
     protected override void Advance(Command[] commands) => duel.Step(commands);
@@ -71,6 +77,7 @@ public partial class ShipDuel : SeaStage
     {
         if (reportPanel.Visible)
         {
+            if (Playtest.Running) return; // the buttons do it all
             if (Input.IsActionJustPressed("shot_round")) Close("dull");
             else if (Input.IsActionJustPressed("shot_chain")) Close("fine");
             else if (Input.IsActionJustPressed("shot_grape")) Close("fun");
@@ -87,14 +94,12 @@ public partial class ShipDuel : SeaStage
         foreach (var shot in Enum.GetValues<Shot>())
             if (Input.IsActionJustPressed($"shot_{shot.ToString().ToLowerInvariant()}")) Send(new Command.LoadShot(0, shot));
         if (Input.IsActionJustPressed("shot_next")) Send(new Command.LoadShot(0, (Shot)(((int)Player.NextShot + 1) % 3)));
-        if (Input.IsActionJustPressed("again")) Begin();
-        if (Input.IsActionJustPressed("next_ship"))
-        {
-            NextCaptain();
-            Begin();
-        }
-
         if (Input.IsActionJustPressed("fire") && duel.Report is null) Fire();
+        if (Playtest.Running) return; // ten fights, each to its end, against whoever turns up
+        if (Input.IsActionJustPressed("again")) Begin();
+        if (!Input.IsActionJustPressed("next_ship")) return;
+        NextCaptain();
+        Begin();
     }
 
     private void Fire()
@@ -212,9 +217,19 @@ public partial class ShipDuel : SeaStage
         report.Text = $"{title}\n{(int)result.Seconds / 60}:{(int)result.Seconds % 60:00} against a {duel.Temperament.Name.ToLowerInvariant()} captain\n\n"
             + string.Join("\n", result.Reasons.Select(r => $"•  {r}"));
         past.Text = History.Count == 0 ? "" : "Earlier fights\n" + string.Join("\n", History.Select((f, i) => (f, i)).TakeLast(8)
-            .Select(x => $"{x.i + 1}.  {x.f.Report.End switch { DuelEnd.Captured => "Captured", DuelEnd.SunkHer => "Sank her", DuelEnd.SheGotAway => "Got away", DuelEnd.BrokeOff => "Broke off", _ => "Lost" }}, {x.f.Captain.ToLowerInvariant()}, {(int)x.f.Report.Seconds / 60}:{(int)x.f.Report.Seconds % 60:00}, mostly {x.f.Report.MainShot.ToString().ToLowerInvariant()}, prize {x.f.Report.Prize}%, {x.f.Verdict}"));
+            .Select(x => $"{x.i + 1}.  {x.f.Report.End switch { DuelEnd.Captured => "Captured", DuelEnd.SunkHer => "Sank her", DuelEnd.SheGotAway => "Got away", DuelEnd.BrokeOff => "Broke off", _ => "Lost" }}, {x.f.Captain.ToLowerInvariant()}, {(int)x.f.Report.Seconds / 60}:{(int)x.f.Report.Seconds % 60:00}, mostly {x.f.Report.MainShot.ToString().ToLowerInvariant()}, prize {x.f.Report.Prize}%{(x.f.Verdict == "" ? "" : $", {x.f.Verdict}")}"));
+        if (Playtest.Running)
+        {
+            // Count it now, so stopping at the report doesn't lose the fight.
+            Playtest.Count("fights");
+            Playtest.Count(result.End switch { DuelEnd.Captured => "captured", DuelEnd.SunkHer => "sunk", DuelEnd.SheGotAway => "got away", DuelEnd.BrokeOff => "broke off", _ => "lost" });
+            Playtest.Save();
+            Save(result, "");
+            verdictAsk.Text = Playtest.Log!.Progress(Playtest.Now);
+        }
+
         reportPanel.Visible = true;
-        reportPanel.FindChildren("*", "Button", true, false).OfType<Button>().Skip(1).First().GrabFocus();
+        (Playtest.Met("fights") ? onward : usual).GrabFocus();
     }
 
     private void Close(string verdict)
@@ -222,11 +237,11 @@ public partial class ShipDuel : SeaStage
         if (closed || duel.Report is not { } result) return;
         closed = true;
         History.Add(new Fought(duel.Temperament.Name, result, verdict));
-        Save(result, verdict);
+        if (!Playtest.Running) Save(result, verdict);
         Begin();
     }
 
-    private void Save(DuelReport result, string verdict) => Playtest.Save("duels",
+    private void Save(DuelReport result, string verdict) => Playtest.Record("duels",
         ["captain", "captain known", "result", "seconds", "prize percent", "main shot", "my hull", "my broadsides", "my accuracy", "verdict"],
         duel.Temperament.Name, known, result.End, (int)result.Seconds, result.Prize, result.MainShot, Player.Hull, Player.Tally.Broadsides, Player.Tally.Accuracy, verdict);
 
@@ -262,8 +277,10 @@ public partial class ShipDuel : SeaStage
 
         Hud.Panel(Control.LayoutPreset.BottomRight).AddChild(mine);
         Hud.Panel(Control.LayoutPreset.TopRight).AddChild(hers);
-        Hud.Panel(Control.LayoutPreset.TopLeft).Text("A / D  steer      W / S  full or reduced sail\nSpace  fire the side facing her\n1 2 3  choose the next load\nTab  change captain      Enter  start again\nQ / E  turn camera      R / F  zoom      Esc  back", 16);
-        news = Hud.Panel(Control.LayoutPreset.CenterTop, 30).Text(size: 26);
+        Hud.Panel(Control.LayoutPreset.TopLeft).Hint(
+            Playtest.Running ? Keys : Keys + "\nTab  change captain      Enter  start again",
+            Playtest.Running ? Pad : Pad + "\n{Y}  change captain      {A}  start again");
+        news = Hud.Panel(Control.LayoutPreset.CenterTop, 72).Text(size: 26);
 
         reportPanel = Hud.Panel(Control.LayoutPreset.Center);
         reportPanel.MouseFilter = Control.MouseFilterEnum.Stop;
@@ -272,11 +289,21 @@ public partial class ShipDuel : SeaStage
         reportPanel.AddChild(page);
         report = page.Text(size: 20);
         report.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        page.Text("How was that fight? Answer to start the next one.", 18, Ui.Red);
+        verdictAsk = page.Text("How was that fight? Answer to start the next one.", 18, Ui.Red);
         var verdicts = new HBoxContainer();
         page.AddChild(verdicts);
-        foreach (var (key, verdict) in new[] { (1, "dull"), (2, "fine"), (3, "fun") })
-            verdicts.Button($"{key}  {verdict.Capitalize()}", () => Close(verdict));
+        if (Playtest.Running)
+        {
+            usual = verdicts.Button("Next fight", () => Close(""));
+            onward = verdicts.Button(Playtest.NextName, () => Playtest.Next(GetTree()));
+        }
+        else
+        {
+            verdicts.Button("Dull", () => Close("dull"));
+            usual = verdicts.Button("Fine", () => Close("fine"));
+            verdicts.Button("Fun", () => Close("fun"));
+        }
+
         past = page.Text(size: 16, colour: Ui.Faded);
         reportPanel.Visible = false;
     }

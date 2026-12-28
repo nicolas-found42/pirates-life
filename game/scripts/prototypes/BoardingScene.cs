@@ -9,6 +9,9 @@ namespace OnTheAccount.Game;
 /// </summary>
 public partial class BoardingScene : Control
 {
+    public const string Keys = "1 to 4, or arrows and Enter  choose\nI  show the figures      Esc  menu";
+    public const string Pad = "D-pad  move      {A}  choose\n{X}  show the figures      {Menu}  menu";
+
     private readonly BoardingData data = GameData.Load<BoardingData>("boardings.json");
     private readonly DeckSilhouettes decks = new();
     private readonly List<Button> presets = [];
@@ -20,7 +23,9 @@ public partial class BoardingScene : Control
     private ulong seed = (ulong)Time.GetUnixTimeFromSystem();
     private int preset;
     private double seconds;
-    private bool figures;
+    private bool figures, counted;
+    private Label ask = null!;
+    private Button usual = null!, onward = null!;
 
     public override void _Ready()
     {
@@ -30,12 +35,14 @@ public partial class BoardingScene : Control
 
         var list = new VBoxContainer();
         this.Panel(LayoutPreset.TopLeft).AddChild(list);
-        list.Text("Situations (Tab)", 16, Ui.Faded);
+        list.Hint(Playtest.Running ? "Situations" : "Situations (Tab)", Playtest.Running ? "Situations" : "Situations ({Y})", colour: Ui.Faded);
         for (var i = 0; i < data.Situations.Length; i++)
         {
             var index = i;
             var button = list.Button(data.Situations[i].Name, () => Begin(index), 16);
             button.FocusMode = FocusModeEnum.None;
+            // The playtest goes through them in order, once each, so there the list only shows the place.
+            if (Playtest.Running) button.MouseFilter = MouseFilterEnum.Ignore;
             presets.Add(button);
         }
 
@@ -44,7 +51,7 @@ public partial class BoardingScene : Control
         title = top.Text(size: 24);
         tally = top.Text(size: 18);
         clock = top.Text(size: 16, colour: Ui.Faded);
-        top.Text("1 to 4  choose\nI  show the figures\nEnter  confirm      Esc  back", 16, Ui.Faded);
+        top.Hint(Keys, Pad, colour: Ui.Faded);
 
         var bottom = new VBoxContainer { CustomMinimumSize = new Vector2(1150, 0) };
         this.Panel(LayoutPreset.CenterBottom, 24).AddChild(bottom);
@@ -56,23 +63,32 @@ public partial class BoardingScene : Control
         outcome = ending.Text(size: 20);
         outcome.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         outcome.CustomMinimumSize = new Vector2(1130, 0);
-        ending.Text("Was that a fitting end to a fight? Answer to go on.", 18, Ui.Red);
+        ask = ending.Text("Was that a fitting end to a fight? Answer to go on.", 18, Ui.Red);
         var verdicts = new HBoxContainer();
         ending.AddChild(verdicts);
-        foreach (var (key, verdict) in new[] { (1, "dull"), (2, "fine"), (3, "fun") })
-            verdicts.Button($"{key}  {verdict.Capitalize()}", () => Close(verdict));
+        if (Playtest.Running)
+        {
+            usual = verdicts.Button("Next situation", () => Close(""));
+            onward = verdicts.Button(Playtest.NextName, () => Playtest.Next(GetTree()));
+        }
+        else
+        {
+            verdicts.Button("Dull", () => Close("dull"));
+            usual = verdicts.Button("Fine", () => Close("fine"));
+            verdicts.Button("Fun", () => Close("fun"));
+        }
 
         if (DevCapture.Argument("seed") is { } fixedSeed) seed = ulong.Parse(fixedSeed);
         figures = DevCapture.Argument("figures") is not null;
         // Wait for a layout, so the crews know where the decks are.
-        Callable.From(() => Begin(DevCapture.Argument("preset")?.ToInt() ?? 0)).CallDeferred();
+        Callable.From(() => Begin(DevCapture.Argument("preset")?.ToInt() ?? (int)Playtest.Counted("situations") % data.Situations.Length)).CallDeferred();
     }
 
     private void Begin(int index)
     {
         preset = index;
         scene = new Boarding(data.Situations[index], data.Tuning, seed++);
-        seconds = 0;
+        (seconds, counted) = (0, false);
         route.Clear();
         for (var i = 0; i < presets.Count; i++) presets[i].Disabled = i == index;
         decks.Begin(scene.Reserve, scene.TheirMen);
@@ -106,20 +122,40 @@ public partial class BoardingScene : Control
             _ => "You lose your ship",
         };
         outcome.Text = $"{end}\n{string.Join(" ", result.Story)}\n\nYou lost {result.YourLosses} men and they lost {result.TheirLosses}. Prize taken: {result.Prize}%.";
-        ending.FindChildren("*", "Button", true, false).OfType<Button>().Skip(1).First().GrabFocus();
+        if (Playtest.Running && !counted)
+        {
+            counted = true;
+            Playtest.Count("situations");
+            Playtest.Count(result.End switch
+            {
+                BoardingEnd.Yielded => "yielded",
+                BoardingEnd.Captured => "captured",
+                BoardingEnd.CapturedOnTerms => "surrendered on terms",
+                BoardingEnd.Withdrew => "withdrew",
+                BoardingEnd.ThrownBack => "thrown back",
+                _ => "lost the ship",
+            });
+            Playtest.Save();
+            Record(result, "");
+            ask.Text = Playtest.Log!.Progress(Playtest.Now);
+        }
+
+        (Playtest.Met("situations") ? onward : usual).GrabFocus();
     }
 
     private void Close(string verdict)
     {
         if (scene.Result is not { } result) return;
-        Playtest.Save("boardings", ["situation", "choices", "result", "seconds", "my losses", "their losses", "prize percent", "figures shown", "verdict"],
-            scene.Title, string.Join(' ', route), result.End, (int)seconds, result.YourLosses, result.TheirLosses, result.Prize, figures, verdict);
+        if (!Playtest.Running) Record(result, verdict);
         Begin((preset + 1) % data.Situations.Length);
     }
 
+    private void Record(BoardingResult result, string verdict) => Playtest.Record("boardings", ["situation", "choices", "result", "seconds", "my losses", "their losses", "prize percent", "figures shown", "verdict"],
+            scene.Title, string.Join(' ', route), result.End, (int)seconds, result.YourLosses, result.TheirLosses, result.Prize, figures, verdict);
+
     public override void _Process(double delta)
     {
-        if (Input.IsActionJustPressed("back"))
+        if (!Playtest.Running && Input.IsActionJustPressed("back"))
         {
             GetTree().ChangeSceneToFile("res://main.tscn");
             return;
@@ -128,7 +164,7 @@ public partial class BoardingScene : Control
         if (scene is null) return;
         if (scene.Now is not null) seconds += delta;
         clock.Text = $"{seconds:0} s";
-        if (Input.IsActionJustPressed("next_ship")) Begin((preset + 1) % data.Situations.Length);
+        if (!Playtest.Running && Input.IsActionJustPressed("next_ship")) Begin((preset + 1) % data.Situations.Length);
         if (Input.IsActionJustPressed("figures"))
         {
             figures = !figures;
@@ -142,7 +178,7 @@ public partial class BoardingScene : Control
             {
                 if (i < now.Choices.Count && now.Choices[i].Closed is null) Choose(now.Choices[i].Key);
             }
-            else if (i < 3) Close(i switch { 0 => "dull", 1 => "fine", _ => "fun" });
+            else if (i < 3 && !Playtest.Running) Close(i switch { 0 => "dull", 1 => "fine", _ => "fun" });
             break;
         }
     }

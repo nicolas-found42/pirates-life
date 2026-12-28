@@ -13,13 +13,19 @@ if [ -z "${GODOT:-}" ]; then
 fi
 [ -n "${GODOT:-}" ] || { echo "Godot 4.8 .NET not found. See README.md." >&2; exit 1; }
 
-# Godot only searches the default .NET folders, so ask dotnet where it really is.
-if [ -z "${DOTNET_ROOT:-}" ]; then
-  runtime=$(dotnet --list-runtimes | sed -n 's/^Microsoft\.NETCore\.App 10\.[^[]*\[\(.*\)\]$/\1/p' | tail -1)
-  [ -n "$runtime" ] || { echo ".NET 10 not found. See README.md." >&2; exit 1; }
-  DOTNET_ROOT=${runtime%/shared/Microsoft.NETCore.App}
-  export DOTNET_ROOT
-fi
+# Godot only searches the default .NET folders, so look everywhere .NET is usually installed and tell it.
+on_path=$(command -v dotnet || true)
+[ -z "$on_path" ] || on_path=$(dirname "$(readlink -f "$on_path")")
+found=
+for folder in "${DOTNET_ROOT:-}" "$on_path" "$HOME/Library/Application Support/dotnetup/dotnet" "$HOME/.dotnet" \
+  /usr/local/share/dotnet /opt/homebrew/opt/dotnet/libexec; do
+  # Both are needed: the SDK builds the game and the runtime plays it.
+  if [ -n "$folder" ] && ls -d "$folder"/sdk/10.* "$folder"/shared/Microsoft.NETCore.App/10.* >/dev/null 2>&1; then
+    found=$folder && break
+  fi
+done
+[ -n "$found" ] || { echo ".NET 10 SDK not found. See README.md." >&2; exit 1; }
+export DOTNET_ROOT="$found" PATH="$found:$PATH"
 
 dotnet build "$repo/game/OnTheAccount.csproj" --nologo -v quiet
 exec "$GODOT" --path "$repo/game" "$@"
