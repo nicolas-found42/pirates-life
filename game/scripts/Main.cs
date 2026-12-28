@@ -1,29 +1,44 @@
 using Godot;
-using OnTheAccount.Sim;
 
 namespace OnTheAccount.Game;
 
-/// <summary>Start screen. For now it only shows that the rules library runs inside Godot.</summary>
+/// <summary>Start screen: pick a prototype. `-- --scene=handling` opens one directly.</summary>
 public partial class Main : Control
 {
-    private readonly Label status = new();
-    private World world = null!;
+    private static readonly (string Key, string Title, string Question, Func<Node> Make)[] Prototypes =
+    [
+        ("handling", "Steering with the wind", "Is it fun with no enemies around?", () => new Handling()),
+    ];
+
+    private static bool started;
 
     public override void _Ready()
     {
-        world = new World(GameData.Load<Tuning>("tuning.json"), seed: 1690);
+        Controls.Register();
         AddChild(new ColorRect { Color = new Color("173a45"), AnchorRight = 1, AnchorBottom = 1 });
-        status.SetAnchorsPreset(LayoutPreset.FullRect);
-        status.HorizontalAlignment = HorizontalAlignment.Center;
-        status.VerticalAlignment = VerticalAlignment.Center;
-        status.AddThemeFontSizeOverride("font_size", 28);
-        AddChild(status);
-        DevCapture.AttachIfRequested(this);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 12);
+        this.Panel(LayoutPreset.Center).AddChild(column);
+        column.Text("On the Account", 44);
+        column.Text("Stage 0 prototypes", 20, Ui.Faded);
+        foreach (var (_, title, question, make) in Prototypes)
+            column.Button($"{title}\n{question}", () => Open(make));
+        column.GetChildren().OfType<Button>().First().GrabFocus();
+
+        if (started) return;
+        started = true;
+        DevCapture.AttachIfRequested(GetTree());
+        var wanted = DevCapture.Argument("scene");
+        var match = Prototypes.FirstOrDefault(p => p.Key == wanted);
+        if (match.Make is not null) Callable.From(() => Open(match.Make)).CallDeferred();
     }
 
-    public override void _PhysicsProcess(double delta)
+    private void Open(Func<Node> make)
     {
-        world.Step();
-        status.Text = $"On the Account\n\nDay {world.Day:0} · wind from {world.Wind.From:0}°, strength {world.Wind.Strength:0.00}";
+        var tree = GetTree();
+        var next = make();
+        tree.Root.AddChild(next);
+        tree.CurrentScene = next;
+        QueueFree();
     }
 }

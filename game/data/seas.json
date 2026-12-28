@@ -1,0 +1,14 @@
+{
+  "openWater": {
+    "radius": 5000,
+    "islands": [
+      { "name": "Gannet Cay", "x": 900, "z": -500, "radius": 230, "roughness": 0.35, "height": 60, "shoal": 110 },
+      { "name": "The Anvil", "x": -1100, "z": -900, "radius": 420, "roughness": 0.3, "height": 150, "shoal": 90 },
+      { "name": "Lamp Island", "x": -700, "z": 1200, "radius": 300, "roughness": 0.4, "height": 80, "shoal": 160 },
+      { "name": "Two Widows", "x": 1500, "z": 1100, "radius": 180, "roughness": 0.25, "height": 90, "shoal": 80 },
+      { "name": "Little Widow", "x": 1900, "z": 1350, "radius": 120, "roughness": 0.25, "height": 55, "shoal": 80 },
+      { "name": "Saltpan", "x": 2600, "z": -1500, "radius": 520, "roughness": 0.35, "height": 110, "shoal": 180 },
+      { "name": "Farewell", "x": -2900, "z": 700, "radius": 460, "roughness": 0.3, "height": 170, "shoal": 120 }
+    ]
+  }
+}

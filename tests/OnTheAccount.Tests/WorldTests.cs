@@ -6,7 +6,7 @@ public class WorldTests
 {
     private static (double Day, double From, double Strength) Run(ulong seed, int pauseAt)
     {
-        var world = new World(GameData.Tuning, seed);
+        var world = new World(GameData.Tuning, GameData.EmptySea, seed);
         for (var i = 0; i < 60 * 300; i++)
         {
             if (i == pauseAt) world.Step(new Command.SetClock(ClockSpeed.Paused));

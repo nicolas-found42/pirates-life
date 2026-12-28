@@ -1,0 +1,32 @@
+{
+  "sloop": {
+    "name": "Sloop",
+    "speed": 10,
+    "turning": 30,
+    "speedSeconds": 6,
+    "helmSeconds": 0.9,
+    "windCurve": [0, 0, 0.52, 0.8, 1, 0.93, 0.78, 0.62],
+    "draught": "shallow",
+    "length": 24
+  },
+  "brigantine": {
+    "name": "Brigantine",
+    "speed": 9.4,
+    "turning": 18,
+    "speedSeconds": 9,
+    "helmSeconds": 1.6,
+    "windCurve": [0, 0, 0.32, 0.58, 0.85, 1, 0.94, 0.8],
+    "draught": "medium",
+    "length": 32
+  },
+  "merchantman": {
+    "name": "Merchantman",
+    "speed": 7.6,
+    "turning": 9,
+    "speedSeconds": 15,
+    "helmSeconds": 2.8,
+    "windCurve": [0, 0, 0.18, 0.42, 0.74, 0.97, 1, 0.9],
+    "draught": "deep",
+    "length": 40
+  }
+}
