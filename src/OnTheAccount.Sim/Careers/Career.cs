@@ -155,7 +155,9 @@ public sealed partial class Career
         $"{(vessel.Nation == Nation.England ? "an" : "a")} {(vessel.Nation == Nation.Pirates ? "pirate" : Adjective(vessel.Nation))} {Rules.Ships[vessel.Kind].Called}";
 
     /// <summary>The nearest port, for saying where something happened.</summary>
-    public string Nearest(Vec2 at) => Rules.Chart.Map.Harbours.Values.MinBy(h => (h.Anchorage() - at).Length)!.Name;
+    public string Nearest(Vec2 at) => PlaceName(NearestHarbour(at));
+
+    private string NearestHarbour(Vec2 at) => Rules.Chart.Map.Harbours.MinBy(h => (h.Value.Anchorage() - at).Length).Key;
 
     public string PlaceName(string key) => Rules.Chart.Map.Harbours.TryGetValue(key, out var harbour) ? harbour.Name : Rules.Chart.Map.Passages[key].Name;
 

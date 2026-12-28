@@ -202,10 +202,10 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     }
 
     /// <summary>A running ship comes under the guns of a friendly fort, and is out of the fight.</summary>
-    internal void Shelter(Ship ship)
+    internal void Shelter(Ship ship, Vec2 anchorage)
     {
         Engagement?.Leave(ship);
-        events.Add(new WorldEvent.ReachedShelter(ship));
+        events.Add(new WorldEvent.ReachedShelter(ship, anchorage));
     }
 
     /// <summary>True when a broadside fired now would go towards the other ship.</summary>
@@ -230,7 +230,8 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         {
             if (ship.Fate == Fate.Sunk || ship.Hull > 1e-9) continue;
             ship.Fate = Fate.Sunk;
-            events.Add(new WorldEvent.ShipSunk(ship));
+            // The last sinking can end the engagement before anyone reads the event.
+            events.Add(new WorldEvent.ShipSunk(ship, Engagement?.Opponents.Contains(ship) == true));
         }
     }
 

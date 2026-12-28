@@ -83,9 +83,9 @@ public abstract record WorldEvent
     public sealed record GoalChanged(Captain Captain, Goal Goal) : WorldEvent;
     public sealed record ShipsTouched(Ship One, Ship Other) : WorldEvent;
     public sealed record ShipStruck(Ship Ship) : WorldEvent;
-    public sealed record ShipSunk(Ship Ship) : WorldEvent;
+    public sealed record ShipSunk(Ship Ship, bool WasOpponent) : WorldEvent;
 
     /// <summary>A ship that was running reached the guns of a friendly fort.</summary>
-    public sealed record ReachedShelter(Ship Ship) : WorldEvent;
+    public sealed record ReachedShelter(Ship Ship, Vec2 Anchorage) : WorldEvent;
     public sealed record JoinedFight(Ship Ship, bool AgainstYou) : WorldEvent;
 }

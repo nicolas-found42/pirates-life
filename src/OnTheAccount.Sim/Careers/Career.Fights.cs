@@ -37,10 +37,11 @@ public sealed partial class Career
             {
                 case WorldEvent.EngagementStarted e: Begun(e.Engagement); break;
                 case WorldEvent.ReachedShelter e when VesselOf(e.Ship) is { } vessel:
-                    Note(LogKind.Battle, $"The {vessel.Name} has reached the guns of {Nearest(e.Ship.Position)}. She is out of reach.");
+                    vessel.To = NearestHarbour(e.Anchorage);
+                    Note(LogKind.Battle, $"The {vessel.Name} has reached the guns of {PlaceName(vessel.To)}. She is out of reach.");
                     Arrive(vessel);
                     break;
-                case WorldEvent.ShipSunk e when e.Ship != Player: Sunk(e.Ship); break;
+                case WorldEvent.ShipSunk e when e.Ship != Player: Sunk(e.Ship, e.WasOpponent); break;
                 case WorldEvent.ShipStruck e when VesselOf(e.Ship) is { } vessel: Note(LogKind.Battle, $"The {vessel.Name} strikes her colours."); break;
                 case WorldEvent.EngagementEnded e: Ended(e.Engagement); break;
                 case WorldEvent.ShipsTouched e when e.One == Player || e.Other == Player: Touched(e.One == Player ? e.Other : e.One); break;
@@ -119,13 +120,12 @@ public sealed partial class Career
         }
     }
 
-    private void Sunk(Ship ship)
+    private void Sunk(Ship ship, bool wasOpponent)
     {
         State.Wrecks.Add(new Wreck(ship.Id, World.Tick));
         if (VesselOf(ship) is not { } vessel) return;
-        var mine = World.Engagement?.Opponents.Contains(ship) == true || ship.Id == grappled?.Id;
         Note(LogKind.Battle, $"The {vessel.Name} has gone down off {Nearest(ship.Position)}, with everything she carried.");
-        if (mine)
+        if (wasOpponent)
         {
             State.Deeds.Sunk++;
             Offend(vessel.Nation, Rules.Data.Standing.Sink, $"You sank the {vessel.Name}");

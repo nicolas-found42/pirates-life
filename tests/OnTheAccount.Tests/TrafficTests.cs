@@ -147,13 +147,14 @@ public class TrafficTests
     }
 
     /// <summary>Puts the player and a ship from the traffic within sight of each other.</summary>
-    internal static void Lay(Career career, Vessel vessel, Vec2 at, Vec2 apart)
+    internal static void Lay(Career career, Vessel vessel, Vec2 at, Vec2 apart, string? destination = null)
     {
         career.Player.MoveTo(at, 90, 5);
         if (vessel.Ship >= 0) career.World.Find(vessel.Ship)!.MoveTo(at + apart, 90, 5);
         else
         {
-            (vessel.Lying, vessel.To, vessel.Position) = (false, vessel.Nation switch { Nation.England => "portRoyal", Nation.Spain => "santiago", _ => "tortuga" }, at + apart);
+            destination ??= vessel.Nation switch { Nation.England => "portRoyal", Nation.Spain => "santiago", _ => "tortuga" };
+            (vessel.Lying, vessel.To, vessel.Position) = (false, destination, at + apart);
             (vessel.Way, vessel.Along) = (career.Rules.Chart.RouteFrom(vessel.Position, vessel.To), 0);
         }
 

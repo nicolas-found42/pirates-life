@@ -111,20 +111,55 @@ public class FightTests
     }
 
     [Fact]
-    public void A_running_merchant_makes_for_a_friendly_port_and_is_safe_there()
+    public void Sinking_the_last_opponent_by_gunfire_counts_once_after_the_fight_ends()
+    {
+        var career = new Career(GameData.Rules, 7);
+        career.LeavePort();
+        var merchant = career.State.Vessels.First(v => v is { Nation: Nation.Spain, Trade: Trade.Merchant, Kind: "sloop" });
+        career.State.Vessels.RemoveAll(v => v != merchant);
+        TrafficTests.Lay(career, merchant, new Vec2(-900, 0), new Vec2(0, 90));
+        var ship = career.World.Find(merchant.Ship)!;
+        ship.Fit(hull: 0.001);
+        career.Step(new Command.CutClock(true), new Command.Engage(ship.Id, false));
+        var standing = career.State.Standing[Nation.Spain];
+        var pride = career.Company.Pride;
+        for (var i = 0; i < 5 * World.TicksPerSecond && career.World.Engagement is not null; i++) career.Step(new Command.Fire());
+
+        Assert.Equal(Fate.Sunk, ship.Fate);
+        Assert.Null(career.World.Engagement);
+        Assert.Equal(1, career.State.Deeds.Sunk);
+        Assert.Equal(standing - career.Rules.Data.Standing.Sink, career.State.Standing[Nation.Spain]);
+        Assert.Equal(pride + career.Rules.Data.Crew.Victory * 0.4, career.Company.Pride);
+        career.Step();
+        Assert.Equal(1, career.State.Deeds.Sunk);
+    }
+
+    [Fact]
+    public void A_running_merchant_unloads_at_her_refuge_instead_of_her_original_destination()
     {
         var career = new Career(GameData.Rules, 7);
         career.LeavePort();
         career.State.Peace = double.MaxValue;
-        career.State.Vessels.RemoveAll(v => !(v.Nation == Nation.Spain && v.Trade == Trade.Merchant));
-        var merchant = career.State.Vessels.First(v => v.Kind == "sloop");
+        var merchant = career.State.Vessels.First(v => v is { Nation: Nation.Spain, Trade: Trade.Merchant, Kind: "sloop" });
+        career.State.Vessels.RemoveAll(v => v != merchant);
         var harbour = career.Rules.Chart.Places["santiago"];
-        TrafficTests.Lay(career, merchant, harbour + new Vec2(40, 420), new Vec2(-60, -120));
+        TrafficTests.Lay(career, merchant, harbour + new Vec2(40, 420), new Vec2(-60, -120), "baracoa");
+        merchant.Cargo.Clear();
+        merchant.Cargo[Good.Sugar] = 10;
+        var refuge = career.State.Ports["santiago"];
+        var destination = career.State.Ports["baracoa"];
+        var (inSantiago, inBaracoa) = (refuge.Stores[Good.Sugar], destination.Stores[Good.Sugar]);
         var her = career.World.Find(merchant.Ship)!;
         her.Fit(guns: 2, crew: 12);
         career.Step(new Command.HoldWind(90, 1), new Command.Engage(her.Id, false));
         for (var i = 0; i < 60 * World.TicksPerSecond && !merchant.Lying; i++) career.Step(new Command.SetHelm(career.Player.Id, 0));
-        Assert.True(merchant.Lying && merchant.From == "santiago" || career.Log.Any(l => l.Text.Contains("reached the guns")), string.Join("\n", career.Log.Select(l => l.Text)));
+        Assert.Contains(career.Log, l => l.Text.Contains("reached the guns of Santiago"));
+        Assert.True(merchant.Lying);
+        Assert.Equal(("santiago", "santiago", harbour), (merchant.From, merchant.To, merchant.Position));
+        Assert.Empty(merchant.Cargo);
+        Assert.Equal(inSantiago + 10, refuge.Stores[Good.Sugar]);
+        Assert.Equal(merchant.Name, refuge.Landings[Good.Sugar].Ship);
+        Assert.Equal(inBaracoa, destination.Stores[Good.Sugar]);
         Assert.Null(career.World.Engagement);
     }
 

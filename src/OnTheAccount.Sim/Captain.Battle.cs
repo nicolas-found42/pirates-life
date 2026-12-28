@@ -81,7 +81,7 @@ public sealed partial class Captain
         // The forts of a friendly harbour end the chase.
         if (Goal == Goal.Flee && Refuge is { } safe && (safe - Ship.Position).Length < 75)
         {
-            world.Shelter(Ship);
+            world.Shelter(Ship, safe);
             return;
         }
 

@@ -148,12 +148,32 @@ public sealed class SaveTests : IDisposable
     public void A_raider_can_take_a_prize_sell_divide_and_resume_at_sea()
     {
         var career = new Career(GameData.Rules, 2);
-        var captain = new CareerBot(career, raids: true);
-        for (var turn = 0; turn < 400_000 && career.State.Deeds.Voyages == 0; turn++) captain.Turn();
+        var captain = new CareerBot(career, raids: true) { Divides = false };
+        // Take over in port as soon as the raider has brought home a saleable prize.
+        Prize? prize = null;
+        for (var turn = 0; turn < 400_000 && prize is null; turn++)
+        {
+            captain.Turn();
+            if (career.State.InPort is not null)
+                prize = career.State.Prizes.FirstOrDefault(p => career.CannotSell(p) is null);
+        }
 
         Assert.True(career.State.Deeds.Prizes > 0);
-        Assert.True(captain.Earned > 0);
-        Assert.True(career.State.Deeds.Voyages > 0);
+        Assert.NotNull(prize);
+        var chest = career.Company.Chest;
+        var price = career.Fetches(prize);
+        Assert.True(price > 0);
+        Assert.True(career.SellPrize(prize).Done);
+        Assert.Equal(chest + price, career.Company.Chest);
+        Assert.DoesNotContain(prize, career.State.Prizes);
+
+        var fortune = career.Company.Fortune;
+        var share = career.Forecast().Yours;
+        Assert.True(share > 0);
+        Assert.True(career.Divide().Done);
+        Assert.Equal(fortune + share, career.Company.Fortune);
+        Assert.Equal(1, career.State.Deeds.Voyages);
+        Assert.True(career.LeavePort().Done);
         Assert.True(career.AtSea);
         var saves = new SaveFolder(folder);
         saves.Write("Raider", career.Save());
