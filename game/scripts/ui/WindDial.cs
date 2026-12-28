@@ -12,6 +12,7 @@ public partial class WindDial : Control
     private Ship? ship;
     private double windFrom, windStrength;
     private float cameraYaw;
+    private double? threat;
 
     public WindDial()
     {
@@ -19,8 +20,10 @@ public partial class WindDial : Control
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
-    public void Show(Ship shown, double from, double strength, float yaw)
+    /// <param name="threatBearing">Bearing of the nearest opponent, marked on the rim.</param>
+    public void Show(Ship shown, double from, double strength, float yaw, double? threatBearing = null)
     {
+        threat = threatBearing;
         (ship, windFrom, windStrength, cameraYaw) = (shown, from, strength, yaw);
         QueueRedraw();
     }
@@ -52,6 +55,7 @@ public partial class WindDial : Control
             DrawColoredPolygon([tip, At(windFrom + spread - 5, reach * 1.17), At(windFrom + spread + 5, reach * 1.17)], Ui.Red);
         }
 
+        if (threat is { } t) DrawCircle(At(t, reach), 7, Ui.Ink);
         var h = ship.Heading;
         DrawColoredPolygon([At(h, 26), At(h + 38, 13), At(h + 165, 17), At(h + 195, 17), At(h - 38, 13)], Ui.Ink);
         DrawLine(At(h, 26), At(h, reach), new Color(Ui.Ink, 0.6f), 2, true);

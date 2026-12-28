@@ -1,0 +1,57 @@
+namespace OnTheAccount.Sim;
+
+public sealed record EngagementTuning
+{
+    /// <summary>A ship this close can commit to a chase, which starts an engagement.</summary>
+    [Limits(50, 3000)] public required double CommitRange { get; init; }
+
+    /// <summary>A ship this close can start an engagement by opening fire.</summary>
+    [Limits(50, 3000)] public required double FireRange { get; init; }
+
+    /// <summary>The engagement ends once every opponent has been this far away for long enough.</summary>
+    [Limits(100, 5000)] public required double EscapeRange { get; init; }
+    [Limits(0, 120)] public required double EscapeSeconds { get; init; }
+
+    /// <summary>Seconds for the clock to ease between travel and battle pace.</summary>
+    [Limits(0, 10)] public required double EaseSeconds { get; init; }
+
+    /// <summary>Seconds after an engagement before anyone may start another.</summary>
+    [Limits(0, 120)] public required double RestSeconds { get; init; }
+
+    /// <summary>A pursuer who has not gained for this long gives up.</summary>
+    [Limits(1, 600)] public required double PatienceSeconds { get; init; }
+}
+
+/// <summary>A battle or close chase between the player and one or more opponents.</summary>
+public sealed class Engagement(Ship startedBy, bool withGunfire)
+{
+    private readonly List<Ship> opponents = [];
+
+    public Ship StartedBy { get; } = startedBy;
+    public bool WithGunfire { get; } = withGunfire;
+    public IReadOnlyList<Ship> Opponents => opponents;
+
+    /// <summary>Seconds that every opponent has been out of reach.</summary>
+    public double ApartFor { get; private set; }
+
+    internal void Join(Ship ship)
+    {
+        if (!opponents.Contains(ship)) opponents.Add(ship);
+    }
+
+    /// <returns>True when the engagement is over.</returns>
+    internal bool Step(Ship player, EngagementTuning tuning, double seconds)
+    {
+        var apart = opponents.All(o => (o.Position - player.Position).Length > tuning.EscapeRange);
+        ApartFor = apart ? ApartFor + seconds : 0;
+        return apart && ApartFor >= tuning.EscapeSeconds;
+    }
+}
+
+/// <summary>Something that happened during a tick, for the display to show.</summary>
+public abstract record WorldEvent
+{
+    public sealed record EngagementStarted(Engagement Engagement) : WorldEvent;
+    public sealed record EngagementEnded(Engagement Engagement) : WorldEvent;
+    public sealed record ShotFired(Ship By, Ship At) : WorldEvent;
+}

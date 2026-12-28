@@ -10,5 +10,14 @@
       { "name": "Saltpan", "x": 2600, "z": -1500, "radius": 520, "roughness": 0.35, "height": 110, "shoal": 180 },
       { "name": "Farewell", "x": -2900, "z": 700, "radius": 460, "roughness": 0.3, "height": 170, "shoal": 120 }
     ]
+  },
+  "narrows": {
+    "radius": 5000,
+    "islands": [
+      { "name": "Hog's Back", "x": -1500, "z": -900, "radius": 900, "roughness": 0.35, "height": 210, "shoal": 110 },
+      { "name": "Cape Contrary", "x": 1500, "z": 1100, "radius": 950, "roughness": 0.3, "height": 240, "shoal": 120 },
+      { "name": "The Thimble", "x": 350, "z": -650, "radius": 130, "roughness": 0.3, "height": 70, "shoal": 90 },
+      { "name": "Old Tooth", "x": -650, "z": 900, "radius": 110, "roughness": 0.25, "height": 85, "shoal": 70 }
+    ]
   }
 }

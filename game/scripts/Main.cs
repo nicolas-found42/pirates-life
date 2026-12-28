@@ -8,6 +8,7 @@ public partial class Main : Control
     private static readonly (string Key, string Title, string Question, Func<Node> Make)[] Prototypes =
     [
         ("handling", "Steering with the wind", "Is it fun with no enemies around?", () => new Handling()),
+        ("switch", "From travel to battle", "Does it feel natural on one sea, or confusing?", () => new PaceSwitch()),
     ];
 
     private static bool started;

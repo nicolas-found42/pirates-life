@@ -22,5 +22,14 @@
     "drift": 0.5,
     "mediumInShoals": 0.7,
     "deepInShoals": 0.4
+  },
+  "engagement": {
+    "commitRange": 380,
+    "fireRange": 320,
+    "escapeRange": 800,
+    "escapeSeconds": 10,
+    "easeSeconds": 1,
+    "restSeconds": 6,
+    "patienceSeconds": 25
   }
 }
