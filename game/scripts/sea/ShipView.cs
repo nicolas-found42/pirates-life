@@ -127,11 +127,12 @@ public partial class ShipView : Node3D
         {
             var age = 1 - i / (float)(wake.Count - 1);
             var (at, across, strength) = wake[i];
-            var half = across * length * (0.08f + 0.24f * age);
+            var half = (across * length * (0.08f + 0.24f * age)) with { Y = 0 };
+            var middle = at with { Y = 1.1f }; // just above the swell
             wakeMesh.SurfaceSetColor(new Color(0.93f, 0.98f, 0.95f, (1 - age) * 0.55f * strength));
-            wakeMesh.SurfaceAddVertex(at + half with { Y = 1.1f });
+            wakeMesh.SurfaceAddVertex(middle + half);
             wakeMesh.SurfaceSetColor(new Color(0.93f, 0.98f, 0.95f, (1 - age) * 0.55f * strength));
-            wakeMesh.SurfaceAddVertex(at - half with { Y = -1.1f });
+            wakeMesh.SurfaceAddVertex(middle - half);
         }
 
         wakeMesh.SurfaceEnd();

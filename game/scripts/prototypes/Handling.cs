@@ -41,10 +41,13 @@ public partial class Handling : SeaStage
 
     private void Launch(Vec2 at, double heading, ClockSpeed pace)
     {
+        // Keep a wind that was fixed by hand, so ships can be compared in the same conditions.
+        var held = World is { Wind.Held: true } ? new Command.HoldWind(World.Wind.From, World.Wind.Strength) : null;
         var next = new Sim.World(Data, LoadSea("openWater"), seed: 1690);
         next.AddShip(Classes[Choices[choice].Class], at, heading);
         Open(next, (Choices[choice].Class, Choices[choice].Colour));
         Send(new Command.SetClock(pace));
+        if (held is not null) Send(held);
     }
 
     protected override void ReadInput(float delta)
