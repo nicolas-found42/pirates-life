@@ -1,0 +1,284 @@
+using Godot;
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+/// <summary>A pile of paper screens. Only the top one is seen, and going back shows the one below.</summary>
+public partial class Sheets : CanvasLayer
+{
+    private readonly Stack<Sheet> pile = [];
+    private ulong opened;
+
+    public Sheets() => Layer = 5;
+
+    public bool Any => pile.Count > 0;
+
+    // The input that dismissed the last sheet must not fire, change shot or put straight back into port.
+    public bool TakesInput => Any || opened == Engine.GetProcessFrames();
+
+    public void Open(Sheet sheet)
+    {
+        if (pile.TryPeek(out var under)) under.Cover();
+        sheet.Pile = this;
+        pile.Push(sheet);
+        AddChild(sheet);
+        opened = Engine.GetProcessFrames();
+        Sound.Play("page", 0.5f);
+    }
+
+    /// <summary>Takes this sheet off, and any on top of it.</summary>
+    public void Close(Sheet sheet)
+    {
+        while (pile.Count > 0)
+        {
+            var top = pile.Pop();
+            top.QueueFree();
+            if (top == sheet) break;
+        }
+
+        opened = Engine.GetProcessFrames();
+        if (!pile.TryPeek(out var next)) return;
+        next.Visible = true;
+        next.Refresh();
+    }
+
+    public void CloseAll()
+    {
+        while (pile.TryPop(out var top)) top.QueueFree();
+    }
+
+    public override void _Process(double delta)
+    {
+        // The press that opened a sheet must not also close it.
+        if (!pile.TryPeek(out var top) || Engine.GetProcessFrames() <= opened + 1) return;
+        if (Input.IsActionJustPressed("ui_cancel") || Input.IsActionJustPressed("back")) top.Back();
+        else if (Input.IsActionJustPressed("tab_left")) top.Turn(-1);
+        else if (Input.IsActionJustPressed("tab_right")) top.Turn(1);
+        else if (Input.IsActionJustPressed("detail") && !top.Typing)
+        {
+            Options.Change(o => o.Figures = !o.Figures);
+            top.Refresh();
+        }
+    }
+}
+
+/// <summary>One paper screen: a painting behind, and a column of text and buttons that is built again after every action.</summary>
+public abstract partial class Sheet : Control
+{
+    private Label reply = null!, title = null!, subtitle = null!;
+    private ScrollContainer scroll = null!;
+    private TextureRect portrait = null!;
+    private PanelContainer paper = null!;
+    private string? said;
+    private bool refused;
+    private int kept = -1;
+
+    public Sheets Pile { get; set; } = null!;
+    protected VBoxContainer Body { get; private set; } = null!;
+
+    /// <summary>Fixed text at the foot, such as which buttons do what.</summary>
+    protected HintLabel Foot { get; private set; } = null!;
+
+    protected virtual string? Picture => null;
+    protected virtual string? Portrait => null;
+    protected abstract string Title { get; }
+    protected virtual string Subtitle => "";
+
+    /// <summary>Share of the screen's width where the paper starts and ends, with text of the ordinary size.</summary>
+    protected virtual (float Left, float Right) Place => (0.47f, 0.975f);
+    protected virtual bool CanGoBack => true;
+
+    /// <summary>Whether larger text also makes the paper wider.</summary>
+    protected virtual bool Widens => true;
+
+    /// <summary>True while letters are going into a text box.</summary>
+    public virtual bool Typing => false;
+
+    /// <summary>Fills <see cref="Body"/>.</summary>
+    protected abstract void Fill();
+
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Stop;
+        if (Picture is { } picture)
+        {
+            var ground = new ColorRect { Color = Ui.Paper, MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(ground);
+            ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            var painting = new TextureRect { Texture = Art.Picture(picture), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(painting);
+            painting.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        }
+        else
+        {
+            var dim = new ColorRect { Color = new Color(Ui.Ink, 0.35f), MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(dim);
+            dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        }
+
+        Decorate();
+        paper = new PanelContainer { AnchorTop = 0.04f, AnchorBottom = 0.96f };
+        paper.AddThemeStyleboxOverride("panel", Ui.Sheet(20));
+        AddChild(paper);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 10);
+        paper.AddChild(column);
+        var head = new HBoxContainer();
+        head.AddThemeConstantOverride("separation", 16);
+        column.AddChild(head);
+        portrait = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(104, 128), Visible = false };
+        head.AddChild(portrait);
+        var names = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+        head.AddChild(names);
+        title = names.Text(size: 34);
+        title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        subtitle = names.Text(size: 17, colour: Ui.Faded);
+        subtitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+
+        scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        column.AddChild(scroll);
+        // Room for the focus ring, which is drawn outside its button.
+        var room = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+        foreach (var side in (string[])["left", "right", "top", "bottom"]) room.AddThemeConstantOverride($"margin_{side}", side == "right" ? 14 : 5);
+        scroll.AddChild(room);
+        Body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Body.AddThemeConstantOverride("separation", 8);
+        room.AddChild(Body);
+        reply = column.Text(size: 19);
+        reply.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Foot = column.Hint("", "", 15, Ui.Faded);
+        Refresh();
+    }
+
+    /// <summary>Anything between the painting and the paper.</summary>
+    protected virtual void Decorate() { }
+
+    public virtual void Back()
+    {
+        if (!CanGoBack) return;
+        Sound.Play("ui_back", 0.6f);
+        Pile.Close(this);
+    }
+
+    /// <summary>Goes to the next or the last page, on sheets that have several.</summary>
+    public virtual void Turn(int by) { }
+
+    /// <summary>Shows an answer at the foot of the sheet, with a sound to match, and builds the sheet again.</summary>
+    protected void Say(Reply answer, string sound = "coins")
+    {
+        (said, refused) = (answer.Text, !answer.Done);
+        Sound.Play(answer.Done ? sound : "ui_refuse", 0.8f);
+        Refresh();
+    }
+
+    protected void Hush() => said = null;
+
+    /// <summary>Another sheet goes on top. This one remembers where the focus was.</summary>
+    public void Cover()
+    {
+        kept = GetViewport().GuiGetFocusOwner() is { } held ? Focusable(Body).ToList().IndexOf(held) : -1;
+        Visible = false;
+    }
+
+    /// <summary>Builds the sheet again and puts the focus back where it was.</summary>
+    public void Refresh()
+    {
+        if (!IsInsideTree()) return;
+        var held = GetViewport().GuiGetFocusOwner();
+        var before = Focusable(Body).ToList();
+        var place = held is null ? -1 : before.IndexOf(held);
+        if (place < 0) place = kept;
+        kept = -1;
+        foreach (var old in Body.GetChildren())
+        {
+            Body.RemoveChild(old);
+            old.QueueFree();
+        }
+
+        Fit();
+        (title.Text, subtitle.Text, subtitle.Visible) = (Title, Subtitle, Subtitle != "");
+        portrait.Visible = Portrait is not null;
+        if (Portrait is { } who) portrait.Texture = Art.Picture($"portraits/{who}.png");
+        Fill();
+        (reply.Text, reply.Visible) = (said ?? "", said is not null);
+        reply.AddThemeColorOverride("font_color", refused ? Ui.Red : Ui.Green);
+        Foot.Visible = Foot.Text != "";
+        var now = Focusable(Body).ToList();
+        if (now.Count == 0) return;
+        var next = place < 0 ? First(now) : now[Mathf.Clamp(place, 0, now.Count - 1)];
+        next.GrabFocus();
+        if (place < 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, 0);
+    }
+
+    /// <summary>Sizes the parts that aren't built again, as the text size may have changed since.</summary>
+    private void Fit()
+    {
+        var (left, right) = Place;
+        var more = Widens ? (right - left) * (Ui.Scale - 1) : 0;
+        // A sheet in the middle grows both ways, and one at the side only towards the painting.
+        if (Mathf.IsEqualApprox(left + right, 1)) (left, right) = (left - more / 2, right + more / 2);
+        else left -= more;
+        (paper.AnchorLeft, paper.AnchorRight) = (Mathf.Max(0.02f, left), Mathf.Min(0.98f, right));
+        foreach (var (label, size) in new[] { (title, 34), (subtitle, 17), (reply, 19), (Foot, 15) }) label.AddThemeFontSizeOverride("font_size", Ui.Points(size));
+        Foot.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+    }
+
+    /// <summary>What has the focus when the sheet opens.</summary>
+    protected virtual Control First(List<Control> all) => all[0];
+
+    private static IEnumerable<Control> Focusable(Node under)
+    {
+        foreach (var child in under.GetChildren())
+        {
+            if (child is Control { FocusMode: FocusModeEnum.All, Visible: true } control && child is not BaseButton { Disabled: true }) yield return control;
+            foreach (var deeper in Focusable(child)) yield return deeper;
+        }
+    }
+
+    // Pieces of a page
+
+    protected Label Write(string text, int size = 18, Color? colour = null)
+    {
+        var label = Body.Text(text, size, colour);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return label;
+    }
+
+    protected Button Choice(string text, Action pressed, string? closed = null)
+    {
+        var button = Body.Button(closed is null ? text : $"{text.Split('\n')[0]}\n{closed}", pressed, 19);
+        button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        button.Disabled = closed is not null;
+        return button;
+    }
+
+    protected HBoxContainer Row(int gap = 8)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", gap);
+        Body.AddChild(row);
+        return row;
+    }
+
+    /// <summary>A bar with a name in front and words behind.</summary>
+    protected void Gauge(string name, double share, string words, Color colour, Texture2D? flag = null)
+    {
+        var row = Row(12);
+        if (flag is not null) row.Icon(flag, 24);
+        row.Text(name, 18).CustomMinimumSize = new Vector2(110, 0) * Ui.Scale;
+        var bar = new ProgressBar { MaxValue = 1, Step = 0, Value = share, ShowPercentage = false, CustomMinimumSize = new Vector2(190, 16), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
+        bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = colour });
+        row.AddChild(bar);
+        var label = row.Text(words, 17);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+    }
+
+    protected void Rule()
+    {
+        var line = new ColorRect { Color = new Color(Ui.Ink, 0.25f), CustomMinimumSize = new Vector2(0, 2) };
+        Body.AddChild(line);
+    }
+}

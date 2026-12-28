@@ -34,4 +34,7 @@ public sealed record Temperament
 
     /// <summary>Fewest men and guns aboard, as a share of what the ship can carry. The rest is chance.</summary>
     [Limits(0.1, 1)] public required double Manned { get; init; }
+
+    /// <summary>The kinds of ship its captains are found in.</summary>
+    public required Trade[] Trades { get; init; }
 }

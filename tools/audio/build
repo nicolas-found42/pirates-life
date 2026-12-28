@@ -1,0 +1,11 @@
+#!/bin/sh
+# Makes every sound and piece of music in game/audio, then checks them.
+#   tools/audio/build                everything
+#   tools/audio/build rain sighted   only these, then check everything
+# Needs uv and ffmpeg: brew install uv ffmpeg
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+for tool in uv ffmpeg; do
+  command -v "$tool" >/dev/null || { echo "$tool not found. Run: brew install uv ffmpeg" >&2; exit 1; }
+done
+exec uv run --quiet --frozen --project "$here" python "$here/build.py" "$@"

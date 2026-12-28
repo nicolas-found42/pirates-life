@@ -10,6 +10,7 @@ public sealed class DataFileException(string file, string field, string problem)
 {
     public string File { get; } = file;
     public string Field { get; } = field;
+    public string Problem { get; } = problem;
 }
 
 /// <summary>Allowed range for a number read from a data file.</summary>
@@ -80,14 +81,22 @@ public static class DataFile
             var name = Join(path, JsonNamingPolicy.CamelCase.ConvertName(property.Name));
             if (property.GetCustomAttribute<LimitsAttribute>() is { } limits)
             {
-                var numbers = inner is IEnumerable<double> many ? many : [Convert.ToDouble(inner)];
-                foreach (var number in numbers)
+                foreach (var number in Numbers(inner))
                     if (!(number >= limits.Min && number <= limits.Max))
                         throw new DataFileException(file, name, $"is {number}, but must be from {limits.Min} to {limits.Max}");
             }
             else Check(inner, name, file);
         }
     }
+
+    /// <summary>A limit on a list, a list of lists or a table covers every number in it.</summary>
+    private static IEnumerable<double> Numbers(object value) => value switch
+    {
+        IEnumerable<double> many => many,
+        IDictionary table => table.Values.Cast<object>().SelectMany(Numbers),
+        IEnumerable lists => lists.Cast<object>().SelectMany(Numbers),
+        _ => [Convert.ToDouble(value)],
+    };
 
     private static string Join(string path, string name) => path == "" ? name : $"{path}.{name}";
 }

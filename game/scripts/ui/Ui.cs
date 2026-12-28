@@ -11,6 +11,15 @@ public static class Ui
     public static readonly Color Green = new("3f7a55");
     public static readonly Color Faded = new("7d715c");
 
+    /// <summary>Multiplies the size of all text and of whatever holds it.</summary>
+    public static float Scale { get; set; } = 1;
+
+    /// <summary>A bookish face for headings and names, and a plain one for everything else.</summary>
+    public static Font Heading { get; } = new SystemFont { FontNames = ["Hoefler Text", "Baskerville", "Georgia"], FontWeight = 700 };
+    public static Font Body { get; } = new SystemFont { FontNames = ["Avenir Next", "Avenir", "Helvetica Neue"], FontWeight = 500 };
+
+    public static int Points(int size) => Mathf.RoundToInt(size * Scale);
+
     public static StyleBoxFlat Sheet(int padding = 16) => new()
     {
         BgColor = Paper with { A = 0.94f },
@@ -40,7 +49,7 @@ public static class Ui
             : corner is Control.LayoutPreset.CenterTop or Control.LayoutPreset.CenterBottom or Control.LayoutPreset.Center ? Control.GrowDirection.Both
             : Control.GrowDirection.End;
         panel.GrowVertical = corner is Control.LayoutPreset.BottomLeft or Control.LayoutPreset.BottomRight or Control.LayoutPreset.CenterBottom ? Control.GrowDirection.Begin
-            : corner is Control.LayoutPreset.Center ? Control.GrowDirection.Both
+            : corner is Control.LayoutPreset.Center or Control.LayoutPreset.CenterLeft or Control.LayoutPreset.CenterRight ? Control.GrowDirection.Both
             : Control.GrowDirection.End;
         return panel;
     }
@@ -66,7 +75,8 @@ public static class Ui
     public static Label Text(this Node parent, string text = "", int size = 18, Color? colour = null)
     {
         var label = new Label { Text = text };
-        label.AddThemeFontSizeOverride("font_size", size);
+        if (size >= 24) label.AddThemeFontOverride("font", Heading);
+        label.AddThemeFontSizeOverride("font_size", Points(size));
         label.AddThemeColorOverride("font_color", colour ?? Ink);
         parent.AddChild(label);
         return label;
@@ -76,7 +86,7 @@ public static class Ui
     public static HintLabel Hint(this Node parent, string keys, string pad, int size = 16, Color? colour = null)
     {
         var label = new HintLabel(keys, pad);
-        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeFontSizeOverride("font_size", Points(size));
         label.AddThemeColorOverride("font_color", colour ?? Ink);
         parent.AddChild(label);
         return label;
@@ -96,7 +106,7 @@ public static class Ui
     public static Button Button(this Node parent, string text, Action pressed, int size = 20)
     {
         var button = new Button { Text = text, Alignment = HorizontalAlignment.Left };
-        button.AddThemeFontSizeOverride("font_size", size);
+        button.AddThemeFontSizeOverride("font_size", Points(size));
         foreach (var (state, colour) in new[] { ("normal", "e6d5ab"), ("hover", "f7e3a8"), ("pressed", "d4bd86"), ("disabled", "d9d0ba") })
         {
             var box = Sheet(8);
@@ -108,7 +118,12 @@ public static class Ui
         foreach (var state in (string[])["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"])
             button.AddThemeColorOverride(state, Ink);
         button.AddThemeColorOverride("font_disabled_color", Faded);
-        button.Pressed += pressed;
+        button.FocusEntered += () => Sound.Play("ui_move", 0.5f);
+        button.Pressed += () =>
+        {
+            Sound.Play("ui_choose", 0.7f);
+            pressed();
+        };
         parent.AddChild(button);
         return button;
     }
@@ -117,7 +132,17 @@ public static class Ui
 /// <summary>See <see cref="Ui.Hint"/>.</summary>
 public partial class HintLabel(string keys, string pad) : Label
 {
+    private string keys = keys, pad = pad;
     private bool? shown;
+    private int version;
+
+    /// <summary>Text for each device. [action] becomes whatever key or button does it now.</summary>
+    public void Say(string withKeys, string withPad)
+    {
+        if ((withKeys, withPad) == (keys, pad)) return;
+        (keys, pad, shown) = (withKeys, withPad, null);
+        _Process(0);
+    }
 
     public override void _Ready()
     {
@@ -127,8 +152,8 @@ public partial class HintLabel(string keys, string pad) : Label
 
     public override void _Process(double delta)
     {
-        if (shown == Controls.Pad) return;
-        shown = Controls.Pad;
-        Text = Controls.Pad ? Controls.Named(pad) : keys;
+        if (shown == Controls.Pad && version == Controls.Version) return;
+        (shown, version) = (Controls.Pad, Controls.Version);
+        Text = Controls.Fill(Controls.Pad ? pad : keys);
     }
 }

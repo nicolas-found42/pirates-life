@@ -10,7 +10,7 @@ public static class Feeling
     public static Feel Now { get; } = Load();
 
     /// <summary>A capture uses the starting values and never touches the player's own, unless `--feel=` names a file.</summary>
-    private static string? Path => DevCapture.Argument("feel") ?? (DevCapture.Argument("capture") is null ? "user://feel.json" : null);
+    private static string? Path => DevCapture.Argument("feel") ?? (!DevCapture.Rehearsing ? "user://feel.json" : null);
 
     public static void Save()
     {

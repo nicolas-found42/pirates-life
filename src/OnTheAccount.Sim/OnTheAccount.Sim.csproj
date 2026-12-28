@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- Tests play out whole careers, so the rules are worth optimising in every build. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <!-- The rules must run and be tested without the engine. -->
@@ -10,4 +12,7 @@
     </ItemGroup>
     <Error Condition="'@(GodotReference)' != ''" Text="OnTheAccount.Sim must not reference Godot, but it uses: @(GodotReference->'%(Filename)')" />
   </Target>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OnTheAccount.Tests" />
+  </ItemGroup>
 </Project>

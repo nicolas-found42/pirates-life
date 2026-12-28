@@ -1,0 +1,339 @@
+namespace OnTheAccount.Sim;
+
+/// <summary>What a good costs in a port, and why.</summary>
+/// <param name="Buy">Pesos you pay for the next ton.</param>
+/// <param name="Sell">Pesos you get for the next ton.</param>
+/// <param name="Usual">Pesos a ton with the usual amount in store.</param>
+/// <param name="Store">Tons in store, and tons there usually are.</param>
+public sealed record Quote(double Buy, double Sell, double Usual, double Store, double UsualStore, string Why);
+
+/// <summary>What there is to be done ashore.</summary>
+public sealed partial class Career
+{
+    /// <summary>Town you are in, while you are in one.</summary>
+    public TownData? Here => State.InPort is { } port ? Town(port) : null;
+    private Port HerePort => State.Ports[State.InPort!];
+
+    /// <summary>The port whose harbour the flagship is in.</summary>
+    public string? Offing => Rules.Chart.Map.Harbours.Where(h => (h.Value.Anchorage() - Player.Position).Length < Rules.Data.Meeting.HarbourRange).Select(h => h.Key).FirstOrDefault();
+
+    /// <summary>Why a port won't have you. Null when it will.</summary>
+    public string? Refusal(string port) =>
+        Town(port).Haven || !State.Standing.TryGetValue(Town(port).Nation, out var standing) || standing > Rules.Data.Standing.Hostile ? null
+            : $"The guns of {PlaceName(port)} are run out. {Of(Town(port).Nation)} wants you hanged.";
+
+    public Reply EnterPort()
+    {
+        if (!AtSea || Offing is not { } port) return Reply.No("There is no harbour here.");
+        if (Refusal(port) is { } why) return Reply.No(why);
+        if (World.Engagement is { } fight)
+        {
+            if (fight.Opponents.Any(o => o.Fate == Fate.Afloat && (o.Position - Player.Position).Length < 120)) return Reply.No("They are too close. You would never get the anchor down.");
+            Note(LogKind.Battle, $"You run in under the guns of {PlaceName(port)}, and nobody follows.");
+        }
+
+        ClearTheSea();
+        struck.Clear();
+        State.InPort = port;
+        HerePort.Charity = false;
+        var harbour = Rules.Chart.Map.Harbours[port];
+        Player.MoveTo(harbour.Anchorage(), harbour.Seaward, 0);
+        Player.Helm = 0;
+        Note(LogKind.Port, $"You anchor at {harbour.Name}.");
+        Pass(Rules.Data.Trade.VisitDays);
+        Desert();
+        return Reply.Yes(harbour.Name);
+    }
+
+    public Reply LeavePort()
+    {
+        if (State.InPort is not { } port) return Reply.No("You are at sea.");
+        if (Laden > Hold + 0.01) return Reply.No($"You have {Laden - Hold:0} tons more than your ships can carry. Sell some first.");
+        State.InPort = null;
+        var harbour = Rules.Chart.Map.Harbours[port];
+        Player.MoveTo(harbour.Anchorage(), harbour.Seaward, Flagship.Speed * 0.3);
+        Player.Prepare(Player.Shot);
+        State.Wake.Clear();
+        State.UntilLooked = 0;
+        CountShares();
+        return Reply.Yes($"You make sail from {harbour.Name}.");
+    }
+
+    /// <summary>Unhappy men slip away when there is a town to slip into.</summary>
+    private void Desert()
+    {
+        if (Company.Morale >= Rules.Data.Crew.DesertBelow || Player.Crew <= Flagship.MinCrew) return;
+        var gone = Math.Min(Player.Crew - Flagship.MinCrew, Math.Ceiling(Player.Crew * luck.Range(0.06, 0.18)));
+        Player.Fit(crew: Player.Crew - gone);
+        Note(LogKind.Crew, $"{gone:0} men went ashore and didn't come back. {MoraleCauses.FirstOrDefault(c => c.Points < 0).Why ?? "They are unhappy"}.");
+    }
+
+    // The merchant
+
+    public Quote Ask(Good good) => Ask(State.InPort!, good);
+
+    public Quote Ask(string key, Good good)
+    {
+        var (port, store) = (State.Ports[key], Town(key).Stores[good]);
+        var price = PriceAt(key, good, port.Stores[good]);
+        var full = port.Stores[good] / store.Usual;
+        var plenty = full switch { < 0.35 => "Almost none left", < 0.7 => "Running short", < 1.35 => "About the usual store", < 2 => "Plenty in store", _ => "More than they can use" };
+        var landing = port.Landings.GetValueOrDefault(good);
+        var news = landing is null ? store.Makes > store.Uses ? "It is made here" : "No ship has brought any lately"
+            : Day - landing.Day > 90 ? $"Nothing has come in for {(Day - landing.Day) / 30.4:0} months"
+            : $"The {landing.Ship} landed {landing.Tons:0} tons {Math.Max(1, Day - landing.Day):0} days ago";
+        return new Quote(price, price * Rules.Data.Trade.Pays, Rules.Data.Goods[good].Price, port.Stores[good], store.Usual, $"{plenty}. {news}.");
+    }
+
+    /// <summary>Everything you can spend: the chest first, then your own fortune.</summary>
+    public double Purse => Company.Chest + Company.Fortune;
+
+    private void Spend(double pesos)
+    {
+        var chest = Math.Min(pesos, Company.Chest);
+        Company.Chest -= chest;
+        Company.Fortune = Math.Max(0, Company.Fortune - (pesos - chest));
+    }
+
+    public Reply Buy(Good good, double tons)
+    {
+        if (State.InPort is not { } key) return Reply.No("You are at sea.");
+        var port = HerePort;
+        var (bought, paid) = (0.0, 0.0);
+
+        // A ton at a time, because each one makes the next dearer.
+        while (bought < tons && Room >= 1 && port.Stores[good] >= 1)
+        {
+            var price = PriceAt(key, good, port.Stores[good]);
+            if (price > Purse) break;
+            Spend(price);
+            port.Purse += price;
+            port.Stores[good]--;
+            Company.Cargo[good]++;
+            (bought, paid) = (bought + 1, paid + price);
+        }
+
+        if (bought > 0) return Reply.Yes($"{bought:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {paid:0} pesos.");
+        if (good == Good.Provisions && Purse < PriceAt(key, good, port.Stores[good]) && Company.Cargo[good] < 2 && !port.Charity)
+        {
+            port.Charity = true;
+            Company.Cargo[good] += 3;
+            return Reply.Yes("The merchant looks at your men, sighs, and has three tons rolled down to the boat.");
+        }
+
+        return Reply.No(Room < 1 ? "Your hold is full." : port.Stores[good] < 1 ? "There is none left." : "You can't pay for it.");
+    }
+
+    public Reply Sell(Good good, double tons)
+    {
+        if (State.InPort is not { } key) return Reply.No("You are at sea.");
+        var port = HerePort;
+        var (sold, got) = (0.0, 0.0);
+        while (sold < tons && Company.Cargo[good] >= 0.05)
+        {
+            var part = Math.Min(1, Company.Cargo[good]);
+            var price = PriceAt(key, good, port.Stores[good]) * Rules.Data.Trade.Pays * part;
+            if (price > port.Purse) break;
+            port.Purse -= price;
+            port.Stores[good] += part;
+            Company.Cargo[good] = Company.Cargo[good] - part < 1e-6 ? 0 : Company.Cargo[good] - part;
+            Company.Chest += price;
+            (sold, got) = (sold + part, got + price);
+        }
+
+        if (sold > 0) return Reply.Yes($"{sold:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {got:0} pesos.");
+        return Reply.No(Company.Cargo[good] < 0.05 ? "You have none." : $"The merchant has only {port.Purse:0} pesos left. The purse fills slowly.");
+    }
+
+    /// <summary>Puts cargo that no longer fits over the side, cheapest first.</summary>
+    private void TrimCargo()
+    {
+        foreach (var good in Goods.Where(g => g != Good.Provisions).OrderBy(g => Rules.Data.Goods[g].Price).Append(Good.Provisions))
+        {
+            var over = Laden - Hold;
+            if (over <= 0) return;
+            Company.Cargo[good] -= Math.Min(over, Company.Cargo[good]);
+        }
+    }
+
+    // The tavern
+
+    /// <summary>Men here who would sail with you. Your name for paying a crew matters most.</summary>
+    public int Willing
+    {
+        get
+        {
+            if (State.InPort is not { } key) return 0;
+            var nation = Town(key).Nation;
+            var liked = State.Standing.TryGetValue(nation, out var standing) ? 0.8 + standing / 100 * 0.5 : 1;
+            return (int)Math.Max(0, HerePort.Men * Company.Repute * liked * (0.6 + Company.Morale / 175));
+        }
+    }
+
+    public Reply Recruit(int men)
+    {
+        men = Math.Min(men, Math.Min(Willing, Berths));
+        if (men <= 0) return Reply.No(Berths == 0 ? "There is no room for more men." : "Nobody here will sign with you now.");
+        HerePort.Men = Math.Max(0, HerePort.Men - men / Math.Max(0.2, Willing / Math.Max(1, HerePort.Men)));
+        Player.Fit(crew: Player.Crew + men);
+        CountShares();
+        return Reply.Yes($"{men} men sign on.");
+    }
+
+    public double DrinksCost => Math.Round(Men * Rules.Data.Crew.DrinksPerMan);
+
+    /// <summary>A night ashore at your own cost. It lifts a gloomy crew for a while, but never stands in for plunder.</summary>
+    public Reply StandDrinks()
+    {
+        if (State.InPort is null) return Reply.No("There is no tavern out here.");
+        if (Company.Fortune < DrinksCost) return Reply.No($"It would cost {DrinksCost:0} pesos of your own, and you have {Company.Fortune:0}.");
+        if (Company.Pride >= Rules.Data.Crew.MostVictory - 1) return Reply.No("They are as merry as they are going to get.");
+        Company.Fortune -= DrinksCost;
+        Company.Morale = Math.Min(100, Company.Morale + 4);
+        Cheer(5);
+        Note(LogKind.Crew, $"Crew: better. You stood them a night at {Here!.Tavern} for {DrinksCost:0} pesos of your own.", $"morale {Company.Morale:0}");
+        SetSpirits();
+        return Reply.Yes("They drink your health until dawn.");
+    }
+
+    /// <summary>What people are saying. All of it is true today.</summary>
+    public IReadOnlyList<string> Rumours()
+    {
+        List<string> heard = [];
+        var here = State.InPort;
+        var dear = Rules.Data.Towns.Keys.Where(k => k != here && Refusal(k) is null).SelectMany(k => Goods.Select(g => (Port: k, Good: g, Ratio: Ask(k, g).Buy / Rules.Data.Goods[g].Price)))
+            .OrderByDescending(p => p.Ratio).Where(p => p.Ratio > 1.3).Take(2);
+        heard.AddRange(dear.Select(p => $"{Rules.Data.Goods[p.Good].Name} are fetching {p.Ratio:0.0} times the usual price in {PlaceName(p.Port)}."));
+        var rich = State.Vessels.Where(v => v is { Trade: Trade.Merchant, Lying: false } && v.Laden > 10 && v.Nation != Here?.Nation).OrderByDescending(v => Worth(v.Cargo) + v.Gold).Take(2);
+        heard.AddRange(rich.Select(v => $"The {Adjective(v.Nation)} {Rules.Ships[v.Kind].Called} {v.Name} is bound for {PlaceName(v.To)} with {Rules.Data.Goods[v.Cargo.MaxBy(c => c.Value).Key].Name.ToLowerInvariant()}. She was last seen off {Nearest(v.Position)}."));
+        if (State.Vessels.Where(v => v is { Trade: Trade.Pirate, Lying: false }).MinBy(v => (v.Position - Player.Position).Length) is { } pirate)
+            heard.Add($"The pirate {pirate.Name} is prowling off {Nearest(pirate.Position)}.");
+        var hunters = State.Vessels.Where(v => v.Trade == Trade.Warship && State.Standing[v.Nation] <= Rules.Data.Standing.Hostile && !v.Lying).Take(1);
+        heard.AddRange(hunters.Select(v => $"The {Adjective(v.Nation)} {v.Name} has orders to find you. She is off {Nearest(v.Position)}."));
+        if (heard.Count == 0) heard.Add("Nothing worth repeating. It has been a quiet month.");
+        return heard;
+    }
+
+    // The shipwright
+
+    public double RepairCost => Here is not { Yard: > 0 } town ? 0
+        : Math.Round(town.Yard * (Flagship.Price * (Rules.Data.Yard.Hull * (1 - Player.Hull) + Rules.Data.Yard.Sails * (1 - Player.Sails)) + Rules.Data.Yard.Gun * (Flagship.Guns - Player.Guns)));
+    public double RepairDays => Math.Ceiling(Rules.Data.Yard.Days * Math.Max(1 - Player.Hull, 0.6 * (1 - Player.Sails)) + (Flagship.Guns - Player.Guns) * 0.2);
+
+    /// <summary>Puts the flagship right. With too little money it does what it can.</summary>
+    public Reply Repair()
+    {
+        if (Here is not { Yard: > 0 }) return Reply.No("There is no shipwright here.");
+        var cost = RepairCost;
+        if (cost < 1) return Reply.No("She is sound from truck to keel.");
+        var share = Math.Min(1, Purse / cost);
+        if (share < 0.02) return Reply.No("You can't pay for any of it.");
+        var days = Math.Max(1, Math.Ceiling(RepairDays * share));
+        Spend(cost * share);
+        Player.Fit(Player.Hull + (1 - Player.Hull) * share, Player.Sails + (1 - Player.Sails) * share, guns: Player.Guns + (int)Math.Floor((Flagship.Guns - Player.Guns) * share + 1e-9));
+        Pass(days);
+        return Reply.Yes(share < 1 ? $"All that {cost * share:0} pesos would buy, in {days:0} days." : $"As good as new, for {cost:0} pesos and {days:0} days.");
+    }
+
+    public double Fetches(Prize prize) => Here is null ? 0 : Math.Round(Rules.Ships[prize.Kind].Price * Rules.Data.Yard.Pays * (0.35 + 0.5 * prize.Hull + 0.15 * prize.Sails));
+
+    /// <summary>What stops a prize being sold. Null when nothing does.</summary>
+    public string? CannotSell(Prize prize) => Here is not { Yard: > 0 } ? "There is no shipwright here."
+        : Laden > Hold - Rules.Ships[prize.Kind].Hold + 0.01 ? $"Without her you couldn't carry your cargo. Sell {Laden - Hold + Rules.Ships[prize.Kind].Hold:0} tons first." : null;
+
+    public Reply SellPrize(Prize prize)
+    {
+        if (CannotSell(prize) is { } why) return Reply.No(why);
+        var price = Fetches(prize);
+        State.Prizes.Remove(prize);
+        Company.Chest += price;
+        State.Deeds.Plunder += price;
+        MenBack(Rules.Ships[prize.Kind].MinCrew);
+        Note(LogKind.Port, $"You sold the {prize.Name} at {PlaceName(State.InPort!)} for {price:0} pesos.");
+        return Reply.Yes($"{price:0} pesos for the {prize.Name}.");
+    }
+
+    /// <summary>A prize crew comes back aboard, as far as there is room. The rest are paid off.</summary>
+    private void MenBack(int men) => Player.Fit(crew: Math.Min(Math.Max(Player.Crew, Flagship.Crew), Player.Crew + men));
+
+    /// <summary>Moves your flag to a prize. The old flagship follows in her place.</summary>
+    public Reply ShiftFlag(Prize prize)
+    {
+        if (State.InPort is null) return Reply.No("That has to wait for a harbour.");
+        var old = Player;
+        var next = Rules.Ships[prize.Kind];
+        // Leave a prize crew on the old flagship and join the men already aboard the new one.
+        var crew = old.Crew - old.Class.MinCrew + next.MinCrew;
+        if (crew < next.MinCrew) return Reply.No("You don't have the men to sail them all.");
+        if (crew > next.Crew) return Reply.No($"The {prize.Name} has room for {next.Crew} men. You'd need room for {crew:0}.");
+        var ship = World.AddShip(next, old.Position, old.Heading, prize.Kind);
+        World.TakeCommand(ship, keepOld: false);
+        ship.Fit(prize.Hull, prize.Sails, crew, prize.Guns);
+        var place = State.Prizes.IndexOf(prize);
+        State.Prizes[place] = new Prize { Name = State.Flagship, Kind = old.Kind, Hull = old.Hull, Sails = old.Sails, Guns = old.Guns, Ship = -1 };
+        State.Flagship = prize.Name;
+        SetSpirits();
+        return Reply.Yes($"You move aboard the {prize.Name}.");
+    }
+
+    // The governor
+
+    /// <summary>What it costs to make peace with a nation from here. 0 when there is nothing to settle.</summary>
+    public double Fine(Nation nation)
+    {
+        if (Here is not { } town || !State.Standing.TryGetValue(nation, out var now) || now >= Rules.Data.Standing.AfterFine) return 0;
+        if (town.Nation != nation && !town.Haven) return 0;
+        return Math.Round((Rules.Data.Standing.AfterFine - now) * Rules.Data.Standing.FinePerPoint * (town.Haven ? Rules.Data.Standing.GoBetween : 1));
+    }
+
+    public Reply PayFine(Nation nation)
+    {
+        var fine = Fine(nation);
+        if (fine <= 0) return Reply.No("There is nothing to settle here.");
+        if (fine > Purse) return Reply.No($"You have only {Purse:0} pesos.");
+        Spend(fine);
+        var before = State.Standing[nation];
+        State.Standing[nation] = Rules.Data.Standing.AfterFine;
+        Note(LogKind.Nation, $"{Of(nation)}: better. You paid {fine:0} pesos to settle the quarrel.", $"{before:0} to {State.Standing[nation]:0} of 100");
+        return Reply.Yes($"{Of(nation)} will let bygones be bygones, for {fine:0} pesos.");
+    }
+
+    // Dividing the plunder
+
+    /// <summary>What a division would bring now, before deciding on it.</summary>
+    /// <param name="Extra">Pesos from selling the prizes and the cargo.</param>
+    public sealed record Division(double Chest, double Extra, double Yours, double Each, double Expected, double Staying, double Repute);
+
+    public Division Forecast()
+    {
+        var crew = Rules.Data.Crew;
+        var extra = State.Prizes.Sum(Fetches) + Math.Round(0.6 * Worth(Company.Cargo.Where(c => c.Key != Good.Provisions).ToDictionary()));
+        var all = Company.Chest + extra;
+        var each = all * (1 - crew.CaptainShare) / Math.Max(1, Company.Shares);
+        var pleased = each / Math.Max(20, EachExpects);
+        var stay = crew.FewestStay + (crew.MostStay - crew.FewestStay) * Math.Clamp(pleased / 1.5, 0, 1);
+        return new Division(Company.Chest, extra, all * crew.CaptainShare, each, EachExpects, Math.Max(Flagship.MinCrew, Math.Round(Men * stay)), Math.Clamp(0.55 + 0.45 * pleased, 0.55, 1.6));
+    }
+
+    public Reply Divide()
+    {
+        if (State.InPort is not { } key) return Reply.No("The crew wants to be ashore with its money.");
+        var share = Forecast();
+        if (share.Chest + share.Extra < 1) return Reply.No("There is nothing to divide.");
+        var (men, months) = (Men, MonthsOut);
+        Company.Fortune += share.Yours;
+        Company.Chest = 0;
+        Company.Repute = share.Repute;
+        State.Prizes.Clear();
+        foreach (var good in Goods.Where(g => g != Good.Provisions)) Company.Cargo[good] = 0;
+        Player.Fit(1, 1, Math.Min(Flagship.Crew, share.Staying), Flagship.Guns);
+        State.Deeds.Voyages++;
+        TrimCargo();
+        Note(LogKind.Crew, $"You divided {share.Chest + share.Extra:0} pesos after {months:0} months. Each of {Company.Shares:0} shares came to {share.Each:0}, against {share.Expected:0} hoped for. "
+            + $"{share.Staying:0} of {men:0} men stay with you.", $"your share {share.Yours:0}; recruiting ×{share.Repute:0.0#}");
+        Pass(Rules.Data.Crew.DivideDays);
+        Company.Cargo[Good.Provisions] = Math.Max(Company.Cargo[Good.Provisions], 3);
+        NewVoyage(Rules.Data.Crew.Content + 20);
+        return Reply.Yes($"{share.Yours:0} pesos are yours, and the {State.Flagship} is refitted at {PlaceName(key)}.");
+    }
+}

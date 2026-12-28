@@ -6,6 +6,11 @@ public sealed record SeaData
     /// <summary>Ships are turned back at this distance from the centre.</summary>
     [Limits(200, 20000)] public required double Radius { get; init; }
     public required IslandData[] Islands { get; init; }
+
+    /// <summary>The real map. A sea has either this or islands.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public Chart? Chart { get; init; }
+
+    public static SeaData Of(Chart chart) => new() { Radius = 20000, Islands = [], Chart = chart };
 }
 
 public sealed record IslandData

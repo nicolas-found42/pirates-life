@@ -1,0 +1,335 @@
+using Godot;
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+/// <summary>What the captain can see at a glance while sailing and fighting.</summary>
+public partial class CareerHud(CareerStage stage) : Control
+{
+    private const float LineSeconds = 11;
+    // The smallest canvas is 1440 × 900, including at the largest type size.
+    private const float CentreWidth = 480;
+    private static float SideWidth => Math.Min(380, 325 * Ui.Scale);
+
+    private sealed class Told(Control row)
+    {
+        public Control Row { get; } = row;
+        public float Left { get; set; } = LineSeconds;
+    }
+
+    private readonly WindDial dial = new();
+    private readonly ConditionPanel mine = new(), hers = new();
+    private readonly List<Told> lines = [];
+    private readonly HintLabel[] shotNames = new HintLabel[3];
+    private readonly ProgressBar load = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 12) };
+    private Label date = null!, purse = null!, food = null!, crew = null!, share = null!, sailing = null!, loaded = null!, news = null!, herWhat = null!, warning = null!;
+    private HintLabel prompt = null!, lesson = null!;
+    private Control guns = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!;
+    private VBoxContainer sights = null!, feed = null!;
+    private TextureRect herFlag = null!;
+    private float newsLeft, newsWeight, sinceListed = 1;
+    private int listed = -1;
+
+    private Career Career => stage.Career;
+    private World World => stage.Career.World;
+    private Ship Player => stage.Career.Player;
+
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        MouseFilter = MouseFilterEnum.Ignore;
+
+        var voyage = Column(this.Panel(LayoutPreset.TopLeft), 2);
+        date = voyage.Text(size: 24);
+        purse = voyage.Text(size: 17);
+        food = voyage.Text(size: 17);
+        crew = voyage.Text(size: 17);
+        share = voyage.Text(size: 17);
+
+        foreach (var label in new[] { purse, food, crew, share }) Wrap(label, SideWidth);
+
+        feedPanel = this.Panel(LayoutPreset.TopLeft);
+        feed = Column(feedPanel, 4);
+        feed.CustomMinimumSize = new Vector2(SideWidth, 0);
+
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 14);
+        var helm = this.Panel(LayoutPreset.BottomLeft);
+        helm.AddChild(row);
+        row.AddChild(dial);
+        sailing = row.Text(size: 17);
+        dial.CustomMinimumSize = new Vector2(184, 184);
+        Wrap(sailing, Math.Min(182, 150 * Ui.Scale));
+
+        var middle = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        middle.AddThemeConstantOverride("separation", 8);
+        AddChild(middle);
+        middle.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, 20);
+        (middle.GrowHorizontal, middle.GrowVertical) = (GrowDirection.Both, GrowDirection.Begin);
+        lessonPanel = Boxed(middle, out var lessonColumn);
+        lesson = lessonColumn.Hint("", "", 19, Ui.Ink);
+        Wrap(lesson, CentreWidth);
+        promptPanel = Boxed(middle, out var promptColumn);
+        prompt = promptColumn.Hint("", "", 20, Ui.Red);
+        Wrap(prompt, CentreWidth);
+        prompt.HorizontalAlignment = HorizontalAlignment.Center;
+        guns = Boxed(middle, out var gunColumn);
+        var kinds = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        kinds.AddThemeConstantOverride("separation", 16);
+        gunColumn.AddChild(kinds);
+        foreach (var shot in Enum.GetValues<Shot>())
+        {
+            var item = kinds.Hint("", "", 17);
+            shotNames[(int)shot] = item;
+            item.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            item.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            item.HorizontalAlignment = HorizontalAlignment.Center;
+        }
+
+        loaded = gunColumn.Text(size: 16);
+        Wrap(loaded, CentreWidth);
+        load.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
+        load.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Ui.Red });
+        gunColumn.AddChild(load);
+
+        this.Panel(LayoutPreset.BottomRight).AddChild(mine);
+
+        var right = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        right.AddThemeConstantOverride("separation", 10);
+        AddChild(right);
+        right.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, 20);
+        right.GrowHorizontal = GrowDirection.Begin;
+        herPanel = Boxed(right, out var herColumn, SizeFlags.ShrinkEnd);
+        var title = new HBoxContainer();
+        herColumn.AddChild(title);
+        herFlag = title.Icon(Flags.White, 22);
+        herWhat = title.Text(size: 17);
+        Wrap(herWhat, SideWidth - 45);
+        herColumn.AddChild(hers);
+        sightPanel = Boxed(right, out var sightColumn, SizeFlags.ShrinkEnd);
+        sightColumn.Text("In sight", 16, Ui.Faded);
+        sights = Column(sightColumn, 2);
+
+        var top = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(top);
+        top.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop, LayoutPresetMode.Minsize, 28);
+        top.GrowHorizontal = GrowDirection.Both;
+        Boxed(top, out var newsColumn);
+        news = newsColumn.Text(size: 26);
+        Wrap(news, CentreWidth);
+        news.HorizontalAlignment = HorizontalAlignment.Center;
+        Boxed(top, out var warningColumn);
+        warning = warningColumn.Text(size: 24, colour: Ui.Red);
+        Wrap(warning, CentreWidth);
+        warning.HorizontalAlignment = HorizontalAlignment.Center;
+    }
+
+    private static void Wrap(Label text, float width)
+    {
+        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        text.CustomMinimumSize = new Vector2(width, 0);
+    }
+
+    private static VBoxContainer Column(Node parent, int gap)
+    {
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        column.AddThemeConstantOverride("separation", gap);
+        parent.AddChild(column);
+        return column;
+    }
+
+    /// <summary>A sheet of paper that sits in a column with others.</summary>
+    private static PanelContainer Boxed(Node parent, out VBoxContainer column, SizeFlags side = SizeFlags.ShrinkCenter)
+    {
+        var panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = side };
+        panel.AddThemeStyleboxOverride("panel", Ui.Sheet(12));
+        parent.AddChild(panel);
+        column = Column(panel, 4);
+        return panel;
+    }
+
+    /// <summary>A line in the middle of the screen. A weightier one is not pushed aside by a lighter one.</summary>
+    public void Tell(string text, float weight)
+    {
+        if (newsLeft > 0 && weight < newsWeight) return;
+        (news.Text, newsLeft, newsWeight) = (text, 1.4f + weight * 0.9f, weight);
+    }
+
+    /// <summary>A line of the log, shown for a while at the side.</summary>
+    public void Note(LogLine line)
+    {
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.Text(Mark(line.Kind), 17, Ui.Red).CustomMinimumSize = new Vector2(20, 0) * Ui.Scale;
+        var text = row.Text(Options.Now.Figures && line.Change is { } change ? $"{line.Text} ({change})" : line.Text, 17);
+        text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        feed.AddChild(row);
+        lines.Add(new Told(row));
+        // The journal keeps the whole exchange, even when a broadside makes several entries at once.
+        while (lines.Count > (Ui.Scale > 1.15f ? 1 : 3)) Drop(lines[0]);
+    }
+
+    public static string Mark(LogKind kind) => kind switch { LogKind.Battle => "✕", LogKind.Crew => "☻", LogKind.Nation => "⚑", LogKind.Trade => "⚖", LogKind.Port => "⚓", _ => "~" };
+
+    private void Drop(Told line)
+    {
+        line.Row.QueueFree();
+        lines.Remove(line);
+    }
+
+    public void Show(float delta)
+    {
+        var company = Career.Company;
+        date.Text = $"{Career.Date:d MMMM yyyy}";
+        purse.Text = $"Chest {company.Chest:N0}   Yours {company.Fortune:N0}";
+        var months = Career.MonthsOfFood;
+        food.Text = $"Food for {(months < 1 ? $"{months * 30.4:0} days" : $"{months:0.#} months")}{(months < 1.5 ? "  ! low" : "")}";
+        food.AddThemeColorOverride("font_color", months < 1.5 ? Ui.Red : Ui.Ink);
+        var heading = Career.MoraleTarget - company.Morale;
+        crew.Text = $"{Career.Men:0} men, {Career.Mood.ToString().ToLowerInvariant()}{(heading > 4 ? " ▲" : heading < -4 ? " ▼" : "")}{(Options.Now.Figures ? $" ({company.Morale:0} → {Career.MoraleTarget:0})" : "")}";
+        crew.AddThemeColorOverride("font_color", Career.Mood <= Mood.Unhappy ? Ui.Red : Ui.Ink);
+        share.Text = $"Share {Career.EachHas:N0}   Expected {Career.EachExpects:N0}";
+
+        ShowSailing();
+        ShowGuns();
+        ShowOthers(delta);
+        ShowPrompt();
+        ShowLesson();
+        mine.Show(Career.State.Flagship, Player);
+
+        newsLeft -= delta;
+        news.GetParent().GetParent<Control>().Visible = newsLeft > 0 || stage.Halted;
+        if (stage.Halted) news.Text = "Paused";
+        var danger = Player.Fate == Fate.Afloat ? stage.Danger() : null;
+        warning.Text = danger ?? "";
+        warning.GetParent().GetParent<Control>().Visible = danger is not null;
+
+        foreach (var line in lines.ToArray())
+        {
+            line.Left -= delta;
+            line.Row.Modulate = new Color(1, 1, 1, Mathf.Clamp(line.Left, 0, 1));
+            if (line.Left <= 0) Drop(line);
+        }
+
+        feedPanel.Visible = lines.Count > 0;
+        feedPanel.Position = new Vector2(20, date.GetParent().GetParent<Control>().Size.Y + 34);
+        feedPanel.Size = Vector2.Zero;
+    }
+
+    private void ShowSailing()
+    {
+        List<(DialMark, double)> marks = [];
+        if (World.Weather?.Storm is { } storm && (storm.Position - Player.Position).Length - storm.Radius < Career.Rules.Weather.Sight) marks.Add((DialMark.Storm, (storm.Position - Player.Position).Bearing));
+        if (stage.Course is { } course) marks.Add((DialMark.Course, Towards(course)));
+        foreach (var ship in stage.InSight.Where(s => s != stage.Target)) marks.Add((stage.Hunting(ship) ? DialMark.Hunter : DialMark.Ship, (ship.Position - Player.Position).Bearing));
+        dial.Marks = marks;
+        dial.Show(Player, World.Wind.From, World.WindAt(Player.Position), stage.Yaw, stage.Target is { } t ? (t.Position - Player.Position).Bearing : null);
+        var wind = World.WindAt(Player.Position);
+        sailing.Text = $"{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}\n"
+            + $"{(Player.InIrons ? "In irons! Bear away" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely moving", < 0.55 => "Slow", < 0.85 => "Good speed", _ => "Flying" })}\n"
+            + $"{(wind < 0.7 ? "Light airs" : wind < 1.2 ? "Fair breeze" : wind < 1.6 ? "Strong wind" : "Gale")} from the {CareerStage.Compass(World.Wind.From)}"
+            + (stage.Course is { } to ? $"\nTo {Career.PlaceName(to)}:\n{ChartSheet.TravelTime(Career, to)}" : "")
+            + (Options.Now.Figures ? $"\n{Player.Speed:0.0} of {Player.Class.Speed:0.0} m/s\nWind ×{wind:0.0#}" : "");
+    }
+
+    /// <summary>Which way to steer for a place: along the route, and not straight through an island.</summary>
+    private double Towards(string place)
+    {
+        var chart = Career.Rules.Chart;
+        var at = Player.Position;
+        if (chart.Open(at, chart.Places[place])) return (chart.Places[place] - at).Bearing;
+        var way = chart.RouteFrom(at, place);
+        var next = way.LastOrDefault(p => chart.Open(at, p), way.Length > 1 ? way[1] : chart.Places[place]);
+        return (next - at).Bearing;
+    }
+
+    private void ShowGuns()
+    {
+        var fight = World.Engagement;
+        guns.Visible = fight is not null || stage.Target is { } near && stage.Gap(near) < 260;
+        if (!guns.Visible) return;
+        foreach (var shot in Enum.GetValues<Shot>())
+        {
+            shotNames[(int)shot].AddThemeColorOverride("font_color", Player.Shot == shot ? Ui.Red : Ui.Faded);
+            var name = $"{(Player.Shot == shot ? "▶ " : "")}[shot_{shot.ToString().ToLowerInvariant()}] {shot}";
+            shotNames[(int)shot].Say(name, name);
+        }
+
+        var reach = World.Tuning.Gunnery.Shots[Player.Shot].Range;
+        var gap = stage.Target is { } her ? stage.Gap(her) : 0;
+        loaded.Text = $"{(int)Player.Loaded} of {Player.Guns} loaded" + (Player.ChangingSail && !Player.Ready ? ", waiting for the sails"
+            : gap > reach ? $".  {gap:0} m off, range {reach:0} m" : Player.Ready ? ".  Ready" : "");
+        load.Value = Player.Guns == 0 ? 0 : Player.Loaded / Player.Guns;
+    }
+
+    private void ShowOthers(float delta)
+    {
+        herPanel.Visible = stage.Target is not null;
+        if (stage.Target is { } her)
+        {
+            var vessel = Career.VesselOf(her);
+            var temper = Options.Now.Figures && vessel is not null ? $", {Career.Rules.Temperaments[vessel.Temper].Name.ToLowerInvariant()} captain" : "";
+            herFlag.Texture = vessel is null ? Flags.Yours : Flags.Of(vessel.Nation);
+            var hostile = vessel is not null && Career.State.Standing.TryGetValue(vessel.Nation, out var standing) ? Opinion(standing, Career) : "nobody's friend";
+            herWhat.Text = vessel is null ? "Your prize" : $"{Career.Adjective(vessel.Nation)} {her.Class.Called}, {vessel.Trade.ToString().ToLowerInvariant()}{temper}\n"
+                + $"{Career.Of(vessel.Nation)}: {hostile}.  {stage.Gap(her):0} m off{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
+            hers.Show(World.Engagement is null ? Career.NameOf(her) : $"{Career.NameOf(her)} · {(int)her.Loaded}/{her.Guns} loaded", her);
+        }
+
+        sinceListed += delta;
+        var seen = stage.InSight.Where(s => s != stage.Target && Career.VesselOf(s) is not null)
+            .Take(World.Engagement is not null ? 0 : Ui.Scale > 1.15f ? 3 : 5).ToArray();
+        sightPanel.Visible = seen.Length > 0;
+        if (sinceListed < 0.4f && listed == seen.Length) return;
+        (sinceListed, listed) = (0, seen.Length);
+        foreach (var old in sights.GetChildren()) old.QueueFree();
+        foreach (var ship in seen)
+        {
+            var vessel = Career.VesselOf(ship)!;
+            var row = new HBoxContainer();
+            sights.AddChild(row);
+            row.Icon(Flags.Of(vessel.Nation), 16);
+            var hunting = stage.Hunting(ship);
+            var bearing = CareerStage.Compass((ship.Position - Player.Position).Bearing);
+            var contact = row.Text($"{(hunting ? "▲ " : "")}{ship.Class.Name}, {bearing} {stage.Gap(ship):0} m", 15, hunting ? Ui.Red : Ui.Ink);
+            Wrap(contact, SideWidth - 45);
+        }
+    }
+
+    public static string Opinion(double standing, Career career) =>
+        standing <= career.Rules.Data.Standing.Hostile ? "wants you hanged" : standing < -10 ? "wary of you" : standing < 15 ? "has no opinion of you" : standing < 45 ? "thinks well of you" : "counts you a friend";
+
+    private void ShowPrompt()
+    {
+        var text = "";
+        if (Career.Offing is { } port)
+            text = Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";
+        else if (World.Engagement is null && stage.Target is { } her && Career.VesselOf(her) is { } vessel)
+        {
+            var reach = World.Tuning.Engagement.CommitRange * World.Clearness;
+            text = stage.Gap(her) < reach ? $"[attack]  Go after the {vessel.Name}" : "";
+        }
+
+        promptPanel.Visible = text != "";
+        prompt.Say(text, text);
+    }
+
+    /// <summary>One idea at a time on the first voyage, each gone for good once it has been used.</summary>
+    private void ShowLesson()
+    {
+        var learnt = Options.Now.Learnt;
+        if (Mathf.Abs(Input.GetAxis("helm_port", "helm_starboard")) > 0.5f && !learnt.Contains("steer") && World.Tick > 240) stage.Learn("steer");
+        if (Player.Sail == Sail.Reduced && !learnt.Contains("sail")) stage.Learn("sail");
+        var text = !Options.Now.Teaching ? ""
+            : World.Engagement is not null ? learnt.Contains("fight") ? "" : "[fire] fires a broadside. Chain hits sails, grape hits crew. Touch hulls to board."
+            : !learnt.Contains("steer") ? "[helm_port] and [helm_starboard] steer. The green lobe on the dial shows which headings are fast in this wind"
+            : !learnt.Contains("chart") ? "[chart] opens the chart. Choose somewhere to go, and the gold mark on the dial points the way"
+            : !learnt.Contains("sail") && World.Tick > 60 * 30 ? "[sail_reduced] takes in sail, for storms and tight corners. [sail_full] sets it again"
+            : World.Engagement is null && stage.InSight.Any() && !learnt.Contains("target") ? "[target] picks out a ship and tells you who she is"
+            : World.Engagement is null && stage.Target is not null && !learnt.Contains("attack") ? "[attack] goes after her once you are close. Attacking a nation's ships makes an enemy of it"
+            : Career.Offing is not null && !learnt.Contains("port") ? "Between the buoys, [port] puts into port" : "";
+        if (World.Engagement is not null && Player.Tally.Broadsides > 2 && !learnt.Contains("fight")) stage.Learn("fight");
+        lessonPanel.Visible = text != "" && !promptPanel.Visible;
+        lesson.Say(text, text);
+    }
+}

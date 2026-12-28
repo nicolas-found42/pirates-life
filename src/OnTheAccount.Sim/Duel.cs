@@ -146,7 +146,7 @@ public sealed class Duel
         };
         Boarding = new Boarding(new BoardingSituation
         {
-            Name = $"Alongside the {Hers.Class.Name.ToLowerInvariant()}",
+            Name = $"Alongside the {Hers.Class.Called}",
             Story = $"The hulls grind together. You have {Mine.Crew:0} men, and {Hers.Crew:0} wait at her rail.",
             Yours = Side(Mine), Theirs = Side(Hers), Hidden = false, Suspicion = 1, Fear = 0.4, Trust = 0.5,
         }, boardingTuning, seed);

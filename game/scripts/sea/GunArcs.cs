@@ -8,7 +8,6 @@ namespace OnTheAccount.Game;
 public partial class GunArcs : MeshInstance3D
 {
     private const int Slices = 14;
-    private const float Height = 1.6f; // just above the swell
     private readonly ImmediateMesh fan = new();
 
     public GunArcs()
@@ -45,7 +44,7 @@ public partial class GunArcs : MeshInstance3D
 
     private void Fan(ShipView view, Side side, double arc, float reach, Color colour)
     {
-        var middle = view.Position with { Y = Height };
+        var middle = view.Position with { Y = Swell.Top + 0.4f };
         var beam = -Mathf.RadToDeg(view.Rotation.Y) + (side == Side.Port ? -90 : 90);
         Vector3 Edge(int i) => middle + Vec2.FromBearing(beam - arc + 2 * arc * i / Slices, reach).ToScene();
         for (var i = 0; i < Slices; i++)

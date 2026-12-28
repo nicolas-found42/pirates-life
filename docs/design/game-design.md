@@ -153,28 +153,19 @@ The chart shows known winds and currents, and estimates arrival times for a plan
 
 ## 6. Ships
 
-Eight hull families, each in a light and a heavy version, make 16 ships. ◇ Every value below is ours, relative to a light sloop at 100 for speed and turning.
+There are 27 ships in nine families. Every type can appear in traffic and can be sailed in **Try a ship**. The [ship data](../../game/data/ships.json) sets the handling, manning, cargo and price for each one. The [shipyard](../art.md#ships) describes how to recognise each rig.
 
-| Family | Version | Speed | Turning | Guns | Crew (min–max) | Hold (t) | Draught | Best wind | Role |
-|---|---|---|---|---|---|---|---|---|---|
-| **Periagua** | Periagua | 92 | 135 | 4 | 6–45 | 15 | Shallow | Across | Raiding inshore |
-| | Armed periagua | 88 | 125 | 6 | 8–65 | 22 | Shallow | Across | Raiding inshore |
-| **Sloop** | Trading sloop | 100 | 100 | 8 | 8–70 | 45 | Shallow | Across | First command |
-| | War sloop | 106 | 96 | 14 | 12–110 | 40 | Shallow | Across | Hunter |
-| **Ketch** | Ketch | 84 | 88 | 8 | 8–60 | 65 | Medium | Across | Steady trader |
-| | Bomb ketch | 74 | 76 | 6 + mortar | 14–75 | 40 | Medium | Across | Breaks forts |
-| **Brigantine** | Brigantine | 94 | 84 | 14 | 14–120 | 70 | Medium | Quarter | All-rounder |
-| | War brigantine | 96 | 78 | 22 | 20–165 | 65 | Medium | Quarter | All-rounder |
-| **Fluyt** | Fluyt | 66 | 52 | 8 | 10–50 | 130 | Medium | Behind | Cheap hauler |
-| | Great fluyt | 62 | 45 | 14 | 14–80 | 175 | Medium | Behind | Bulk hauler |
-| **Merchantman** | Merchantman | 74 | 56 | 16 | 16–100 | 120 | Deep | Quarter | Common prize |
-| | Armed Indiaman | 78 | 50 | 30 | 28–180 | 155 | Deep | Quarter | Dangerous prize |
-| **Galleon** | Trade galleon | 64 | 40 | 24 | 24–170 | 180 | Deep | Behind | Treasure carrier |
-| | War galleon | 70 | 44 | 42 | 40–290 | 115 | Deep | Behind | Floating fort |
-| **Frigate** | Light frigate | 104 | 66 | 28 | 26–190 | 80 | Deep | Quarter | Pursuer |
-| | Heavy frigate | 98 | 56 | 44 | 42–300 | 95 | Deep | Quarter | Top warship |
-
-**Best wind:** *Across* is from the side, *Quarter* is from behind and to one side, *Behind* is directly astern.
+| Family | First | Second | Third |
+|---|---|---|---|
+| Pinnaces | War canoe | Pinnace | Mail runner |
+| Sloops | Sloop | Sloop of war | Royal sloop |
+| Brigs | Brigantine | Brig | Brig of war |
+| Barques | Coastal barque | Barque | Ocean barque |
+| Fluyts | Fluyt | Large fluyt | West Indiaman |
+| Merchantmen | Merchantman | Large merchantman | East Indiaman |
+| War galleons | Fast galleon | War galleon | Flag galleon |
+| Trade galleons | Trade galleon | Royal galleon | Treasure galleon |
+| Frigates | Frigate | Large frigate | Ship of the line |
 
 - **Unique ships** belong to famous captains and to the main story. They use a family's hull with their own fittings and appearance.
 - **Upgrades ◇:** cleaner hull, lighter sails, stronger frames, better powder, extra hammocks and swivel guns. Each port's shipwright offers only some of them.
@@ -550,7 +541,7 @@ Governors, merchants, contacts and officers offer escorts, deliveries, hunts, bl
 This replaces land battles. It takes planning and a large crew, and it can redraw the map.
 
 1. **Weaken the town (optional).** Stop its soldiers, supplies and payroll at sea, or buy its plans.
-2. **Silence the fort.** Your fleet fights harbour batteries from the water. Batteries have firing arcs, blind spots and shoals to respect. Bomb ketches excel here.
+2. **Silence the fort.** Your fleet fights harbour batteries from the water. Batteries have firing arcs, blind spots and shoals to respect.
 3. **Divide your landing party** between the **walls**, the **treasury** and **guarding the retreat**. Too few on the walls and the attack stalls; too few on the retreat and a setback becomes a disaster.
 4. **React once** to an event, such as a relief force, a street barricade or a surrender offer.
 5. **Set terms:** plunder, ransom, or a new ruler.
@@ -804,7 +795,7 @@ France is at war with England and Spain, so every port has enemies nearby. The p
 | In | Out |
 |---|---|
 | Continuous sea, wind, one storm type, shoals | Seasons and currents |
-| Sloop, brigantine and merchantman (light versions) | Other hulls, upgrades |
+| All 27 ships and a sea trial for each | Upgrades |
 | One-on-one battles with three kinds of shot | Fleet orders, forts |
 | Three-step boarding and surrender | Face-offs |
 | Trade in ◇ five goods | Smuggling, full price events |
@@ -839,7 +830,7 @@ If 1 or 2 fails, we change the slice. We don't add features to hide it.
 | **1. Slice** | Section 27 | It passes its four tests |
 | **2. Full map and living world** | All ports, seasons, currents, trade, news by ship | The world runs for 32 years unattended without collapsing |
 | **3. Nations and rank** | Standing, wars, missions, flags and notoriety | Two careers with different loyalties play differently |
-| **4. Officers and fleets** | Officers, fleet orders, captured ships at work, all hulls and upgrades | You care about losing an officer |
+| **4. Officers and fleets** | Officers, fleet orders, captured ships at work and upgrades | You care about losing an officer |
 | **5. Rivals and forts** | Rival careers, face-offs, taking towns | Rivals produce stories nobody scripted |
 | **6. Story and courtship** | The Subscribers, partners, fugitives, hostile ports | The story can be finished three ways |
 | **7. Treasure and hideout** | Expeditions, wrecks, legends, coves | Late-career gold has a purpose |

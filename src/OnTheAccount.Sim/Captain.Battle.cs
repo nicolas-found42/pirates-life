@@ -78,6 +78,13 @@ public sealed partial class Captain
         sinceDecided += seconds;
         if (sinceDecided >= Resolve || Ship.Dismasted) Choose(world, Weigh(Ship, enemy, temperament));
 
+        // The forts of a friendly harbour end the chase.
+        if (Goal == Goal.Flee && Refuge is { } safe && (safe - Ship.Position).Length < 75)
+        {
+            world.Shelter(Ship, safe);
+            return;
+        }
+
         // Running is over once she has been caught, if nobody is still shooting.
         if (Goal == Goal.Surrender || Goal == Goal.Flee && range < world.Tuning.Engagement.TakeRange && world.Balls.Count == 0)
         {
@@ -100,7 +107,7 @@ public sealed partial class Captain
             var meet = enemy.Position + Vec2.FromBearing(enemy.Heading, enemy.Speed * Math.Min(8, range / Ship.Class.Speed));
             wantedHeading = Goal switch
             {
-                Goal.Flee => Seamanship.BestHeading(world, Ship, (Ship.Position - enemy.Position).Bearing, 0.9),
+                Goal.Flee => Escape(world, enemy),
                 Goal.Board => Seamanship.BestHeading(world, Ship, (meet - Ship.Position).Bearing),
                 // Work into position while loading, then swing round to fire.
                 _ when Ship.Ready && Seamanship.WellPlaced(Ship, enemy) && range < Math.Min(temperament.FightRange * 1.4, Reach(Ship.Shot)) => Seamanship.LineUp(world, Ship, enemy),
@@ -116,6 +123,17 @@ public sealed partial class Captain
 
         // Unlike you, they always wait for every gun.
         if (Ship.Ready && range < Math.Min(temperament.HoldFireBeyond, Reach(Ship.Shot)) && world.Bears(Ship, enemy)) world.Fire(Ship, enemy);
+    }
+
+    /// <summary>Away from the enemy, or into a friendly harbour when that doesn't mean passing under the enemy's guns.</summary>
+    private double Escape(World world, Ship enemy)
+    {
+        var away = (Ship.Position - enemy.Position).Bearing;
+        if (Refuge is not { } safe) return Seamanship.BestHeading(world, Ship, away, 0.9);
+        var home = safe - Ship.Position;
+        return home.Length < 900 && Angles.Between(home.Bearing, away) < 115 && world.Sea.Chart?.Open(Ship.Position, safe) != false
+            ? Seamanship.BestHeading(world, Ship, home.Bearing, 0.2, home.Length)
+            : Seamanship.BestHeading(world, Ship, away, 0.9);
     }
 
     private void Choose(World world, Goal goal)
@@ -183,7 +201,7 @@ public static partial class Seamanship
                 - Math.Abs(gap.Length - range) / 45
                 + share * 0.6
                 - turn / 180 * 0.5
-                - LandAhead(world.Sea, ship, heading);
+                - (world.Sea.Chart is { } chart ? CoastAhead(world, chart, ship, heading) : LandAhead(world.Sea, ship, heading));
 
             // From the target's point of view: 0 is dead ahead or astern, and 90 is on its beam.
             var exposed = Angles.Between((here - there).Bearing, target.Heading);

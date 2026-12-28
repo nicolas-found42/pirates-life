@@ -24,7 +24,8 @@
     "fallOff": 10.1,
     "turningInIrons": 3,
     "mediumInShoals": 0.7,
-    "deepInShoals": 0.4
+    "deepInShoals": 0.4,
+    "deepShoalHarm": 0.02
   },
   "engagement": {
     "commitRange": 380,

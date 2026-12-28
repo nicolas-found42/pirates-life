@@ -1,0 +1,9 @@
+[project]
+name = "on-the-account-audio"
+version = "0"
+description = "Makes every sound and piece of music in game/audio"
+requires-python = "==3.12.*"
+dependencies = ["numpy==2.6.0", "scipy==1.18.1", "soundfile==0.14.0"]
+
+[tool.uv]
+package = false

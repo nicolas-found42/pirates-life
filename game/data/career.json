@@ -1,0 +1,320 @@
+{
+  "start": {
+    "year": 1690,
+    "port": "tortuga",
+    "ship": "sloop",
+    "shipName": "Good Intent",
+    "captain": "Tom Blackwood", "otherNames": ["Mary Harker", "Josiah Flood", "Anne Callow", "Ezekiel Marsh", "Robin Tregarth", "Isabel Drummond", "Nathaniel Pike", "Judith Vane"],
+    "crew": 40,
+    "fortune": 700,
+    "provisions": 10,
+    "grace": 25
+  },
+  "meeting": {
+    "commitRange": 300,
+    "escapeRange": 430,
+    "escapeSeconds": 5,
+    "harbourRange": 78,
+    "helpRange": 420,
+    "quietDays": 35,
+    "grappleRest": 7
+  },
+  "trade": {
+    "steepness": 0.6,
+    "lowest": 0.4,
+    "highest": 3,
+    "pays": 0.88,
+    "purseDays": 120,
+    "menDays": 90,
+    "visitDays": 3
+  },
+  "traffic": {
+    "merchants": {
+      "england": 5,
+      "france": 4,
+      "spain": 5
+    },
+    "warships": {
+      "england": 2,
+      "france": 2,
+      "spain": 2,
+      "pirates": 3
+    },
+    "fleets": {
+      "merchant": {
+        "england": { "pinnace": 8, "sloop": 15, "coastal_barque": 9, "barque": 9, "ocean_barque": 7, "brigantine": 14, "brig": 3, "fluyt": 6, "large_fluyt": 4, "west_indiaman": 4, "merchantman": 12, "large_merchantman": 6, "east_indiaman": 3 },
+        "france": { "pinnace": 8, "sloop": 14, "coastal_barque": 10, "barque": 12, "ocean_barque": 8, "brigantine": 14, "brig": 3, "fluyt": 9, "large_fluyt": 5, "west_indiaman": 3, "merchantman": 10, "large_merchantman": 4 },
+        "spain": { "pinnace": 8, "sloop": 8, "coastal_barque": 12, "barque": 12, "ocean_barque": 6, "brigantine": 9, "fluyt": 5, "merchantman": 10, "trade_galleon": 17, "royal_galleon": 8, "treasure_galleon": 5 }
+      },
+      "warship": {
+        "england": { "mail_runner": 8, "sloop": 10, "sloop_of_war": 18, "royal_sloop": 11, "brigantine": 19, "brig": 14, "brig_of_war": 8, "frigate": 8, "large_frigate": 3, "ship_of_the_line": 1 },
+        "france": { "mail_runner": 7, "sloop": 12, "sloop_of_war": 15, "royal_sloop": 6, "brigantine": 22, "brig": 16, "brig_of_war": 9, "frigate": 9, "large_frigate": 3, "ship_of_the_line": 1 },
+        "spain": { "mail_runner": 8, "sloop": 10, "sloop_of_war": 12, "brigantine": 20, "brig": 14, "brig_of_war": 5, "fast_galleon": 17, "war_galleon": 9, "flag_galleon": 5 }
+      },
+      "pirate": {
+        "pirates": { "war_canoe": 9, "pinnace": 12, "mail_runner": 9, "sloop": 26, "sloop_of_war": 12, "royal_sloop": 4, "brigantine": 17, "brig": 7, "merchantman": 4 }
+      }
+    },
+    "treasure": { "royal_galleon": 2, "treasure_galleon": 4 },
+    "merchantCrew": 0.55,
+    "near": 950,
+    "far": 1250,
+    "layover": 18,
+    "abroad": 45,
+    "replaceDays": 100,
+    "meetRange": 170,
+    "meetChance": 0.08,
+    "reserve": 0.45
+  },
+  "crew": {
+    "expects": 4,
+    "rising": 1.4,
+    "content": 55,
+    "goldSwing": 37,
+    "settleDays": 60,
+    "menPerTon": 40,
+    "hunger": 3,
+    "mostHunger": 70,
+    "starveShare": 0.02,
+    "victory": 5,
+    "mostVictory": 15,
+    "lostCrew": 60,
+    "mostLoss": 40,
+    "fadeDays": 120,
+    "drinksPerMan": 4,
+    "desertBelow": 25,
+    "mutinyBelow": 10,
+    "captainShare": 0.25,
+    "divideDays": 120,
+    "fewestStay": 0.1,
+    "mostStay": 0.4
+  },
+  "standing": {
+    "hostile": -40,
+    "attack": 5,
+    "capture": 6,
+    "sink": 9,
+    "enemyThanks": 0.35,
+    "fadePerMonth": 0.7,
+    "finePerPoint": 25,
+    "afterFine": -15,
+    "goBetween": 1.5
+  },
+  "yard": {
+    "hull": 0.45,
+    "sails": 0.2,
+    "gun": 25,
+    "days": 24,
+    "pays": 0.45
+  },
+  "loss": {
+    "ransom": 300,
+    "ransomShare": 0.2,
+    "ransomDays": 60,
+    "tryDays": 60,
+    "mostDays": 240,
+    "escapeChance": 0.4,
+    "crew": 30
+  },
+  "goods": {
+    "provisions": { "name": "Provisions", "price": 12, "abroadCosts": 1.0, "abroadPays": 0.8 },
+    "sugar": { "name": "Sugar", "price": 30, "abroadCosts": 0, "abroadPays": 1.25 },
+    "tobacco": { "name": "Tobacco", "price": 45, "abroadCosts": 0, "abroadPays": 1.2 },
+    "cloth": { "name": "Cloth and tools", "price": 70, "abroadCosts": 0.7, "abroadPays": 0 },
+    "luxuries": { "name": "Luxuries", "price": 160, "abroadCosts": 0.75, "abroadPays": 0 }
+  },
+  "wars": [
+    ["england", "france"],
+    ["spain", "france"]
+  ],
+  "towns": {
+    "portRoyal": {
+      "nation": "england",
+      "haven": false,
+      "story": "The richest and wickedest town in the English islands, on a spit of sand.",
+      "purse": 6000,
+      "men": 40,
+      "yard": 1.0,
+      "governor": "The Earl of Inchiquin",
+      "office": "Governor of Jamaica",
+      "tavern": "The Black Dogg",
+      "stores": {
+        "provisions": { "usual": 220, "makes": 1.6, "uses": 2.4 },
+        "sugar": { "usual": 260, "makes": 3.4, "uses": 0.8 },
+        "tobacco": { "usual": 120, "makes": 0.2, "uses": 0.7 },
+        "cloth": { "usual": 150, "makes": 0, "uses": 1.3 },
+        "luxuries": { "usual": 60, "makes": 0, "uses": 0.5 }
+      }
+    },
+    "santiago": {
+      "nation": "spain",
+      "haven": false,
+      "story": "A walled town under the guns of the Morro, at the head of a deep bay.",
+      "purse": 5000,
+      "men": 25,
+      "yard": 1.1,
+      "governor": "Don Juan de Villalobos",
+      "office": "Governor of Santiago",
+      "tavern": "La Paloma",
+      "stores": {
+        "provisions": { "usual": 200, "makes": 1.8, "uses": 1.8 },
+        "sugar": { "usual": 140, "makes": 0.9, "uses": 0.7 },
+        "tobacco": { "usual": 200, "makes": 2.4, "uses": 0.4 },
+        "cloth": { "usual": 120, "makes": 0, "uses": 1.0 },
+        "luxuries": { "usual": 45, "makes": 0, "uses": 0.35 }
+      }
+    },
+    "baracoa": {
+      "nation": "spain",
+      "haven": false,
+      "story": "A few streets below a flat mountain, a long way from anywhere.",
+      "purse": 1400,
+      "men": 12,
+      "yard": 0,
+      "governor": "Don Matías Requejo",
+      "office": "Alcalde of Baracoa",
+      "tavern": "El Yunque",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 1.3, "uses": 0.6 },
+        "sugar": { "usual": 50, "makes": 0.2, "uses": 0.2 },
+        "tobacco": { "usual": 90, "makes": 0.9, "uses": 0.1 },
+        "cloth": { "usual": 45, "makes": 0, "uses": 0.45 },
+        "luxuries": { "usual": 12, "makes": 0, "uses": 0.08 }
+      }
+    },
+    "petitGoave": {
+      "nation": "france",
+      "haven": false,
+      "story": "A privateer town, noisy and half built, with ships careened along the beach.",
+      "purse": 3000,
+      "men": 45,
+      "yard": 0.85,
+      "governor": "Pierre-Paul de Cussy",
+      "office": "Governor of Saint-Domingue",
+      "tavern": "La Barque Rouge",
+      "stores": {
+        "provisions": { "usual": 140, "makes": 0.9, "uses": 1.4 },
+        "sugar": { "usual": 180, "makes": 2.2, "uses": 0.3 },
+        "tobacco": { "usual": 110, "makes": 0.9, "uses": 0.4 },
+        "cloth": { "usual": 90, "makes": 0, "uses": 0.8 },
+        "luxuries": { "usual": 30, "makes": 0, "uses": 0.25 }
+      }
+    },
+    "portDePaix": {
+      "nation": "france",
+      "haven": false,
+      "story": "A fort and a mission that watch the channel to Tortuga.",
+      "purse": 2000,
+      "men": 20,
+      "yard": 1.1,
+      "governor": "Le Sieur de Marigny",
+      "office": "Commandant of Port-de-Paix",
+      "tavern": "Au Pélican",
+      "stores": {
+        "provisions": { "usual": 130, "makes": 1.2, "uses": 1.0 },
+        "sugar": { "usual": 90, "makes": 0.8, "uses": 0.2 },
+        "tobacco": { "usual": 120, "makes": 1.2, "uses": 0.3 },
+        "cloth": { "usual": 65, "makes": 0, "uses": 0.55 },
+        "luxuries": { "usual": 18, "makes": 0, "uses": 0.12 }
+      }
+    },
+    "tortuga": {
+      "nation": "pirates",
+      "haven": true,
+      "story": "French in name only. Nobody here asks where anything came from.",
+      "purse": 2500,
+      "men": 50,
+      "yard": 0.9,
+      "governor": "Mother Gautier",
+      "office": "Go-between",
+      "tavern": "The Turned Turtle",
+      "stores": {
+        "provisions": { "usual": 110, "makes": 0.4, "uses": 1.5 },
+        "sugar": { "usual": 70, "makes": 0.2, "uses": 0.4 },
+        "tobacco": { "usual": 70, "makes": 0.2, "uses": 0.6 },
+        "cloth": { "usual": 60, "makes": 0, "uses": 0.5 },
+        "luxuries": { "usual": 35, "makes": 0, "uses": 0.35 }
+      }
+    }
+  },
+  "shipNames": {
+    "england": [
+      "Amity",
+      "Hopewell",
+      "Prudence",
+      "Adventure",
+      "Endeavour",
+      "Speedwell",
+      "Constant Anne",
+      "Friendship",
+      "Blessing",
+      "Swallow",
+      "Unicorn",
+      "Mary and John",
+      "Diligence",
+      "Golden Fleece",
+      "Resolution",
+      "Charles",
+      "Orange Tree",
+      "Providence",
+      "Swan",
+      "Guernsey",
+      "Hector",
+      "Loyal Merchant"
+    ],
+    "france": [
+      "La Sirène",
+      "Le Hardi",
+      "Sainte-Rose",
+      "La Fortune",
+      "Le Dauphin",
+      "La Belle Marie",
+      "Saint-Nicolas",
+      "L'Emporté",
+      "Le Cygne",
+      "La Gironde",
+      "Le Marin",
+      "La Badine",
+      "L'Utile",
+      "Saint-Louis",
+      "Le Solide",
+      "La Perle",
+      "L'Alcyon",
+      "Marie-Galante"
+    ],
+    "spain": [
+      "Santa Rosa",
+      "San Cristóbal",
+      "Nuestra Señora de la Luz",
+      "La Concepción",
+      "San Telmo",
+      "Santo Domingo",
+      "La Candelaria",
+      "San Felipe",
+      "El Rosario",
+      "Santa Clara",
+      "San José",
+      "La Trinidad",
+      "San Ignacio",
+      "Jesús María",
+      "Las Ánimas",
+      "San Antonio",
+      "La Encarnación",
+      "Santiago"
+    ],
+    "pirates": [
+      "Black Joke",
+      "Revenge",
+      "Merry Christmas",
+      "Ranger",
+      "Bachelor's Delight",
+      "Most Holy Trinity",
+      "Fancy",
+      "Night Rambler",
+      "Flying Horse",
+      "Sudden Death",
+      "Good Fortune",
+      "Young Devil"
+    ]
+  }
+}

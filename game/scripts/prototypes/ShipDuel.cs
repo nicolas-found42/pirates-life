@@ -26,9 +26,7 @@ public partial class ShipDuel : SeaStage
     private readonly ConditionPanel mine = new(), hers = new();
     private readonly Smoke smoke = new();
     private readonly GunArcs arcs = new();
-    private readonly Dictionary<Ball, MeshInstance3D> flying = [];
-    private readonly SphereMesh shotMesh = new() { Radius = 1, Height = 2, RadialSegments = 6, Rings = 3 };
-    private readonly StandardMaterial3D shotPaint = Shapes.Paint("1f1d1b");
+    private readonly Shots shots = new();
     private readonly BoardingData boardings = GameData.Load<BoardingData>("boardings.json");
     private readonly HintLabel[] shotNames = new HintLabel[3];
     private readonly ProgressBar load = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 12) };
@@ -58,6 +56,7 @@ public partial class ShipDuel : SeaStage
         base._Ready();
         AddChild(smoke);
         AddChild(arcs);
+        AddChild(shots);
         BuildHud();
         if (Playtest.Running) chosen = null;
         if (DevCapture.Argument("captain") is { } wanted) chosen = wanted;
@@ -68,8 +67,7 @@ public partial class ShipDuel : SeaStage
 
     private void Begin()
     {
-        foreach (var ball in flying.Values) ball.QueueFree();
-        flying.Clear();
+        shots.Clear();
         string[] merchants = ["cautious", "proud"];
         var captain = chosen ?? merchants[new SimRandom(seed).NextULong() % (ulong)merchants.Length];
         rival = captain == "hunter" ? "brigantine" : "merchantman";
@@ -225,7 +223,7 @@ public partial class ShipDuel : SeaStage
     protected override void ShowHud(float delta)
     {
         smoke.Drift(Vec2.FromBearing(World.Wind.From + 180, 6 * World.Wind.Strength).ToScene(), delta);
-        ShowShots();
+        shots.Show(World.Balls);
         var gap = duel.Hers.Position - Player.Position;
         var reach = Data.Gunnery.Shots[Player.Shot].Range;
         arcs.Show(ViewOf(Player), Data.Gunnery, World.Bears(Player, duel.Hers) && gap.Length < reach);
@@ -249,24 +247,6 @@ public partial class ShipDuel : SeaStage
         if (duel.Report is null || closed) return;
         over += delta;
         if (over > 2.2f && !reportPanel.Visible) ShowReport(duel.Report);
-    }
-
-    private void ShowShots()
-    {
-        foreach (var gone in flying.Keys.Except(World.Balls).ToArray())
-        {
-            flying[gone].QueueFree();
-            flying.Remove(gone);
-        }
-
-        foreach (var ball in World.Balls)
-        {
-            if (!flying.TryGetValue(ball, out var node))
-                flying[ball] = node = this.Add(shotMesh, material: shotPaint);
-            var t = (float)(ball.Flown / ball.Carries);
-            node.Position = ball.Position.ToScene(4 + Mathf.Sin(t * Mathf.Pi) * (float)ball.Carries * 0.05f);
-            node.Scale = Vector3.One * (ball.Shot == Shot.Grape ? 0.55f : ball.Shot == Shot.Chain ? 1.1f : 0.9f);
-        }
     }
 
     private void ShowReport(DuelReport result)
@@ -325,11 +305,11 @@ public partial class ShipDuel : SeaStage
 
         var guns = new VBoxContainer();
         Hud.Panel(Control.LayoutPreset.CenterBottom).AddChild(guns);
-        var shots = new HBoxContainer();
-        shots.AddThemeConstantOverride("separation", 16);
-        guns.AddChild(shots);
+        var kinds = new HBoxContainer();
+        kinds.AddThemeConstantOverride("separation", 16);
+        guns.AddChild(kinds);
         foreach (var (shot, use) in new[] { (Shot.Round, "guns and hull"), (Shot.Chain, "sails"), (Shot.Grape, "crew") })
-            shotNames[(int)shot] = shots.Hint($"{shot.ToString()[0]}  {shot} ({use})", $"{shot switch { Shot.Round => "{X}", Shot.Chain => "{Y}", _ => "{B}" }}  {shot} ({use})", 18);
+            shotNames[(int)shot] = kinds.Hint($"{shot.ToString()[0]}  {shot} ({use})", $"{shot switch { Shot.Round => "{X}", Shot.Chain => "{Y}", _ => "{B}" }}  {shot} ({use})", 18);
         loaded = guns.Text(size: 16);
         load.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
         load.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Ui.Red });

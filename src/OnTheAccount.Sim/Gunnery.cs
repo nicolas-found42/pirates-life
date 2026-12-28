@@ -135,6 +135,8 @@ internal sealed class Gunnery
 
     public IReadOnlyList<Ball> Balls => balls;
 
+    public void Clear() => balls.Clear();
+
     /// <summary>The side of a ship that faces another.</summary>
     public static Side Facing(Ship by, Ship at) => Angles.Wrap180((at.Position - by.Position).Bearing - by.Heading) < 0 ? Side.Port : Side.Starboard;
 
@@ -194,7 +196,7 @@ internal sealed class Gunnery
             if (struck is not null)
             {
                 if (random.Range(0, 1) >= 2 * seconds / Math.Max(1e-6, ball.Left)) struck = null;
-                else if (struck.Id == 0 && random.Range(0, 1) >= tuning.EnemyLuck)
+                else if (struck == ships[0] && random.Range(0, 1) >= tuning.EnemyLuck)
                 {
                     // Luck is tried once. A ball that fails is spent, and doesn't get another go further on.
                     balls.RemoveAt(i);

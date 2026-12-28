@@ -1,0 +1,92 @@
+using Godot;
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+/// <summary>Sets up careers for development, from the command line.</summary>
+public static class Rehearsal
+{
+    /// <summary>
+    /// `--seed=3` picks the career, `--open=name` opens a save, `--at=x,z,heading` puts the flagship at sea, `--storm=300` brings
+    /// a storm that far east of her, `--hour=0.8` sets the time of day `--ships=8` gathers others round, `--near=60`
+    /// says how close, and `--morale=1` and `--rich` do what they say.
+    /// </summary>
+    public static Career Career()
+    {
+        var career = DevCapture.Argument("open") is { } name ? Session.Open(name) : new Career(Session.Rules, ulong.Parse(DevCapture.Argument("seed") ?? "3"));
+        if (DevCapture.Argument("at") is { } at)
+        {
+            var parts = at.Split(',').Select(p => (double)p.ToFloat()).ToArray();
+            career.Stand(new Vec2(parts[0], parts[1]), parts.Length > 2 ? parts[2] : 90);
+        }
+
+        if (DevCapture.Argument("ships") is { } ships) career.Muster(ships.ToInt() + 1, DevCapture.Argument("near")?.ToFloat() ?? 260);
+        if (DevCapture.Argument("hour") is { } hour) career.Step(new Command.SetHour(hour.ToFloat()));
+        if (DevCapture.Argument("storm") is { } storm) career.Step(new Command.Brew(career.Player.Position + new Vec2(storm.ToFloat(), 0), 420, 600));
+        if (DevCapture.Argument("morale") is { } morale) career.Company.Morale = morale.ToFloat();
+        if (DevCapture.Argument("rich") is not null) (career.Company.Chest, career.Company.Fortune) = (12000, 3000);
+        return career;
+    }
+}
+
+/// <summary>
+/// Twelve ships in a storm at dusk off Tortuga, always the same, with the frame times measured. It prints them and
+/// quits: `-- --scene=stress`. Sixty frames a second is 16.7 ms.
+/// </summary>
+public partial class StressStage() : CareerStage(Gather())
+{
+    private const double Settling = 3, Seconds = 15;
+    private readonly List<double> frames = [];
+    private double clock;
+    private int fewest = int.MaxValue;
+    private double mildest = 1;
+    private ulong previous;
+
+    private static Career Gather()
+    {
+        var career = new Career(Session.Rules, 12);
+        career.Stand(new Vec2(900, -760), 270);
+        // Sail at battle pace so that the convoy stays together for the whole measurement.
+        career.Muster(16, 135);
+        career.Step(new Command.CutClock(true), new Command.SetClock(ClockSpeed.Engagement),
+            new Command.SetHour(0.66), new Command.Brew(career.Player.Position, 900, 3600));
+        career.Step([.. career.World.Ships.Select(s => new Command.SetSail(s.Id, Sail.Reduced))]);
+        return career;
+    }
+
+    public override void _Ready()
+    {
+        base._Ready();
+        // Measure what the machine can do, and not how fast the screen asks for it.
+        Rig.Distance = 500;
+        Rig.Snap();
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+        Engine.MaxFps = 0;
+    }
+
+    public override void _Process(double delta)
+    {
+        base._Process(delta);
+        var now = Time.GetTicksUsec();
+        if (previous == 0) previous = now;
+        var elapsed = (now - previous) / 1e6;
+        previous = now;
+        clock += elapsed;
+        if (clock > Settling)
+        {
+            frames.Add(elapsed * 1000);
+            fewest = Math.Min(fewest, InSight.Count());
+            mildest = Math.Min(mildest, World.Weather!.Fury(Player.Position));
+        }
+
+        if (clock < Settling + Seconds || DevCapture.Argument("capture") is not null) return;
+        frames.Sort();
+        double At(double share) => frames[(int)Math.Ceiling(frames.Count * share) - 1];
+        var tested = fewest >= 12 && mildest >= 0.8 && DisplayServer.GetName() != "headless";
+        var holds = At(0.99) < 1000.0 / 60;
+        GD.Print($"stress: at least {fewest} other ships in sight, storm strength ≥ {mildest:0.00}, {frames.Count} frames, {frames.Count * 1000 / frames.Sum():0} fps. "
+            + $"Milliseconds: median {At(0.5):0.0}, p95 {At(0.95):0.0}, p99 {At(0.99):0.0}, worst {At(1):0.0}. "
+            + (!tested ? "Invalid run." : holds ? "Holds 60." : "Does not hold 60."));
+        Sound.Finish(GetTree(), tested && holds ? 0 : 1);
+    }
+}

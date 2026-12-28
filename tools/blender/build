@@ -1,0 +1,63 @@
+#!/bin/sh
+# Rebuilds all the game's art from scripts and checks it. Needs Blender 5.2, plus Python 3 with numpy and Pillow (or uv).
+#   tools/blender/build                everything
+#   tools/blender/build ships          one part, or several: ships, towns, scenes (which includes the portraits)
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+art=$(cd "$here/../.." && pwd)/game/art
+parts=${*:-ships towns scenes}
+for part in $parts; do
+  case $part in ships | towns | scenes) ;; *) echo "Unknown part '$part'. Use ships, towns or scenes." >&2; exit 2 ;; esac
+done
+
+blender=${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)}
+[ -x "$blender" ] || { echo "Blender not found. Install it or set BLENDER." >&2; exit 1; }
+python() {
+  if python3 -c "import numpy, PIL" 2>/dev/null; then python3 "$@"; else uv run --quiet --no-project --with numpy --with pillow python "$@"; fi
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export PYTHONDONTWRITEBYTECODE=1 PYTHONHASHSEED=0
+
+# Runs one script inside Blender, showing its output only if it fails.
+carve() {
+  log="$work/$1.log"; script=$2; shift 2
+  "$blender" --background --factory-startup --python-exit-code 1 --python "$here/$script" -- "$@" >"$log" 2>&1 || { cat "$log" >&2; return 1; }
+}
+
+mkdir -p "$art"
+touch "$art/.gdignore" # the game loads these files itself, so the editor must not import them
+
+# The parts don't depend on each other, so they are made side by side.
+jobs=
+for part in $parts; do
+  case $part in
+    ships)
+      echo "Carving ships and painting their surfaces"
+      python "$here/surfaces.py" "$art/textures" & jobs="$jobs $!"
+      # Each group of three goes to one Blender. Keep the other parts of the build room to work.
+      python "$here/fleet.py" >"$work/ships"
+      (
+        xargs -P 3 -n 3 "$blender" --background --threads 2 --factory-startup --python-exit-code 1 \
+          --python "$here/ships.py" -- "$art/ships" <"$work/ships" >"$work/ships.log" 2>&1 ||
+          { cat "$work/ships.log" >&2; exit 1; }
+      ) & jobs="$jobs $!" ;;
+    towns)
+      echo "Building towns and painting the islands"
+      carve towns towns.py "$art/towns" & jobs="$jobs $!"
+      python "$here/ground.py" "$art/textures" & jobs="$jobs $!" ;;
+    scenes)
+      echo "Setting scenes and cutting portraits"
+      mkdir -p "$work/sets"
+      carve scenes1 scenes.py "$work/sets" port_english port_spanish port_french port_pirate & jobs="$jobs $!"
+      carve scenes2 scenes.py "$work/sets" merchant tavern shipwright governor title & jobs="$jobs $!"
+      carve scenes3 scenes.py "$work/sets" divide prize jail marooned & jobs="$jobs $!"
+      python "$here/portraits.py" "$art/portraits" & jobs="$jobs $!" ;;
+  esac
+done
+for job in $jobs; do wait "$job"; done
+case " $parts " in *" scenes "*) echo "Painting"; python "$here/ink.py" "$work/sets" "$art/scenes" ;; esac
+
+# shellcheck disable=SC2086
+python "$here/check.py" "$art" $parts

@@ -1,0 +1,54 @@
+using Godot;
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+/// <summary>Starts, saves and opens careers.</summary>
+public static class Session
+{
+    private static CareerRules? rules;
+
+    /// <summary>Uses the player's own tuning from the prototypes, so what they settled on there carries over.</summary>
+    public static CareerRules Rules => rules is { } known && known.Tuning.Sailing == Feeling.Now.Tuning.Sailing && known.Tuning.Gunnery == Feeling.Now.Tuning.Gunnery ? known
+        : rules = new CareerRules(GameData.Load<CareerData>("career.json"), Feeling.Now.Tuning, GameData.Load<WeatherTuning>("weather.json"), Feeling.Now.Ships,
+            GameData.Load<Dictionary<string, Temperament>>("temperaments.json"), GameData.Load<BoardingData>("boardings.json").Tuning, rules?.Chart ?? new Chart(GameData.Load<MapData>("map.json")));
+
+    /// <summary>A capture keeps its saves in a folder of its own.</summary>
+    public static SaveFolder Saves { get; } = new(DevCapture.Argument("saves") ?? Path.Combine(!DevCapture.Rehearsing ? OS.GetUserDataDir() : Path.Combine(Path.GetTempPath(), "on-the-account-capture"), "saves"));
+
+    public static string AutomaticName(Career career) => career.State.SingleSave ? career.State.Captain : $"{career.State.Captain} - latest";
+    public static string DatedName(Career career) => $"{career.State.Captain} - {career.Date:d MMMM yyyy}";
+
+    /// <summary>True when a captain of this name already has a save.</summary>
+    public static bool Taken(string captain)
+    {
+        var stem = SaveFolder.FileStem(captain);
+        return Saves.All.Any(s => string.Equals(s.Name.Normalize(), stem, StringComparison.OrdinalIgnoreCase)
+            || s.Name.Normalize().StartsWith($"{stem} - ", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string FirstFreeName()
+    {
+        var start = Rules.Data.Start;
+        return start.OtherNames.Prepend(start.Captain).FirstOrDefault(n => !Taken(n)) ?? "";
+    }
+
+    /// <summary>Saves a career.</summary>
+    /// <returns>What went wrong, or null.</returns>
+    public static string? Save(Career career, string name)
+    {
+        if (!career.CanSave) return "You can't save in the middle of a fight or a scene.";
+        try
+        {
+            Saves.Write(name, career.Save());
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"The save could not be written. {e.Message}";
+        }
+    }
+
+    /// <exception cref="DataFileException">The save is damaged. The message is fit to show.</exception>
+    public static Career Open(string name, bool previous = false) => Career.Load(Rules, Saves.Read(name, previous), name);
+}

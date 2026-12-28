@@ -1,0 +1,484 @@
+namespace OnTheAccount.Sim;
+
+/// <summary>What a captured ship offers, until you decide what becomes of her.</summary>
+public sealed class Spoils
+{
+    internal Spoils(Vessel vessel, Ship ship, double gold, int volunteers) => (Vessel, Ship, Gold, Volunteers) = (vessel, ship, gold, volunteers);
+
+    internal Vessel Vessel { get; }
+    public Ship Ship { get; }
+    public string Name => Vessel.Name;
+    public Nation Nation => Vessel.Nation;
+
+    /// <summary>Pesos found aboard, already in the chest.</summary>
+    public double Gold { get; }
+
+    /// <summary>Her men who would sail with you, and how many have been taken on.</summary>
+    public int Volunteers { get; internal set; }
+    public IReadOnlyDictionary<Good, double> Cargo => Vessel.Cargo;
+}
+
+public enum PrizeFate { Keep, Sink, LetGo }
+
+/// <summary>Everything a fight leads to: boardings, prizes, a changed name with each nation, and defeat.</summary>
+public sealed partial class Career
+{
+    private Ship? grappled, foe;
+    private readonly Queue<Ship> struck = [];
+
+    /// <summary>Acts on what happened at sea during the latest tick.</summary>
+    private void FollowUp()
+    {
+        if (World.Engagement?.Opponents.FirstOrDefault(o => o.Fate == Fate.Afloat) is { } enemy) foe = enemy;
+        State.GrappleRest = Math.Max(0, State.GrappleRest - World.TickSeconds);
+        foreach (var happened in World.Events.ToArray())
+        {
+            switch (happened)
+            {
+                case WorldEvent.EngagementStarted e: Begun(e.Engagement); break;
+                case WorldEvent.ReachedShelter e when VesselOf(e.Ship) is { } vessel:
+                    vessel.To = NearestHarbour(e.Anchorage);
+                    Note(LogKind.Battle, $"The {vessel.Name} has reached the guns of {PlaceName(vessel.To)}. She is out of reach.");
+                    Arrive(vessel);
+                    break;
+                case WorldEvent.ShipSunk e when e.Ship != Player: Sunk(e.Ship, e.WasOpponent); break;
+                case WorldEvent.ShipStruck e when VesselOf(e.Ship) is { } vessel: Note(LogKind.Battle, $"The {vessel.Name} strikes her colours."); break;
+                case WorldEvent.EngagementEnded e: Ended(e.Engagement); break;
+                case WorldEvent.ShipsTouched e when e.One == Player || e.Other == Player: Touched(e.One == Player ? e.Other : e.One); break;
+            }
+
+            if (Player.Fate == Fate.Sunk)
+            {
+                Defeated(foe, sunk: true);
+                return;
+            }
+
+            if (!AtSea) return;
+        }
+
+        if (Spoils is null && Scene is null && struck.TryDequeue(out var next)) OpenSpoils(next);
+    }
+
+    private void Begun(Engagement fight)
+    {
+        CountTheDead(begins: true);
+        foreach (var ship in fight.Opponents)
+        {
+            if (VesselOf(ship) is not { } vessel) continue;
+            var place = Nearest(ship.Position);
+            if (fight.StartedBy == Player)
+            {
+                Note(LogKind.Battle, $"You go after the {vessel.Name}, {Sort(vessel)}, off {place}.");
+                Offend(vessel.Nation, Rules.Data.Standing.Attack, $"You attacked the {vessel.Name} off {place}");
+            }
+            else Note(LogKind.Battle, $"The {vessel.Name}, {Sort(vessel)}, is coming for you off {place}.");
+        }
+    }
+
+    /// <summary>Lowers your name with a nation and raises it with that nation's enemies.</summary>
+    private void Offend(Nation nation, double points, string why)
+    {
+        if (!State.Standing.TryGetValue(nation, out var before)) return;
+        var now = Math.Max(-100, before - points);
+        State.Standing[nation] = now;
+        var shut = before > Rules.Data.Standing.Hostile && now <= Rules.Data.Standing.Hostile;
+        Note(LogKind.Nation, $"{Of(nation)}: worse. {why}.{(shut ? " Its ports are shut to you and its warships will hunt you." : "")}", $"{before:0} to {now:0} of 100");
+        foreach (var enemy in State.Standing.Keys.Where(n => Rules.AtWar(n, nation)).ToArray()) Please(enemy, points * Rules.Data.Standing.EnemyThanks, $"{why}, and {Of(nation)} is the enemy");
+    }
+
+    private void Please(Nation nation, double points, string why)
+    {
+        if (!State.Standing.TryGetValue(nation, out var before)) return;
+        var now = Math.Min(100, before + points);
+        if (now - before < 0.5) return;
+        State.Standing[nation] = now;
+        Note(LogKind.Nation, $"{Of(nation)}: better. {why}.", $"{before:0} to {now:0} of 100");
+    }
+
+    /// <summary>Ships near a fight join it, or keep out of its way.</summary>
+    private void TakeSides(Engagement fight)
+    {
+        var foe = fight.Opponents.FirstOrDefault(o => o.Fate == Fate.Afloat);
+        if (foe is null || VesselOf(foe) is not { } enemy) return;
+        foreach (var vessel in near.Values.ToArray())
+        {
+            var ship = World.Find(vessel.Ship)!;
+            var gap = (ship.Position - Player.Position).Length;
+            if (ship.Fate != Fate.Afloat || gap > Rules.Data.Meeting.HelpRange * World.Clearness || fight.Opponents.Contains(ship) || fight.Allies.Contains(ship)) continue;
+            var captain = World.Captains.First(c => c.Ship == ship);
+            if (vessel.Trade != Trade.Merchant && vessel.Nation == enemy.Nation && vessel.Nation != Nation.Pirates && fight.Opponents.Count(o => o.Fate == Fate.Afloat) < 2)
+            {
+                World.Join(captain, Player);
+                Note(LogKind.Battle, $"The {vessel.Name} answers the {enemy.Name}'s call for help.");
+            }
+            else if (vessel.Trade == Trade.Warship && Rules.AtWar(vessel.Nation, enemy.Nation) && State.Standing[vessel.Nation] >= 5 && fight.Allies.Count == 0)
+            {
+                World.Join(captain, foe);
+                Note(LogKind.Battle, $"The {Adjective(vessel.Nation)} {vessel.Name} joins in on your side.");
+            }
+            else if (vessel.Trade == Trade.Merchant) captain.Avoid(3);
+        }
+    }
+
+    private void Sunk(Ship ship, bool wasOpponent)
+    {
+        State.Wrecks.Add(new Wreck(ship.Id, World.Tick));
+        if (VesselOf(ship) is not { } vessel) return;
+        Note(LogKind.Battle, $"The {vessel.Name} has gone down off {Nearest(ship.Position)}, with everything she carried.");
+        if (wasOpponent)
+        {
+            State.Deeds.Sunk++;
+            Offend(vessel.Nation, Rules.Data.Standing.Sink, $"You sank the {vessel.Name}");
+            Cheer(Rules.Data.Crew.Victory * 0.4);
+        }
+
+        Lose(vessel);
+    }
+
+    private void Ended(Engagement fight)
+    {
+        CountTheDead(begins: false);
+        foreach (var ship in fight.Opponents)
+        {
+            if (VesselOf(ship) is not { } vessel || ship.Fate == Fate.Sunk) continue;
+            if (ship.Fate == Fate.Struck && (ship.Position - Player.Position).Length <= Rules.Tuning.Engagement.TakeRange * 2) struck.Enqueue(ship);
+            else if (ship.Fate == Fate.Struck)
+            {
+                ship.Fate = Fate.Afloat;
+                Note(LogKind.Battle, $"Nobody went to take the {vessel.Name}, and she slips away.");
+            }
+            else if (Player.Fate == Fate.Afloat)
+            {
+                // Whoever lost you goes looking for easier game, and others take a while to pick up the scent.
+                if (fight.StartedBy != Player) State.Peace = Math.Max(State.Peace, Day + Rules.Data.Meeting.QuietDays);
+                Note(LogKind.Battle, World.Clearness < 0.7 ? $"You have lost sight of the {vessel.Name}." : $"The {vessel.Name} has dropped out of sight.");
+            }
+        }
+    }
+
+    // Hulls touching
+
+    private void Touched(Ship other)
+    {
+        if (State.GrappleRest > 0 || other.Fate != Fate.Afloat || World.Engagement?.Opponents.Contains(other) != true || VesselOf(other) is not { } vessel) return;
+        grappled = other;
+        var odds = Player.Crew * Player.Morale / Math.Max(1, other.Crew * other.Morale);
+        if (luck.NextDouble() < 1 - Rules.Tuning.Gunnery.YieldWhenOutnumbered / Math.Max(0.01, odds))
+        {
+            Note(LogKind.Battle, $"The {vessel.Name} gives up as you come alongside: {other.Crew:0} men against your {Player.Crew:0}.");
+            Take(other);
+            return;
+        }
+
+        var hidden = World.Weather?.Darkness > 0.6 || World.Weather?.Fury(Player.Position) > 0.5;
+        var theirs = Aboard(other);
+        var yours = Aboard(Player);
+        if (World.Captains.First(c => c.Ship == other).Goal == Goal.Board)
+        {
+            Scene = new Repel(vessel.Name, yours, theirs, Rules.Boarding, luck.NextULong());
+            return;
+        }
+
+        Scene = new Boarding(new BoardingSituation
+        {
+            Name = $"Alongside the {vessel.Name}",
+            Story = $"The hulls grind together{(hidden ? " in the dark" : "")}. You have {Player.Crew:0} men, and {other.Crew:0} wait at her rail."
+                + (other.Hull < 0.5 ? " Her side is beaten in, and she will be hard to defend." : ""),
+            Yours = yours, Theirs = theirs, Hidden = hidden, Suspicion = hidden ? 0.45 : 1, Fear = 0.4, Trust = 0.5, CanSheerOff = true,
+        }, Rules.Boarding, luck.NextULong());
+    }
+
+    private static BoardingSide Aboard(Ship ship) => new()
+    {
+        // A good crew of 4 counts in full, and a merchant's 1 fights a good deal worse.
+        Crew = Math.Clamp((int)ship.Crew, 1, 500), Morale = 0.5 + ship.Morale / 8, Officers = 1, Condition = 0.7 + 0.3 * ship.Hull, Guns = Math.Min(60, ship.Broadside),
+    };
+
+    /// <summary>Makes a choice in the scene that is open.</summary>
+    public void Choose(string choice)
+    {
+        if (Scene is null) return;
+        var scene = Scene;
+        scene.Choose(choice);
+        if (scene.Now is not null) return;
+        Scene = null;
+        switch (scene)
+        {
+            case Boarding boarding: Settle(boarding.Result!); break;
+            case Repel repel: Settle(repel.Result!); break;
+            case Decision decision: decision.Finish(); break;
+        }
+    }
+
+    private void Settle(BoardingResult result)
+    {
+        var other = grappled!;
+        other.Fit(crew: Math.Max(1, other.Crew - result.TheirLosses));
+        LoseMen(result.YourLosses, result.Won ? "taking her" : "in the boarding");
+        if (result.Won) Take(other);
+        else if (result.End == BoardingEnd.ShipLost) Defeated(other, sunk: false);
+        else Part(other, "You cut free and drift apart.");
+    }
+
+    private void Settle(RepelResult result)
+    {
+        var other = grappled!;
+        other.Fit(crew: Math.Max(1, other.Crew - result.TheirLosses));
+        LoseMen(result.YourLosses, "holding your deck");
+        switch (result.End)
+        {
+            case RepelEnd.TookHer: Take(other); break;
+            case RepelEnd.ShipLost or RepelEnd.GaveUp: Defeated(other, sunk: false); break;
+            default: Part(other, result.End == RepelEnd.CutFree ? "You cut the grapples and drift apart." : $"They have had enough, and the {NameOf(other)} sheers off."); break;
+        }
+    }
+
+    /// <summary>Sets the ships clear of each other, with time to choose what to do next.</summary>
+    private void Part(Ship other, string text)
+    {
+        Note(LogKind.Battle, text);
+        State.GrappleRest = Rules.Data.Meeting.GrappleRest;
+        var away = (Player.Position - other.Position).Length < 1 ? Player.Heading + 90 : (Player.Position - other.Position).Bearing;
+        for (var i = 0; i < 5; i++)
+        {
+            var spot = Player.Position + Vec2.FromBearing(away, 8);
+            if (Rules.Chart.FromShore(spot) > Player.Class.Length * 0.6) Player.MoveTo(spot, Player.Heading, Player.Speed);
+            spot = other.Position + Vec2.FromBearing(away + 180, 8);
+            if (Rules.Chart.FromShore(spot) > other.Class.Length * 0.6) other.MoveTo(spot, other.Heading, other.Speed);
+        }
+    }
+
+    // Prizes
+
+    internal void Take(Ship ship)
+    {
+        ship.Fate = Fate.Struck;
+        World.Engagement?.Leave(ship);
+        if (World.Engagement is { Opponents.Count: 0 } fight)
+        {
+            World.EndEngagement();
+            Ended(fight);
+        }
+
+        OpenSpoils(ship);
+    }
+
+    private void OpenSpoils(Ship ship)
+    {
+        if (VesselOf(ship) is not { } vessel) return;
+        var gold = Math.Round(vessel.Gold);
+        vessel.Gold = 0;
+        Company.Chest += gold;
+        State.Deeds.Prizes++;
+        State.Deeds.Plunder += gold;
+        var place = Nearest(ship.Position);
+        Note(LogKind.Battle, $"You have taken the {vessel.Name} off {place}: {gold:0} pesos and {vessel.Laden:0} tons of cargo.");
+        Offend(vessel.Nation, Rules.Data.Standing.Capture, $"You took the {vessel.Name} off {place}");
+        Cheer(Rules.Data.Crew.Victory * Math.Clamp((gold + Worth(vessel.Cargo)) / 1500, 0.4, 1.5));
+        var keen = luck.Range(0.1, 0.35) * Company.Repute * (0.5 + Company.Morale / 100);
+        Spoils = new Spoils(vessel, ship, gold, (int)Math.Min(ship.Crew - 1, Math.Floor(ship.Crew * Math.Min(0.6, keen))));
+    }
+
+    private double Worth(IReadOnlyDictionary<Good, double> cargo) => cargo.Sum(c => c.Value * Rules.Data.Goods[c.Key].Price);
+
+    /// <summary>Moves cargo between the prize and your hold. Tons below 0 put it back.</summary>
+    public Reply TakeCargo(Good good, double tons)
+    {
+        if (Spoils is not { } spoils) return Reply.No("There is no prize.");
+        var hers = spoils.Vessel.Cargo;
+        tons = tons > 0 ? Math.Min(tons, Math.Min(hers.GetValueOrDefault(good), Room)) : -Math.Min(-tons, Company.Cargo[good]);
+        if (Math.Abs(tons) < 1e-9) return Reply.No(Room < 0.5 ? $"Your hold is full. Leave something behind, or keep the {spoils.Name}." : "There is none.");
+        hers[good] = hers.GetValueOrDefault(good) - tons;
+        Company.Cargo[good] += tons;
+        return Reply.Yes($"{Math.Abs(tons):0} tons moved.");
+    }
+
+    public Reply TakeMen(int men)
+    {
+        if (Spoils is not { } spoils) return Reply.No("There is no prize.");
+        men = Math.Min(men, Math.Min(spoils.Volunteers, Berths));
+        if (men <= 0) return Reply.No(spoils.Volunteers == 0 ? "Nobody aboard her wants to join you." : "Your ship has no room for more men.");
+        spoils.Volunteers -= men;
+        Player.Fit(crew: Player.Crew + men);
+        CountShares();
+        return Reply.Yes($"{men} men join you.");
+    }
+
+    /// <summary>Why the prize can't be kept. Null when she can.</summary>
+    public string? CannotKeep => Spoils is not { } spoils ? "There is no prize."
+        : Player.Crew - spoils.Ship.Class.MinCrew < Flagship.MinCrew ? $"She needs {spoils.Ship.Class.MinCrew} men to sail her, and that would leave you too few."
+        : State.Prizes.Count >= 5 ? "You already have as many ships as you can keep together." : null;
+
+    public Reply DecidePrize(PrizeFate fate)
+    {
+        if (Spoils is not { } spoils) return Reply.No("There is no prize.");
+        if (fate == PrizeFate.Keep && CannotKeep is { } why) return Reply.No(why);
+        var (vessel, ship) = (spoils.Vessel, spoils.Ship);
+        Spoils = null;
+        if (fate == PrizeFate.LetGo)
+        {
+            ship.Fate = Fate.Afloat;
+            Note(LogKind.Sea, $"You let the {vessel.Name} go on her way.");
+            Please(vessel.Nation, Rules.Data.Standing.Capture * 0.5, $"You spared the {vessel.Name} and her people");
+            World.Captains.First(c => c.Ship == ship).Avoid(20);
+            return Reply.Yes("She makes sail.");
+        }
+
+        if (fate == PrizeFate.Keep)
+        {
+            foreach (var (good, tons) in vessel.Cargo) Company.Cargo[good] += tons;
+            Player.Fit(crew: Player.Crew - ship.Class.MinCrew);
+            State.Prizes.Add(new Prize { Name = vessel.Name, Kind = vessel.Kind, Hull = ship.Hull, Sails = ship.Sails, Guns = ship.Guns, Ship = -1 });
+            Note(LogKind.Sea, $"{ship.Class.MinCrew} of your men take over the {vessel.Name}. She follows you until you sell her.");
+        }
+        else Note(LogKind.Sea, $"You open the {vessel.Name}'s seams and put her people ashore in the boats.");
+
+        Lose(vessel);
+        World.Remove(ship);
+        return Reply.Yes(fate == PrizeFate.Keep ? "She is yours." : "She settles and is gone.");
+    }
+
+    // Defeat
+
+    /// <summary>Your ship is gone. With a prize left you shift your flag to her. Without one you are taken, or left on a beach.</summary>
+    internal void Defeated(Ship? by, bool sunk)
+    {
+        var enemy = by is null ? null : VesselOf(by);
+        var name = State.Flagship;
+        var where = Nearest(Player.Position);
+        var why = enemy is null ? $"The {name} went down off {where}."
+            : sunk ? $"The {enemy.Name}'s guns sank the {name} off {where}."
+            : $"The men of the {enemy.Name} took the {name} off {where}.";
+        State.Deeds.Losses++;
+        struck.Clear();
+        if (enemy is not null && by is not null) by.Fate = by.Fate == Fate.Sunk ? Fate.Sunk : Fate.Afloat;
+        var lost = Company.Chest;
+
+        if (State.Prizes.Count > 0)
+        {
+            // The best of your prizes picks you up, with those who could swim.
+            var next = State.Prizes.MaxBy(p => Rules.Ships[p.Kind].Crew)!;
+            var saved = Math.Min(Rules.Ships[next.Kind].Crew, Rules.Ships[next.Kind].MinCrew + Math.Floor(Player.Crew * 0.4));
+            Mourn(Player.Crew * 0.6);
+            var at = Player.Position;
+            ClearTheSea();
+            State.Prizes.Remove(next);
+            var ship = World.AddShip(Rules.Ships[next.Kind], at, Player.Heading, next.Kind);
+            World.TakeCommand(ship, keepOld: false);
+            ship.Fit(next.Hull, next.Sails, saved, next.Guns);
+            State.Flagship = next.Name;
+            Company.Chest = Math.Floor(lost * 0.5);
+            TrimCargo();
+            SetSpirits();
+            State.Peace = Math.Max(State.Peace, Day + Rules.Data.Meeting.QuietDays);
+            Note(LogKind.Battle, $"{why} You get away in the {next.Name} with {saved:0} men and half the chest.");
+            Loss = new LossReport($"You have lost the {name}", why, [$"{lost - Company.Chest:0} pesos of undivided plunder", $"{Player.Crew:0} men are left, now aboard the {next.Name}"], 0, null);
+            return;
+        }
+
+        var taken = enemy is not null && enemy.Nation != Nation.Pirates && !sunk;
+        Note(LogKind.Battle, why);
+        Scene = Captivity(why, name, taken ? enemy!.Nation : null, lost);
+    }
+
+    private Decision Captivity(string why, string ship, Nation? captor, double lost)
+    {
+        var tuning = Rules.Data.Loss;
+        var ransom = Math.Round(tuning.Ransom + Company.Fortune * tuning.RansomShare);
+        var (days, tries) = (0.0, 0);
+
+        void Home(string how)
+        {
+            var laden = Company.Cargo.Values.Sum();
+            List<string> gone = [$"The {ship}, her guns and her crew", $"{lost:0} pesos of undivided plunder"];
+            if (laden >= 1) gone.Add($"{laden:0} tons of cargo");
+            StartAgain(captor, days);
+            Note(LogKind.Sea, $"{how} {days:0} days have gone by.");
+            Loss = new LossReport(captor is null ? "Marooned" : $"A prisoner of {Of(captor.Value)}", why, gone, (int)days, $"{how} You are in {PlaceName(State.InPort!)}, with the {State.Flagship} and {Player.Crew:0} men who still believe in you.");
+        }
+
+        SceneStep Face(string story)
+        {
+            var chance = Math.Min(0.95, tuning.EscapeChance + tries * 0.25);
+            var last = days + tuning.TryDays >= tuning.MostDays;
+            return captor is { } nation
+                ? new SceneStep($"In irons at {PlaceName(Homes(nation)[0])}", story,
+                [
+                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {tuning.RansomDays:0} days.", Closed: Company.Fortune < ransom ? $"Your own fortune is only {Company.Fortune:0} pesos." : null),
+                    new("escape", "Try to escape", $"{tuning.TryDays:0} days of waiting for the right night.", chance, "Each try teaches you more about the guards.", last ? "They have moved you to the deepest cell. It won't be long now." : null),
+                    new("wait", "Wait it out", $"They tire of feeding you after {tuning.MostDays:0} days in all."),
+                ])
+                : new SceneStep("Cast up on a beach", story,
+                [
+                    new("fire", "Keep a fire burning", $"{tuning.TryDays:0} days of hoping that a friendly ship sees the smoke.", chance, "The longer you are gone, the more people look for you.", last ? "There is nothing left to burn." : null),
+                    new("boat", "Build a boat", $"Sure to work, but it takes {tuning.TryDays * 2:0} days with these tools.", Closed: days + tuning.TryDays * 2 > tuning.MostDays ? "You are too weak for it now." : null),
+                    new("wait", "Wait for a passing ship", $"Somebody has to put in for water within {tuning.MostDays:0} days in all."),
+                ]);
+        }
+
+        return new Decision(captor is null ? "Marooned" : "Taken prisoner", Face(captor is null
+            ? $"{why} You crawl out of the surf with nothing but your boots."
+            : $"{why} They have your ship, the chest and you."), choice =>
+        {
+            switch (choice)
+            {
+                case "ransom":
+                    days += tuning.RansomDays;
+                    Company.Fortune -= ransom;
+                    return (null, () => Home($"You paid {ransom:0} pesos and walked out of the gate."));
+                case "boat":
+                    days += tuning.TryDays * 2;
+                    return (null, () => Home("Your boat leaked the whole way, but it got you there."));
+                case "wait":
+                    days = tuning.MostDays;
+                    return (null, () => Home(captor is null ? "A turtling sloop took you off in the end." : "They opened the door one morning and told you to go."));
+            }
+
+            var worked = luck.Chance(Math.Min(0.95, tuning.EscapeChance + tries * 0.25));
+            days += tuning.TryDays;
+            tries++;
+            if (worked) return (null, () => Home(captor is null ? "A fishing boat saw your smoke." : "You went over the wall on a moonless night."));
+            return (Face(captor is null ? "A sail passed far out and never turned. You gather more wood." : "They caught you at the water gate. You start to learn the new guard's habits."), null);
+        });
+    }
+
+    /// <summary>A small ship and a few men, in the nearest place that will have you. The world has moved on meanwhile.</summary>
+    private void StartAgain(Nation? captor, double days)
+    {
+        var start = Rules.Data.Start;
+        ClearTheSea();
+        State.Prizes.Clear();
+        Company.Chest = 0;
+        foreach (var good in Goods) Company.Cargo[good] = 0;
+        if (captor is { } nation && State.Standing[nation] <= Rules.Data.Standing.Hostile)
+        {
+            State.Standing[nation] = Rules.Data.Standing.Hostile + 10;
+            Note(LogKind.Nation, $"{Of(nation)}: better. You have served your time.", $"now {State.Standing[nation]:0} of 100");
+        }
+
+        var port = Rules.Data.Towns.Keys.Where(k => Refusal(k) is null).MinBy(k => (Rules.Chart.Places[k] - Player.Position).Length)!;
+        var harbour = Rules.Chart.Map.Harbours[port];
+        var ship = World.AddShip(Rules.Ships[start.Ship], harbour.Anchorage(), harbour.Seaward, start.Ship);
+        World.TakeCommand(ship, keepOld: false);
+        ship.Fit(crew: 1);
+        State.InPort = port;
+        Pass(days);
+        ship.Fit(crew: Rules.Data.Loss.Crew);
+        State.Flagship = NewName();
+        Company.Cargo[Good.Provisions] = start.Provisions;
+        Company.Repute = Math.Max(0.9, Company.Repute);
+        NewVoyage(Rules.Data.Crew.Content + 15);
+        State.Peace = Day + start.Grace;
+        State.Ports[port].Charity = false;
+    }
+
+    private string NewName()
+    {
+        string[] names = ["Second Chance", "Patience", "Penance", "Lazarus", "Tomorrow", "Good Hope"];
+        return names[Math.Min(names.Length - 1, Math.Max(0, State.Deeds.Losses - 1) % names.Length)];
+    }
+}
+
+/// <summary>What a defeat cost and why, for the display to show once.</summary>
+/// <param name="Next">Where you are now. Null when you are still at sea.</param>
+public sealed record LossReport(string Title, string Why, IReadOnlyList<string> Lost, int Days, string? Next);

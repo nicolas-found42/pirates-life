@@ -30,6 +30,9 @@ public sealed record BoardingSituation
     /// <summary>How feared you are, and how well you are known to keep your word.</summary>
     [Limits(0, 1)] public required double Fear { get; init; }
     [Limits(0, 1)] public required double Trust { get; init; }
+
+    /// <summary>True when the hulls only brushed and they have no wish to fight hand to hand, so you can still push off.</summary>
+    public bool CanSheerOff { get; init; }
 }
 
 public sealed record ApproachTuning
@@ -141,6 +144,7 @@ public sealed class Boarding : IScene<BoardingResult>
         switch (choice)
         {
             case "demand": Demand(); break;
+            case "sheer": Finish(BoardingEnd.Withdrew, "Your men lean on the sweeps, and the gap opens again."); break;
             case "broadside": Pick(Approach.Broadside); break;
             case "bow": Pick(Approach.Bow); break;
             case "surprise": Pick(Approach.Surprise); break;
@@ -161,7 +165,7 @@ public sealed class Boarding : IScene<BoardingResult>
         var broadside = FirstRush(Approach.Broadside, situation.Yours.Crew);
         var bow = FirstRush(Approach.Bow, situation.Yours.Crew);
         var surprise = FirstRush(Approach.Surprise, situation.Yours.Crew);
-        return new SceneStep("How do you go in?", text,
+        List<SceneChoice> choices =
         [
             new("broadside", "Broadside to broadside", "Most men cross at once, under fire from every gun.", broadside.Chance, broadside.Workings),
             new("bow", "Over the bow", "Out of reach of their guns, but only a few men fit.", bow.Chance, bow.Workings),
@@ -169,7 +173,9 @@ public sealed class Boarding : IScene<BoardingResult>
                 demanded ? "They know who you are now." : situation.Hidden ? null : "They can see you plainly."),
             new("demand", "Demand surrender", "Costs nothing if they yield. If not, they will be ready.", YieldChance, YieldWorkings,
                 demanded ? "They have already refused." : null),
-        ]);
+        ];
+        if (situation.CanSheerOff) choices.Add(new("sheer", "Sheer off", "Push clear and go back to the guns. Nobody is lost."));
+        return new SceneStep("How do you go in?", text, choices);
     }
 
     /// <summary>They weigh up all your men, and your name, against their own.</summary>
