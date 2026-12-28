@@ -1,0 +1,32 @@
+{
+  "proud": {
+    "name": "Proud",
+    "fleeBelow": 0.1,
+    "fightAbove": 0.25,
+    "strikeAtHull": 0.18,
+    "strikeAtCrew": 0.3,
+    "fightRange": 90,
+    "holdFireBeyond": 150,
+    "guile": 0.3,
+    "corneredRange": 200,
+    "corneredSeconds": 6,
+    "unsteadiness": 1.2,
+    "grapeWithin": 70,
+    "chainWhenRunning": false
+  },
+  "cautious": {
+    "name": "Cautious",
+    "fleeBelow": 0.75,
+    "fightAbove": 0.85,
+    "strikeAtHull": 0.35,
+    "strikeAtCrew": 0.55,
+    "fightRange": 200,
+    "holdFireBeyond": 320,
+    "guile": 0,
+    "corneredRange": 110,
+    "corneredSeconds": 14,
+    "unsteadiness": 1.8,
+    "grapeWithin": 0,
+    "chainWhenRunning": true
+  }
+}

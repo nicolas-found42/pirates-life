@@ -16,6 +16,15 @@ public abstract record Command
     /// <summary>The player starts an engagement with a ship in reach, by chasing it or by firing.</summary>
     public sealed record Engage(int Target, bool WithGunfire) : Command;
 
+    /// <summary>Chooses what goes into the guns at the next reload.</summary>
+    public sealed record LoadShot(int Ship, Shot Shot) : Command;
+
+    /// <summary>Fills both sides at once. Used to set up a fight.</summary>
+    public sealed record PrepareGuns(int Ship, Shot Shot) : Command;
+
+    /// <summary>The player fires whichever loaded side faces the nearest opponent.</summary>
+    public sealed record Fire : Command;
+
     /// <summary>Jump between travel and battle pace instead of easing, for a view that fades between them.</summary>
     public sealed record CutClock(bool Cut) : Command;
 
@@ -36,6 +45,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
     private readonly List<Ship> ships = [];
     private readonly List<Captain> captains = [];
     private readonly List<WorldEvent> events = [];
+    private readonly Gunnery gunnery = new();
     private double pace;
     private double rest;
     private bool cut;
@@ -60,6 +70,9 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
     public IReadOnlyList<Ship> Ships => ships;
     public IReadOnlyList<Captain> Captains => captains;
 
+    /// <summary>Shots in the air.</summary>
+    public IReadOnlyList<Ball> Balls => gunnery.Balls;
+
     /// <summary>What happened during the latest tick.</summary>
     public IReadOnlyList<WorldEvent> Events => events;
 
@@ -73,9 +86,12 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
         return ship;
     }
 
-    public Captain AddCaptain(Ship ship, Behaviour behaviour, params Vec2[] route)
+    public Captain AddCaptain(Ship ship, Behaviour behaviour, params Vec2[] route) => AddCaptain(ship, behaviour, null, route);
+
+    public Captain AddCaptain(Ship ship, Behaviour behaviour, Temperament? temperament, params Vec2[] route)
     {
-        var captain = new Captain(ship, behaviour, route);
+        var captain = new Captain(ship, behaviour, route) { Temperament = temperament };
+        if (temperament is not null) ship.Unsteadiness = temperament.Unsteadiness;
         captains.Add(captain);
         return captain;
     }
@@ -103,7 +119,8 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
         var agility = Tuning.Sailing.TravelAgility + (1 - Tuning.Sailing.TravelAgility) * BattlePace;
         Wind.Step(Tuning.Wind, random, ships.Count > 0 ? ships[0].Position : default, SpeedScale, TickSeconds);
         foreach (var ship in ships)
-            ship.Move(Tuning.Sailing, Sea, Wind.From, Wind.StrengthAt(ship.Position, Tuning.Wind), SpeedScale, agility, TickSeconds);
+            ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, Wind.StrengthAt(ship.Position, Tuning.Wind), SpeedScale, agility, TickSeconds);
+        if (BattlePace > 0.5) Battle();
 
         if (Engagement is null || !Engagement.Step(ships[0], Tuning.Engagement, TickSeconds)) return;
         events.Add(new WorldEvent.EngagementEnded(Engagement));
@@ -111,6 +128,44 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
         Clock = ClockSpeed.Travel;
         rest = Tuning.Engagement.RestSeconds;
     }
+
+    /// <summary>True when a loaded or loading side of one ship points at another.</summary>
+    public bool Bears(Ship by, Ship at, Side side) => Gunnery.Bears(by, at, side, Tuning.Gunnery);
+
+    internal bool Fire(Ship by, Ship at) => gunnery.Fire(by, at, Tuning.Gunnery, random, events);
+
+    internal void Report(WorldEvent happened) => events.Add(happened);
+
+    private void Battle()
+    {
+        for (var i = 0; i < ships.Count; i++)
+            for (var j = i + 1; j < ships.Count; j++)
+                if (ships[i].Fate != Fate.Sunk && ships[j].Fate != Fate.Sunk) Ship.Fend(ships[i], ships[j], TickSeconds);
+
+        foreach (var ship in ships) ship.Reload(Tuning.Gunnery, TickSeconds);
+        gunnery.Step(ships, Tuning.Gunnery, random, events, TickSeconds);
+        foreach (var ship in ships)
+        {
+            if (ship.Fate == Fate.Sunk) continue;
+            if (ship.Hull <= 0)
+            {
+                ship.Fate = Fate.Sunk;
+                events.Add(new WorldEvent.ShipSunk(ship));
+            }
+            else if (ship.CrewShare <= Tuning.Gunnery.CrewBreaks) Strike(ship);
+        }
+    }
+
+    internal void Strike(Ship ship)
+    {
+        if (ship.Fate != Fate.Afloat) return;
+        ship.Fate = Fate.Struck;
+        ship.Helm = 0;
+        events.Add(new WorldEvent.ShipStruck(ship));
+    }
+
+    private Ship? NearestOpponent() => Engagement?.Opponents.Where(o => o.Fate == Fate.Afloat)
+        .MinBy(o => (o.Position - ships[0].Position).Length);
 
     private void Engage(Ship by, Ship opponent, bool withGunfire)
     {
@@ -138,6 +193,9 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
             case Command.HoldWind c: Wind.Hold(c.From, c.Strength); break;
             case Command.ReleaseWind: Wind.Release(); break;
             case Command.Engage c: Engage(ships[0], ships[c.Target], c.WithGunfire); break;
+            case Command.LoadShot c: ships[c.Ship].NextShot = c.Shot; break;
+            case Command.PrepareGuns c: ships[c.Ship].Prepare(c.Shot); break;
+            case Command.Fire: if (NearestOpponent() is { } target) Fire(ships[0], target); break;
             case Command.CutClock c: cut = c.Cut; break;
             case Command.SetTuning c: Tuning = c.Tuning; break;
         }

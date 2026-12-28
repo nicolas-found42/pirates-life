@@ -42,7 +42,9 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
     /// <returns>True when the engagement is over.</returns>
     internal bool Step(Ship player, EngagementTuning tuning, double seconds)
     {
-        var apart = opponents.All(o => (o.Position - player.Position).Length > tuning.EscapeRange);
+        var left = opponents.Where(o => o.Fate == Fate.Afloat).ToArray();
+        if (left.Length == 0 || player.Fate != Fate.Afloat) return true;
+        var apart = left.All(o => (o.Position - player.Position).Length > tuning.EscapeRange);
         ApartFor = apart ? ApartFor + seconds : 0;
         return apart && ApartFor >= tuning.EscapeSeconds;
     }
@@ -53,5 +55,13 @@ public abstract record WorldEvent
 {
     public sealed record EngagementStarted(Engagement Engagement) : WorldEvent;
     public sealed record EngagementEnded(Engagement Engagement) : WorldEvent;
+
+    /// <summary>A single shot across the water that starts a fight.</summary>
     public sealed record ShotFired(Ship By, Ship At) : WorldEvent;
+    public sealed record BroadsideFired(Ship By, Side Side, Shot Shot) : WorldEvent;
+    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking) : WorldEvent;
+    public sealed record BallSplashed(Ball Ball) : WorldEvent;
+    public sealed record GoalChanged(Captain Captain, Goal Goal) : WorldEvent;
+    public sealed record ShipStruck(Ship Ship) : WorldEvent;
+    public sealed record ShipSunk(Ship Ship) : WorldEvent;
 }

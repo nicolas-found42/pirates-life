@@ -8,6 +8,7 @@ internal static class GameData
     public static readonly Tuning Tuning = Load<Tuning>("tuning.json");
     public static readonly Dictionary<string, ShipClass> Ships = Load<Dictionary<string, ShipClass>>("ships.json");
     public static readonly Dictionary<string, SeaData> Seas = Load<Dictionary<string, SeaData>>("seas.json");
+    public static readonly Dictionary<string, Temperament> Temperaments = Load<Dictionary<string, Temperament>>("temperaments.json");
 
     /// <summary>Nothing but water.</summary>
     public static readonly SeaData EmptySea = new() { Radius = 20000, Islands = [] };

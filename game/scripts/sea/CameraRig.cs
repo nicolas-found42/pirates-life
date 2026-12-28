@@ -27,6 +27,9 @@ public partial class CameraRig : Node3D
         Snap();
     }
 
+    /// <summary>Far enough back to see two ships this many metres apart.</summary>
+    public static float ToSeeBoth(float gap) => Mathf.Clamp(gap * 1.5f + 90, 190, 640);
+
     public void Snap() => (shownDistance, shownTilt) = (Wanted, Tilt);
 
     private float Wanted => Framing is { } framing ? framing * framingZoom : Distance;

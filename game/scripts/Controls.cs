@@ -18,6 +18,11 @@ public static class Controls
         ("next_ship", [Key.Tab], [JoyButton.Y], []),
         ("pace", [Key.P], [JoyButton.X], []),
         ("fire", [Key.Space], [JoyButton.RightShoulder], [(JoyAxis.TriggerRight, 1)]),
+        ("shot_round", [Key.Key1], [], []),
+        ("shot_chain", [Key.Key2], [], []),
+        ("shot_grape", [Key.Key3], [], []),
+        ("shot_next", [Key.X], [JoyButton.X], []),
+        ("again", [Key.Enter], [JoyButton.A], []),
         ("chase", [Key.C], [JoyButton.LeftShoulder], []),
         ("switch_view", [Key.V], [JoyButton.B], []),
         ("tuning", [Key.T], [JoyButton.Back], []),
@@ -26,6 +31,10 @@ public static class Controls
 
     public static void Register()
     {
+        // Space fires guns, so it must never press a button that has just appeared.
+        foreach (var press in InputMap.ActionGetEvents("ui_accept").OfType<InputEventKey>().Where(k => k.Keycode == Key.Space || k.PhysicalKeycode == Key.Space).ToArray())
+            InputMap.ActionEraseEvent("ui_accept", press);
+
         foreach (var (action, keys, buttons, axes) in Map)
         {
             if (InputMap.HasAction(action)) continue;

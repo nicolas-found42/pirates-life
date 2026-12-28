@@ -31,5 +31,30 @@
     "easeSeconds": 1,
     "restSeconds": 6,
     "patienceSeconds": 25
+  },
+  "gunnery": {
+    "shots": {
+      "round": { "range": 330, "reloadSeconds": 9, "hull": 8, "sails": 1.5, "crew": 0.3, "gunChance": 0.05 },
+      "chain": { "range": 230, "reloadSeconds": 9, "hull": 1, "sails": 20, "crew": 0.2, "gunChance": 0 },
+      "grape": { "range": 130, "reloadSeconds": 8, "hull": 0.5, "sails": 1.5, "crew": 1.2, "gunChance": 0 }
+    },
+    "ballSpeed": 190,
+    "arc": 38,
+    "spread": 4,
+    "spreadWhenTurning": 0.12,
+    "closeRange": 60,
+    "ordinaryRange": 180,
+    "closeBonus": 1.6,
+    "spentForce": 0.55,
+    "rakeAngle": 32,
+    "rakeBonus": 1.8,
+    "menPerGun": 5,
+    "slowestReload": 0.3,
+    "speedWithoutSails": 0.4,
+    "floodingBelow": 0.3,
+    "reducedSailDamage": 0.6,
+    "repairSailsTo": 0.45,
+    "repairSailsPerSecond": 0.01,
+    "crewBreaks": 0.12
   }
 }

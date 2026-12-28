@@ -6,6 +6,7 @@ namespace OnTheAccount.Game;
 /// Development helper for checking the game without a person at the keyboard.
 /// `-- --scene=handling --keys=D@1-3,S@4 --shots=2,5 --capture=/path/shot` holds D from 1 to 3 seconds,
 /// taps S at 4, saves /path/shot-1.png and /path/shot-2.png, prints the frame rate and quits.
+/// Add `--speed=5` to run the game five times faster.
 /// </summary>
 public static class DevCapture
 {
@@ -19,6 +20,8 @@ public static class DevCapture
     {
         if (Argument("capture") is not { } path) return;
         foreach (var press in (Argument("keys") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Press(tree, press);
+
+        if (Argument("speed") is { } speed) Engine.TimeScale = speed.ToFloat();
 
         var shots = (Argument("shots") ?? "2").Split(',').Select(s => (double)s.ToFloat()).ToArray();
         var began = Time.GetTicksMsec();
