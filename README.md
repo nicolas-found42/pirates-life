@@ -18,11 +18,18 @@ An original single-player age-of-sail game set in the Caribbean of 1690 to 1722,
 
 | Command | What it does |
 |---|---|
-| `tools/godot` | Builds and plays the game |
+| `Play.command` | Builds and plays the game. Double-click it in Finder |
+| `tools/godot` | The same, from a terminal |
 | `tools/godot --editor` | Builds and opens the Godot editor |
 | `dotnet test --project tests/OnTheAccount.Tests` | Runs the rule tests, without Godot |
 
-**"Failed to load .NET runtime"** means Godot was opened directly and .NET is outside the folders it searches. Use `tools/godot`, which passes the right folder on.
+**"Failed to load .NET runtime"** means Godot was opened directly and .NET is outside the folders it searches. Double-click `Play.command` or run `tools/godot` instead: both find .NET themselves.
+
+To make Godot work however it's opened, tell macOS where .NET is. You only need to do this once:
+
+```sh
+sudo mkdir -p /etc/dotnet && dirname "$(readlink -f "$(which dotnet)")" | sudo tee /etc/dotnet/install_location
+```
 
 ## Layout
 
