@@ -10,6 +10,9 @@ public static class Art
     private static readonly Dictionary<string, Node3D> Models = [];
     private static readonly Dictionary<string, Texture2D> Pictures = [];
 
+    public static bool HasModel(string name) =>
+        FileAccess.FileExists($"res://art/{name}.glb.gz") || FileAccess.FileExists($"res://art/{name}.glb");
+
     /// <summary>A copy of a model, such as "ships/sloop". Meshes and materials are shared between copies.</summary>
     public static Node3D Model(string name)
     {

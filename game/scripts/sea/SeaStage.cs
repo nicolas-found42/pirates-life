@@ -85,6 +85,7 @@ public abstract partial class SeaStage : Node3D
 
         var land = new Land(chart);
         AddChild(land);
+        AddChild(new Wildlife(chart, World, Sky));
         foreach (var (key, harbour) in chart.Map.Harbours)
         {
             var town = new Town(harbour, nation(key), chart, land);

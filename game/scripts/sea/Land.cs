@@ -52,7 +52,6 @@ public partial class Land(Chart chart) : Node3D
             AddChild(model);
         }
         PlaceWrecks();
-        AddChild(new Wildlife(chart));
     }
 
     internal static Node3D Model(string name)
@@ -116,10 +115,13 @@ public partial class Land(Chart chart) : Node3D
                 return chart.FromShoal(centre) <= -20 && chart.FromShore(centre) >= 22;
             });
             if (bank is null) continue;
+            var index = placed++;
+            var name = $"ships/wreck_{index % 3 + 1}";
+            if (!Art.HasModel(name)) continue;
             var at = new Vec2(bank.X, bank.Z);
-            var wreck = Art.Model($"ships/wreck_{placed % 3 + 1}");
+            var wreck = Art.Model(name);
             wreck.Position = at.ToScene(-0.5f);
-            wreck.Rotation = new Vector3(0, placed++ * 4.08f, 0.18f);
+            wreck.Rotation = new Vector3(0, index * 4.08f, 0.18f);
             AddChild(wreck);
         }
     }

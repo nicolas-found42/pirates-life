@@ -49,7 +49,6 @@ public partial class CareerStage(Career career) : SeaStage
         Dress();
         Rig.Tilt = 40;
         Rig.Distance = 270;
-        Rig.DistanceLimits = new Vector2(90, 620);
         Rig.Snap();
         lastLine = career.Log.LastOrDefault();
         toldWind = World.Wind.From;
@@ -391,8 +390,14 @@ public partial class CareerStage(Career career) : SeaStage
     {
         var me = ViewOf(Player).Position;
         var foe = World.Engagement?.Opponents.Where(o => o.Fate != Fate.Sunk).MinBy(Gap);
-        var towards = foe is not null ? (foe.Position.ToScene() - me) * 0.5f : Vec2.FromBearing(Player.Heading, 55).ToScene();
-        ahead = ahead.Lerp(towards with { Y = 0 }, 1 - Mathf.Exp(-delta * (foe is null ? 1.1f : 2.2f)));
+        // At close range frame the rigging as well as the hull, even after changing ships.
+        var length = (float)Player.Class.Length;
+        Rig.DistanceLimits = new Vector2(Mathf.Max(90, length * 2.35f), 620);
+        var close = foe is null ? Mathf.Clamp(Mathf.InverseLerp(270, Rig.DistanceLimits.X, Rig.Distance), 0, 1) : 0;
+        Rig.FocusHeight = Mathf.Lerp(Rig.FocusHeight, length * 0.26f * close, 1 - Mathf.Exp(-delta * 3));
+        var towards = foe is not null ? (foe.Position.ToScene() - me) * 0.5f : Vec2.FromBearing(Player.Heading, 55 * (1 - close)).ToScene();
+        var rate = foe is not null ? 2.2f : close > 0 ? 3f : 1.1f;
+        ahead = ahead.Lerp(towards with { Y = 0 }, 1 - Mathf.Exp(-delta * rate));
         Rig.Framing = career.Scene is Boarding or Repel ? 130 : foe is null ? null : Rig.ToSeeBoth((foe.Position - Player.Position).ToScene());
         Rig.Tilt = foe is null ? 40 : 46;
         return me + ahead;

@@ -4,17 +4,14 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>Gulls wheel above the beach. Out at sea a pod sometimes rides the bow wave.</summary>
-public partial class Wildlife(Chart chart) : Node3D
+public partial class Wildlife(Chart chart, Sim.World world, Sky sky) : Node3D
 {
     private readonly List<Node3D> gulls = [], dolphins = [];
     private float clock;
-    private ShipView? flagship;
     private Vector3 beach;
-    private Sky sky = null!;
 
     public override void _Ready()
     {
-        sky = GetParent().GetParent().GetChildren().OfType<Sky>().Single();
         for (var i = 0; i < 5; i++)
         {
             var bird = Art.Model("towns/gull");
@@ -29,13 +26,12 @@ public partial class Wildlife(Chart chart) : Node3D
 
     public override void _Process(double delta)
     {
-        if (!IsInstanceValid(flagship)) flagship = GetParent().GetParent().GetChildren().OfType<ShipView>().FirstOrDefault(v => v.Ship.Id == 0);
-        Visible = !Options.Now.CalmCamera && flagship is not null && Swell.Now < 1.35f && sky.Daylight;
-        if (!Visible || flagship is null) return;
+        Visible = !Options.Now.CalmCamera && Swell.Now < 1.35f && sky.Daylight;
+        if (!Visible) return;
         clock += (float)delta;
-        var ship = flagship.Ship;
+        var ship = world.Player;
         var shore = chart.FromShore(ship.Position);
-        if (shore < 170 && (beach == Vector3.Zero || beach.DistanceTo(flagship.Position) > 195))
+        if (shore < 170 && (beach == Vector3.Zero || beach.DistanceTo(ship.Position.ToScene()) > 195))
             beach = (ship.Position - chart.Seaward(ship.Position) * (shore - 19)).ToScene(22);
         for (var i = 0; i < gulls.Count; i++)
         {
