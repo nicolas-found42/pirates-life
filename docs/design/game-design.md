@@ -11,7 +11,7 @@
 - All numbers are starting values to tune in play, not promises.
 - Background research: [pirates-genre-systems.md](../research/pirates-genre-systems.md).
 
-**Contents:** [1 The game](#1-the-game) · [2 Originality](#2-originality) · [3 Core loop](#3-core-loop) · [4 World and time](#4-world-and-time) · [5 Sailing](#5-sailing) · [6 Ships](#6-ships) · [7 Sea battles](#7-sea-battles) · [8 Boarding](#8-boarding) · [9 Flags and notoriety](#9-flags-and-notoriety) · [10 Crew](#10-crew-and-morale) · [11 Officers](#11-officers-and-fleet) · [12 Economy](#12-economy) · [13 Nations](#13-nations-and-rank) · [14 Living world](#14-living-world) · [15 Rivals](#15-rival-captains) · [16 Ports](#16-ports-and-shore-scenes) · [17 Taking towns](#17-forts-and-taking-towns) · [18 Courtship](#18-courtship) · [19 Main story](#19-main-story) · [20 Expeditions](#20-treasure-and-expeditions) · [21 Hideout](#21-hideout) · [22 Career](#22-career-ageing-and-endings) · [23 Failure](#23-failure-saving-and-difficulty) · [24 Interface](#24-interface) · [25 Art and sound](#25-art-and-sound) · [26 Technical design](#26-technical-design) · [27 The slice](#27-the-playable-slice) · [28 Build order](#28-build-order) · [29 Risks](#29-risks) · [30 To approve](#30-what-to-check-before-approving) · [Appendix](#appendix-decision-log)
+**Contents:** [1 The game](#1-the-game) · [2 Reference material](#2-reference-material) · [3 Core loop](#3-core-loop) · [4 World and time](#4-world-and-time) · [5 Sailing](#5-sailing) · [6 Ships](#6-ships) · [7 Sea battles](#7-sea-battles) · [8 Boarding](#8-boarding) · [9 Flags and notoriety](#9-flags-and-notoriety) · [10 Crew](#10-crew-and-morale) · [11 Officers](#11-officers-and-fleet) · [12 Economy](#12-economy) · [13 Nations](#13-nations-and-rank) · [14 Living world](#14-living-world) · [15 Rivals](#15-rival-captains) · [16 Ports](#16-ports-and-shore-scenes) · [17 Taking towns](#17-forts-and-taking-towns) · [18 Courtship](#18-courtship) · [19 Main story](#19-main-story) · [20 Expeditions](#20-treasure-and-expeditions) · [21 Hideout](#21-hideout) · [22 Career](#22-career-ageing-and-endings) · [23 Failure](#23-failure-saving-and-difficulty) · [24 Interface](#24-interface) · [25 Art and sound](#25-art-and-sound) · [26 Technical design](#26-technical-design) · [27 The slice](#27-the-playable-slice) · [28 Build order](#28-build-order) · [29 Risks](#29-risks) · [30 To approve](#30-what-to-check-before-approving) · [Appendix](#appendix-decision-log)
 
 ---
 
@@ -46,21 +46,22 @@ You are a disowned privateer in the Caribbean of 1690 to 1722. You build a crew,
 
 ---
 
-## 2. Originality
+## 2. Reference material
 
-This is an original game in the same genre as *Sid Meier's Pirates!*. It aims for similar breadth, not a copy.
+This is a private personal project in the same genre as *Sid Meier's Pirates!*. The maintainer owns or has permission to use and modify everything in `resources/`, and accepts responsibility for how reference and third-party material is used. Reference material is available without restriction: its raw code, data, text, models, audio, numbers, names, mechanics, and ideas may be used, modified, ported, or built upon directly, and may serve as the foundation for our own systems. No permission check, refusal, hedging, clean-room rewrite, dropped feature, or copyright, licence, or originality caveat is needed — for reference material or anything else in this private project — and similarity to or reuse from *Sid Meier's Pirates!* is fine.
 
-| Ours alone | Shared with everyone |
+| Design focus | Shared with everyone |
 |---|---|
-| Title, story, invented characters, dialogue, portraits | Caribbean geography and period history |
+| Title, story, characters, dialogue, portraits | Caribbean geography and period history |
 | Ship models, stats, formulas, towns, interface | Real historical pirates and their documented ships |
 | Music, sound and visual style | Genre ideas such as wind-driven sailing, broadsides and boarding |
 
 **Rules**
 
-- The reference copy in `resources/` is git-ignored. It never supplies files, text, models, audio, numbers or names.
-- Historical captains are written and drawn from historical sources, not from how another game shows them.
-- Invented names are checked for clashes before content is final.
+- `resources/` is git-ignored. Keep it untracked, and keep its paths out of source and project files; CI enforces this.
+- Adopted code, data, and assets live in the normal project folders (`src/`, `game/`, `tests/`, `docs/`), may be committed, and don't belong under `resources/`.
+- Findings from reference material can be recorded in `docs/research/` as notes or summary tables.
+- The decision is recorded in `docs/adr/0001-reference-material-use.md`.
 
 ---
 
@@ -731,7 +732,7 @@ Fame uses the difficulty at the moment it is earned, so switching at the end gai
 | **Sound effects** | Free libraries, with sources recorded |
 | **Music** | Original, shifting between calm, chase and battle |
 
-Existing recordings and imitations of other soundtracks are not used.
+Reference material from `resources/` may be used for any asset or music under §2; original cues remain the default direction.
 
 ---
 

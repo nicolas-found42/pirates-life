@@ -908,18 +908,17 @@ Cost is a judgement for a small Godot team: **S** = days to two weeks, **M** = t
 ### Current version
 
 - **Godot 4.8 is the current stable release, dated 10 December 2026** on the official download page [GDL](https://godotengine.org/download/macos/). Godot 4.9 has a first development snapshot only [GDA](https://godotengine.org/download/archive/).
-- The engine is MIT-licensed. Your game can use any licence, but must ship Godot's copyright notice [GLIC](https://godotengine.org/license/).
 - 4.8 is under three weeks old with no 4.8.x maintenance release listed yet, so check add-on support before committing [GDA](https://godotengine.org/download/archive/).
 
 ### Rendering and ocean
 
-| Option | Licence | What it offers | Limits |
-|---|---|---|---|
-| Hand-written sine or Gerstner wave shader | Yours | Cheap; works on every renderer; the same formula can run on the CPU for buoyancy | Less convincing in rough seas |
-| [Ocean3D Lite](https://github.com/Ocean3D-Org/ocean3d-lite) | MIT | Gerstner surface plus matching buoyancy and a storm control | Very new, few users; wakes and foam are in a paid version |
-| [GodotOceanWaves](https://github.com/2Retr0/GodotOceanWaves) | MIT | High-quality FFT sea, foam and spray; the most-starred of these on GitHub (about 3,400) | A rendering experiment with no built-in buoyancy; needs compute shaders |
-| [godot4-oceanfft](https://github.com/tessarakkt/godot4-oceanfft) | MIT | FFT waves, level of detail and basic buoyancy | Marked as early work in progress; shore interaction still on its to-do list |
-| [Godot-RealisticEnvironments](https://github.com/itzMeerkat/Godot-RealisticEnvironments) | MIT (code) | For 4.8: FFT ocean, wind, sky, buoyancy, boat template, hull and mast hitboxes | New; Forward+ only; tested on Windows with one high-end GPU |
+| Option | What it offers | Limits |
+|---|---|---|
+| Hand-written sine or Gerstner wave shader | Cheap; works on every renderer; the same formula can run on the CPU for buoyancy | Less convincing in rough seas |
+| [Ocean3D Lite](https://github.com/Ocean3D-Org/ocean3d-lite) | Gerstner surface plus matching buoyancy and a storm control | Very new, few users; wakes and foam are in a paid version |
+| [GodotOceanWaves](https://github.com/2Retr0/GodotOceanWaves) | High-quality FFT sea, foam and spray; the most-starred of these on GitHub (about 3,400) | A rendering experiment with no built-in buoyancy; needs compute shaders |
+| [godot4-oceanfft](https://github.com/tessarakkt/godot4-oceanfft) | FFT waves, level of detail and basic buoyancy | Marked as early work in progress; shore interaction still on its to-do list |
+| [Godot-RealisticEnvironments](https://github.com/itzMeerkat/Godot-RealisticEnvironments) | For 4.8: FFT ocean, wind, sky, buoyancy, boat template, hull and mast hitboxes | New; Forward+ only; tested on Windows with one high-end GPU |
 
 - Compute shaders need the Forward+ or Mobile renderer. The Compatibility renderer, the only choice for web export, cannot run them [COMP](https://docs.godotengine.org/en/stable/tutorials/shaders/compute_shaders.html) [REND](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html).
 - GPU wave heights must be read back to the CPU for physics, so buoyancy lags by a few frames unless it is predicted [REALENV](https://github.com/itzMeerkat/Godot-RealisticEnvironments).
@@ -932,7 +931,7 @@ Cost is a judgement for a small Godot team: **S** = days to two weeks, **M** = t
 - Double precision needs a custom engine build and rebuilt extensions, does not help 2D rendering, and costs performance [LWC](https://docs.godotengine.org/en/stable/tutorials/physics/large_world_coordinates.html). Avoid it.
 - If the world is larger, the docs suggest keeping the player near the origin and shifting the world instead [OPT3D](https://docs.godotengine.org/en/4.6/tutorials/performance/optimizing_3d_performance.html).
 - Use two scales: a compressed strategic map for travel, and a separate battle scene built from the local coastline, wind and ship positions.
-- [Terrain3D](https://github.com/TokisanGames/Terrain3D) (MIT) supports up to 65.5 × 65.5 km in separate regions and lists Godot 4.5–4.8 for version 1.1.0 [T3DR](https://github.com/TokisanGames/Terrain3D/releases). It suits islands, but a stylised map may not need it.
+- [Terrain3D](https://github.com/TokisanGames/Terrain3D) supports up to 65.5 × 65.5 km in separate regions and lists Godot 4.5–4.8 for version 1.1.0 [T3DR](https://github.com/TokisanGames/Terrain3D/releases). It suits islands, but a stylised map may not need it.
 - NPC routes: `NavigationServer2D` with sea regions, or `AStarGrid2D` with weighted cells for wind and shoals [NAV2D](https://docs.godotengine.org/en/stable/tutorials/navigation/navigation_introduction_2d.html) [ASG](https://docs.godotengine.org/en/stable/classes/class_astargrid2d.html). **Inference:** simulate distant ships as data records and create nodes only near the player.
 - Load battle scenes in the background with `ResourceLoader` threaded requests [BGL](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html).
 
@@ -941,7 +940,7 @@ Cost is a judgement for a small Godot team: **S** = days to two weeks, **M** = t
 - Define ships, goods, towns, ranks, specialists and events as custom `Resource` files. They are data containers that can be nested, edited in the inspector and saved as text [RES](https://docs.godotengine.org/en/stable/tutorials/scripting/resources.html).
 - Keep definitions (read-only `Resource` files) apart from changing world state (plain data written to JSON or binary). The save guide shows a JSON-based approach; note that JSON has no vector types [SAVE](https://docs.godotengine.org/en/stable/tutorials/io/saving_games.html).
 - Put tuning numbers, such as the morale curve and reputation table, in data from the first prototype.
-- Optional MIT-licensed add-ons: [LimboAI](https://github.com/limbonaut/limboai) for ship AI and [Dialogue Manager](https://github.com/nathanhoad/godot_dialogue_manager) for port events. Both list Godot 4.6 or later.
+- Optional add-ons: [LimboAI](https://github.com/limbonaut/limboai) for ship AI and [Dialogue Manager](https://github.com/nathanhoad/godot_dialogue_manager) for port events. Both list Godot 4.6 or later.
 
 ### Feasibility summary
 
@@ -1083,7 +1082,6 @@ Cost is a judgement for a small Godot team: **S** = days to two weeks, **M** = t
 | BONNY | [Wikipedia: Anne Bonny](https://en.wikipedia.org/wiki/Anne_Bonny) |
 | GDL | [Godot download page](https://godotengine.org/download/macos/) |
 | GDA | [Godot release archive](https://godotengine.org/download/archive/) |
-| GLIC | [Godot licence](https://godotengine.org/license/) |
 | COMP | [Godot docs: compute shaders](https://docs.godotengine.org/en/stable/tutorials/shaders/compute_shaders.html) |
 | REND | [Godot docs: renderers](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html) |
 | REALENV | [Godot-RealisticEnvironments repository](https://github.com/itzMeerkat/Godot-RealisticEnvironments) |
