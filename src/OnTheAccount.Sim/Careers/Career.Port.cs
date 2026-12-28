@@ -260,13 +260,15 @@ public sealed partial class Career
     public Reply ShiftFlag(Prize prize)
     {
         if (State.InPort is null) return Reply.No("That has to wait for a harbour.");
-        var (old, all) = (Player, Men);
-        var needed = Rules.Ships[old.Kind].MinCrew + State.Prizes.Where(p => p != prize).Sum(p => Rules.Ships[p.Kind].MinCrew);
+        var old = Player;
         var next = Rules.Ships[prize.Kind];
-        if (all - needed < next.MinCrew) return Reply.No("You don't have the men to sail them all.");
+        // Leave a prize crew on the old flagship and join the men already aboard the new one.
+        var crew = old.Crew - old.Class.MinCrew + next.MinCrew;
+        if (crew < next.MinCrew) return Reply.No("You don't have the men to sail them all.");
+        if (crew > next.Crew) return Reply.No($"The {prize.Name} has room for {next.Crew} men. You'd need room for {crew:0}.");
         var ship = World.AddShip(next, old.Position, old.Heading, prize.Kind);
         World.TakeCommand(ship, keepOld: false);
-        ship.Fit(prize.Hull, prize.Sails, Math.Min(next.Crew, all - needed), prize.Guns);
+        ship.Fit(prize.Hull, prize.Sails, crew, prize.Guns);
         var place = State.Prizes.IndexOf(prize);
         State.Prizes[place] = new Prize { Name = State.Flagship, Kind = old.Kind, Hull = old.Hull, Sails = old.Sails, Guns = old.Guns, Ship = -1 };
         State.Flagship = prize.Name;

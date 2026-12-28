@@ -170,4 +170,28 @@ public class PortTests
         Assert.Equal(("Good Intent", 0.8), (career.State.Prizes[0].Name, career.State.Prizes[0].Hull));
         Assert.Equal(men, career.Men);
     }
+
+    [Fact]
+    public void A_smaller_flagship_must_have_room_for_everyone_after_manning_the_prizes()
+    {
+        var career = Start();
+        career.State.Prizes.Add(new Prize { Name = "Rosa", Kind = "ship_of_the_line", Hull = 1, Sails = 1, Guns = 48, Ship = -1 });
+        Assert.True(career.ShiftFlag(career.State.Prizes[0]).Done);
+        var old = career.Player;
+        var sloop = Assert.Single(career.State.Prizes);
+        old.Fit(crew: career.Flagship.Crew);
+        var men = career.Men;
+
+        Assert.False(career.ShiftFlag(sloop).Done);
+        Assert.Same(old, career.Player);
+        Assert.Same(sloop, Assert.Single(career.State.Prizes));
+        Assert.Equal(men, career.Men);
+
+        var next = career.Rules.Ships[sloop.Kind];
+        old.Fit(crew: next.Crew - next.MinCrew + career.Flagship.MinCrew);
+        men = career.Men;
+        Assert.True(career.ShiftFlag(sloop).Done);
+        Assert.Equal(next.Crew, career.Player.Crew);
+        Assert.Equal(men, career.Men);
+    }
 }
