@@ -39,12 +39,16 @@ public abstract record Command
 /// The game's rules. It advances in fixed ticks, takes commands in and exposes state. The same seed,
 /// tuning and commands always give the same result.
 /// </summary>
-public sealed class World(Tuning tuning, SeaData sea, ulong seed)
+public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning? weather = null)
 {
     public const int TicksPerSecond = 60;
     public const double TickSeconds = 1.0 / TicksPerSecond;
 
-    private readonly SimRandom random = new(seed);
+    /// <summary>Sight never falls below this share of the ordinary, or fights at night would end at arm's length.</summary>
+    private const double LeastClearness = 0.35;
+
+    private SimRandom random = new(seed);
+    private int nextId;
     private readonly List<Ship> ships = [];
     private readonly List<Captain> captains = [];
     private readonly List<WorldEvent> events = [];
@@ -67,10 +71,22 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
     public double BattlePace => pace * pace * (3 - 2 * pace);
 
     public Wind Wind { get; } = new(tuning.Wind);
+    /// <summary>Storms and the time of day. Null where there is only fair weather and daylight.</summary>
+    public Weather? Weather { get; } = weather is null ? null : new Weather(weather);
     public Engagement? Engagement { get; private set; }
 
     /// <summary>The player's ship is the first.</summary>
     public IReadOnlyList<Ship> Ships => ships;
+    public Ship Player => ships[0];
+
+    /// <summary>Share of ordinary sight the player has, in the dark or in a storm.</summary>
+    public double Clearness => Weather is null || ships.Count == 0 ? 1 : Math.Max(LeastClearness, Weather.Clearness(Player.Position));
+
+    /// <summary>How fast the sea moves on: 1 when travelling and less in a battle.</summary>
+    public double Flow => SpeedScale / Tuning.Sailing.TravelSpeed;
+
+    /// <summary>The wind at a point, with gusts and storms.</summary>
+    public double WindAt(Vec2 at) => Wind.StrengthAt(at, Tuning.Wind) * (Weather?.WindAt(at) ?? 1);
     public IReadOnlyList<Captain> Captains => captains;
 
     /// <summary>Shots in the air.</summary>
@@ -82,19 +98,42 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
     /// <summary>How many times faster than battle pace ships cover ground right now.</summary>
     public double SpeedScale => Tuning.Sailing.TravelSpeed + (1 - Tuning.Sailing.TravelSpeed) * BattlePace;
 
-    public Ship AddShip(ShipClass shipClass, Vec2 position, double heading)
+    public Ship AddShip(ShipClass shipClass, Vec2 position, double heading, string kind = "")
     {
-        var ship = new Ship(ships.Count, shipClass, position, heading);
+        var ship = new Ship(nextId++, shipClass, position, heading) { Kind = kind };
         ships.Add(ship);
         return ship;
     }
 
+    public Ship? Find(int id) => ships.Find(s => s.Id == id);
+
+    internal void Remove(Ship ship)
+    {
+        ships.Remove(ship);
+        captains.RemoveAll(c => c.Ship == ship);
+        Engagement?.Leave(ship);
+    }
+
+    /// <summary>The player takes command of another ship. She leaves the captain she had.</summary>
+    internal void TakeCommand(Ship ship, bool keepOld)
+    {
+        var old = ships[0];
+        ships.Remove(ship);
+        captains.RemoveAll(c => c.Ship == ship);
+        ships[0] = ship;
+        ship.Helm = 0;
+        if (keepOld) ships.Add(old);
+    }
+
     public Captain AddCaptain(Ship ship, Behaviour behaviour, params Vec2[] route) => AddCaptain(ship, behaviour, null, route);
 
-    public Captain AddCaptain(Ship ship, Behaviour behaviour, Temperament? temperament, params Vec2[] route)
+    public Captain AddCaptain(Ship ship, Behaviour behaviour, Temperament? temperament, params Vec2[] route) => AddCaptain(ship, behaviour, temperament, "", route);
+
+    /// <param name="temper">Key of the temperament in the data, for saving.</param>
+    public Captain AddCaptain(Ship ship, Behaviour behaviour, Temperament? temperament, string temper, Vec2[] route)
     {
         var special = temperament?.SpecialShot ?? 0;
-        var captain = new Captain(ship, behaviour, route) { Temperament = temperament, HasChain = random.Chance(special), HasGrape = random.Chance(special) };
+        var captain = new Captain(ship, behaviour, route) { Temperament = temperament, Temper = temper, HasChain = random.Chance(special), HasGrape = random.Chance(special) };
         if (temperament is not null) (ship.Morale, ship.AimedShare) = (temperament.Morale, temperament.AimedShare);
         captains.Add(captain);
         return captain;
@@ -117,20 +156,52 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
             * Math.Pow(Tuning.Clock.EngagementSecondsPerDay / Tuning.Clock.TravelSecondsPerDay, BattlePace));
 
         rest = Math.Max(0, rest - TickSeconds);
+        Weather?.Step(random, Wind, Sea, ships.Count > 0 ? ships[0].Position : default, SpeedScale, TickSeconds);
         foreach (var captain in captains)
             if (captain.Decide(this, TickSeconds)) Engage(captain.Ship, captain.Ship, withGunfire: false);
 
         var agility = Tuning.Sailing.TravelAgility + (1 - Tuning.Sailing.TravelAgility) * BattlePace;
         Wind.Step(Tuning.Wind, random, ships.Count > 0 ? ships[0].Position : default, SpeedScale, TickSeconds);
         foreach (var ship in ships)
-            ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, Wind.StrengthAt(ship.Position, Tuning.Wind), SpeedScale, agility, TickSeconds);
+        {
+            ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), SpeedScale, agility, TickSeconds);
+            if (Weather is null || Weather.HarmAt(ship.Position) is not (> 0 and var harm)) continue;
+            harm *= (Weather.Tuning.ReducedSailHarm + (1 - Weather.Tuning.ReducedSailHarm) * ship.SailSet) * Flow * TickSeconds;
+            ship.Batter(Weather.Tuning.SailsPerSecond * harm, Weather.Tuning.HullPerSecond * harm);
+        }
+
         if (BattlePace > 0.5) Battle();
 
-        if (Engagement is null || !Engagement.Step(ships[0], Tuning.Engagement, TickSeconds)) return;
+        if (Engagement is null || !Engagement.Step(ships[0], Tuning.Engagement, Clearness, TickSeconds)) return;
+        EndEngagement();
+    }
+
+    internal void EndEngagement()
+    {
+        if (Engagement is null) return;
         events.Add(new WorldEvent.EngagementEnded(Engagement));
+        foreach (var captain in captains) captain.StandDown();
         Engagement = null;
+        gunnery.Clear();
         Clock = ClockSpeed.Travel;
         rest = Tuning.Engagement.RestSeconds;
+    }
+
+    /// <summary>Another ship joins the fight, on either side.</summary>
+    internal void Join(Captain captain, Ship against)
+    {
+        if (Engagement is null) return;
+        captain.Foe = against == Player ? null : against;
+        if (against == Player) Engagement.Join(captain.Ship);
+        else Engagement.Help(captain.Ship);
+        events.Add(new WorldEvent.JoinedFight(captain.Ship, against == Player));
+    }
+
+    /// <summary>A running ship comes under the guns of a friendly fort, and is out of the fight.</summary>
+    internal void Shelter(Ship ship)
+    {
+        Engagement?.Leave(ship);
+        events.Add(new WorldEvent.ReachedShelter(ship));
     }
 
     /// <summary>True when a broadside fired now would go towards the other ship.</summary>
@@ -172,7 +243,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
 
     private void Engage(Ship by, Ship opponent, bool withGunfire)
     {
-        var reach = withGunfire ? Tuning.Engagement.FireRange : Tuning.Engagement.CommitRange;
+        var reach = withGunfire ? Tuning.Engagement.FireRange : Tuning.Engagement.CommitRange * Clearness;
         if ((opponent.Position - ships[0].Position).Length > reach) return;
         if (Engagement is null)
         {
@@ -186,22 +257,61 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
         if (withGunfire) events.Add(new WorldEvent.ShotFired(by, by == opponent ? ships[0] : opponent));
     }
 
+    internal WorldState Save() => new()
+    {
+        Tick = Tick, Day = Day, Clock = Clock, Pace = pace, Rest = rest, Cut = cut, Random = random.State, NextId = nextId, Wind = Wind.Save(), Weather = Weather?.Save(),
+        Ships = [.. ships.Select(s => s.Save())], Captains = [.. captains.Select(c => c.Save())],
+    };
+
+    /// <summary>Puts a new world in the state another one was saved in. The same commands then give the same result.</summary>
+    internal void Restore(WorldState state, IReadOnlyDictionary<string, ShipClass> classes, IReadOnlyDictionary<string, Temperament> temperaments)
+    {
+        (Tick, Day, Clock, pace, rest, cut, nextId) = (state.Tick, state.Day, state.Clock, state.Pace, state.Rest, state.Cut, state.NextId);
+        random = new SimRandom(state.Random);
+        Wind.Restore(state.Wind);
+        if (state.Weather is { } saved) Weather?.Restore(saved);
+        ships.Clear();
+        captains.Clear();
+        ships.AddRange(state.Ships.Select(s => Ship.Restore(s, classes[s.Kind])));
+        captains.AddRange(state.Captains.Select(c => Captain.Restore(c, Find(c.Ship) ?? throw new InvalidDataException($"captain without a ship: {c.Ship}"), temperaments)));
+    }
+
+    /// <summary>Moves the calendar on while the ships wait, for a stay in port.</summary>
+    internal void Skip(double days) => Day += days;
+
     private void Apply(Command command)
     {
         switch (command)
         {
             case Command.SetClock c: Clock = c.Speed; break;
-            case Command.SetHelm c: ships[c.Ship].Helm = Math.Clamp(c.Helm, -1, 1); break;
-            case Command.SetSail c: ships[c.Ship].Sail = c.Sail; break;
+            case Command.SetHelm c: Find(c.Ship)!.Helm = Math.Clamp(c.Helm, -1, 1); break;
+            case Command.SetSail c: Find(c.Ship)!.Sail = c.Sail; break;
             case Command.HoldWind c: Wind.Hold(c.From, c.Strength); break;
             case Command.ReleaseWind: Wind.Release(); break;
-            case Command.Engage c: Engage(ships[0], ships[c.Target], c.WithGunfire); break;
-            case Command.LoadShot c: ships[c.Ship].Shot = c.Shot; break;
-            case Command.PrepareGuns c: ships[c.Ship].Prepare(c.Shot); break;
+            case Command.Engage c: if (Find(c.Target) is { } prey) Engage(ships[0], prey, c.WithGunfire); break;
+            case Command.LoadShot c: Find(c.Ship)!.Shot = c.Shot; break;
+            case Command.PrepareGuns c: Find(c.Ship)!.Prepare(c.Shot); break;
             case Command.Fire: if (NearestOpponent() is { } target) Fire(ships[0], target); break;
             case Command.CutClock c: cut = c.Cut; break;
             case Command.SetTuning c: Tuning = c.Tuning; break;
-            case Command.Refit c: ships[c.Ship].Class = c.Class with { Guns = ships[c.Ship].Class.Guns, Crew = ships[c.Ship].Class.Crew }; break;
+            case Command.Refit c: Find(c.Ship)!.Class = c.Class with { Guns = Find(c.Ship)!.Class.Guns, Crew = Find(c.Ship)!.Class.Crew }; break;
         }
     }
+}
+
+/// <summary>Everything about the nearby sea that has to survive saving. Nothing is saved in the middle of a fight.</summary>
+public sealed record WorldState
+{
+    public required long Tick { get; init; }
+    public required double Day { get; init; }
+    public required ClockSpeed Clock { get; init; }
+    public required double Pace { get; init; }
+    public required double Rest { get; init; }
+    public required bool Cut { get; init; }
+    public required ulong Random { get; init; }
+    public required int NextId { get; init; }
+    public required WindState Wind { get; init; }
+    public WeatherState? Weather { get; init; }
+    public required ShipState[] Ships { get; init; }
+    public required CaptainState[] Captains { get; init; }
 }

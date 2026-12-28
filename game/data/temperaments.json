@@ -10,7 +10,11 @@
     "morale": 1,
     "aimedShare": 0.3,
     "specialShot": 0,
-    "manned": 0.5
+    "manned": 0.5,
+    "trades": [
+      "merchant",
+      "warship"
+    ]
   },
   "cautious": {
     "name": "Cautious",
@@ -23,7 +27,10 @@
     "morale": 1,
     "aimedShare": 0.3,
     "specialShot": 0,
-    "manned": 0.5
+    "manned": 0.5,
+    "trades": [
+      "merchant"
+    ]
   },
   "hunter": {
     "name": "Ruthless",
@@ -36,6 +43,44 @@
     "morale": 3,
     "aimedShare": 0.5,
     "specialShot": 0.5,
-    "manned": 1
+    "manned": 1,
+    "trades": [
+      "warship",
+      "pirate"
+    ]
+  },
+  "steady": {
+    "name": "Steady",
+    "worseSails": 0.5,
+    "worseCrew": 0.4,
+    "worseGuns": 0.4,
+    "fightRange": 70,
+    "holdFireBeyond": 120,
+    "guile": 0.2,
+    "morale": 2,
+    "aimedShare": 0.5,
+    "specialShot": 0,
+    "manned": 0.8,
+    "trades": [
+      "merchant",
+      "warship"
+    ]
+  },
+  "wily": {
+    "name": "Wily",
+    "worseSails": 0.8,
+    "worseCrew": 0.7,
+    "worseGuns": 0.6,
+    "fightRange": 150,
+    "holdFireBeyond": 230,
+    "guile": 1.4,
+    "morale": 2,
+    "aimedShare": 0.6,
+    "specialShot": 0.5,
+    "manned": 0.8,
+    "trades": [
+      "warship",
+      "pirate"
+    ]
   }
 }

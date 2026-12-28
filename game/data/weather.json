@@ -1,0 +1,18 @@
+{
+  "lightSeconds": 240,
+  "nightShare": 0.36,
+  "duskShare": 0.07,
+  "sight": 900,
+  "nightSight": 0.5,
+  "stormSight": 0.45,
+  "clearSeconds": 150,
+  "stormSeconds": 130,
+  "stormRadius": 330,
+  "stormSpeed": 8,
+  "stormCore": 0.7,
+  "edgeWind": 1.7,
+  "coreWind": 2,
+  "sailsPerSecond": 0.035,
+  "hullPerSecond": 0.012,
+  "reducedSailHarm": 0.25
+}

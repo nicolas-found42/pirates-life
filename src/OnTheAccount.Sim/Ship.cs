@@ -52,6 +52,10 @@ public sealed record ShipClass
     /// <summary>Men needed to sail her. It also measures how much work her sails are.</summary>
     [Limits(1, 200)] public required int MinCrew { get; init; }
 
+    /// <summary>Tons of cargo she carries, and what a sound one costs in pesos.</summary>
+    [Limits(1, 1000)] public required double Hold { get; init; }
+    [Limits(1, 100000)] public required double Price { get; init; }
+
     /// <summary>Share of best speed when sailing this many degrees off the wind.</summary>
     public double WindShare(double offWind)
     {
@@ -96,6 +100,9 @@ public sealed record SailingTuning
     /// <summary>Share of speed a ship of this draught keeps in shallow water.</summary>
     [Limits(0.1, 1)] public required double MediumInShoals { get; init; }
     [Limits(0.1, 1)] public required double DeepInShoals { get; init; }
+
+    /// <summary>Share of her hull a deep ship tears out each second she drives across shallows at full speed.</summary>
+    [Limits(0, 1)] public required double DeepShoalHarm { get; init; }
 }
 
 public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, double heading)
@@ -104,6 +111,9 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     private const double DrivenBackUnsteered = 3;
 
     public int Id { get; } = id;
+
+    /// <summary>Key of her class in the data.</summary>
+    public string Kind { get; init; } = "";
     public ShipClass Class { get; internal set; } = shipClass;
     public Vec2 Position { get; private set; } = position;
 
@@ -127,6 +137,9 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     public bool ChangingSail => SailSet != (Sail == Sail.Full ? 1 : 0);
 
     public bool InShoals { get; private set; }
+
+    /// <summary>True while the shore is holding her.</summary>
+    public bool Ashore { get; private set; }
 
     /// <summary>True while the bow is too close to the wind for the sails to fill.</summary>
     public bool InIrons { get; private set; }
@@ -171,7 +184,25 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
         Heading = Angles.Wrap360(Heading + TurnSpeed * quick * (InIrons && Helm != 0 ? tuning.TurningInIrons : 1));
         Position += Vec2.FromBearing(Speed < 0 ? windFrom + 180 : Heading, Math.Abs(Speed) * speedScale * seconds);
         StayAfloat(sea);
+        if (InShoals && Class.Draught == Draught.Deep) Batter(0, tuning.DeepShoalHarm * Math.Abs(Speed) / Class.Speed * quick);
     }
+
+    /// <summary>Damage from the sea instead of an enemy. It can cripple a ship but never sink her.</summary>
+    internal void Batter(double sails, double hull)
+    {
+        if (Fate == Fate.Sunk) return;
+        Sails = Math.Max(Math.Min(Sails, 0.12), Sails - sails);
+        Hull = Math.Max(Math.Min(Hull, 0.12), Hull - hull);
+    }
+
+    /// <summary>Pulls a ship towards a point, for a prize that follows and must not be left behind.</summary>
+    internal void Tow(Vec2 towards, double metres)
+    {
+        var gap = towards - Position;
+        if (gap.Length > 1) Position += gap * Math.Min(1, metres / gap.Length);
+    }
+
+    internal void MoveTo(Vec2 position, double heading, double speed) => (Position, Heading, Speed, TurnSpeed) = (position, Angles.Wrap360(heading), speed, 0);
 
     private void WorkSails(SailingTuning tuning, double seconds)
     {
@@ -184,7 +215,23 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     /// <summary>Slides along the shore instead of crossing it, and turns back at the edge of the sea.</summary>
     private void StayAfloat(SeaData sea)
     {
-        InShoals = false;
+        InShoals = Ashore = false;
+        if (sea.Chart is { } chart)
+        {
+            InShoals = chart.FromShoal(Position) < 0;
+            var room = Class.Length * 0.5;
+            var shore = chart.FromShore(Position);
+            if (shore < room)
+            {
+                Ashore = true;
+                Position += chart.Seaward(Position) * (room - shore);
+                Speed = Math.Min(Speed, Class.Speed * 0.25);
+            }
+
+            Position = chart.Inside(Position);
+            return;
+        }
+
         foreach (var island in sea.Islands)
         {
             var margin = Class.Length * 0.5;

@@ -73,6 +73,22 @@ public sealed partial class Ship
 
     internal void Prepare(Shot shot) => (Shot, loading) = (shot, 1);
 
+    /// <summary>Puts a ship in a given state: as she was found, after repairs, or with men and guns moved between ships.</summary>
+    internal void Fit(double? hull = null, double? sails = null, double? crew = null, int? guns = null) =>
+        (Hull, Sails, Crew, Guns) = (hull ?? Hull, sails ?? Sails, crew ?? Crew, guns ?? Guns);
+
+    internal ShipState Save() => new()
+    {
+        Id = Id, Kind = Kind, Position = Position, Heading = Heading, Speed = Speed, TurnSpeed = TurnSpeed, Helm = Helm, Sail = Sail, SailSet = SailSet,
+        InShoals = InShoals, Hull = Hull, Sails = Sails, Crew = Crew, Guns = Guns, Loading = loading, Shot = Shot, Morale = Morale, AimedShare = AimedShare, Fate = Fate,
+    };
+
+    internal static Ship Restore(ShipState s, ShipClass shipClass) => new(s.Id, shipClass, s.Position, s.Heading)
+    {
+        Kind = s.Kind, Speed = s.Speed, TurnSpeed = s.TurnSpeed, Helm = s.Helm, Sail = s.Sail, SailSet = s.SailSet, InShoals = s.InShoals, Hull = s.Hull, Sails = s.Sails,
+        Crew = s.Crew, Guns = s.Guns, loading = s.Loading, Shot = s.Shot, Morale = s.Morale, AimedShare = s.AimedShare, Fate = s.Fate,
+    };
+
     /// <summary>Takes a hit. Each ball harms one thing at most: the hull, the sails, a gun or some of the crew.</summary>
     /// <returns>True when it raked the ship from end to end.</returns>
     internal bool Take(Ball ball, GunneryTuning tuning, SimRandom random)
@@ -159,4 +175,28 @@ public sealed partial class Ship
 
         return false;
     }
+}
+
+/// <summary>Everything about a ship that has to survive saving.</summary>
+public sealed record ShipState
+{
+    public required int Id { get; init; }
+    public required string Kind { get; init; }
+    public required Vec2 Position { get; init; }
+    public required double Heading { get; init; }
+    public required double Speed { get; init; }
+    public required double TurnSpeed { get; init; }
+    public required double Helm { get; init; }
+    public required Sail Sail { get; init; }
+    public required double SailSet { get; init; }
+    public required bool InShoals { get; init; }
+    public required double Hull { get; init; }
+    public required double Sails { get; init; }
+    public required double Crew { get; init; }
+    public required int Guns { get; init; }
+    public required double Loading { get; init; }
+    public required Shot Shot { get; init; }
+    public required double Morale { get; init; }
+    public required double AimedShare { get; init; }
+    public required Fate Fate { get; init; }
 }

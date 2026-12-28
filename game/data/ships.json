@@ -14,7 +14,9 @@
     "rigging": 7.7,
     "guns": 12,
     "crew": 75,
-    "minCrew": 8
+    "minCrew": 8,
+    "hold": 45,
+    "price": 900
   },
   "brigantine": {
     "name": "Brigantine",
@@ -31,7 +33,9 @@
     "rigging": 11.8,
     "guns": 20,
     "crew": 125,
-    "minCrew": 12
+    "minCrew": 12,
+    "hold": 70,
+    "price": 2200
   },
   "merchantman": {
     "name": "Merchantman",
@@ -48,6 +52,8 @@
     "rigging": 15.4,
     "guns": 16,
     "crew": 125,
-    "minCrew": 16
+    "minCrew": 16,
+    "hold": 120,
+    "price": 2600
   }
 }

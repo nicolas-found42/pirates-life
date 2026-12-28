@@ -1,12 +1,14 @@
+using System.Text.Json.Serialization;
+
 namespace OnTheAccount.Sim;
 
 /// <summary>A point or direction on the sea, in metres. X is east and Z is south, matching Godot.</summary>
 public readonly record struct Vec2(double X, double Z)
 {
-    public double Length => Math.Sqrt(X * X + Z * Z);
+    [JsonIgnore] public double Length => Math.Sqrt(X * X + Z * Z);
 
     /// <summary>Compass bearing of this direction, in degrees clockwise from north.</summary>
-    public double Bearing => Angles.Wrap360(Math.Atan2(X, -Z) * 180 / Math.PI);
+    [JsonIgnore] public double Bearing => Angles.Wrap360(Math.Atan2(X, -Z) * 180 / Math.PI);
 
     public static Vec2 FromBearing(double degrees, double length = 1)
     {

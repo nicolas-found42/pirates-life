@@ -10,7 +10,14 @@ internal static class GameData
     public static readonly Dictionary<string, SeaData> Seas = Load<Dictionary<string, SeaData>>("seas.json");
     public static readonly Dictionary<string, Temperament> Temperaments = Load<Dictionary<string, Temperament>>("temperaments.json");
 
+    public static readonly WeatherTuning Weather = Load<WeatherTuning>("weather.json");
+
+    /// <summary>The real map, worked out once for every test.</summary>
+    public static readonly Chart Chart = new(Load<MapData>("map.json"));
+
     public static readonly BoardingData Boardings = Load<BoardingData>("boardings.json");
+
+    public static readonly CareerRules Rules = new(Load<CareerData>("career.json"), Tuning, Weather, Ships, Temperaments, Boardings.Tuning, Chart);
 
     /// <summary>Nothing but water.</summary>
     public static readonly SeaData EmptySea = new() { Radius = 20000, Islands = [] };

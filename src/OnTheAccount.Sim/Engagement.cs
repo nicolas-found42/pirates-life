@@ -28,11 +28,14 @@ public sealed record EngagementTuning
 /// <summary>A battle or close chase between the player and one or more opponents.</summary>
 public sealed class Engagement(Ship startedBy, bool withGunfire)
 {
-    private readonly List<Ship> opponents = [];
+    private readonly List<Ship> opponents = [], allies = [];
 
     public Ship StartedBy { get; } = startedBy;
     public bool WithGunfire { get; } = withGunfire;
     public IReadOnlyList<Ship> Opponents => opponents;
+
+    /// <summary>Ships that joined on the player's side.</summary>
+    public IReadOnlyList<Ship> Allies => allies;
 
     /// <summary>Seconds that every opponent has been out of reach.</summary>
     public double ApartFor { get; private set; }
@@ -42,13 +45,25 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
         if (!opponents.Contains(ship)) opponents.Add(ship);
     }
 
+    internal void Help(Ship ship)
+    {
+        if (!allies.Contains(ship)) allies.Add(ship);
+    }
+
+    internal void Leave(Ship ship)
+    {
+        opponents.Remove(ship);
+        allies.Remove(ship);
+    }
+
+    /// <param name="clearness">Share of ordinary sight. The less there is, the sooner a ship is lost to view.</param>
     /// <returns>True when the engagement is over.</returns>
-    internal bool Step(Ship player, EngagementTuning tuning, double seconds)
+    internal bool Step(Ship player, EngagementTuning tuning, double clearness, double seconds)
     {
         var left = opponents.Where(o => o.Fate == Fate.Afloat
             || o.Fate == Fate.Struck && (o.Position - player.Position).Length > tuning.TakeRange).ToArray();
         if (left.Length == 0 || player.Fate != Fate.Afloat) return true;
-        var apart = left.All(o => (o.Position - player.Position).Length > tuning.EscapeRange);
+        var apart = left.All(o => (o.Position - player.Position).Length > tuning.EscapeRange * clearness);
         ApartFor = apart ? ApartFor + seconds : 0;
         return apart && ApartFor >= tuning.EscapeSeconds;
     }
@@ -69,4 +84,8 @@ public abstract record WorldEvent
     public sealed record ShipsTouched(Ship One, Ship Other) : WorldEvent;
     public sealed record ShipStruck(Ship Ship) : WorldEvent;
     public sealed record ShipSunk(Ship Ship) : WorldEvent;
+
+    /// <summary>A ship that was running reached the guns of a friendly fort.</summary>
+    public sealed record ReachedShelter(Ship Ship) : WorldEvent;
+    public sealed record JoinedFight(Ship Ship, bool AgainstYou) : WorldEvent;
 }

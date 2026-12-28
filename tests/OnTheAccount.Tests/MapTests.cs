@@ -1,0 +1,112 @@
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Tests;
+
+public class MapTests
+{
+    private static readonly Chart Chart = GameData.Chart;
+    private static readonly SeaData Sea = SeaData.Of(Chart);
+
+    public static TheoryData<string, string> Voyages
+    {
+        get
+        {
+            var all = new TheoryData<string, string>();
+            foreach (var ship in GameData.Ships.Keys)
+                foreach (var from in Chart.Map.Harbours.Keys) all.Add(ship, from);
+            return all;
+        }
+    }
+
+    /// <summary>Sails a ship to a place the way the game's own captains do.</summary>
+    private static (Ship Ship, double Seconds, bool Arrived, int Ashore, int Shallow) Sail(string kind, string from, string to, double windFrom, double limit = 420)
+    {
+        var world = new World(GameData.Tuning with { Wind = GameData.Tuning.Wind with { Gusts = 0 } }, Sea, 5);
+        var route = Chart.Route(from, to).ToArray();
+        world.AddShip(GameData.Ships["sloop"], new Vec2(-1500, 400), 0); // the player, out of the way
+        var ship = world.AddShip(GameData.Ships[kind], route[0], Chart.Map.Harbours[from].Seaward, kind);
+        var captain = world.AddCaptain(ship, Behaviour.Trader);
+        captain.Bound = to;
+        world.Step(new Command.HoldWind(windFrom, 1));
+        var (ashore, shallow) = (0, 0);
+        while (!captain.Finished && world.Tick < limit * World.TicksPerSecond)
+        {
+            world.Step();
+            if (ship.Ashore) ashore++;
+            if (ship.InShoals) shallow++;
+        }
+
+        return (ship, world.Tick * World.TickSeconds, captain.Finished, ashore, shallow);
+    }
+
+    [Theory, MemberData(nameof(Voyages))]
+    public void Every_ship_can_sail_between_every_pair_of_ports_without_grounding(string ship, string from)
+    {
+        Parallel.ForEach(Chart.Map.Harbours.Keys.Where(k => k != from), to =>
+        {
+            var (_, seconds, arrived, ashore, shallow) = Sail(ship, from, to, 90);
+            Assert.True(arrived, $"{ship} never got from {from} to {to}");
+            Assert.True(ashore == 0, $"{ship} ran ashore between {from} and {to}");
+            if (GameData.Ships[ship].Draught != Draught.Shallow) Assert.True(shallow < 30, $"{ship} spent {shallow} ticks in shallows between {from} and {to}");
+        });
+    }
+
+    [Theory, InlineData("sloop"), InlineData("brigantine"), InlineData("merchantman")]
+    public void The_windward_passage_is_slow_against_the_wind_but_never_shut(string ship)
+    {
+        // From Santiago round to Tortuga is dead to windward in the trades, and back is a run.
+        for (var wind = 60; wind <= 120; wind += 30)
+        {
+            var there = Sail(ship, "santiago", "tortuga", wind);
+            var back = Sail(ship, "tortuga", "santiago", wind);
+            Assert.True(there.Arrived && back.Arrived, $"{ship} in a wind from {wind}");
+            Assert.InRange(there.Seconds / back.Seconds, 1.25, 6);
+        }
+    }
+
+    [Fact]
+    public void Harbours_float_any_ship_and_towns_stand_on_the_shore()
+    {
+        foreach (var (key, harbour) in Chart.Map.Harbours)
+        {
+            Assert.True(Chart.FromShoal(harbour.Anchorage()) > 10, $"{key} is too shallow");
+            Assert.InRange(Chart.FromShore(harbour.Town()), -6, 6);
+        }
+    }
+
+    [Fact]
+    public void Shallows_let_a_sloop_through_and_punish_a_merchantman()
+    {
+        var bank = Chart.Map.Banks.First(b => b.Name == "Formigas Bank");
+        (double Hull, double Speed) Cross(string kind)
+        {
+            var world = new World(GameData.Tuning with { Wind = GameData.Tuning.Wind with { Gusts = 0 } }, Sea, 5);
+            world.AddShip(GameData.Ships[kind], new Vec2(bank.X + bank.Radius, bank.Z), 270);
+            world.Step(new Command.HoldWind(90, 1), new Command.CutClock(true), new Command.SetClock(ClockSpeed.Engagement));
+            var slowest = double.MaxValue;
+            for (var i = 0; i < 15 * World.TicksPerSecond; i++)
+            {
+                world.Step();
+                if (i > 300) slowest = Math.Min(slowest, world.Player.Speed);
+            }
+
+            return (world.Player.Hull, slowest);
+        }
+
+        var (sloop, merchantman) = (Cross("sloop"), Cross("merchantman"));
+        Assert.Equal(1, sloop.Hull);
+        Assert.InRange(merchantman.Hull, 0.5, 0.97);
+        Assert.True(merchantman.Speed < sloop.Speed * 0.6, $"{merchantman.Speed} against {sloop.Speed}");
+    }
+
+    [Fact]
+    public void Nobody_sails_off_the_map()
+    {
+        var world = new World(GameData.Tuning, Sea, 5);
+        world.AddShip(GameData.Ships["sloop"], new Vec2(-1900, 0), 270);
+        for (var i = 0; i < 30 * World.TicksPerSecond; i++) world.Step();
+        Assert.True(world.Player.Position.X >= Chart.Map.West);
+        for (var i = 0; i < 30 * World.TicksPerSecond; i++) world.Step(new Command.SetHelm(world.Player.Id, Angles.Wrap180(20 - world.Player.Heading) / 10));
+        Assert.True(world.Player.Position.X > Chart.Map.West + 50, "stuck on the edge");
+    }
+}

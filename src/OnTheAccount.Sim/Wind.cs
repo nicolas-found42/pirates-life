@@ -74,6 +74,14 @@ public sealed class Wind
 
     internal void Release() => Held = false;
 
+    internal WindState Save() => new(From, Strength, targetFrom, targetStrength, untilShift, Held, [.. gusts.Select(g => new GustState(g.Position, g.Radius))]);
+
+    internal void Restore(WindState state)
+    {
+        (From, Strength, targetFrom, targetStrength, untilShift, Held) = (state.From, state.Strength, state.TargetFrom, state.TargetStrength, state.UntilShift, state.Held);
+        for (var i = 0; i < Math.Min(gusts.Length, state.Gusts.Length); i++) (gusts[i].Position, gusts[i].Radius) = (state.Gusts[i].Position, state.Gusts[i].Radius);
+    }
+
     /// <param name="around">Gusts are kept near this point, so there is always something to ride.</param>
     internal void Step(WindTuning tuning, SimRandom random, Vec2 around, double speedScale, double seconds)
     {
@@ -106,3 +114,6 @@ public sealed class Wind
         }
     }
 }
+
+public sealed record GustState(Vec2 Position, double Radius);
+public sealed record WindState(double From, double Strength, double TargetFrom, double TargetStrength, double UntilShift, bool Held, GustState[] Gusts);
