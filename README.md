@@ -22,6 +22,7 @@ An original single-player age-of-sail game set in the Caribbean of 1690 to 1722,
 | `tools/godot` | The same, from a terminal |
 | `tools/godot --editor` | Builds and opens the Godot editor |
 | `dotnet test --project tests/OnTheAccount.Tests` | Runs the rule tests, without Godot |
+| `tools/audio/build` | Remakes every sound and piece of music. See [docs/audio.md](docs/audio.md) |
 
 **"Failed to load .NET runtime"** means Godot was opened directly and .NET is outside the folders it searches. Double-click `Play.command` or run `tools/godot` instead: both find .NET themselves.
 
@@ -39,4 +40,5 @@ sudo mkdir -p /etc/dotnet && dirname "$(readlink -f "$(which dotnet)")" | sudo t
 | `tests/OnTheAccount.Tests` | Tests of those rules, run against the real data files |
 | `game` | Godot project: scenes, input, camera and interface |
 | `game/data` | Tuning numbers and content, checked when loaded |
+| `game/audio` | Sound and music, made by the scripts in `tools/audio` |
 | `docs` | Design, research and agent instructions |
