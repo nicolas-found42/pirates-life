@@ -69,9 +69,9 @@ Sailing and fighting start from the 2004 game. [This comparison](../research/200
 ## What to watch for
 
 - **Everything is faster and deadlier than before.** Ships move about twice as fast, and five hull hits sink your sloop.
-- **A cautious captain often gets away.** Simulated players caught about half of them. Straight downwind a merchantman is faster than you, so cut the corner early, or slow her with chain.
+- **A cautious captain often gets away.** Simulated players caught a third to three fifths of them, depending on the plan. Straight downwind a merchantman is faster than you, so cut the corner early, or slow her with chain.
 - **Get within 60 m of a ship that is running and she gives up**, as in 2004.
-- **Chain from 80 to 120 m is the best plan against a warship.** Her grape can't reach you there. It won every simulated fight against the brigantine, so it is probably too strong. For a harder fight, turn up **Her chance to hit**.
+- **Chain from 80 to 120 m is the best plan against a warship.** It won 99% of simulated fights against the brigantine. That follows from the 2004 rules, so it stays. For a harder fight, turn up **Her chance to hit**.
 - **Boarding a fresh crew is a gamble.** It worked about 6 times in 10 against a proud merchantman, and 2 in 10 against the brigantine.
 - **Boarding with everyone wins most often, and risks your ship.** Is that a real choice, or do you always send everyone?
 

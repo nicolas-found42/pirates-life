@@ -76,6 +76,41 @@ public class DuelTests
         Assert.Equal(expected, Captain.Weigh(she, you, GameData.Temperaments["hunter"]));
     }
 
+    /// <summary>Lots are 0 to 9 on an undamaged ship, and a tie goes to chain, so 55 of 100 are chain.</summary>
+    [Fact]
+    public void Captains_pick_their_shot_as_in_2004()
+    {
+        var world = new World(GameData.Tuning, GameData.EmptySea, 1);
+        var you = world.AddShip(GameData.Ships["sloop"], default, 0);
+        var she = world.AddShip(GameData.Ships["brigantine"], new Vec2(70, 0), 0);
+        var random = new SimRandom(1);
+        Captain With(bool chain, bool grape) => new(she, Behaviour.Trader) { HasChain = chain, HasGrape = grape };
+        double Chain() => Enumerable.Range(0, 4000).Count(_ => With(true, true).PickShot(random, Goal.Outgun, you) == Shot.Chain) / 4000.0;
+
+        Assert.Equal(Shot.Grape, With(true, true).PickShot(random, Goal.Board, you));
+        Assert.Equal(Shot.Chain, With(true, false).PickShot(random, Goal.Board, you));
+        Assert.Equal(Shot.Chain, With(true, true).PickShot(random, Goal.Flee, you));
+        Assert.Equal(Shot.Round, With(false, true).PickShot(random, Goal.Flee, you));
+        Assert.InRange(Chain(), 0.52, 0.58);
+
+        // With her sails nearly half gone, she is almost sure to get more chain, and with none left she gets grape.
+        world.Step(new Command.HoldWind(0, 0), new Command.CutClock(true), new Command.Engage(1, false));
+        (you, she) = (she, you);
+        world.Step(new Command.LoadShot(0, Shot.Chain));
+        for (var i = 0; i < 60 * 300 && you.Sails > 0.6; i++) world.Step(new Command.Fire());
+        Assert.InRange(Chain(), 0.88, 0.95);
+        for (var i = 0; i < 60 * 300 && !you.Dismasted; i++) world.Step(new Command.Fire());
+        Assert.Equal(Shot.Grape, With(true, true).PickShot(random, Goal.Flee, you));
+    }
+
+    [Fact]
+    public void Only_warships_carry_chain_and_grape()
+    {
+        int Fired(string captain, Shot shot) => Bot.All.SelectMany(b => All.Value[(captain, b.Name)]).Sum(r => r.Duel.Hers.Tally.Fired[shot]);
+        Assert.All(new[] { "proud", "cautious" }, c => Assert.Equal(0, Fired(c, Shot.Chain) + Fired(c, Shot.Grape)));
+        Assert.True(Fired("proud", Shot.Round) > 0 && Fired("hunter", Shot.Chain) > 0 && Fired("hunter", Shot.Grape) > 0);
+    }
+
     [Fact]
     public void Temperaments_fight_differently()
     {

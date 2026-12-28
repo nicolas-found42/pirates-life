@@ -29,6 +29,9 @@ public sealed record Temperament
     [Limits(0.5, 5)] public required double Morale { get; init; }
     [Limits(0, 1)] public required double AimedShare { get; init; }
 
+    /// <summary>Chance that she carries chain, and the same again for grape. Everyone has round shot.</summary>
+    [Limits(0, 1)] public required double SpecialShot { get; init; }
+
     /// <summary>Fewest men and guns aboard, as a share of what the ship can carry. The rest is chance.</summary>
     [Limits(0.1, 1)] public required double Manned { get; init; }
 }

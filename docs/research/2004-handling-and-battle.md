@@ -111,6 +111,17 @@ She compares sails, men × morale, and guns she has the men to fire. "Worse" is 
 | Better | Even | Boards | Boards | Fights |
 | Better | Better | Boards | Boards | Boards |
 
+Her choice of shot follows from that:
+
+| She means to | Shot |
+|---|---|
+| Fight | Round or chain by lot. An undamaged ship gets chain 55% of the time. The worse your sails are than your hull, the more chain, and the other way round |
+| Board | Grape |
+| Run | Chain |
+
+- Chain becomes grape once your sails are gone. Anything that would fall short becomes round.
+- You start with chain and grape. An ordinary merchant has neither, and a warship has an even chance of each. Without grape she uses chain, and without chain she uses round.
+
 She also strikes when her last sail goes. Your crew has a morale of 4, a merchant's 1 and a warship's 3. Merchants carry anything from half to all of their men and guns.
 
 If you touch a crew that counts for less than a fifth of yours, men × morale, she may give up without a fight. At a tenth she does so half the time.
@@ -138,14 +149,14 @@ Simulated players fought each opponent 200 times in a sloop, giving up after 5 m
 
 | Plan | Proud merchantman | Cautious merchantman | Ruthless brigantine |
 |---|---|---|---|
-| Round shot from close by | 97%, prize 73 | 50%, prize 48 | 46%, prize 15 |
-| Round shot from her bow or stern | 89%, prize 70 | 51%, prize 49 | 40%, prize 16 |
-| Chain only, then collect her | 99%, prize 84 | 41%, prize 37 | 100%, prize 85 |
-| Chain, grape, board | 87%, prize 80 | 39%, prize 37 | 80%, prize 70 |
-| Board at once | 63%, prize 63 | 61%, prize 61 | 18%, prize 18 |
+| Round shot from close by | 97%, prize 70 | 60%, prize 56 | 45%, prize 14 |
+| Round shot from her bow or stern | 85%, prize 68 | 54%, prize 52 | 38%, prize 19 |
+| Chain only, then collect her | 95%, prize 81 | 34%, prize 32 | 99%, prize 84 |
+| Chain, grape, board | 83%, prize 77 | 35%, prize 34 | 76%, prize 67 |
+| Board at once | 65%, prize 65 | 60%, prize 60 | 19%, prize 19 |
 
 "Prize" is the average share of her worth you keep, counting lost fights as nothing.
 
 - **Adventurer is forgiving.** Most plans take a proud merchantman, because so few of her balls count.
 - **The cautious merchantman is the hard one**, because she runs and often gets away.
-- **Chain alone is too strong against anyone who stands and fights.** It beat the brigantine every time. From 80 to 120 m you can reach her sails and her grape can't reach you. **Her chance to hit** is the first dial to turn up.
+- **Chain alone beats anyone who stands and fights, and we keep it that way.** The 2004 rules make it strong: sails wear out fast, and her last sail going ends the fight. The one part that is ours is the distance she keeps. The ruthless captain likes 90 m, within reach of chain. If she kept 130 m, chain alone would win 27%.

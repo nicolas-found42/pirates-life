@@ -28,6 +28,11 @@ public sealed partial class Captain
     ];
 
     private double sinceDecided = Resolve, untilThought, wantedHeading;
+    private Shot wantedShot = Shot.Round;
+
+    /// <summary>What her gunners have besides round shot, which every ship carries.</summary>
+    public bool HasChain { get; init; }
+    public bool HasGrape { get; init; }
 
     /// <summary>What a captain of this temper would do against that ship.</summary>
     public static Goal Weigh(Ship ship, Ship enemy, Temperament temperament)
@@ -45,6 +50,27 @@ public sealed partial class Captain
         return plan == Goal.Outgun && ship.Guns == 0 ? Goal.Flee : plan;
     }
 
+    /// <summary>
+    /// The 2004 game's choice. She uses grape to board and chain to get away. To fight, she draws lots between round
+    /// and chain, and leans towards whichever of your hull and sails is already worse.
+    /// </summary>
+    public Shot PickShot(SimRandom random, Goal goal, Ship enemy)
+    {
+        int Lot(double left) => (int)random.Range(0, (1 - Math.Clamp(left, 0, 1)) * 100 + 10);
+        var shot = goal switch
+        {
+            Goal.Board => Shot.Grape,
+            Goal.Flee => Shot.Chain,
+            Goal.Outgun when Lot(enemy.Hull) <= Lot(enemy.Sails) => Shot.Chain,
+            _ => Shot.Round,
+        };
+
+        if (shot == Shot.Chain && enemy.Dismasted) shot = Shot.Grape;
+        if (shot == Shot.Grape && !HasGrape) shot = Shot.Chain;
+        if (shot == Shot.Chain && !HasChain) shot = Shot.Round;
+        return shot;
+    }
+
     private void Fight(World world, Ship enemy, Temperament temperament, double seconds)
     {
         var tuning = world.Tuning.Gunnery;
@@ -60,17 +86,17 @@ public sealed partial class Captain
             return;
         }
 
-        // Slow them from the middle distance, thin the crew from close by, and use round shot from far off.
-        double Reach(Shot shot) => tuning.Shots[shot].Range * 0.92;
-        Ship.Shot = enemy.Sails > 0.35 && range < Reach(Shot.Chain) && range > Reach(Shot.Grape) ? Shot.Chain
-            : range < Reach(Shot.Grape) && enemy.Crew > enemy.Class.MinCrew ? Shot.Grape
-            : Shot.Round;
+        double Reach(Shot shot) => tuning.Shots[shot].Range;
+
+        // Round shot is all that carries when the shot she wants would fall short.
+        Ship.Shot = range > Reach(wantedShot) ? Shot.Round : wantedShot;
 
         // Think a few times a second. It is enough to fight well and leaves room to be outmanoeuvred.
         untilThought -= seconds;
         if (untilThought <= 0)
         {
             untilThought = 0.3;
+            wantedShot = PickShot(world.Random, Goal, enemy);
             var meet = enemy.Position + Vec2.FromBearing(enemy.Heading, enemy.Speed * Math.Min(8, range / Ship.Class.Speed));
             wantedHeading = Goal switch
             {

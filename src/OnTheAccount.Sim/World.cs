@@ -93,7 +93,8 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
 
     public Captain AddCaptain(Ship ship, Behaviour behaviour, Temperament? temperament, params Vec2[] route)
     {
-        var captain = new Captain(ship, behaviour, route) { Temperament = temperament };
+        var special = temperament?.SpecialShot ?? 0;
+        var captain = new Captain(ship, behaviour, route) { Temperament = temperament, HasChain = random.Chance(special), HasGrape = random.Chance(special) };
         if (temperament is not null) (ship.Morale, ship.AimedShare) = (temperament.Morale, temperament.AimedShare);
         captains.Add(captain);
         return captain;
@@ -134,6 +135,8 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed)
 
     /// <summary>True when a broadside fired now would go towards the other ship.</summary>
     public bool Bears(Ship by, Ship at) => Gunnery.Bears(by, at, Tuning.Gunnery);
+
+    internal SimRandom Random => random;
 
     internal bool Fire(Ship by, Ship at) => gunnery.Fire(by, at, Tuning.Gunnery, random, events);
 
