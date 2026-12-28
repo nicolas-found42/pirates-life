@@ -4,3 +4,4 @@ obj/
 .godot/
 TestResults/
 .DS_Store
+__pycache__/
