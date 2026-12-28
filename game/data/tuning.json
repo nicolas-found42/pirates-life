@@ -8,6 +8,19 @@
     "wander": 30,
     "minStrength": 0.7,
     "maxStrength": 1.3,
-    "shiftSeconds": 45
+    "shiftSeconds": 45,
+    "gusts": 6,
+    "gustRadius": 170,
+    "gustBoost": 0.35
+  },
+  "sailing": {
+    "travelSpeed": 5,
+    "travelAgility": 2,
+    "reducedSailSpeed": 0.55,
+    "reducedSailTurning": 1.4,
+    "turningWhenStopped": 0.35,
+    "drift": 0.5,
+    "mediumInShoals": 0.7,
+    "deepInShoals": 0.4
   }
 }
