@@ -90,7 +90,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
     }
 
     private void Steer(World world, double wanted) =>
-        Ship.Helm = Math.Clamp(Angles.Wrap180(Seamanship.BestHeading(world, Ship, wanted) - Ship.Heading) / 12, -1, 1);
+        Ship.Helm = Math.Clamp(Angles.Wrap180(Seamanship.BestHeading(world, Ship, wanted) - Ship.Heading) / 20, -1, 1);
 }
 
 public static partial class Seamanship

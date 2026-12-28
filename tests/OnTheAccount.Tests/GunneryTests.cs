@@ -22,7 +22,7 @@ public class GunneryTests
     }
 
     [Fact]
-    public void One_crew_serves_both_sides_and_loads_gun_by_gun()
+    public void One_crew_serves_both_sides_and_the_last_guns_load_fastest()
     {
         var world = Face(100);
         var me = world.Ships[0];
@@ -30,15 +30,27 @@ public class GunneryTests
         Assert.Equal(me.Class.Guns / 2, me.Tally.Balls);
         Assert.True(me.Loaded < 1, "firing one side should empty both");
 
-        // Partway through, only what is loaded goes, and only from one side.
-        Wait(world, Guns.SecondsPerGun * me.Guns / 2);
-        Assert.InRange(me.Loaded, me.Guns * 0.4, me.Guns * 0.6);
+        // Three quarters of the way through, 9/16 of the guns are ready, and half of those go.
+        var full = Guns.SecondsToLoad / me.Hands(Guns);
+        Wait(world, full * 0.75);
+        Assert.InRange(me.Loaded, me.Guns * 0.54, me.Guns * 0.58);
         var before = me.Tally.Balls;
         world.Step(new Command.Fire());
-        Assert.InRange(me.Tally.Balls - before, me.Guns / 4 - 1, me.Guns / 4 + 1);
+        Assert.Equal(3, me.Tally.Balls - before);
 
-        Wait(world, Guns.SecondsPerGun * me.Guns + 0.1);
+        Wait(world, full - 0.1);
+        Assert.False(me.Ready);
+        Wait(world, 0.2);
         Assert.True(me.Ready);
+    }
+
+    /// <summary>A sloop of 2004 loads 12 guns in 192 ticks of 31 ms.</summary>
+    [Theory, InlineData("sloop", 5.95), InlineData("brigantine", 6.05), InlineData("merchantman", 6.01)]
+    public void A_full_crew_loads_as_fast_as_in_2004(string ship, double seconds)
+    {
+        var world = new World(GameData.Tuning, GameData.EmptySea, 1);
+        var me = world.AddShip(GameData.Ships[ship], default, 0);
+        Assert.Equal(seconds, Guns.SecondsToLoad / me.Hands(Guns), 1);
     }
 
     [Fact]
@@ -56,10 +68,10 @@ public class GunneryTests
         var world = Face(100);
         var me = world.Ships[0];
         world.Step(new Command.Fire(), new Command.SetSail(0, Sail.Reduced));
-        Wait(world, GameData.Tuning.Sailing.SailChangeSeconds - 0.2);
+        Wait(world, GameData.Tuning.Sailing.ReduceSailWork * me.Class.MinCrew / (me.Crew + 1) - 0.1);
         Assert.True(me.ChangingSail);
         Assert.Equal(0, me.Loaded);
-        Wait(world, 1);
+        Wait(world, 2);
         Assert.True(me.Loaded > 0);
     }
 
@@ -78,11 +90,11 @@ public class GunneryTests
     }
 
     [Fact]
-    public void Chain_carries_half_as_far_as_round_and_grape_a_quarter()
+    public void Chain_carries_half_as_far_as_round_and_grape_a_third()
     {
         double Reach(Shot shot) => Guns.Shots[shot].Range;
         Assert.Equal(Reach(Shot.Round) / 2, Reach(Shot.Chain));
-        Assert.Equal(Reach(Shot.Round) / 4, Reach(Shot.Grape));
+        Assert.Equal(Reach(Shot.Round) / 3, Reach(Shot.Grape));
     }
 
     [Fact]
@@ -103,48 +115,107 @@ public class GunneryTests
         Assert.True(world.Ships[0].Tally.Hits > 10);
     }
 
+    /// <summary>In 2004 each hit rolls one of five results, and these are how many of the five go to each.</summary>
     [Theory]
-    [InlineData(Shot.Round), InlineData(Shot.Chain), InlineData(Shot.Grape)]
-    public void Each_shot_hurts_what_it_is_for(Shot shot)
+    [InlineData(Shot.Round, 1, 1, 2, 1), InlineData(Shot.Chain, 0, 3, 0, 1), InlineData(Shot.Grape, 0, 1, 0, 3)]
+    public void Hits_harm_things_as_often_as_in_2004(Shot shot, int hull, int sails, int guns, int crew)
     {
-        double hull = 0, sails = 0, crew = 0;
-        for (ulong seed = 1; seed <= 20; seed++)
+        var hits = 0;
+        var harmed = new int[4];
+        for (ulong seed = 1; seed <= 400; seed++)
         {
             var world = Face(70, seed: seed);
-            world.Step(new Command.PrepareGuns(0, shot), new Command.Fire());
-            Wait(world, 2);
             var her = world.Ships[1];
-            (hull, sails, crew) = (hull + 1 - her.Hull, sails + 1 - her.Sails, crew + 1 - her.CrewShare);
+            world.Step(new Command.PrepareGuns(0, shot), new Command.Fire());
+            for (var i = 0; i < 60 * 3; i++)
+            {
+                var was = (her.Hull, her.Sails, her.Guns, her.Crew);
+                world.Step();
+                var now = world.Events.Count(e => e is WorldEvent.BallHit);
+                if (now != 1) continue; // two at once can't be told apart
+                hits++;
+                if (her.Hull < was.Hull) harmed[0]++;
+                if (her.Sails < was.Sails) harmed[1]++;
+                if (her.Guns < was.Guns) harmed[2]++;
+                if (her.Crew < was.Crew) harmed[3]++;
+            }
         }
 
-        var most = Math.Max(hull, Math.Max(sails, crew));
-        Assert.True(most > 0);
-        Assert.Equal(most, shot switch { Shot.Round => hull, Shot.Chain => sails, _ => crew });
+        Assert.True(hits > 700, $"only {hits} hits");
+        int[] expected = [hull, sails, guns, crew];
+        for (var i = 0; i < 4; i++) Assert.InRange(harmed[i] / (double)hits, expected[i] / 5.0 - 0.06, expected[i] / 5.0 + 0.06);
     }
 
-    /// <summary>Average hull damage for each ball that hits.</summary>
-    private static double PerHit(double apart, double herHeading)
+    /// <summary>As in 2004, a ball that reaches you and has no luck is spent. It must not try again on the next tick.</summary>
+    [Fact]
+    public void Her_luck_counts_once_for_each_ball_that_reaches_you()
     {
-        double hull = 0, hits = 0;
-        for (ulong seed = 1; seed <= 60; seed++)
+        static double Accuracy(double luck)
         {
-            var world = Face(apart, herHeading, seed);
-            world.Step(new Command.Fire());
-            Wait(world, 2.5);
-            hull += world.Ships[0].Tally.Hull;
-            hits += world.Ships[0].Tally.Hits;
+            double hits = 0, balls = 0;
+            for (ulong seed = 1; seed <= 150; seed++)
+            {
+                var world = Face(70, seed: seed);
+                world.AddCaptain(world.Ships[1], Behaviour.Trader, GameData.Temperaments["hunter"]);
+                world.Step(new Command.SetTuning(GameData.Tuning with { Gunnery = Guns with { EnemyLuck = luck } }));
+                Wait(world, 15);
+                (hits, balls) = (hits + world.Ships[1].Tally.Hits, balls + world.Ships[1].Tally.Balls);
+            }
+
+            Assert.True(balls > 1000, $"only {balls} balls");
+            return hits / balls;
         }
 
-        return hull / hits;
+        Assert.InRange(Accuracy(0.375) / Accuracy(1), 0.32, 0.43);
     }
 
     [Fact]
-    public void Raking_shots_do_more()
+    public void Raking_and_close_range_do_more_only_when_the_dials_say_so()
     {
-        var beam = PerHit(50, 0);
-        // Heading 90 shows us her stern and 270 her bow.
-        Assert.InRange(PerHit(50, 90) / beam, Guns.RakeBonus * 0.8, Guns.RakeBonus * 1.25);
-        Assert.InRange(PerHit(50, 270) / beam, Guns.RakeBonus * 0.8, Guns.RakeBonus * 1.25);
+        static double PerHit(double herHeading, double apart, GunneryTuning guns)
+        {
+            double hull = 0, hits = 0;
+            for (ulong seed = 1; seed <= 250; seed++)
+            {
+                var world = Face(apart, herHeading, seed);
+                world.Step(new Command.SetTuning(GameData.Tuning with { Gunnery = guns }), new Command.Fire());
+                Wait(world, 3);
+                hull += world.Ships[0].Tally.Hull;
+                hits += world.Ships[0].Tally.Hits;
+            }
+
+            return hull / hits;
+        }
+
+        var hullOnly = Guns with { Shots = new(Guns.Shots) { [Shot.Round] = Guns.Shots[Shot.Round] with { Sails = 0, Guns = 0, Crew = 0 } } };
+        var plain = PerHit(0, 50, hullOnly);
+        Assert.InRange(PerHit(90, 50, hullOnly) / plain, 0.9, 1.1);
+        Assert.InRange(PerHit(90, 50, hullOnly with { RakeBonus = 2 }) / plain, 1.8, 2.2);
+        Assert.InRange(PerHit(0, 50, hullOnly with { CloseBonus = 2 }) / plain, 1.8, 2.2);
+    }
+
+    [Fact]
+    public void Hits_to_sink_and_dismast_mean_what_they_say()
+    {
+        foreach (var shipClass in GameData.Ships.Values)
+        {
+            var guns = Guns with { Shots = new(Guns.Shots) { [Shot.Round] = Guns.Shots[Shot.Round] with { Sails = 0, Guns = 0, Crew = 0 } } };
+            double hull = 0, hits = 0;
+            for (ulong seed = 1; seed <= 300; seed++)
+            {
+                var world = new World(GameData.Tuning with { Gunnery = guns }, GameData.EmptySea, seed);
+                world.AddShip(GameData.Ships["sloop"], default, 0);
+                world.AddShip(shipClass, new Vec2(70, 0), 0);
+                world.Step(new Command.HoldWind(0, 0), new Command.CutClock(true), new Command.Engage(1, false));
+                world.Step(new Command.Fire());
+
+                // Only the first hits count, because nobody can lose more hull than she has left.
+                for (var i = 0; i < 60 * 3 && world.Ships[0].Tally.Hits == 0; i++) world.Step();
+                (hull, hits) = (hull + world.Ships[0].Tally.Hull, hits + world.Ships[0].Tally.Hits);
+            }
+
+            Assert.InRange(hull / hits * shipClass.Hull, 0.9, 1.1);
+        }
     }
 
     [Fact]
@@ -153,13 +224,13 @@ public class GunneryTests
         double Lost(Sail sail)
         {
             double lost = 0;
-            for (ulong seed = 1; seed <= 20; seed++)
+            for (ulong seed = 1; seed <= 100; seed++)
             {
                 var world = Face(70, seed: seed);
                 world.Step(new Command.SetSail(1, sail));
                 Wait(world, 5);
                 world.Step(new Command.PrepareGuns(0, Shot.Chain), new Command.Fire());
-                Wait(world, 2);
+                Wait(world, 3);
                 lost += 1 - world.Ships[1].Sails;
             }
 

@@ -32,23 +32,83 @@ public class DuelTests
         Assert.Equal(a.Reasons, b.Reasons);
     }
 
-    /// <summary>This is how 2004 plays, and it is the starting point on purpose.</summary>
-    [Theory, InlineData("proud"), InlineData("cautious")]
-    public void Chain_then_grape_then_boarding_reliably_takes_a_merchantman(string captain)
+    [Fact]
+    public void A_proud_merchantman_can_be_taken_several_ways()
     {
-        Assert.InRange(Wins(captain, Bot.Classic), 0.75, 1);
-        Assert.True(Wins(captain, Bot.Classic) > Wins(captain, Bot.Ram) + 0.05, "boarding at once should be riskier");
+        foreach (var bot in Bot.All.Except([Bot.Ram])) Assert.InRange(Wins("proud", bot), 0.75, 1);
+        Assert.True(Wins("proud", Bot.Classic) > Wins("proud", Bot.Ram), "boarding at once should be riskier");
     }
 
     [Fact]
-    public void Pounding_a_proud_ship_wins_but_costs_the_prize() =>
-        Assert.True(Prize("proud", Bot.Batter) < Prize("proud", Bot.Classic) * 0.6);
+    public void A_cautious_captain_has_to_be_caught() =>
+        Assert.True(Wins("cautious", Bot.Ram) > Wins("cautious", Bot.Dismast), "chasing should beat standing off");
 
     [Fact]
-    public void A_warship_is_no_ship_to_board()
+    public void Pounding_a_ship_makes_her_a_poorer_prize_than_cutting_her_sails()
     {
-        Assert.InRange(Wins("hunter", Bot.Ram), 0, 0.2);
-        Assert.InRange(Wins("hunter", Bot.Classic), 0, 0.5);
+        double Worth(Bot bot) => All.Value[("proud", bot.Name)].Where(r => r.Report.Won).Average(r => r.Report.Prize);
+        Assert.True(Worth(Bot.Batter) < Worth(Bot.Dismast) * 0.92, $"{Worth(Bot.Batter)} against {Worth(Bot.Dismast)}");
+    }
+
+    [Fact]
+    public void A_warship_must_be_worn_down_before_boarding()
+    {
+        Assert.InRange(Wins("hunter", Bot.Ram), 0, 0.3);
+        Assert.True(Wins("hunter", Bot.Classic) > Wins("hunter", Bot.Ram) + 0.3);
+    }
+
+    /// <summary>The 2004 captain's choices, as strikes, fights, boards or runs. Rows are sails, then crew, then guns.</summary>
+    [Theory]
+    [InlineData(1, 1, 1, Goal.Outgun), InlineData(0.5, 0.3, 0.5, Goal.Surrender), InlineData(1, 0.3, 0.5, Goal.Flee)]
+    [InlineData(1, 1, 0.5, Goal.Board), InlineData(0.5, 1, 1, Goal.Outgun), InlineData(0, 1, 1, Goal.Surrender)]
+    public void Captains_weigh_the_odds_as_in_2004(double sails, double crew, double guns, Goal expected)
+    {
+        // Two like ships, the second cut down to the shares given.
+        var like = GameData.Ships["brigantine"];
+        var world = new World(GameData.Tuning, GameData.EmptySea, 1);
+        var you = world.AddShip(like, default, 0);
+        var she = world.AddShip(like with { Crew = (int)(like.Crew * crew), Guns = (int)(like.Guns * guns) }, new Vec2(70, 0), 0);
+        world.Step(new Command.HoldWind(0, 0), new Command.CutClock(true), new Command.Engage(1, false));
+        var chain = GameData.Tuning with { Gunnery = GameData.Tuning.Gunnery with { Shots = new(GameData.Tuning.Gunnery.Shots) { [Shot.Chain] = GameData.Tuning.Gunnery.Shots[Shot.Chain] with { Crew = 0 } } } };
+        world.Step(new Command.SetTuning(chain), new Command.LoadShot(0, Shot.Chain));
+        for (var i = 0; i < 60 * 300 && she.Sails > sails; i++) world.Step(new Command.Fire());
+        Assert.InRange(she.Sails, 0, sails);
+        Assert.Equal(expected, Captain.Weigh(she, you, GameData.Temperaments["hunter"]));
+    }
+
+    /// <summary>Lots are 0 to 9 on an undamaged ship, and a tie goes to chain, so 55 of 100 are chain.</summary>
+    [Fact]
+    public void Captains_pick_their_shot_as_in_2004()
+    {
+        var world = new World(GameData.Tuning, GameData.EmptySea, 1);
+        var you = world.AddShip(GameData.Ships["sloop"], default, 0);
+        var she = world.AddShip(GameData.Ships["brigantine"], new Vec2(70, 0), 0);
+        var random = new SimRandom(1);
+        Captain With(bool chain, bool grape) => new(she, Behaviour.Trader) { HasChain = chain, HasGrape = grape };
+        double Chain() => Enumerable.Range(0, 4000).Count(_ => With(true, true).PickShot(random, Goal.Outgun, you) == Shot.Chain) / 4000.0;
+
+        Assert.Equal(Shot.Grape, With(true, true).PickShot(random, Goal.Board, you));
+        Assert.Equal(Shot.Chain, With(true, false).PickShot(random, Goal.Board, you));
+        Assert.Equal(Shot.Chain, With(true, true).PickShot(random, Goal.Flee, you));
+        Assert.Equal(Shot.Round, With(false, true).PickShot(random, Goal.Flee, you));
+        Assert.InRange(Chain(), 0.52, 0.58);
+
+        // With her sails nearly half gone, she is almost sure to get more chain, and with none left she gets grape.
+        world.Step(new Command.HoldWind(0, 0), new Command.CutClock(true), new Command.Engage(1, false));
+        (you, she) = (she, you);
+        world.Step(new Command.LoadShot(0, Shot.Chain));
+        for (var i = 0; i < 60 * 300 && you.Sails > 0.6; i++) world.Step(new Command.Fire());
+        Assert.InRange(Chain(), 0.88, 0.95);
+        for (var i = 0; i < 60 * 300 && !you.Dismasted; i++) world.Step(new Command.Fire());
+        Assert.Equal(Shot.Grape, With(true, true).PickShot(random, Goal.Flee, you));
+    }
+
+    [Fact]
+    public void Only_warships_carry_chain_and_grape()
+    {
+        int Fired(string captain, Shot shot) => Bot.All.SelectMany(b => All.Value[(captain, b.Name)]).Sum(r => r.Duel.Hers.Tally.Fired[shot]);
+        Assert.All(new[] { "proud", "cautious" }, c => Assert.Equal(0, Fired(c, Shot.Chain) + Fired(c, Shot.Grape)));
+        Assert.True(Fired("proud", Shot.Round) > 0 && Fired("hunter", Shot.Chain) > 0 && Fired("hunter", Shot.Grape) > 0);
     }
 
     [Fact]
@@ -62,8 +122,9 @@ public class DuelTests
             return duel.World.Captains[0].Goal == Goal.Flee;
         });
 
+        // The few cautious captains who stand and fight have all their guns.
         var (cautious, proud) = (Running("cautious"), Running("proud"));
-        Assert.True(cautious >= 15 && proud <= 3, $"cautious captains ran {cautious} times of 20 and proud ones {proud}");
+        Assert.True(cautious >= 12 && proud <= 3, $"cautious captains ran {cautious} times of 20 and proud ones {proud}");
     }
 
     [Fact]

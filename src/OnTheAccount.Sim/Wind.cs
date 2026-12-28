@@ -69,7 +69,7 @@ public sealed class Wind
     {
         Held = true;
         From = targetFrom = Angles.Wrap360(from);
-        Strength = targetStrength = Math.Clamp(strength, 0.1, 3);
+        Strength = targetStrength = Math.Clamp(strength, 0, 3);
     }
 
     internal void Release() => Held = false;

@@ -179,6 +179,9 @@ public partial class ShipDuel : SeaStage
 
     private static void NextCaptain() => chosen = chosen switch { null => "proud", "proud" => "cautious", "cautious" => "hunter", _ => null };
 
+    /// <summary>Raking does nothing extra in 2004, so it is only worth pointing out when the bonus is turned up.</summary>
+    private bool Rakes(WorldEvent.BallHit hit) => hit.Raking && World.Tuning.Gunnery.RakeBonus > 1;
+
     protected override void OnEvent(WorldEvent happened)
     {
         switch (happened)
@@ -190,8 +193,8 @@ public partial class ShipDuel : SeaStage
                 for (var i = -1; i <= 1; i++) smoke.Burst(view.Position + Vector3.Up * 4 + out_ * 6 + along * i * 7, out_, 3);
                 break;
             case WorldEvent.BallHit hit:
-                smoke.Burst(hit.Ball.Position.ToScene(5), -hit.Ball.Velocity.ToScene().Normalized(), 2, hit.Raking ? "e08a3c" : "8a6140", 0.55f);
-                if (hit.Raking) Tell(hit.Ball.By == Player ? "Raking hit!" : "She rakes you!", 1);
+                smoke.Burst(hit.Ball.Position.ToScene(5), -hit.Ball.Velocity.ToScene().Normalized(), 2, Rakes(hit) ? "e08a3c" : "8a6140", 0.55f);
+                if (Rakes(hit)) Tell(hit.Ball.By == Player ? "Raking hit!" : "She rakes you!", 1);
                 break;
             case WorldEvent.BallSplashed splash:
                 smoke.Burst(splash.Ball.Position.ToScene(1), Vector3.Up * 0.8f, 1, "eaf7f5", 0.6f);
@@ -260,9 +263,8 @@ public partial class ShipDuel : SeaStage
         {
             if (!flying.TryGetValue(ball, out var node))
                 flying[ball] = node = this.Add(shotMesh, material: shotPaint);
-            var toGo = (ball.At.Position - ball.Position).Length;
-            var t = (float)(ball.Flown / Math.Max(1, ball.Flown + toGo));
-            node.Position = ball.Position.ToScene(4 + Mathf.Sin(t * Mathf.Pi) * (float)(ball.Flown + toGo) * 0.05f);
+            var t = (float)(ball.Flown / ball.Carries);
+            node.Position = ball.Position.ToScene(4 + Mathf.Sin(t * Mathf.Pi) * (float)ball.Carries * 0.05f);
             node.Scale = Vector3.One * (ball.Shot == Shot.Grape ? 0.55f : ball.Shot == Shot.Chain ? 1.1f : 0.9f);
         }
     }
@@ -326,7 +328,7 @@ public partial class ShipDuel : SeaStage
         var shots = new HBoxContainer();
         shots.AddThemeConstantOverride("separation", 16);
         guns.AddChild(shots);
-        foreach (var (shot, use) in new[] { (Shot.Round, "hull"), (Shot.Chain, "sails"), (Shot.Grape, "crew") })
+        foreach (var (shot, use) in new[] { (Shot.Round, "guns and hull"), (Shot.Chain, "sails"), (Shot.Grape, "crew") })
             shotNames[(int)shot] = shots.Hint($"{shot.ToString()[0]}  {shot} ({use})", $"{shot switch { Shot.Round => "{X}", Shot.Chain => "{Y}", _ => "{B}" }}  {shot} ({use})", 18);
         loaded = guns.Text(size: 16);
         load.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
@@ -344,7 +346,8 @@ public partial class ShipDuel : SeaStage
         var tuning = Dials = new TuningPanel();
         Hud.AddChild(tuning);
         tuning.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft, Control.LayoutPresetMode.Minsize, 20);
-        tuning.Add(Feel.Rules.Where(d => d.Key != "reducedSailSpeed"), Retune);
+        // The sail handling dials are in the steering prototype, and there is no room for them here.
+        tuning.Add(Feel.Rules.Where(d => d.Key is not ("reducedSailSpeed" or "setSailWork" or "turnThatStops")), Retune);
         foreach (var part in (string[])["speed", "turning", "hull", "rigging"])
         {
             Dial Of(string ship) => Feel.ShipDials(ship).First(d => d.Key == $"{ship}.{part}");

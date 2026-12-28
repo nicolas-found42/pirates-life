@@ -47,7 +47,7 @@ public class FeelTests
         var file = DataFile.Parse<FeelFile>(DataFile.Write(feel.File), "feel.json");
         file.Values["galleon.speed"] = 3;
         again.Restore(file);
-        Assert.Equal(1.25, again.Tuning.Gunnery.SecondsPerGun);
+        Assert.Equal(1.25, again.Tuning.Gunnery.SecondsToLoad);
         Assert.Equal(1, again.Changed);
     }
 }

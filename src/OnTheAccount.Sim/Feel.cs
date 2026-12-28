@@ -39,26 +39,28 @@ public sealed class Feel
     /// <summary>Loading, aiming, ranges, damage and sail handling, for every ship.</summary>
     public static IReadOnlyList<Dial> Rules { get; } =
     [
-        Gun("secondsPerGun", "Seconds to load a gun", 0.1, 2, g => g.SecondsPerGun, (g, v) => g with { SecondsPerGun = v }),
+        Gun("secondsToLoad", "Seconds to load", 1, 20, g => g.SecondsToLoad, (g, v) => g with { SecondsToLoad = v }, "0.#"),
         Gun("aimHelp", "Guns swing to aim (°)", 0, 45, g => g.AimHelp, (g, v) => g with { AimHelp = v }, "0"),
         Gun("spread", "Spread of shot (°)", 0, 20, g => g.Spread, (g, v) => g with { Spread = v }, "0.#"),
         Range(Shot.Round), Range(Shot.Chain), Range(Shot.Grape),
-        Gun("menPerGrapeHit", "Men lost to a grape hit", 1, 8, g => g.Shots[Shot.Grape].MenPerHit, (g, v) => WithShot(g, Shot.Grape, s => s with { MenPerHit = v }), "0.#"),
+        Gun("menPerHit", "Men lost to a hit", 0, 12, g => g.MenPerHit, (g, v) => g with { MenPerHit = v }, "0.#"),
+        Gun("enemyLuck", "Her chance to hit ×", 0.05, 1, g => g.EnemyLuck, (g, v) => g with { EnemyLuck = v }),
         Gun("rakeBonus", "Raking damage ×", 1, 4, g => g.RakeBonus, (g, v) => g with { RakeBonus = v }),
         Gun("closeBonus", "Close range damage ×", 1, 4, g => g.CloseBonus, (g, v) => g with { CloseBonus = v }),
-        Gun("floodingBelow", "Slows below hull share", 0, 1, g => g.FloodingBelow, (g, v) => g with { FloodingBelow = v }),
-        Sailing("sailChangeSeconds", "Seconds to change sail", 0, 8, s => s.SailChangeSeconds, (s, v) => s with { SailChangeSeconds = v }, "0.#"),
+        Gun("speedLostWithSails", "Speed lost with all sails", 0, 1, g => g.SpeedLostWithSails, (g, v) => g with { SpeedLostWithSails = v }),
+        Sailing("setSailWork", "Work to set sail", 0, 60, s => s.SetSailWork, (s, v) => s with { SetSailWork = v }, "0.#"),
+        Sailing("turnThatStops", "Turn that stops a ship (°/s)", 20, 200, s => s.TurnThatStops, (s, v) => s with { TurnThatStops = v }, "0"),
         Sailing("reducedSailSpeed", "Speed on reduced sail ×", 0.2, 1, s => s.ReducedSailSpeed, (s, v) => s with { ReducedSailSpeed = v }),
     ];
 
     /// <summary>The numbers of one ship.</summary>
     public static Dial[] ShipDials(string ship) =>
     [
-        OfShip(ship, "speed", "speed", 3, 20, s => s.Speed, (s, v) => s with { Speed = v }, "0.#"),
-        OfShip(ship, "turning", "turning (° a second)", 3, 60, s => s.Turning, (s, v) => s with { Turning = v }, "0"),
+        OfShip(ship, "speed", "speed", 3, 40, s => s.Speed, (s, v) => s with { Speed = v }, "0.#"),
+        OfShip(ship, "turning", "turning (° a second)", 3, 100, s => s.Turning, (s, v) => s with { Turning = v }, "0"),
         OfShip(ship, "reducedTurning", "turning, reduced sail ×", 1, 3, s => s.ReducedTurning, (s, v) => s with { ReducedTurning = v }),
-        OfShip(ship, "hull", "hits to sink", 5, 80, s => s.Hull, (s, v) => s with { Hull = v }, "0"),
-        OfShip(ship, "rigging", "hits to dismast", 3, 60, s => s.Rigging, (s, v) => s with { Rigging = v }, "0"),
+        OfShip(ship, "hull", "hits to sink", 2, 60, s => s.Hull, (s, v) => s with { Hull = v }, "0"),
+        OfShip(ship, "rigging", "hits to dismast", 2, 60, s => s.Rigging, (s, v) => s with { Rigging = v }, "0"),
     ];
 
     public double Read(Dial dial) => dial.Read(this);

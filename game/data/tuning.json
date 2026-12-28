@@ -14,18 +14,21 @@
     "gustBoost": 0.35
   },
   "sailing": {
-    "travelSpeed": 5,
+    "travelSpeed": 2.5,
     "travelAgility": 2,
-    "reducedSailSpeed": 0.6,
-    "sailChangeSeconds": 2.5,
-    "turningWhenStopped": 0.35,
-    "drift": 0,
+    "reducedSailSpeed": 0.667,
+    "setSailWork": 15.5,
+    "reduceSailWork": 3.9,
+    "steerage": 4.84,
+    "turnThatStops": 40.3,
+    "fallOff": 10.1,
+    "turningInIrons": 3,
     "mediumInShoals": 0.7,
     "deepInShoals": 0.4
   },
   "engagement": {
     "commitRange": 380,
-    "fireRange": 320,
+    "fireRange": 240,
     "escapeRange": 800,
     "escapeSeconds": 10,
     "takeRange": 60,
@@ -35,25 +38,29 @@
   },
   "gunnery": {
     "shots": {
-      "round": { "range": 320, "hull": 55, "sails": 18, "guns": 12, "crew": 15, "menPerHit": 1 },
-      "chain": { "range": 160, "hull": 0, "sails": 85, "guns": 0, "crew": 15, "menPerHit": 1 },
-      "grape": { "range": 80, "hull": 0, "sails": 8, "guns": 0, "crew": 92, "menPerHit": 2 }
+      "round": { "range": 240, "speed": 51.6, "nothing": 0, "hull": 1, "sails": 1, "guns": 2, "crew": 1 },
+      "chain": { "range": 120, "speed": 38.7, "nothing": 1, "hull": 0, "sails": 3, "guns": 0, "crew": 1 },
+      "grape": { "range": 80, "speed": 38.7, "nothing": 1, "hull": 0, "sails": 1, "guns": 0, "crew": 3 }
     },
-    "secondsPerGun": 0.5,
-    "menPerGun": 3,
-    "slowestReload": 0.2,
-    "ballSpeed": 130,
+    "secondsToLoad": 6.2,
+    "menPerGun": 4,
     "aimHelp": 10,
-    "spread": 6.5,
-    "spreadWhenTurning": 0,
+    "spread": 5,
+    "unaimedSpread": 25,
+    "leastRange": 40,
+    "flightError": 0.155,
+    "comingDown": 0.62,
+    "enemyLuck": 0.375,
+    "menPerHit": 3,
+    "crewPerHit": 0.0625,
     "closeRange": 60,
     "ordinaryRange": 180,
     "closeBonus": 1,
     "rakeAngle": 32,
-    "rakeBonus": 1.5,
-    "floodingBelow": 0,
-    "juryRig": 0.12,
+    "rakeBonus": 1,
+    "speedLostWithSails": 0.75,
+    "speedLostWithHull": 0.25,
     "reducedSailDamage": 0.5,
-    "yieldWhenOutnumbered": 3
+    "yieldWhenOutnumbered": 5
   }
 }

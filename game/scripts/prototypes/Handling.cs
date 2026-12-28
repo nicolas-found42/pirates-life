@@ -41,7 +41,7 @@ public partial class Handling : SeaStage
         tuning.Row("Wind from", 0, 360, () => World.Wind.From, v => Send(new Command.HoldWind(v, World.Wind.Strength)), "0°");
         tuning.Row("Wind strength", 0.4, 1.8, () => World.Wind.Strength, v => Send(new Command.HoldWind(World.Wind.From, v)));
         foreach (var (name, _) in Choices) tuning.Add(Feel.ShipDials(name)[..3], Retune);
-        tuning.Add([.. Feel.Rules.Where(d => d.Key is "sailChangeSeconds" or "reducedSailSpeed")], Retune);
+        tuning.Add([.. Feel.Rules.Where(d => d.Key is "setSailWork" or "turnThatStops" or "reducedSailSpeed")], Retune);
         tuning.Swapping(Retune);
     }
 
@@ -79,7 +79,7 @@ public partial class Handling : SeaStage
         title.Text = Player.Class.Name;
         var share = Player.Speed / Player.Class.Speed;
         state.Text = $"{(Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}, {(World.Clock == ClockSpeed.Travel ? "travel" : "battle")} pace\n"
-            + (Player.InIrons ? "In irons: turn away from the wind"
+            + (Player.InIrons ? "Too close to the wind, and drifting back"
                 : Player.InShoals && Player.Class.Draught != Draught.Shallow ? "Dragging through shallows"
                 : share > 0.95 ? "Flying" : share > 0.7 ? "Making good speed" : share > 0.35 ? "Making way" : "Barely moving");
     }

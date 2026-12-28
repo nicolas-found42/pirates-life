@@ -5,18 +5,18 @@ namespace OnTheAccount.Tests;
 /// <summary>Simple players that fight a duel one fixed way, using only commands a person could give.</summary>
 public sealed class Bot(string name, Func<Duel, Shot> choose, Func<Duel, double> range, double guile, Func<Duel, bool> board)
 {
-    /// <summary>Stand off and pound her with round shot until something gives.</summary>
-    public static readonly Bot Batter = new("batter", _ => Shot.Round, _ => 170, 0.3, _ => false);
+    /// <summary>Lie close alongside and pound her with round shot until something gives.</summary>
+    public static readonly Bot Batter = new("batter", _ => Shot.Round, _ => 60, 0, _ => false);
 
     /// <summary>Work round to the bow or stern and fire round shot from there.</summary>
-    public static readonly Bot Rake = new("rake", _ => Shot.Round, _ => 80, 1.6, _ => false);
+    public static readonly Bot Rake = new("rake", _ => Shot.Round, _ => 70, 1.6, _ => false);
 
     /// <summary>Shoot her sails away and nothing else, then go and collect her.</summary>
     public static readonly Bot Dismast = new("dismast", _ => Shot.Chain, _ => 100, 1, _ => false);
 
     /// <summary>The favourite of 2004: cut her sails, thin her crew, then board.</summary>
-    public static readonly Bot Classic = new("classic", d => d.Hers.Sails > 0.45 ? Shot.Chain : Shot.Grape,
-        d => d.Hers.Sails > 0.45 ? 100 : 50, 1, d => d.Hers.Sails < 0.6 && d.Mine.Crew > d.Hers.Crew * 1.8);
+    public static readonly Bot Classic = new("classic", d => d.Hers.Sails > 0.5 ? Shot.Chain : Shot.Grape,
+        d => d.Hers.Sails > 0.5 ? 100 : 60, 1, d => d.Hers.Sails < 0.6 && d.Mine.Crew * d.Mine.Morale > d.Hers.Crew * d.Hers.Morale * 4);
 
     /// <summary>Lay her aboard at once, without firing.</summary>
     public static readonly Bot Ram = new("ram", _ => Shot.Grape, _ => 50, 0, _ => true);
@@ -58,12 +58,12 @@ public sealed class Bot(string name, Func<Duel, Shot> choose, Func<Duel, double>
         // People steer a few times a second, not sixty.
         if (duel.World.Tick % 15 == 0)
         {
-            var meet = her.Position + Vec2.FromBearing(her.Heading, her.Speed * Math.Min(10, gap / me.Class.Speed));
+            var meet = her.Position + Vec2.FromBearing(her.Heading, her.Speed * Math.Min(6, gap / me.Class.Speed));
             var heading = her.Fate == Fate.Struck || board(duel)
                 ? Seamanship.BestHeading(duel.World, me, (meet - me.Position).Bearing)
                 : me.Ready && Seamanship.WellPlaced(me, her) && gap < Math.Min(range(duel) * 1.4, tuning.Shots[shot].Range * 0.85) ? Seamanship.LineUp(duel.World, me, her)
                 : Seamanship.FightHeading(duel.World, me, her, range(duel), guile);
-            orders.Add(new Command.SetHelm(0, Angles.Wrap180(heading - me.Heading) / 12));
+            orders.Add(new Command.SetHelm(0, Angles.Wrap180(heading - me.Heading) / 20));
         }
 
         if (me.Shot != shot) orders.Add(new Command.LoadShot(0, shot));
