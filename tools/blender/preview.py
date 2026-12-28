@@ -189,19 +189,58 @@ TOWNS = {
     "landmarks": ("church_english church_spanish chapel_french fort_round lighthouse windmill", 3, 46),
     "waterfront": ("dock crane small_boat buoy beached_hulk rocks palm palm_clump tree_clump", 5, 25),
     "fort": ("fort_star", 1, 90),
+    "coast": ("skull_rock waterfall idol stack rock_arch cabin", 3, 51),
+    "street": ("cottage_english cottage_spanish cottage_french cottage_pirate cart well garden hut_market", 4, 20),
+    "plants": ("palm palm_clump tree_clump banana mangrove bush sea_grape cactus grass driftwood dead_tree grove_far", 4, 22),
+    "wildlife": ("dolphin gull", 2, 4),
 }
+
+
+def town_part(art, name, at):
+    """Read the packed model and multiply its paint by the same pictures as the game."""
+    import gzip
+    import tempfile
+    with tempfile.TemporaryDirectory() as directory:
+        path = pathlib.Path(directory) / (name + ".glb")
+        path.write_bytes(gzip.decompress((art / "towns" / (name + ".glb.gz")).read_bytes()))
+        holder = load(path, at, 202)
+    for obj in holder.children_recursive:
+        for slot in obj.material_slots:
+            material = slot.material
+            key = material.name.split(".")[0]
+            path = art / "textures" / ("leaves.png" if key == "leaves" else key + "_colour.jpg")
+            if not path.exists() or material.get("painted"):
+                continue
+            material["painted"] = True
+            nodes, links = material.node_tree.nodes, material.node_tree.links
+            shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+            base = shader.inputs["Base Color"]
+            image = nodes.new("ShaderNodeTexImage")
+            image.image = bpy.data.images.load(str(path.resolve()), check_existing=True)
+            mix = nodes.new("ShaderNodeMixRGB")
+            mix.blend_type = "MULTIPLY"
+            mix.inputs[0].default_value = 1
+            mix.inputs[1].default_value = base.default_value
+            if base.links:
+                links.new(base.links[0].from_socket, mix.inputs[1])
+            links.new(image.outputs[0], mix.inputs[2])
+            links.new(mix.outputs[0], base)
+            if key == "leaves":
+                links.new(image.outputs[1], shader.inputs["Alpha"])
 
 
 def towns(art, out):
     for sheet, (names, per, gap) in TOWNS.items():
-        scene = stage(1800, 1000, sea=False)
+        scene = stage(4320, 2700, sea=False)
         bpy.ops.mesh.primitive_plane_add(size=4000, location=(0, 0, -0.05))
         bpy.context.object.data.materials.append(paint("Ground", "b9b27a"))
         names = names.split()
         rows = math.ceil(len(names) / per)
         for i, name in enumerate(names):
-            load(art / "towns" / f"{name}.glb", ((i % per - (per - 1) / 2) * gap, ((rows - 1) / 2 - i // per) * gap * 1.15, 0), 180 + 25)
-        camera(scene, (0, 0, gap * 0.15), gap * max(per * 0.78, rows * 1.5), 36)
+            x = (i % per - (per - 1) / 2) * gap
+            y = ((rows - 1) / 2 - i // per) * gap * 1.15
+            town_part(art, name, (x - (8 if name == "dock" else 0), y + (18 if name == "dock" else 0), 0))
+        camera(scene, (0, 0, gap * (0.065 if sheet == "fort" else 0.15)), gap * 4, 36, ortho=gap * max(per, rows * 1.56))
         shoot(scene, out / f"{sheet}.png")
 
 

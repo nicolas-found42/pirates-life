@@ -20,6 +20,8 @@ PAINT = {
     "stone": "cfc3a8", "wood": "9a6a41", "timber": "6b452b", "leaf": "5f9a4c", "leafdark": "3f7a55", "sand": "ecd39b",
     "rock": "9c9484", "shutter": "3f7a55", "door": "7a3f2a", "cloth_red": "c84f37", "cloth_blue": "3f7f93",
     "cloth_yellow": "eeb74a", "foam": "f3f7ee", "gold": "f0bf57", "dark": "2f2a28", "water": "3d8f98",
+    # more for towns, by craft.py
+    "rubble": "d2c2a0", "shingle": "a8794c", "bark": "b79a72", "pane": "8fb0b4", "leaves": "ffffff", "ironwork": "3a3a40", "cord": "b99a68", "fin": "52758b", "feather": "fff8e4",
     # scenes only
     "sea": "4c9aa0", "earth": "c99f6a", "hill": "8aa86a", "cobble": "d9c49c", "paper": "f3e7c9", "sky": "f3e7c9", "figure": "3a312b",
     "skin": "2b2620", "lamp": "ffd98a", "blue": "3f6f8f", "cream": "f6ecd4", "ember": "f08a3c",

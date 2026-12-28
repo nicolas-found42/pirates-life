@@ -34,7 +34,10 @@ jobs=
 for part in $parts; do
   case $part in
     ships) echo "Carving ships"; carve ships ships.py "$art/ships" & jobs="$jobs $!" ;;
-    towns) echo "Building town parts"; carve towns towns.py "$art/towns" & jobs="$jobs $!" ;;
+    towns)
+      echo "Building towns and painting the islands"
+      carve towns towns.py "$art/towns" & jobs="$jobs $!"
+      python "$here/ground.py" "$art/textures" & jobs="$jobs $!" ;;
     scenes)
       echo "Setting scenes and cutting portraits"
       mkdir -p "$work/sets"

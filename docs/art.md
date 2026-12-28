@@ -3,7 +3,7 @@
 One command makes all the art, then checks it:
 
 ```sh
-tools/blender/build                # everything, about 20 seconds
+tools/blender/build                # everything
 tools/blender/build ships          # one part: ships, towns or scenes (scenes includes the portraits)
 ```
 
@@ -20,7 +20,8 @@ blender --background --factory-startup --python tools/blender/preview.py -- game
 | Files | Made by | Source and licence |
 |---|---|---|
 | `game/art/ships/*.glb` | `tools/blender/ships.py` | Our own |
-| `game/art/towns/*.glb` | `tools/blender/towns.py` | Our own |
+| `game/art/towns/*.glb.gz` | `tools/blender/towns.py`, `nature.py` and `craft.py` | Our own |
+| World surfaces in `game/art/textures/` | `tools/blender/ground.py` | Our own |
 | `game/art/scenes/chart_paper.jpg` | `tools/blender/ink.py` | Our own |
 | `game/art/scenes/*.jpg`, all others | `tools/blender/scenes.py`, painted by `ink.py` | Our own |
 | `game/art/portraits/*.png` | `tools/blender/portraits.py` | Our own |
@@ -67,7 +68,26 @@ Each part stands on 0,0,0 and faces -Z. Sizes suit the oversized ships: a house 
 - `windmill` has a separate `Arms` node. Turn it about Z.
 - `fort_round`, `lighthouse`, `rocks` and `beached_hulk` reach below 0, so they can sit on uneven ground or in shallow water. `small_boat` and `buoy` float at 0.
 
-Materials share names across parts: `wall`, `brick`, `plaster`, `roof`, `slate`, `thatch`, `stone`, `rock`, `wood`, `timber`, `door`, `shutter`, `glass`, `gold`, `iron`, `dark`, `leaf`, `leafdark`, `sand`, `trim`, `flag`, `cloth_red`, `cloth_blue` and `cloth_yellow`.
+The houses and cottages have four families. English houses have brick walls and shingle roofs, with thatch on the smaller cottages. Look for blue slate and dormers in French ports, red tile and shaded arcades in Spanish ports, and wood and palm thatch on Tortuga. The town plan finds dry ground for the fort and church first, then fits houses, gardens and stalls into the gaps.
+
+## Islands and water
+
+`tools/blender/build towns` also makes the plants, landmarks, wildlife and world surfaces. To check a single part and keep the menus untouched, run these from the project root.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/blender/towns.py -- game/art/towns house_spanish
+python3 tools/blender/ground.py game/art/textures roof
+python3 tools/blender/check.py game/art towns
+blender --background --factory-startup --python tools/blender/preview.py -- game/art /tmp/sheets towns
+```
+
+The eight sheets are 4320 × 2700. They show the finished meshes with their colour pictures and baked shade. Check waves, night light and the placement of buildings in the game.
+
+- `craft.py` lays wood grain along timbers and stone courses across walls. `SPANS` in `ground.py` gives the width of a repeat in metres. Each surface has a colour picture, a normal map and a roughness map. The material name picks the set.
+- `leaves.png` holds the cutouts for the plants, nets and flowers. The palm fronds bend along their ribs. From far off, `grove_far` takes the place of `tree_clump`. The menu painter uses solid shapes.
+- `Land.cs` samples the chart every four metres. The terrain shader uses height, slope, woodland cover and distance along the streets to blend the beach, paths, scrub, woods and cliffs. The open coast has eight landmarks. Wrecks appear on selected banks when the corresponding ship models are installed.
+- The sea uses the red and green channels of `ripples.jpg` for slope and blue for height. `seabed.jpg` carries sand, coral and weed. `foam.jpg` carries lace, bubbles and a softer pattern that breaks up the surf. These pictures are data, so the shaders read them without sRGB conversion. Keep the long swell in step with `Swell.HeightAt`.
+- The build checks a 40 MB ceiling for the packed town and nature models and 25 MB for their pictures. Keep contact sheets outside the game.
 
 ## Pictures
 
