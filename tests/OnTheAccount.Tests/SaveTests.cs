@@ -145,6 +145,36 @@ public sealed class SaveTests : IDisposable
     }
 
     [Fact]
+    public void A_raider_can_take_a_prize_sell_divide_and_resume_at_sea()
+    {
+        var career = new Career(GameData.Rules, 2);
+        var captain = new CareerBot(career, raids: true);
+        for (var turn = 0; turn < 400_000 && career.State.Deeds.Voyages == 0; turn++) captain.Turn();
+
+        Assert.True(career.State.Deeds.Prizes > 0);
+        Assert.True(captain.Earned > 0);
+        Assert.True(career.State.Deeds.Voyages > 0);
+        Assert.True(career.AtSea);
+        var saves = new SaveFolder(folder);
+        saves.Write("Raider", career.Save());
+        var resumed = Career.Load(GameData.Rules, saves.Read("Raider"), "Raider");
+        Assert.Equal(career.Save(), resumed.Save());
+        resumed.Step();
+        Assert.True(resumed.Day > career.Day);
+    }
+
+    [Fact]
+    public void An_accented_captain_name_has_one_save_across_unicode_spellings()
+    {
+        var saves = new SaveFolder(folder);
+        saves.Write("Andre\u0301", "at sea");
+        Assert.Equal("at sea", saves.Read("André"));
+        saves.Write("André", "ashore");
+        Assert.Single(saves.All);
+        Assert.Equal("ashore", saves.Read(saves.All.Single().Name));
+    }
+
+    [Fact]
     public void Loading_is_quick()
     {
         var json = Played(2, raids: true, 700).Save();

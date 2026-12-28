@@ -20,6 +20,11 @@ public static class DevCapture
     /// <summary>True when nobody is playing, so the player's own options, saves and answers must be left alone.</summary>
     public static bool Rehearsing { get; } = Argument("capture") is not null || Argument("scene") == "stress";
 
+    // Movie Maker encodes faster or slower than real time. Time the controls and
+    // stills against the recorded frames so they agree on a fast and a slow Mac.
+    private static readonly int MovieFps = Argument("movie-fps")?.ToInt() ?? 0;
+    private static double Now => MovieFps > 0 ? Engine.GetFramesDrawn() * 1000.0 / MovieFps : Time.GetTicksMsec();
+
     public static async void AttachIfRequested(SceneTree tree)
     {
         if (Argument("capture") is not { } path) return;
@@ -28,7 +33,8 @@ public static class DevCapture
         if (Argument("speed") is { } speed) Engine.TimeScale = speed.ToFloat();
 
         var shots = (Argument("shots") ?? "2").Split(',').Select(s => (double)s.ToFloat()).ToArray();
-        var began = Time.GetTicksMsec();
+        var began = Now;
+        var started = Time.GetTicksMsec();
         var frames = Engine.GetFramesDrawn();
         for (var i = 0; i < shots.Length; i++)
         {
@@ -37,14 +43,14 @@ public static class DevCapture
             tree.Root.GetTexture().GetImage().SavePng($"{path}-{i + 1}.png");
         }
 
-        var seconds = (Time.GetTicksMsec() - began) / 1000.0;
+        var seconds = (Time.GetTicksMsec() - started) / 1000.0;
         GD.Print($"captured {shots.Length}, {(Engine.GetFramesDrawn() - frames) / seconds:0} frames per second");
-        tree.Quit();
+        Sound.Finish(tree);
     }
 
     private static async void Press(SceneTree tree, string press)
     {
-        var began = Time.GetTicksMsec();
+        var began = Now;
         var (key, times) = (press.Split('@')[0], press.Split('@')[1].Split('-'));
         await Until(tree, began + times[0].ToFloat() * 1000);
         if (key == "unplug")
@@ -74,6 +80,6 @@ public static class DevCapture
 
     private static async Task Until(SceneTree tree, double milliseconds)
     {
-        while (Time.GetTicksMsec() < milliseconds) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        while (Now < milliseconds) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
     }
 }

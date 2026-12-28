@@ -23,6 +23,12 @@ public partial class ChartSheet(CareerStage stage) : CareerSheet(stage)
         return chart.StillToSail(place, career.Player.Position) / (career.Flagship.Speed * share * world.Tuning.Sailing.TravelSpeed) / world.Tuning.Clock.TravelSecondsPerDay;
     }
 
+    public static string TravelTime(Career career, string place)
+    {
+        var days = Math.Round(Days(career, place));
+        return days switch { < 1 => "under a day", 1 => "1 day", _ => $"{days:0} days" };
+    }
+
     protected override void Decorate()
     {
         view = new ChartView(Stage) { AnchorRight = 0.7f, AnchorBottom = 1 };
@@ -38,7 +44,7 @@ public partial class ChartSheet(CareerStage stage) : CareerSheet(stage)
             var town = Career.Rules.Data.Towns[key];
             var here = Career.State.InPort == key;
             var state = Career.Refusal(key) is not null ? "shut to you" : town.Haven ? "takes anyone" : "open to you";
-            var button = Choice($"{(Stage.Course == key ? "◆ " : "")}{harbour.Name}\n{(town.Nation == Nation.Pirates ? "Pirates" : Career.Of(town.Nation))}, {state}{(here ? "" : $", {Days(Career, key):0} days")}", () => Steer(key), here ? "You are here." : null);
+            var button = Choice($"{(Stage.Course == key ? "◆ " : "")}{harbour.Name}\n{(town.Nation == Nation.Pirates ? "Pirates" : Career.Of(town.Nation))}, {state}{(here ? "" : $", {TravelTime(Career, key)}")}", () => Steer(key), here ? "You are here." : null);
             button.FocusEntered += () => view.Point(key);
         }
 

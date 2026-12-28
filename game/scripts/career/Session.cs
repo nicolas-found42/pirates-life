@@ -23,8 +23,8 @@ public static class Session
     public static bool Taken(string captain)
     {
         var stem = SaveFolder.FileStem(captain);
-        return Saves.All.Any(s => string.Equals(s.Name, stem, StringComparison.OrdinalIgnoreCase)
-            || s.Name.StartsWith($"{stem} - ", StringComparison.OrdinalIgnoreCase));
+        return Saves.All.Any(s => string.Equals(s.Name.Normalize(), stem, StringComparison.OrdinalIgnoreCase)
+            || s.Name.Normalize().StartsWith($"{stem} - ", StringComparison.OrdinalIgnoreCase));
     }
 
     public static string FirstFreeName()

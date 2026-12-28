@@ -56,6 +56,20 @@ public partial class Sound : Node
         SetVolumes();
     }
 
+    /// <summary>Give the mixer time to release fading streams before the audio server goes away.</summary>
+    public static async void Finish(SceneTree tree, int code = 0)
+    {
+        if (heard is null) return;
+        heard.SetProcess(false);
+        foreach (var player in heard.GetChildren().OfType<AudioStreamPlayer>()) player.Stop();
+        heard = null;
+        tree.Paused = true;
+        // The frame that saved a screenshot can itself take longer than a mix cycle.
+        // Use real time so even a long final frame cannot skip the drain.
+        await Task.Delay(100);
+        tree.Quit(code);
+    }
+
     public override void _ExitTree()
     {
         Options.Changed -= SetVolumes;

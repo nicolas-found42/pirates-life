@@ -80,7 +80,7 @@ public sealed class SaveFolder(string path)
         foreach (var ending in (string[])["", Previous, Unfinished]) File.Delete(At(name) + ending);
     }
 
-    public static string FileStem(string name) => string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' ? c : '_')).Normalize();
+    public static string FileStem(string name) => string.Concat(name.Normalize().Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' ? c : '_'));
 
     private string At(string name) => Path.Combine(path, FileStem(name) + Ending);
 }

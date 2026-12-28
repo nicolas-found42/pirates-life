@@ -143,7 +143,7 @@ public partial class CareerStage(Career career) : SeaStage
 
     protected override void ReadInput(float delta)
     {
-        if (Sheets.Any) return;
+        if (Sheets.TakesInput) return;
         if (Input.IsActionJustPressed("back")) Sheets.Open(new PauseSheet(this));
         else if (Input.IsActionJustPressed("chart")) Sheets.Open(new ChartSheet(this));
         else if (Input.IsActionJustPressed("papers")) Sheets.Open(new PapersSheet(this));

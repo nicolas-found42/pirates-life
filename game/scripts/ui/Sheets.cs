@@ -13,6 +13,9 @@ public partial class Sheets : CanvasLayer
 
     public bool Any => pile.Count > 0;
 
+    // The input that dismissed the last sheet must not fire, change shot or put straight back into port.
+    public bool TakesInput => Any || opened == Engine.GetProcessFrames();
+
     public void Open(Sheet sheet)
     {
         if (pile.TryPeek(out var under)) under.Cover();

@@ -12,6 +12,7 @@ public partial class ConditionPanel : VBoxContainer
     public ConditionPanel()
     {
         title = this.Text(size: 20);
+        title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         foreach (var part in (string[])["Hull", "Sails", "Guns", "Crew"])
         {
             var row = new HBoxContainer();

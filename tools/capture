@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Capture the game on macOS without opening a window or playing sound.
+
+tools/capture /tmp/ship --scene=ships --ship=war_canoe --shots=2,5
+tools/capture /tmp/turn --movie --scene=ships --keys=E@2-5 --shots=6
+tools/capture --stress
+"""
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+
+def drain(server):
+    # The embedded driver sends its layer ID to the host. This host never
+    # displays that layer. DevCapture reads the game's own render target.
+    with server.accept()[0] as connection:
+        while connection.recv(65536):
+            pass
+
+
+def main(args):
+    if sys.platform != "darwin":
+        sys.exit("Godot's embedded display driver requires macOS.")
+    movie = []
+    if args == ["--stress"]:
+        game = ["--scene=stress"]
+    elif args and not args[0].startswith("--"):
+        prefix = Path(args[0]).resolve()
+        prefix.parent.mkdir(parents=True, exist_ok=True)
+        game = [f"--capture={prefix}", *args[1:]]
+        if "--movie" in game:
+            game.remove("--movie")
+            game.append("--movie-fps=30")
+            movie = ["--write-movie", f"{prefix}.avi", "--fixed-fps", "30"]
+    else:
+        sys.exit(__doc__)
+
+    with socket.socket() as host, tempfile.TemporaryDirectory() as saves:
+        host.bind(("127.0.0.1", 0))
+        host.listen(1)
+        threading.Thread(target=drain, args=(host,), daemon=True).start()
+        # Embedded mode requires a nonzero window ID. On macOS Godot renders
+        # into a standalone Metal layer and never looks up the parent window.
+        command = [
+            str(Path(__file__).with_name("godot")), "--embedded", "--audio-driver", "Dummy",
+            "--remote-debug", f"tcp://127.0.0.1:{host.getsockname()[1]}",
+            "--editor-pid", str(os.getpid()), "--wid", "1",
+            "--resolution", os.getenv("CAPTURE_SIZE", "1440x900"),
+            *movie, "--", *game, f"--saves={saves}",
+        ]
+        return subprocess.run(command, stdin=subprocess.DEVNULL).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -106,16 +106,20 @@ public partial class Land(Chart chart) : Node3D
 
     private void PlaceWrecks()
     {
-        for (var i = 0; i < chart.Map.Banks.Length; i += 3)
+        // Some banks surround an island. Try a neighbouring bank if the centre is dry.
+        var placed = 0;
+        foreach (var group in chart.Map.Banks.Chunk(3))
         {
-            var bank = chart.Map.Banks[i];
+            var bank = group.FirstOrDefault(b =>
+            {
+                var centre = new Vec2(b.X, b.Z);
+                return chart.FromShoal(centre) <= -20 && chart.FromShore(centre) >= 22;
+            });
+            if (bank is null) continue;
             var at = new Vec2(bank.X, bank.Z);
-            var path = $"ships/wreck_{i / 3 % 3 + 1}";
-            if (chart.FromShoal(at) > -20 || chart.FromShore(at) < 22 ||
-                !(Godot.FileAccess.FileExists($"res://art/{path}.glb.gz") || Godot.FileAccess.FileExists($"res://art/{path}.glb"))) continue;
-            var wreck = Art.Model(path);
+            var wreck = Art.Model($"ships/wreck_{placed % 3 + 1}");
             wreck.Position = at.ToScene(-0.5f);
-            wreck.Rotation = new Vector3(0, i * 1.36f, 0.18f);
+            wreck.Rotation = new Vector3(0, placed++ * 4.08f, 0.18f);
             AddChild(wreck);
         }
     }

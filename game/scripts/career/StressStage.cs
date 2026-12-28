@@ -87,6 +87,6 @@ public partial class StressStage() : CareerStage(Gather())
         GD.Print($"stress: at least {fewest} other ships in sight, storm strength ≥ {mildest:0.00}, {frames.Count} frames, {frames.Count * 1000 / frames.Sum():0} fps. "
             + $"Milliseconds: median {At(0.5):0.0}, p95 {At(0.95):0.0}, p99 {At(0.99):0.0}, worst {At(1):0.0}. "
             + (!tested ? "Invalid run." : holds ? "Holds 60." : "Does not hold 60."));
-        GetTree().Quit(tested && holds ? 0 : 1);
+        Sound.Finish(GetTree(), tested && holds ? 0 : 1);
     }
 }

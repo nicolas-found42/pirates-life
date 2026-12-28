@@ -228,9 +228,8 @@ public partial class CareerHud(CareerStage stage) : Control
         sailing.Text = $"{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}\n"
             + $"{(Player.InIrons ? "In irons! Bear away" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely moving", < 0.55 => "Slow", < 0.85 => "Good speed", _ => "Flying" })}\n"
             + $"{(wind < 0.7 ? "Light airs" : wind < 1.2 ? "Fair breeze" : wind < 1.6 ? "Strong wind" : "Gale")} from the {CareerStage.Compass(World.Wind.From)}"
-            + (stage.Course is { } to ? $"\nTo {Career.PlaceName(to)}:\nabout {ChartSheet.Days(Career, to):0} days" : "")
+            + (stage.Course is { } to ? $"\nTo {Career.PlaceName(to)}:\n{ChartSheet.TravelTime(Career, to)}" : "")
             + (Options.Now.Figures ? $"\n{Player.Speed:0.0} of {Player.Class.Speed:0.0} m/s\nWind ×{wind:0.0#}" : "");
-
     }
 
     /// <summary>Which way to steer for a place: along the route, and not straight through an island.</summary>
@@ -274,7 +273,7 @@ public partial class CareerHud(CareerStage stage) : Control
             var hostile = vessel is not null && Career.State.Standing.TryGetValue(vessel.Nation, out var standing) ? Opinion(standing, Career) : "nobody's friend";
             herWhat.Text = vessel is null ? "Your prize" : $"{Career.Adjective(vessel.Nation)} {her.Class.Called}, {vessel.Trade.ToString().ToLowerInvariant()}{temper}\n"
                 + $"{Career.Of(vessel.Nation)}: {hostile}.  {stage.Gap(her):0} m off{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
-            hers.Show(Career.NameOf(her), her);
+            hers.Show(World.Engagement is null ? Career.NameOf(her) : $"{Career.NameOf(her)} · {(int)her.Loaded}/{her.Guns} loaded", her);
         }
 
         sinceListed += delta;
