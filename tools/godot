@@ -1,0 +1,25 @@
+#!/bin/sh
+# Runs Godot with this repo's game project, telling it where .NET is installed.
+#   tools/godot            play the game
+#   tools/godot --editor   open the editor
+# Set GODOT to use a Godot app in another place.
+set -eu
+repo=$(cd "$(dirname "$0")/.." && pwd)
+
+if [ -z "${GODOT:-}" ]; then
+  for app in "$HOME/Applications/Godot_mono.app" "/Applications/Godot_mono.app"; do
+    [ -x "$app/Contents/MacOS/Godot" ] && GODOT="$app/Contents/MacOS/Godot" && break
+  done
+fi
+[ -n "${GODOT:-}" ] || { echo "Godot 4.8 .NET not found. See README.md." >&2; exit 1; }
+
+# Godot only searches the default .NET folders, so ask dotnet where it really is.
+if [ -z "${DOTNET_ROOT:-}" ]; then
+  runtime=$(dotnet --list-runtimes | sed -n 's/^Microsoft\.NETCore\.App 10\.[^[]*\[\(.*\)\]$/\1/p' | tail -1)
+  [ -n "$runtime" ] || { echo ".NET 10 not found. See README.md." >&2; exit 1; }
+  DOTNET_ROOT=${runtime%/shared/Microsoft.NETCore.App}
+  export DOTNET_ROOT
+fi
+
+dotnet build "$repo/game/OnTheAccount.csproj" --nologo -v quiet
+exec "$GODOT" --path "$repo/game" "$@"
