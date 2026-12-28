@@ -112,8 +112,8 @@ public partial class BoardingScene : Control
     private void Close(string verdict)
     {
         if (scene.Result is not { } result) return;
-        Playtest.Save("boardings", "situation,choices,result,seconds,my losses,their losses,prize percent,figures shown,verdict",
-            $"{scene.Title},{string.Join(' ', route)},{result.End},{seconds:0},{result.YourLosses},{result.TheirLosses},{result.Prize},{figures},{verdict}");
+        Playtest.Save("boardings", ["situation", "choices", "result", "seconds", "my losses", "their losses", "prize percent", "figures shown", "verdict"],
+            scene.Title, string.Join(' ', route), result.End, (int)seconds, result.YourLosses, result.TheirLosses, result.Prize, figures, verdict);
         Begin((preset + 1) % data.Situations.Length);
     }
 

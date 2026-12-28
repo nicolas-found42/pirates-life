@@ -1,4 +1,5 @@
 using Godot;
+using OnTheAccount.Sim;
 using FileAccess = Godot.FileAccess;
 
 namespace OnTheAccount.Game;
@@ -6,7 +7,7 @@ namespace OnTheAccount.Game;
 /// <summary>Keeps a record of each playthrough in Godot's user folder, for deciding what to change.</summary>
 public static class Playtest
 {
-    public static void Save(string name, string headings, FormattableString row)
+    public static void Save(string name, string[] headings, params object[] row)
     {
         if (DevCapture.Argument("capture") is not null) return; // not a person playing
         var path = $"user://{name}.csv";
@@ -18,8 +19,8 @@ public static class Playtest
             return;
         }
 
-        if (fresh) file.StoreLine($"when,{headings}");
+        if (fresh) file.StoreLine(Csv.Row(["when", .. headings]));
         file.SeekEnd();
-        file.StoreLine($"{DateTime.Now:yyyy-MM-dd HH:mm},{FormattableString.Invariant(row)}");
+        file.StoreLine(Csv.Row([DateTime.Now.ToString("yyyy-MM-dd HH:mm"), .. row]));
     }
 }

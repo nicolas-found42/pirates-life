@@ -227,8 +227,8 @@ public partial class ShipDuel : SeaStage
     }
 
     private void Save(DuelReport result, string verdict) => Playtest.Save("duels",
-        "captain,captain known,result,seconds,prize percent,main shot,my hull,my broadsides,my accuracy,verdict",
-        $"{duel.Temperament.Name},{known},{result.End},{result.Seconds:0},{result.Prize},{result.MainShot},{Player.Hull:0.00},{Player.Tally.Broadsides},{Player.Tally.Accuracy:0.00},{verdict}");
+        ["captain", "captain known", "result", "seconds", "prize percent", "main shot", "my hull", "my broadsides", "my accuracy", "verdict"],
+        duel.Temperament.Name, known, result.End, (int)result.Seconds, result.Prize, result.MainShot, Player.Hull, Player.Tally.Broadsides, Player.Tally.Accuracy, verdict);
 
     private void BuildHud()
     {
