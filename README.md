@@ -3,6 +3,7 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Stage 0 playtest guide](docs/playtests/stage-0.md)
 - [Work in progress](https://github.com/nicolas-found42/pirates-life/issues)
 
 ## Set up (macOS, Apple Silicon)
