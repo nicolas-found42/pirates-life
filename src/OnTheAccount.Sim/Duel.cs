@@ -2,8 +2,11 @@ namespace OnTheAccount.Sim;
 
 public enum DuelEnd
 {
-    /// <summary>The enemy struck her colours.</summary>
+    /// <summary>She struck her colours, or gave up as you came aboard.</summary>
     Captured,
+
+    /// <summary>You took her by boarding.</summary>
+    Boarded,
     SunkHer,
 
     /// <summary>The enemy ran and got clear.</summary>
@@ -12,10 +15,13 @@ public enum DuelEnd
     /// <summary>The player left.</summary>
     BrokeOff,
 
+    /// <summary>The boarding failed, and the ships drifted apart.</summary>
+    ThrownBack,
+
     /// <summary>The player's ship was sunk.</summary>
     Sunk,
 
-    /// <summary>The player's crew would fight no more.</summary>
+    /// <summary>The player's ship was taken by boarding.</summary>
     Overrun,
 }
 
@@ -24,23 +30,31 @@ public enum DuelEnd
 /// <param name="Reasons">The things that decided it, most important first.</param>
 public sealed record DuelReport(DuelEnd End, double Seconds, int Prize, Shot MainShot, IReadOnlyList<string> Reasons)
 {
-    public bool Won => End is DuelEnd.Captured or DuelEnd.SunkHer;
+    public bool Won => End is DuelEnd.Captured or DuelEnd.Boarded or DuelEnd.SunkHer;
 }
 
-/// <summary>One fight between two ships in open water, from first sight to a result.</summary>
+/// <summary>
+/// One fight between two ships in open water, from first sight to a result. When the hulls touch, a boarding
+/// decides it.
+/// </summary>
 public sealed class Duel
 {
     public const double ChaseLostBeyond = 450;
 
     private readonly long began;
+    private readonly BoardingTuning boardingTuning;
+    private readonly ulong seed;
+    private long waited;
     private double? sailsGone, sheRan;
+    private bool yielded;
 
-    public Duel(Tuning tuning, ShipClass mine, ShipClass hers, Temperament temperament, ulong seed)
+    public Duel(Tuning tuning, ShipClass mine, ShipClass hers, Temperament temperament, BoardingTuning boarding, ulong seed)
     {
-        Temperament = temperament;
+        (Temperament, boardingTuning, this.seed) = (temperament, boarding, seed);
 
         // A chase that has opened up this far is settled, so end it without a long empty sail.
-        tuning = tuning with { Engagement = tuning.Engagement with { EscapeRange = Math.Min(tuning.Engagement.EscapeRange, ChaseLostBeyond) } };
+        // There are no gusts in a battle either: the wind is the same for both.
+        tuning = ForBattle(tuning);
         World = new World(tuning, new SeaData { Radius = 20000, Islands = [] }, seed);
         var random = new SimRandom(seed * 7919 + 13);
 
@@ -60,12 +74,32 @@ public sealed class Duel
         began = World.Tick;
     }
 
+    /// <summary>What a battle changes in the ordinary numbers.</summary>
+    public static Tuning ForBattle(Tuning tuning) => tuning with
+    {
+        Engagement = tuning.Engagement with { EscapeRange = Math.Min(tuning.Engagement.EscapeRange, ChaseLostBeyond), EscapeSeconds = Math.Min(tuning.Engagement.EscapeSeconds, 2) },
+        Wind = tuning.Wind with { GustBoost = 0 },
+    };
+
     public World World { get; }
     public Temperament Temperament { get; }
     public Ship Mine => World.Ships[0];
     public Ship Hers => World.Ships[1];
-    public double Seconds => (World.Tick - began) * World.TickSeconds;
+
+    /// <summary>How long the ships have fought. Time spent on choices in a boarding is not counted.</summary>
+    public double Seconds => (World.Tick - began - waited) * World.TickSeconds;
     public DuelReport? Report { get; private set; }
+
+    /// <summary>The fight on deck, once the ships have touched. The world waits for it.</summary>
+    public Boarding? Boarding { get; private set; }
+
+    /// <summary>Makes a choice in the boarding.</summary>
+    public void Choose(string choice)
+    {
+        if (Boarding is null || Report is not null) return;
+        Boarding.Choose(choice);
+        if (Boarding.Result is not null) Report = Judge();
+    }
 
     public void Step(params ReadOnlySpan<Command> commands)
     {
@@ -76,25 +110,56 @@ public sealed class Duel
             return;
         }
 
+        if (Boarding is not null)
+        {
+            World.Step(new Command.SetClock(ClockSpeed.Paused));
+            waited++;
+            return;
+        }
+
         World.Step(commands);
         if (Hers.Sails < 0.4) sailsGone ??= Seconds;
         if (World.Captains[0].Goal == Goal.Flee) sheRan ??= Seconds;
         if (World.Engagement is null) Report = Judge();
+        else if (Hers.Fate == Fate.Afloat && World.Events.Any(e => e is WorldEvent.ShipsTouched)) Touch();
+    }
+
+    private void Touch()
+    {
+        if (Mine.Crew >= Hers.Crew * World.Tuning.Gunnery.YieldWhenOutnumbered)
+        {
+            yielded = true;
+            World.Strike(Hers);
+            return; // she is within reach, so the next tick ends it
+        }
+
+        BoardingSide Side(Ship ship) => new()
+        {
+            Crew = Math.Max(1, (int)ship.Crew), Morale = 1, Officers = 1, Condition = 0.7 + 0.3 * ship.Hull, Guns = Math.Min(60, ship.Broadside),
+        };
+        Boarding = new Boarding(new BoardingSituation
+        {
+            Name = $"Alongside the {Hers.Class.Name.ToLowerInvariant()}",
+            Story = $"The hulls grind together. You have {Mine.Crew:0} men, and {Hers.Crew:0} wait at her rail.",
+            Yours = Side(Mine), Theirs = Side(Hers), Hidden = false, Suspicion = 1, Fear = 0.4, Trust = 0.5,
+        }, boardingTuning, seed);
     }
 
     private DuelReport Judge()
     {
         var end = Mine.Fate == Fate.Sunk ? DuelEnd.Sunk
-            : Mine.Fate == Fate.Struck ? DuelEnd.Overrun
             : Hers.Fate == Fate.Sunk ? DuelEnd.SunkHer
-            : Hers.Fate == Fate.Struck ? DuelEnd.Captured
+            : Hers.Fate == Fate.Struck && (Hers.Position - Mine.Position).Length <= ChaseLostBeyond / 2 ? DuelEnd.Captured
+            : Boarding?.Result is { } boarded ? boarded.Won ? DuelEnd.Boarded : boarded.End == BoardingEnd.ShipLost ? DuelEnd.Overrun : DuelEnd.ThrownBack
             : World.Captains[0].Goal == Goal.Flee ? DuelEnd.SheGotAway
             : DuelEnd.BrokeOff;
 
         // A sound prize is worth the most. A sunk one leaves only what floats.
+        var worth = 0.35 + 0.5 * Hers.Hull + 0.15 * Hers.Sails;
         var prize = end switch
         {
-            DuelEnd.Captured => (int)Math.Round(100 * (0.35 + 0.5 * Hers.Hull + 0.15 * Hers.Sails)),
+            DuelEnd.Captured => (int)Math.Round(100 * worth),
+            DuelEnd.Boarded => (int)Math.Round(Boarding!.Result!.Prize * worth), // terms leave her crew a share
             DuelEnd.SunkHer => 10,
             _ => 0,
         };
@@ -112,30 +177,37 @@ public sealed class Duel
         switch (end)
         {
             case DuelEnd.Captured:
-                Say(true, 10, Hers.Hull <= Temperament.StrikeAtHull ? $"She struck because her hull was down to {Percent(Hers.Hull)}."
-                    : $"She struck because only {Hers.Crew:0} of her {Hers.Class.Crew} men were left.");
+                Say(true, 10, yielded ? $"She gave up as you came alongside, with {Hers.Crew:0} men against your {Mine.Crew:0}."
+                    : Hers.Dismasted ? "She struck because you had shot away all her sails."
+                    : "She struck because she could neither beat you nor get away.");
                 break;
+            case DuelEnd.Boarded:
+                Say(true, 10, $"You took her deck and lost {Boarding!.Result!.YourLosses} men. She had {Hers.Crew:0} when you came alongside.");
+                break;
+            case DuelEnd.ThrownBack: Say(true, 10, $"Your boarders did not take her. She still had {Hers.Crew:0} men when you came alongside. Grape shot thins them first."); break;
             case DuelEnd.SunkHer: Say(true, 10, "You kept firing into her hull until she sank, and most of the prize went with her."); break;
             case DuelEnd.SheGotAway: Say(true, 10, Hers.Sails > 0.6 ? "She outran you with most of her sails still whole. Chain shot would have slowed her." : "She got clear before you could finish her."); break;
             case DuelEnd.BrokeOff: Say(true, 10, "You left before it was decided."); break;
             case DuelEnd.Sunk: Say(true, 10, $"Her guns broke your hull. She hit you {her.Hits} times."); break;
-            case DuelEnd.Overrun: Say(true, 10, $"You lost {her.Crew:0} of your {Mine.Class.Crew} men, and the rest would not fight."); break;
+            case DuelEnd.Overrun: Say(true, 10, $"She took your ship in the boarding, with {Hers.Crew:0} men against your {Mine.Crew:0}."); break;
         }
 
-        var won = end is DuelEnd.Captured or DuelEnd.SunkHer;
+        var won = end is DuelEnd.Captured or DuelEnd.Boarded or DuelEnd.SunkHer;
         var raked = (double)my.RakingHits / Math.Max(1, my.Hits);
         var rakedMe = (double)her.RakingHits / Math.Max(1, her.Hits);
         Say(won && raked > 0.25, 3 + raked * 4, $"You raked her: {Percent(raked)} of your hits ran the length of the ship.");
         Say(rakedMe > 0.25, won ? 2 : 4 + rakedMe * 4, $"She raked you: {Percent(rakedMe)} of her hits came over your bow or stern.");
-        Say(won && my.CloseHits > my.Hits * 0.5 && my.Hits > 8, 3, "You held your fire until you were close, where every ball does more.");
-        Say(my.CloseHits < my.Hits * 0.15 && my.Balls > 12, won ? 1 : 4, "You fought at long range, where each ball does least.");
-        Say(my.Balls > 8 && my.Accuracy < 0.45, won ? 1.5 : 4.5, $"Only {Percent(my.Accuracy)} of your shots hit. Holding a steady course while firing helps.");
-        Say(!won && sailsGone is not null, 3, $"You had her sails in ribbons by {Clock(sailsGone ?? 0)}. That was the moment to close in and finish it.");
+        var closeCounts = World.Tuning.Gunnery.CloseBonus > 1;
+        Say(closeCounts && won && my.CloseHits > my.Hits * 0.5 && my.Hits > 8, 3, "You held your fire until you were close, where every ball does more.");
+        Say(closeCounts && my.CloseHits < my.Hits * 0.15 && my.Balls > 12, won ? 1 : 4, "You fought at long range, where each ball does least.");
+        Say(my.Balls > 8 && my.Accuracy < 0.35, won ? 1.5 : 4.5, $"Only {Percent(my.Accuracy)} of your shots hit. Your guns fire straight out, so line your side up with where she will be.");
+        Say(!won && sailsGone is not null, 3, $"You had her sails in ribbons by {Clock(sailsGone ?? 0)}. That was the moment to close in with grape and board.");
         Say(won && sailsGone is not null, 4, $"Her sails were in ribbons by {Clock(sailsGone ?? 0)}, so she could neither run nor turn well.");
         Say(sheRan is not null && won && sailsGone is null, 2, $"She turned to run at {Clock(sheRan ?? 0)}, but you kept up.");
         Say(Mine.Sails < 0.45, won ? 1 : 4, "Your own sails were cut up, which cost you the speed to choose your position.");
         Say(won && her.Balls > 0 && her.Balls < my.Balls * 0.7, 3.5, $"You kept out of her guns. She fired {her.Balls} shots to your {my.Balls}.");
         Say(her.Balls > my.Balls * 1.5, won ? 1 : 4, $"She fired {her.Balls} shots to your {my.Balls}. You spent too long in front of her guns.");
+        Say(won && end != DuelEnd.SunkHer && my.Crew >= 8, 5, $"Your guns cost her {my.Crew:0} of her {Hers.Class.Crew} men before the end.");
         Say(!won && my.Broadsides < Seconds / 25, 3.5, $"You fired only {my.Broadsides} broadsides in {Clock(Seconds)}. Keep a loaded side towards her.");
         return [.. found.OrderByDescending(f => f.Weight).Take(3).Select(f => f.Why)];
     }

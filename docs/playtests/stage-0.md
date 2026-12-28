@@ -45,7 +45,14 @@ Figures from every duel and boarding are saved beside your answers, in `duels.cs
 
 ## Starting values
 
-These are the numbers the prototypes use now. **Create** or **T** opens sliders for prototypes 1 and 2. The rest are in `game/data`.
+Sailing and fighting start from the 2004 game. [This comparison](../research/2004-handling-and-battle.md) shows what matches it, what is a guess, and how simulated fights came out.
+
+**To tune while you play:** press **Create** or **T** in prototypes 1, 2 and 3.
+
+- Changes take effect at once, even in the middle of a fight.
+- Sailing and battle changes are kept between sessions, in `feel.json` beside your answers. Those for prototype 2 last until you leave it.
+- **L3** or **Backspace** swaps between your values and the starting ones, so you can compare them. Nothing is lost.
+- Numbers of guns and crew are in `game/data/ships.json`, and how captains think is in `temperaments.json`.
 
 | Value | Now | In the design |
 |---|---|---|
@@ -54,22 +61,19 @@ These are the numbers the prototypes use now. **Create** or **T** opens sliders 
 | Slowing into battle | 1 s | About 1 s |
 | Start a chase, or open fire | Within 380 m, or 320 m | Not set |
 | Escape | 800 m for 10 s. The duel uses 450 m | 800 m for 10 s |
-| Top speed: sloop, brigantine, merchantman | 100, 94, 84 | 100, 94, 74 |
-| Turning: sloop, brigantine, merchantman | 100, 60, 30 | 100, 84, 56 |
-| Reload with a full crew | 9 s round and chain, 8 s grape | Not set |
-| Range: round, chain, grape | 330 m, 230 m, 130 m | Long, medium, short |
-| Close-range and raking bonus | × 1.6 and × 1.8 | "Far more" |
+| Top speed: sloop, brigantine, merchantman | 100, 88, 68 | 100, 94, 74 |
+| Turning: sloop, brigantine, merchantman | 100, 73, 37 | 100, 84, 56 |
+| Loading a sloop's 12 guns with a full crew | 6 s | Not set |
+| Range: round, chain, grape | 320 m, 160 m, 80 m | Long, medium, short |
 
-Two values differ from the design on purpose. With the design's turning figures the ships felt too alike in tests, so the gap is wider. With its speed figures nobody could outrun a sloop, so the merchantman is faster.
+## What to watch for
 
-## What the simulations suggest
+- **Chain shot alone may be too strong.** Simulated players who only fired chain, then collected her, won almost every fight.
+- **Sinking her is safe but poor.** Round shot from a distance wins, and usually costs most of the prize.
+- **Boarding a fresh crew is a gamble.** It worked about 7 times in 10 against a merchantman, and never against the brigantine.
+- **Boarding with everyone wins most often, and risks your ship.** Is that a real choice, or do you always send everyone?
 
-- **Standing off with round shot is a strong, safe way to win duels.** It won 99% of fights against the proud captain and 79% against the cautious one. If it feels too easy, long-range damage should drop.
-- **Chain then grape is never the best plan.** It won 67% and 61%.
-- **Breaking off a fight is slow at battle pace.** With good sailing it usually takes 52 s from a merchantman and 68 s from a brigantine.
-- **Boarding with everyone wins most often, and risks your ship.** In "A tired crew" it won 70% of the time, against about a quarter for plans that kept the ship safe. Is that a real choice, or do you always send everyone?
-
-The simulated players steer well and never panic, so expect your own results to be worse.
+For a harder fight, play the duel on its own and press **L1** or **Tab** until you meet the ruthless captain in a brigantine. She isn't part of the ten playtest fights.
 
 ## Not checked
 

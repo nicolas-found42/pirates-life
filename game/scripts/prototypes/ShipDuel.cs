@@ -10,8 +10,8 @@ namespace OnTheAccount.Game;
 /// </summary>
 public partial class ShipDuel : SeaStage
 {
-    public const string Keys = "A / D  steer      W / S  full or reduced sail\nSpace  fire the side facing her\n1 2 3  choose the next load\nQ / E  turn camera      R / F  zoom      Esc  menu";
-    public const string Pad = "Left stick  steer      D-pad up / down  full or reduced sail\n{R1} or {R2}  fire the side facing her\n{X}  choose the next load\nRight stick  turn camera and zoom      {Menu}  menu";
+    public const string Keys = "A / D  steer      W / S  full or reduced sail\nSpace  fire the side facing her\nR  round      C  chain      G  grape      (or 1 2 3)\nQ / E  turn camera      Z / X  zoom      Esc  menu";
+    public const string Pad = "Left stick  steer      D-pad up / down  full or reduced sail\n{A} or {R2}  fire the side facing her\n{X}  round      {Y}  chain      {B}  grape\nRight stick  turn camera and zoom      {Menu}  menu";
 
     private sealed record Fought(string Captain, DuelReport Report, string Verdict);
 
@@ -29,8 +29,18 @@ public partial class ShipDuel : SeaStage
     private readonly Dictionary<Ball, MeshInstance3D> flying = [];
     private readonly SphereMesh shotMesh = new() { Radius = 1, Height = 2, RadialSegments = 6, Rings = 3 };
     private readonly StandardMaterial3D shotPaint = Shapes.Paint("1f1d1b");
-    private readonly Label[] shotNames = new Label[3], sideNames = new Label[2];
-    private readonly ProgressBar[] loads = new ProgressBar[2];
+    private readonly BoardingData boardings = GameData.Load<BoardingData>("boardings.json");
+    private readonly HintLabel[] shotNames = new HintLabel[3];
+    private readonly ProgressBar load = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 12) };
+    private Label loaded = null!;
+    private ScenePanel deck = null!;
+    private Label deckTally = null!;
+    private PanelContainer deckPanel = null!;
+    private Control helpPanel = null!;
+    private bool figures;
+
+    /// <summary>Counts down before new buttons can be pressed, so a press meant for the guns doesn't choose something.</summary>
+    private float calm;
     private Label state = null!, news = null!, report = null!, past = null!;
     private PanelContainer reportPanel = null!;
     private Label verdictAsk = null!;
@@ -41,6 +51,7 @@ public partial class ShipDuel : SeaStage
 
     /// <summary>Whether the player knew this captain's temper from the start.</summary>
     private bool known;
+    private string rival = "merchantman";
 
     public override void _Ready()
     {
@@ -59,16 +70,18 @@ public partial class ShipDuel : SeaStage
     {
         foreach (var ball in flying.Values) ball.QueueFree();
         flying.Clear();
-        var names = temperaments.Keys.Order().ToArray();
-        var captain = chosen ?? names[new SimRandom(seed).NextULong() % (ulong)names.Length];
-        duel = new Duel(Data, Classes["sloop"], Classes["merchantman"], temperaments[captain], seed++);
-        Open(duel.World, ("sloop", "a8552f"), ("merchantman", "6d4a7a"));
-        (over, closed, newsLeft, known) = (0, false, 0, chosen is not null);
+        string[] merchants = ["cautious", "proud"];
+        var captain = chosen ?? merchants[new SimRandom(seed).NextULong() % (ulong)merchants.Length];
+        rival = captain == "hunter" ? "brigantine" : "merchantman";
+        duel = new Duel(Data, Classes["sloop"], Classes[rival], temperaments[captain], boardings.Tuning, seed++);
+        Open(duel.World, ("sloop", "a8552f"), (rival, rival == "brigantine" ? "2f3440" : "6d4a7a"));
+        (over, closed, newsLeft, known, calm) = (0, false, 0, chosen is not null, 0);
+        deckPanel.Visible = false;
         reportPanel.Visible = false;
         Rig.Framing = CameraRig.ToSeeBoth((float)(duel.Hers.Position - duel.Mine.Position).Length);
         Rig.Yaw = (float)(duel.Hers.Position - duel.Mine.Position).Bearing;
         Rig.Snap();
-        Tell(!known ? (Playtest.Running ? $"Fight {Playtest.Counted("fights") + 1}. Who commands her?" : "A merchantman. Who commands her?") : $"A merchantman under a {duel.Temperament.Name.ToLowerInvariant()} captain", 1);
+        Tell(!known ? (Playtest.Running ? $"Fight {Playtest.Counted("fights") + 1}. Who commands her?" : "A merchantman. Who commands her?") : $"A {rival} under a {duel.Temperament.Name.ToLowerInvariant()} captain", 1);
     }
 
     protected override void Advance(Command[] commands) => duel.Step(commands);
@@ -78,10 +91,10 @@ public partial class ShipDuel : SeaStage
         if (reportPanel.Visible)
         {
             if (Playtest.Running) return; // the buttons do it all
-            if (Input.IsActionJustPressed("shot_round")) Close("dull");
-            else if (Input.IsActionJustPressed("shot_chain")) Close("fine");
-            else if (Input.IsActionJustPressed("shot_grape")) Close("fun");
-            if (Input.IsActionJustPressed("next_ship"))
+            if (Input.IsActionJustPressed("choice_1")) Close("dull");
+            else if (Input.IsActionJustPressed("choice_2")) Close("fine");
+            else if (Input.IsActionJustPressed("choice_3")) Close("fun");
+            if (Input.IsActionJustPressed("next_captain"))
             {
                 NextCaptain();
                 Tell($"Next captain: {(chosen is null ? "unknown" : temperaments[chosen].Name.ToLowerInvariant())}", 3);
@@ -90,32 +103,81 @@ public partial class ShipDuel : SeaStage
             return;
         }
 
+        if (duel.Boarding is not null && duel.Report is null)
+        {
+            Board();
+            return;
+        }
+
         base.ReadInput(delta);
         foreach (var shot in Enum.GetValues<Shot>())
             if (Input.IsActionJustPressed($"shot_{shot.ToString().ToLowerInvariant()}")) Send(new Command.LoadShot(0, shot));
-        if (Input.IsActionJustPressed("shot_next")) Send(new Command.LoadShot(0, (Shot)(((int)Player.NextShot + 1) % 3)));
         if (Input.IsActionJustPressed("fire") && duel.Report is null) Fire();
         if (Playtest.Running) return; // ten fights, each to its end, against whoever turns up
         if (Input.IsActionJustPressed("again")) Begin();
-        if (!Input.IsActionJustPressed("next_ship")) return;
+        if (!Input.IsActionJustPressed("next_captain")) return;
         NextCaptain();
         Begin();
     }
 
+    /// <summary>The guns go off whether or not she is in front of them, as they did in 2004.</summary>
     private void Fire()
     {
-        var bears = Enum.GetValues<Side>().Where(s => World.Bears(Player, duel.Hers, s)).ToArray();
-        if (bears.Length == 0) Tell("Turn your side to her", 1);
-        else if (!Player.Battery(bears[0]).Ready) Tell("Still loading", 1);
+        if (Player.Broadside == 0) Tell("Still loading", 1);
+        else Send(new Command.Fire());
+    }
+
+    /// <summary>Puts changed numbers into the fight that is being fought.</summary>
+    private void Retune()
+    {
+        Send(new Command.SetTuning(Duel.ForBattle(Data)));
+        Send(new Command.Refit(0, Classes["sloop"]));
+        Send(new Command.Refit(1, Classes[rival]));
+    }
+
+    private void Board()
+    {
+        if (!deckPanel.Visible)
+        {
+            deckPanel.Visible = true;
+            calm = 0.6f;
+            ShowDeck();
+        }
+
+        if (Input.IsActionJustPressed("figures"))
+        {
+            figures = !figures;
+            ShowDeck();
+        }
+
+        for (var i = 0; i < 4; i++)
+            if (Input.IsActionJustPressed($"choice_{i + 1}") && duel.Boarding!.Now is { } now && i < now.Choices.Count && now.Choices[i].Closed is null)
+            {
+                Decide(now.Choices[i].Key);
+                break;
+            }
+    }
+
+    private void Decide(string choice)
+    {
+        if (calm > 0 || duel.Boarding is null || duel.Report is not null) return;
+        duel.Choose(choice);
+        if (duel.Report is null) ShowDeck();
         else
         {
-            var gap = (duel.Hers.Position - Player.Position).Length;
-            if (gap > Data.Gunnery.Shots[Player.Battery(bears[0]).Loaded].Range * 1.05) Tell($"Too far for {Player.Battery(bears[0]).Loaded.ToString().ToLowerInvariant()} shot", 1);
-            else Send(new Command.Fire());
+            deckPanel.Visible = false;
+            Tell(string.Join(" ", duel.Boarding.Result!.Story.TakeLast(1)), 3);
         }
     }
 
-    private static void NextCaptain() => chosen = chosen switch { null => "proud", "proud" => "cautious", _ => null };
+    private void ShowDeck()
+    {
+        var fight = duel.Boarding!;
+        deckTally.Text = $"Your men: {fight.Reserve + fight.Across}      Her men: {fight.TheirMen}";
+        if (fight.Now is { } now) deck.Show(now, figures);
+    }
+
+    private static void NextCaptain() => chosen = chosen switch { null => "proud", "proud" => "cautious", "cautious" => "hunter", _ => null };
 
     protected override void OnEvent(WorldEvent happened)
     {
@@ -134,10 +196,11 @@ public partial class ShipDuel : SeaStage
             case WorldEvent.BallSplashed splash:
                 smoke.Burst(splash.Ball.Position.ToScene(1), Vector3.Up * 0.8f, 1, "eaf7f5", 0.6f);
                 break;
+            case WorldEvent.ShipsTouched when duel.Boarding is not null: Tell("The hulls meet. Boarders away!", 3); break;
             case WorldEvent.GoalChanged change when change.Goal != Goal.Surrender:
-                Tell(change.Goal == Goal.Flee ? "Her captain turns to run" : "She turns to fight", 2);
+                Tell(change.Goal switch { Goal.Flee => "Her captain turns to run", Goal.Board => "She means to board you", _ => "She turns to fight" }, 2);
                 break;
-            case WorldEvent.ShipStruck struck: Tell(struck.Ship == Player ? "Your crew gives up the fight" : "She strikes her colours!", 3); break;
+            case WorldEvent.ShipStruck struck: Tell("She strikes her colours! Come alongside to take her", 3); break;
             case WorldEvent.ShipSunk sunk: Tell(sunk.Ship == Player ? "Your ship is going down" : "She is going down", 3); break;
         }
     }
@@ -161,22 +224,23 @@ public partial class ShipDuel : SeaStage
         smoke.Drift(Vec2.FromBearing(World.Wind.From + 180, 6 * World.Wind.Strength).ToScene(), delta);
         ShowShots();
         var gap = duel.Hers.Position - Player.Position;
-        arcs.Show(ViewOf(Player), Data.Gunnery, side => World.Bears(Player, duel.Hers, side) && gap.Length < Data.Gunnery.Shots[Player.Battery(side).Loaded].Range);
+        var reach = Data.Gunnery.Shots[Player.Shot].Range;
+        arcs.Show(ViewOf(Player), Data.Gunnery, World.Bears(Player, duel.Hers) && gap.Length < reach);
         dial.Show(Player, World.Wind.From, World.Wind.Strength, Rig.Yaw, gap.Bearing);
         mine.Show("Your sloop", Player);
-        hers.Show(!known ? "Merchantman" : $"Merchantman, {duel.Temperament.Name.ToLowerInvariant()} captain", duel.Hers);
+        hers.Show(!known ? duel.Hers.Class.Name : $"{duel.Hers.Class.Name}, {duel.Temperament.Name.ToLowerInvariant()} captain", duel.Hers);
         var lasted = (int)(duel.Report?.Seconds ?? duel.Seconds);
-        state.Text = $"{lasted / 60}:{lasted % 60:00}\n{gap.Length:0} m\n{(Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}";
+        state.Text = $"{lasted / 60}:{lasted % 60:00}\n{gap.Length:0} m\n{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}";
+        helpPanel.Visible = !Dials!.Visible;
 
         foreach (var shot in Enum.GetValues<Shot>())
-            shotNames[(int)shot].AddThemeColorOverride("font_color", Player.NextShot == shot ? Ui.Red : Ui.Faded);
-        foreach (var side in Enum.GetValues<Side>())
-        {
-            var battery = Player.Battery(side);
-            sideNames[(int)side].Text = battery.Ready ? $"{side}: {battery.Loaded.ToString().ToLowerInvariant()} ready" : $"{side}: loading {battery.Loaded.ToString().ToLowerInvariant()}";
-            loads[(int)side].Value = battery.Load;
-        }
+            shotNames[(int)shot].AddThemeColorOverride("font_color", Player.Shot == shot ? Ui.Red : Ui.Faded);
+        loaded.Text = $"{(int)Player.Loaded} of {Player.Guns} guns loaded" + (Player.ChangingSail && !Player.Ready ? ", waiting for the sails"
+            : gap.Length > reach ? $".  Out of range: {Player.Shot.ToString().ToLowerInvariant()} carries {reach:0} m"
+            : Player.Ready ? ".  Ready" : "");
+        load.Value = Player.Guns == 0 ? 0 : Player.Loaded / Player.Guns;
 
+        calm -= delta;
         newsLeft -= delta;
         news.GetParent<Control>().Visible = newsLeft > 0;
         if (duel.Report is null || closed) return;
@@ -208,6 +272,8 @@ public partial class ShipDuel : SeaStage
         var title = result.End switch
         {
             DuelEnd.Captured => $"She's yours. Prize worth {result.Prize}%",
+            DuelEnd.Boarded => $"You took her by boarding. Prize worth {result.Prize}%",
+            DuelEnd.ThrownBack => "Your boarders were thrown back",
             DuelEnd.SunkHer => $"Sunk. Prize worth {result.Prize}%",
             DuelEnd.SheGotAway => "She got away",
             DuelEnd.BrokeOff => "You broke off",
@@ -217,24 +283,25 @@ public partial class ShipDuel : SeaStage
         report.Text = $"{title}\n{(int)result.Seconds / 60}:{(int)result.Seconds % 60:00} against a {duel.Temperament.Name.ToLowerInvariant()} captain\n\n"
             + string.Join("\n", result.Reasons.Select(r => $"•  {r}"));
         past.Text = History.Count == 0 ? "" : "Earlier fights\n" + string.Join("\n", History.Select((f, i) => (f, i)).TakeLast(8)
-            .Select(x => $"{x.i + 1}.  {x.f.Report.End switch { DuelEnd.Captured => "Captured", DuelEnd.SunkHer => "Sank her", DuelEnd.SheGotAway => "Got away", DuelEnd.BrokeOff => "Broke off", _ => "Lost" }}, {x.f.Captain.ToLowerInvariant()}, {(int)x.f.Report.Seconds / 60}:{(int)x.f.Report.Seconds % 60:00}, mostly {x.f.Report.MainShot.ToString().ToLowerInvariant()}, prize {x.f.Report.Prize}%{(x.f.Verdict == "" ? "" : $", {x.f.Verdict}")}"));
+            .Select(x => $"{x.i + 1}.  {x.f.Report.End switch { DuelEnd.Captured => "Captured", DuelEnd.Boarded => "Boarded", DuelEnd.ThrownBack => "Thrown back", DuelEnd.SunkHer => "Sank her", DuelEnd.SheGotAway => "Got away", DuelEnd.BrokeOff => "Broke off", _ => "Lost" }}, {x.f.Captain.ToLowerInvariant()}, {(int)x.f.Report.Seconds / 60}:{(int)x.f.Report.Seconds % 60:00}, mostly {x.f.Report.MainShot.ToString().ToLowerInvariant()}, prize {x.f.Report.Prize}%{(x.f.Verdict == "" ? "" : $", {x.f.Verdict}")}"));
         if (Playtest.Running)
         {
             // Count it now, so stopping at the report doesn't lose the fight.
             Playtest.Count("fights");
-            Playtest.Count(result.End switch { DuelEnd.Captured => "captured", DuelEnd.SunkHer => "sunk", DuelEnd.SheGotAway => "got away", DuelEnd.BrokeOff => "broke off", _ => "lost" });
+            Playtest.Count(result.End switch { DuelEnd.Captured => "captured", DuelEnd.Boarded => "boarded", DuelEnd.ThrownBack => "thrown back", DuelEnd.SunkHer => "sunk", DuelEnd.SheGotAway => "got away", DuelEnd.BrokeOff => "broke off", _ => "lost" });
             Playtest.Save();
             Save(result, "");
             verdictAsk.Text = Playtest.Log!.Progress(Playtest.Now);
         }
 
         reportPanel.Visible = true;
+        calm = 0.6f;
         (Playtest.Met("fights") ? onward : usual).GrabFocus();
     }
 
     private void Close(string verdict)
     {
-        if (closed || duel.Report is not { } result) return;
+        if (closed || calm > 0 || duel.Report is not { } result) return;
         closed = true;
         History.Add(new Fought(duel.Temperament.Name, result, verdict));
         if (!Playtest.Running) Save(result, verdict);
@@ -257,29 +324,46 @@ public partial class ShipDuel : SeaStage
         var guns = new VBoxContainer();
         Hud.Panel(Control.LayoutPreset.CenterBottom).AddChild(guns);
         var shots = new HBoxContainer();
-        shots.AddThemeConstantOverride("separation", 22);
+        shots.AddThemeConstantOverride("separation", 16);
         guns.AddChild(shots);
         foreach (var (shot, use) in new[] { (Shot.Round, "hull"), (Shot.Chain, "sails"), (Shot.Grape, "crew") })
-            shotNames[(int)shot] = shots.Text($"{(int)shot + 1}  {shot} ({use})", 20);
-        var sides = new HBoxContainer();
-        sides.AddThemeConstantOverride("separation", 22);
-        guns.AddChild(sides);
-        foreach (var side in Enum.GetValues<Side>())
-        {
-            var column = new VBoxContainer { CustomMinimumSize = new Vector2(190, 0) };
-            sides.AddChild(column);
-            sideNames[(int)side] = column.Text(size: 16);
-            loads[(int)side] = new ProgressBar { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 12) };
-            loads[(int)side].AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
-            loads[(int)side].AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Ui.Red });
-            column.AddChild(loads[(int)side]);
-        }
+            shotNames[(int)shot] = shots.Hint($"{shot.ToString()[0]}  {shot} ({use})", $"{shot switch { Shot.Round => "{X}", Shot.Chain => "{Y}", _ => "{B}" }}  {shot} ({use})", 18);
+        loaded = guns.Text(size: 16);
+        load.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
+        load.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Ui.Red });
+        guns.AddChild(load);
 
         Hud.Panel(Control.LayoutPreset.BottomRight).AddChild(mine);
         Hud.Panel(Control.LayoutPreset.TopRight).AddChild(hers);
-        Hud.Panel(Control.LayoutPreset.TopLeft).Hint(
-            Playtest.Running ? Keys : Keys + "\nTab  change captain      Enter  start again",
-            Playtest.Running ? Pad : Pad + "\n{Y}  change captain      {A}  start again");
+        var help = Hud.Panel(Control.LayoutPreset.TopLeft);
+        helpPanel = help;
+        help.Hint(
+            Keys + "\nT  tuning" + (Playtest.Running ? "" : "      Tab  change opponent      Enter  start again"),
+            Pad + "\n{View}  tuning" + (Playtest.Running ? "" : "      {L1}  change opponent      {R3}  start again"));
+
+        var tuning = Dials = new TuningPanel();
+        Hud.AddChild(tuning);
+        tuning.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft, Control.LayoutPresetMode.Minsize, 20);
+        tuning.Add(Feel.Rules.Where(d => d.Key != "reducedSailSpeed"), Retune);
+        foreach (var part in (string[])["speed", "turning", "hull", "rigging"])
+        {
+            Dial Of(string ship) => Feel.ShipDials(ship).First(d => d.Key == $"{ship}.{part}");
+            var name = part switch { "speed" => "speed", "turning" => "turning (° a second)", "hull" => "hits to sink", _ => "hits to dismast" };
+            tuning.Add($"Your {name}", () => Of("sloop"), Retune);
+            tuning.Add($"Her {name}", () => Of(rival), Retune);
+        }
+
+        tuning.Swapping(Retune);
+
+        deckPanel = Hud.Panel(Control.LayoutPreset.Center);
+        deckPanel.MouseFilter = Control.MouseFilterEnum.Stop;
+        var boarding = new VBoxContainer();
+        deckPanel.AddChild(boarding);
+        deckTally = boarding.Text(size: 20, colour: Ui.Red);
+        deck = new ScenePanel(Decide);
+        boarding.AddChild(deck);
+        boarding.Hint("1 to 4, or arrows and Enter  choose      I  show the figures", "D-pad  move      {A}  choose      {X}  show the figures", colour: Ui.Faded);
+        deckPanel.Visible = false;
         news = Hud.Panel(Control.LayoutPreset.CenterTop, 72).Text(size: 26);
 
         reportPanel = Hud.Panel(Control.LayoutPreset.Center);
@@ -295,7 +379,10 @@ public partial class ShipDuel : SeaStage
         if (Playtest.Running)
         {
             usual = verdicts.Button("Next fight", () => Close(""));
-            onward = verdicts.Button(Playtest.NextName, () => Playtest.Next(GetTree()));
+            onward = verdicts.Button(Playtest.NextName, () =>
+            {
+                if (calm <= 0) Playtest.Next(GetTree());
+            });
         }
         else
         {

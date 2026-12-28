@@ -4,7 +4,7 @@ using Side = OnTheAccount.Sim.Side;
 
 namespace OnTheAccount.Game;
 
-/// <summary>Fans on the water showing where each side of the player's ship can shoot, and how loaded it is.</summary>
+/// <summary>Fans on the water showing where a broadside from either side would go, and how much of it is loaded.</summary>
 public partial class GunArcs : MeshInstance3D
 {
     private const int Slices = 14;
@@ -24,19 +24,20 @@ public partial class GunArcs : MeshInstance3D
         };
     }
 
-    public void Show(ShipView view, GunneryTuning tuning, Func<Side, bool> onTarget)
+    public void Show(ShipView view, GunneryTuning tuning, bool onTarget)
     {
         fan.ClearSurfaces();
-        if (view.Ship.Fate != Fate.Afloat) return;
+        if (view.Ship.Fate != Fate.Afloat || view.Ship.Guns == 0) return;
         fan.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        var ship = view.Ship;
+        var reach = (float)tuning.Shots[ship.Shot].Range;
+        var colour = onTarget ? new Color("e0622f", ship.Ready ? 0.34f : 0.2f) : ship.Ready ? new Color("f3e7c9", 0.24f) : new Color(Ui.Ink, 0.10f);
+        // A fan with no width could not be seen.
+        var arc = Math.Max(2, tuning.AimHelp + tuning.Spread * 0.5);
         foreach (var side in Enum.GetValues<Side>())
         {
-            var battery = view.Ship.Battery(side);
-            if (battery.Guns == 0) continue;
-            var reach = (float)tuning.Shots[battery.Loaded].Range;
-            var colour = !battery.Ready ? new Color(Ui.Ink, 0.10f) : onTarget(side) ? new Color("e0622f", 0.34f) : new Color("f3e7c9", 0.24f);
-            Fan(view, side, tuning.Arc, reach * (float)battery.Load, colour);
-            if (!battery.Ready) Fan(view, side, tuning.Arc, reach, new Color(Ui.Ink, 0.05f));
+            Fan(view, side, arc, reach * (float)(ship.Loaded / ship.Guns), colour);
+            if (!ship.Ready) Fan(view, side, arc, reach, new Color(Ui.Ink, 0.05f));
         }
 
         fan.SurfaceEnd();

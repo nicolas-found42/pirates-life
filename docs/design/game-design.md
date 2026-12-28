@@ -62,6 +62,7 @@ This is a private personal project in the same genre as *Sid Meier's Pirates!*. 
 - Adopted code, data, and assets live in the normal project folders (`src/`, `game/`, `tests/`, `docs/`), may be committed, and don't belong under `resources/`.
 - Findings from reference material can be recorded in `docs/research/` as notes or summary tables.
 - The decision is recorded in `docs/adr/0001-reference-material-use.md`.
+- Handling and battle start from how the 2004 game plays. [This comparison](../research/2004-handling-and-battle.md) lists what matches.
 
 ---
 
@@ -129,9 +130,9 @@ Small islands and narrow passages are widened so they can be sailed and fought i
 
 ### Wind
 
-- Every ship has a speed curve across the angles to the wind. No ship sails straight into it.
+- Every ship has a speed curve across the angles to the wind. Straight into it, a sloop creeps and a big ship stops.
 - Small fore-and-aft ships do best across the wind. Large square-rigged ships do best with it behind them.
-- Reduced sail is slower, turns tighter and takes less damage from shot and storms.
+- Reduced sail is slower and takes less damage from shot and storms. Big ships turn much tighter with it, and small ones hardly change.
 - Shoals block or damage deep ships. Shallow ones can escape across them.
 
 ### Seasons and currents
@@ -185,8 +186,12 @@ Eight hull families, each in a light and a heavy version, make 16 ships. ◇ Eve
 
 ### The fight
 
-- Guns fire broadsides. Each side reloads on its own.
-- Holding fire until the ships are close, or crossing an enemy's bow or stern, does far more damage.
+- Guns fire broadsides, nearly straight out from the side. You aim with the helm.
+- One crew loads both sides, gun by gun. Firing either side empties both, and loading stops while sails are changed.
+- You can change shot at any moment.
+- Crossing an enemy's bow or stern does more damage.
+- Each ball that hits harms one thing: the hull, the sails, a gun or some of the crew.
+- When hulls touch, a boarding begins. A ship that strikes must be reached before she is yours.
 
 | Shot | Range | Best against | Cost of using it |
 |---|---|---|---|
@@ -196,9 +201,9 @@ Eight hull families, each in a light and a heavy version, make 16 ships. ◇ Eve
 
 | Part damaged | Effect |
 |---|---|
-| **Hull** | Below ◇ 30% the ship slows; at zero it sinks with its cargo |
-| **Sails** | Speed and turning drop steadily |
-| **Guns** | Fewer shots on that side |
+| **Hull** | No effect until zero, when she sinks with her cargo |
+| **Sails** | Speed and turning drop steadily. With none left she can only creep, and an enemy strikes |
+| **Guns** | Fewer shots |
 | **Crew** | Slower reloading and weaker boarding |
 
 Crew effects are automatic. The player never assigns men to stations during a battle.
@@ -709,7 +714,7 @@ Fame uses the difficulty at the moment it is earned, so switching at the end gai
 ## 24. Interface
 
 - **While sailing:** wind, speed, sail, date, months of food, crew and morale, plunder per man against expectations, and nearby ships.
-- **In battle:** both ships' condition, reload for each side, shot type, wind and fleet orders.
+- **In battle:** both ships' condition, guns loaded, shot type, wind and fleet orders.
 - **Screens:** chart, ship and fleet, crew and officers, nations, rivals, rumours and leads, log.
 
 **What changed and why.** Every important change appears as a short line, such as *"Spain: worse. You sank a merchant near Santiago."* An optional **detailed view** adds exact figures and formulas.
