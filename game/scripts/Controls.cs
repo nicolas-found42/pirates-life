@@ -17,6 +17,9 @@ public static class Controls
         ("camera_out", [Key.F], [], [(JoyAxis.RightY, 1)]),
         ("next_ship", [Key.Tab], [JoyButton.Y], []),
         ("pace", [Key.P], [JoyButton.X], []),
+        ("fire", [Key.Space], [JoyButton.RightShoulder], [(JoyAxis.TriggerRight, 1)]),
+        ("chase", [Key.C], [JoyButton.LeftShoulder], []),
+        ("switch_view", [Key.V], [JoyButton.B], []),
         ("tuning", [Key.T], [JoyButton.Back], []),
         ("back", [Key.Escape], [JoyButton.Start], []),
     ];

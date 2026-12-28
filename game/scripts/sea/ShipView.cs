@@ -19,6 +19,11 @@ public partial class ShipView : Node3D
     private readonly Node3D body = new();
     private readonly List<Canvas> sails = [];
     private readonly Node3D pennant = new();
+    private readonly Label3D tag = new()
+    {
+        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, NoDepthTest = true,
+        PixelSize = 0.0007f, FontSize = 40, OutlineSize = 14, Modulate = Ui.Paper, OutlineModulate = Ui.Ink,
+    };
     private readonly ImmediateMesh wakeMesh = new();
     private readonly List<(Vector3 At, Vector3 Side, float Strength)> wake = [];
     private MeshInstance3D wakeNode = null!;
@@ -37,9 +42,14 @@ public partial class ShipView : Node3D
 
     public Ship Ship => ship;
 
+    /// <summary>Floating name above the ship. Empty hides it.</summary>
+    public string Tag { set => tag.Text = value; }
+
     public override void _Ready()
     {
         AddChild(body);
+        AddChild(tag);
+        tag.Position = Vector3.Up * (float)ship.Class.Length * 1.25f;
         Build();
         wakeNode = new MeshInstance3D
         {

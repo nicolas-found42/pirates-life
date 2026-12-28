@@ -109,7 +109,8 @@ public abstract partial class SeaStage : Node3D
             World.Step([.. pending]);
             pending.Clear();
             foreach (var view in views.Values) view.Remember();
-            AfterTick();
+            foreach (var happened in World.Events) OnEvent(happened);
+            if (Frozen) unspent = 0;
         }
 
         var frame = (float)delta;
@@ -130,7 +131,7 @@ public abstract partial class SeaStage : Node3D
     /// <summary>What the camera looks at.</summary>
     protected virtual Vector3 Focus(float delta) => ViewOf(Player).Position;
 
-    protected virtual void AfterTick() { }
+    protected virtual void OnEvent(WorldEvent happened) { }
 
     protected abstract void ShowHud(float delta);
 

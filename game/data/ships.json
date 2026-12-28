@@ -5,7 +5,7 @@
     "turning": 30,
     "speedSeconds": 6,
     "helmSeconds": 0.9,
-    "windCurve": [0, 0, 0.52, 0.8, 1, 0.93, 0.78, 0.62],
+    "windCurve": [0, 0, 0.52, 0.8, 1, 0.95, 0.84, 0.74],
     "draught": "shallow",
     "length": 24
   },
