@@ -1,0 +1,74 @@
+{
+  "tuning": {
+    "broadside": { "firstRush": 1.1, "room": 80, "underGuns": 1 },
+    "bow": { "firstRush": 1, "room": 26, "underGuns": 0 },
+    "surprise": { "firstRush": 2.4, "room": 40, "underGuns": 0 },
+    "suspectedRush": 0.45,
+    "behindTheFront": 0.25,
+    "menPerGun": 1.1,
+    "prepared": 1.6,
+    "winnerLosses": 0.1,
+    "loserLosses": 0.24,
+    "roundsToWin": 2,
+    "coverNeeded": 0.3,
+    "prizeOnTerms": 0.75
+  },
+  "situations": [
+    {
+      "name": "A beaten trader",
+      "story": "Her sails are gone and her captain is already burning papers. A few sailors stand by the mast, watching you come.",
+      "yours": { "crew": 55, "morale": 1.1, "officers": 1.1, "condition": 1, "guns": 4 },
+      "theirs": { "crew": 20, "morale": 0.7, "officers": 0.9, "condition": 0.7, "guns": 2 },
+      "hidden": false, "suspicion": 1, "fear": 0.7, "trust": 0.6
+    },
+    {
+      "name": "An honest fight",
+      "story": "Two crews of a size, both tired, both angry. You have the heavier side.",
+      "yours": { "crew": 58, "morale": 1, "officers": 1.1, "condition": 1, "guns": 8 },
+      "theirs": { "crew": 44, "morale": 1, "officers": 1, "condition": 0.9, "guns": 4 },
+      "hidden": false, "suspicion": 1, "fear": 0.2, "trust": 0.5
+    },
+    {
+      "name": "Friendly colours",
+      "story": "You fly the same flag as she does. Her captain waves you alongside for news from home.",
+      "yours": { "crew": 40, "morale": 1, "officers": 1.1, "condition": 1, "guns": 4 },
+      "theirs": { "crew": 45, "morale": 1, "officers": 1, "condition": 1, "guns": 8 },
+      "hidden": true, "suspicion": 0.15, "fear": 0.4, "trust": 0.5
+    },
+    {
+      "name": "A nervous lookout",
+      "story": "It is dark, but a lantern keeps swinging your way, and somebody on her deck has stopped singing.",
+      "yours": { "crew": 60, "morale": 1, "officers": 1, "condition": 1, "guns": 4 },
+      "theirs": { "crew": 42, "morale": 1, "officers": 1, "condition": 1, "guns": 2 },
+      "hidden": true, "suspicion": 0.65, "fear": 0.4, "trust": 0.5
+    },
+    {
+      "name": "All guns, few hands",
+      "story": "Sixteen guns and barely the men to fire them. Whoever goes in along her side will pay for it.",
+      "yours": { "crew": 34, "morale": 1.1, "officers": 1.1, "condition": 1, "guns": 2 },
+      "theirs": { "crew": 24, "morale": 1, "officers": 1, "condition": 0.9, "guns": 16 },
+      "hidden": false, "suspicion": 1, "fear": 0.3, "trust": 0.4
+    },
+    {
+      "name": "Your name goes before you",
+      "story": "They have heard about you. Some of it is even true.",
+      "yours": { "crew": 70, "morale": 1.2, "officers": 1.2, "condition": 1, "guns": 7 },
+      "theirs": { "crew": 45, "morale": 0.8, "officers": 0.9, "condition": 0.9, "guns": 6 },
+      "hidden": false, "suspicion": 1, "fear": 0.95, "trust": 0.9
+    },
+    {
+      "name": "A tired crew",
+      "story": "Your men have not been paid since June. Hers have been drilled every day of the voyage.",
+      "yours": { "crew": 60, "morale": 0.85, "officers": 1, "condition": 0.9, "guns": 4 },
+      "theirs": { "crew": 40, "morale": 1, "officers": 1.1, "condition": 0.9, "guns": 6 },
+      "hidden": false, "suspicion": 1, "fear": 0.3, "trust": 0.8
+    },
+    {
+      "name": "A warship",
+      "story": "Marines line her rail in two ranks. This was a mistake, and everyone aboard knows whose.",
+      "yours": { "crew": 40, "morale": 0.9, "officers": 1, "condition": 0.7, "guns": 3 },
+      "theirs": { "crew": 110, "morale": 1.2, "officers": 1.3, "condition": 1, "guns": 13 },
+      "hidden": false, "suspicion": 1, "fear": 0.5, "trust": 0.5
+    }
+  ]
+}
