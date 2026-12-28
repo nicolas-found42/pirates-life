@@ -22,6 +22,7 @@ public sealed record SaveFile
         }
 
         if (version > Sim.Career.SaveVersion) throw new DataFileException(name, "version", $"is {version}, from a newer version of the game");
+        if (version < 1) throw new DataFileException(name, "version", "is not a supported save version");
         // Older versions are changed into the present one here, a version at a time, once there are any.
         return DataFile.Parse<SaveFile>(json, name);
     }
@@ -68,7 +69,7 @@ public sealed class SaveFolder(string path)
         {
             return File.ReadAllText(At(name) + (previous ? Previous : ""));
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new DataFileException(name, "(whole file)", $"could not be opened. {e.Message}");
         }
@@ -79,5 +80,7 @@ public sealed class SaveFolder(string path)
         foreach (var ending in (string[])["", Previous, Unfinished]) File.Delete(At(name) + ending);
     }
 
-    private string At(string name) => Path.Combine(path, string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' ? c : '_')) + Ending);
+    public static string FileStem(string name) => string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is ' ' or '-' ? c : '_')).Normalize();
+
+    private string At(string name) => Path.Combine(path, FileStem(name) + Ending);
 }

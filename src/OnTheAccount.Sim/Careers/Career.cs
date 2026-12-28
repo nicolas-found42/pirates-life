@@ -330,7 +330,32 @@ public sealed partial class Career
         luck = new SimRandom(State.Luck);
         World = new World(rules.Tuning, rules.Sea, 0, rules.Weather);
         World.Restore(file.World, rules.Ships, rules.Temperaments);
-        foreach (var vessel in State.Vessels.Where(v => v.Ship >= 0)) near[vessel.Ship] = vessel;
+        // JSON can be intact while a referenced port, cargo entry or ship is missing.
+        // Check links before a damaged career can reach the display or replace an autosave.
+        if (World.Ships.Count == 0 || World.Ships.Select(s => s.Id).Distinct().Count() != World.Ships.Count ||
+            World.Ships.Any(s => s.Id >= file.World.NextId || !Enum.IsDefined(s.Shot)) ||
+            World.Captains.Any(c => c.Bound != "" && !rules.Chart.Places.ContainsKey(c.Bound)))
+            throw new InvalidDataException("The ship list is incomplete.");
+        if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - new DateOnly(rules.Data.Start.Year, 3, 1).DayNumber ||
+            State.Calendar != (long)Day || State.InPort is { } port && !rules.Data.Towns.ContainsKey(port))
+            throw new InvalidDataException("The date or port is invalid.");
+        if (!rules.Data.Towns.Keys.ToHashSet().SetEquals(State.Ports.Keys) ||
+            State.Ports.Values.Any(p => Goods.Any(g => !p.Stores.ContainsKey(g))) ||
+            Goods.Any(g => !Company.Cargo.ContainsKey(g)) ||
+            !State.Standing.Keys.ToHashSet().SetEquals([Nation.England, Nation.France, Nation.Spain]))
+            throw new InvalidDataException("Port, cargo or nation records are missing.");
+
+        bool Exists(int id, string kind) => rules.Ships.ContainsKey(kind) &&
+            (id == -1 || World.Captains.Any(c => c.Ship.Id == id && c.Ship.Kind == kind));
+        foreach (var vessel in State.Vessels)
+        {
+            if (!Exists(vessel.Ship, vessel.Kind) || !rules.Temperaments.ContainsKey(vessel.Temper) ||
+                !rules.Chart.Places.ContainsKey(vessel.To) || !rules.Chart.Places.ContainsKey(vessel.From) ||
+                !vessel.Lying && vessel.Way.Length == 0)
+                throw new InvalidDataException("A ship has no valid captain or route.");
+            if (vessel.Ship >= 0) near.Add(vessel.Ship, vessel);
+        }
+        if (State.Prizes.Any(p => !Exists(p.Ship, p.Kind))) throw new InvalidDataException("A prize is missing.");
     }
 
     /// <exception cref="DataFileException">The save is damaged, or from a newer version of the game.</exception>

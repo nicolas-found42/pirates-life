@@ -104,6 +104,17 @@ public sealed class SaveTests : IDisposable
     }
 
     [Fact]
+    public void A_well_formed_save_with_missing_references_is_refused_before_play()
+    {
+        var career = new Career(GameData.Rules, 1);
+        var file = SaveFile.Read(career.Save(), "intact");
+        var broken = file with { World = file.World with { Ships = [] } };
+        Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, DataFile.Write(broken), "No flagship"));
+        file.Career.Company.Cargo.Remove(Good.Provisions);
+        Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, DataFile.Write(file), "No cargo record"));
+    }
+
+    [Fact]
     public void An_interrupted_save_never_destroys_the_one_before()
     {
         var saves = new SaveFolder(folder);
