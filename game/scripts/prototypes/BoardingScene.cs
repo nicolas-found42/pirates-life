@@ -41,6 +41,8 @@ public partial class BoardingScene : Control
             var index = i;
             var button = list.Button(data.Situations[i].Name, () => Begin(index), 16);
             button.FocusMode = FocusModeEnum.None;
+            // The playtest goes through them in order, once each, so there the list only shows the place.
+            if (Playtest.Running) button.MouseFilter = MouseFilterEnum.Ignore;
             presets.Add(button);
         }
 
