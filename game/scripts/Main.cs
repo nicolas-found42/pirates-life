@@ -9,6 +9,7 @@ public partial class Main : Control
     [
         ("handling", "Steering with the wind", "Is it fun with no enemies around?", () => new Handling()),
         ("switch", "From travel to battle", "Does it feel natural on one sea, or confusing?", () => new PaceSwitch()),
+        ("duel", "One duel", "Is it still interesting the tenth time?", () => new ShipDuel()),
     ];
 
     private static bool started;

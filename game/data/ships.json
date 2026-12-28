@@ -7,7 +7,11 @@
     "helmSeconds": 0.9,
     "windCurve": [0, 0, 0.52, 0.8, 1, 0.95, 0.84, 0.74],
     "draught": "shallow",
-    "length": 24
+    "length": 24,
+    "hull": 240,
+    "rigging": 200,
+    "guns": 8,
+    "crew": 60
   },
   "brigantine": {
     "name": "Brigantine",
@@ -17,16 +21,24 @@
     "helmSeconds": 1.6,
     "windCurve": [0, 0, 0.32, 0.58, 0.85, 1, 0.94, 0.8],
     "draught": "medium",
-    "length": 32
+    "length": 32,
+    "hull": 310,
+    "rigging": 280,
+    "guns": 14,
+    "crew": 80
   },
   "merchantman": {
     "name": "Merchantman",
-    "speed": 7.6,
+    "speed": 8.4,
     "turning": 9,
     "speedSeconds": 15,
     "helmSeconds": 2.8,
     "windCurve": [0, 0, 0.18, 0.42, 0.74, 0.97, 1, 0.9],
     "draught": "deep",
-    "length": 40
+    "length": 40,
+    "hull": 380,
+    "rigging": 320,
+    "guns": 16,
+    "crew": 42
   }
 }

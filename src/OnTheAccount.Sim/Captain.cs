@@ -10,7 +10,7 @@ public enum Behaviour
 }
 
 /// <summary>Steers a ship the player doesn't control, using the same helm and sails.</summary>
-public sealed class Captain(Ship ship, Behaviour behaviour, params Vec2[] route)
+public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[] route)
 {
     private double closest = double.MaxValue;
     private double sinceGained;
@@ -27,6 +27,10 @@ public sealed class Captain(Ship ship, Behaviour behaviour, params Vec2[] route)
 
     public bool Chasing { get; private set; }
 
+    /// <summary>How this captain fights. Without one it only ever chases or runs.</summary>
+    public Temperament? Temperament { get; init; }
+    public Goal Goal { get; private set; }
+
     /// <returns>True when this captain wants to start an engagement with the player.</returns>
     internal bool Decide(World world, double seconds)
     {
@@ -34,6 +38,12 @@ public sealed class Captain(Ship ship, Behaviour behaviour, params Vec2[] route)
         var toPlayer = player.Position - Ship.Position;
         var opponent = world.Engagement?.Opponents.Contains(Ship) == true;
         sulking = Math.Max(0, sulking - seconds);
+        if (Ship.Fate != Fate.Afloat) return false;
+        if (opponent && Temperament is { } temperament)
+        {
+            Fight(world, player, temperament, seconds);
+            return false;
+        }
 
         if (Behaviour == Behaviour.Raider && sulking <= 0 && toPlayer.Length < world.Tuning.Engagement.CommitRange * 1.8)
         {
@@ -83,20 +93,21 @@ public sealed class Captain(Ship ship, Behaviour behaviour, params Vec2[] route)
         Ship.Helm = Math.Clamp(Angles.Wrap180(Seamanship.BestHeading(world, Ship, wanted) - Ship.Heading) / 12, -1, 1);
 }
 
-public static class Seamanship
+public static partial class Seamanship
 {
     /// <summary>
     /// The heading that makes the most ground towards a bearing, given the wind and any land ahead.
     /// Upwind this gives long zigzags, because staying on the present side is slightly preferred.
     /// </summary>
-    public static double BestHeading(World world, Ship ship, double wanted)
+    /// <param name="haste">0 counts only ground made towards the bearing. Higher values also like plain speed, for getting away.</param>
+    public static double BestHeading(World world, Ship ship, double wanted, double haste = 0)
     {
         var best = ship.Heading;
         var bestScore = double.MinValue;
         for (var heading = 0; heading < 360; heading += 5)
         {
             var share = ship.Class.WindShare(Angles.Between(heading, world.Wind.From));
-            var score = share * Math.Cos(Angles.Between(heading, wanted) * Math.PI / 180)
+            var score = share * (Math.Cos(Angles.Between(heading, wanted) * Math.PI / 180) + haste) / (1 + haste)
                 - Angles.Between(heading, ship.Heading) / 180 * 0.22
                 - LandAhead(world.Sea, ship, heading);
             if (score > bestScore) (best, bestScore) = (heading, score);
@@ -105,7 +116,7 @@ public static class Seamanship
         return best;
     }
 
-    private static double LandAhead(SeaData sea, Ship ship, double heading)
+    internal static double LandAhead(SeaData sea, Ship ship, double heading)
     {
         var clear = ship.Class.Length + (ship.Class.Draught == Draught.Shallow ? 25 : 60);
         foreach (var ahead in (ReadOnlySpan<double>)[80, 180, 320])

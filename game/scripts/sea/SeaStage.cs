@@ -106,7 +106,7 @@ public abstract partial class SeaStage : Node3D
         while (unspent >= Sim.World.TickSeconds)
         {
             unspent -= Sim.World.TickSeconds;
-            World.Step([.. pending]);
+            Advance([.. pending]);
             pending.Clear();
             foreach (var view in views.Values) view.Remember();
             foreach (var happened in World.Events) OnEvent(happened);
@@ -127,6 +127,9 @@ public abstract partial class SeaStage : Node3D
         ShowWater(frame, waves);
         ShowHud(frame);
     }
+
+    /// <summary>Runs one tick of the rules.</summary>
+    protected virtual void Advance(Command[] commands) => World.Step(commands);
 
     /// <summary>What the camera looks at.</summary>
     protected virtual Vector3 Focus(float delta) => ViewOf(Player).Position;

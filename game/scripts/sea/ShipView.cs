@@ -29,7 +29,8 @@ public partial class ShipView : Node3D
     private MeshInstance3D wakeNode = null!;
     private Vec2 before, after;
     private double headingBefore, headingAfter;
-    private float swing, fill = 1, heel;
+    private float swing, fill = 1, heel, sunk;
+    private MeshInstance3D? flag;
 
     public ShipView(Ship ship, string look, string hullColour)
     {
@@ -96,6 +97,17 @@ public partial class ShipView : Node3D
         var lean = beam * (reduced ? 4 : 9) * (float)windStrength + (float)ship.TurnSpeed * 0.12f;
         heel = Mathf.Lerp(heel, lean, 1 - Mathf.Exp(-delta * 2.5f));
         body.Rotation = new Vector3((bow - here) / ((float)ship.Class.Length * 0.4f), 0, Mathf.DegToRad(heel));
+
+        // Whole sails go as the rigging is cut up, always leaving a scrap to steer by.
+        for (var i = 0; i < sails.Count; i++)
+            sails[i].Cloth.Visible = i == 0 || ship.Sails > (float)i / sails.Count * 0.9f;
+        if (ship.Fate != Fate.Afloat) flag!.MaterialOverride = Shapes.Paint("fbf7ea", twoSided: true);
+        if (ship.Fate == Fate.Sunk)
+        {
+            sunk += delta;
+            body.Position = Vector3.Down * sunk * sunk * 0.6f;
+            body.Rotation += new Vector3(Mathf.Min(0.5f, sunk * 0.05f), 0, Mathf.Min(0.6f, sunk * 0.08f));
+        }
 
         Trim(side, share, reduced, clock, delta);
         pennant.Rotation = new Vector3(0, Mathf.DegToRad(180 - side) + Mathf.Sin(clock * 9) * 0.12f, 0);
@@ -214,7 +226,7 @@ public partial class ShipView : Node3D
         pennant.Position = new Vector3(0, height, z);
         body.AddChild(pennant);
         // Streams along -Z before it is turned to follow the wind.
-        pennant.Add(Shapes.Facets([new(0, 0.9f, 0), new(0, -0.9f, 0), new(0, 0, -7)], Shapes.Paint("d8432f", twoSided: true)));
+        flag = pennant.Add(Shapes.Facets([new(0, 0.9f, 0), new(0, -0.9f, 0), new(0, 0, -7)], Shapes.Paint("d8432f", twoSided: true)));
     }
 
     private void SquareRig(float z, float mast, float width, int count)

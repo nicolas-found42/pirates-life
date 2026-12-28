@@ -124,7 +124,7 @@ public partial class PaceSwitch : SeaStage
     /// <summary>From the player to the opponent. Keeps the last one after a battle, so the view can ease away from it.</summary>
     private Vector3 Gap() => gap = World.Engagement is { } e ? ViewOf(e.Opponents[0]).Position - ViewOf(Player).Position : gap;
 
-    private float BattleDistance() => Mathf.Clamp(Gap().Length() * 1.5f + 90, 190, 640);
+    private float BattleDistance() => CameraRig.ToSeeBoth(Gap().Length());
 
     protected override Vector3 Focus(float delta)
     {

@@ -30,6 +30,16 @@ public sealed record ShipClass
     public required Draught Draught { get; init; }
     [Limits(5, 100)] public required double Length { get; init; }
 
+    /// <summary>Damage the hull takes before the ship sinks.</summary>
+    [Limits(10, 5000)] public required double Hull { get; init; }
+
+    /// <summary>Damage the sails and rigging take before nothing is left.</summary>
+    [Limits(10, 5000)] public required double Rigging { get; init; }
+
+    /// <summary>Guns on both sides together.</summary>
+    [Limits(0, 100)] public required int Guns { get; init; }
+    [Limits(1, 500)] public required int Crew { get; init; }
+
     /// <summary>Share of best speed when sailing this many degrees off the wind.</summary>
     public double WindShare(double offWind)
     {
@@ -66,7 +76,7 @@ public sealed record SailingTuning
     [Limits(0.1, 1)] public required double DeepInShoals { get; init; }
 }
 
-public sealed class Ship(int id, ShipClass shipClass, Vec2 position, double heading)
+public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, double heading)
 {
     public int Id { get; } = id;
     public ShipClass Class { get; } = shipClass;
@@ -90,15 +100,22 @@ public sealed class Ship(int id, ShipClass shipClass, Vec2 position, double head
     /// <summary>True while the bow is too close to the wind for the sails to fill.</summary>
     public bool InIrons { get; private set; }
 
-    internal void Move(SailingTuning tuning, SeaData sea, double windFrom, double windStrength, double speedScale, double agility, double seconds)
+    internal void Move(SailingTuning tuning, GunneryTuning gunnery, SeaData sea, double windFrom, double windStrength, double speedScale, double agility, double seconds)
     {
+        if (Fate == Fate.Sunk)
+        {
+            Speed = TurnSpeed = 0;
+            return;
+        }
+
         var quick = seconds * agility;
+        var handling = Handling(gunnery);
         var offWind = Angles.Between(Heading, windFrom);
         var share = Class.WindShare(offWind);
         InIrons = share < 0.05;
 
-        var target = Class.Speed * share * windStrength;
-        var turning = Class.Turning * (tuning.TurningWhenStopped + (1 - tuning.TurningWhenStopped) * Math.Min(1, Speed / (Class.Speed * 0.5)));
+        var target = Fate == Fate.Struck ? 0 : Class.Speed * share * windStrength * handling;
+        var turning = Class.Turning * (0.4 + 0.6 * handling) * (tuning.TurningWhenStopped + (1 - tuning.TurningWhenStopped) * Math.Min(1, Speed / (Class.Speed * 0.5)));
         if (Sail == Sail.Reduced)
         {
             target *= tuning.ReducedSailSpeed;
