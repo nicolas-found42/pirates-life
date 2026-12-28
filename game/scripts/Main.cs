@@ -10,6 +10,7 @@ public partial class Main : Control
         ("handling", "Steering with the wind", "Is it fun with no enemies around?", () => new Handling()),
         ("switch", "From travel to battle", "Does it feel natural on one sea, or confusing?", () => new PaceSwitch()),
         ("duel", "One duel", "Is it still interesting the tenth time?", () => new ShipDuel()),
+        ("boarding", "Boarding", "Does a one-minute choice feel like a fitting end to a fight?", () => new BoardingScene()),
     ];
 
     private static bool started;

@@ -1,7 +1,6 @@
 using Godot;
 using OnTheAccount.Sim;
 using Side = OnTheAccount.Sim.Side;
-using FileAccess = Godot.FileAccess;
 
 namespace OnTheAccount.Game;
 
@@ -11,8 +10,6 @@ namespace OnTheAccount.Game;
 /// </summary>
 public partial class ShipDuel : SeaStage
 {
-    private const string HistoryFile = "user://duels.csv";
-
     private sealed record Fought(string Captain, DuelReport Report, string Verdict);
 
     private static readonly List<Fought> History = [];
@@ -77,7 +74,12 @@ public partial class ShipDuel : SeaStage
             if (Input.IsActionJustPressed("shot_round")) Close("dull");
             else if (Input.IsActionJustPressed("shot_chain")) Close("fine");
             else if (Input.IsActionJustPressed("shot_grape")) Close("fun");
-            if (Input.IsActionJustPressed("next_ship")) NextCaptain();
+            if (Input.IsActionJustPressed("next_ship"))
+            {
+                NextCaptain();
+                Tell($"Next captain: {(chosen is null ? "unknown" : temperaments[chosen].Name.ToLowerInvariant())}", 3);
+            }
+
             return;
         }
 
@@ -224,21 +226,9 @@ public partial class ShipDuel : SeaStage
         Begin();
     }
 
-    private void Save(DuelReport result, string verdict)
-    {
-        if (DevCapture.Argument("capture") is not null) return; // not a person playing
-        var fresh = !FileAccess.FileExists(HistoryFile);
-        using var file = FileAccess.Open(HistoryFile, fresh ? FileAccess.ModeFlags.Write : FileAccess.ModeFlags.ReadWrite);
-        if (file is null)
-        {
-            GD.PushWarning($"Could not write {HistoryFile}: {FileAccess.GetOpenError()}");
-            return;
-        }
-
-        if (fresh) file.StoreLine("when,captain,captain known,result,seconds,prize percent,main shot,my hull,my broadsides,my accuracy,verdict");
-        file.SeekEnd();
-        file.StoreLine(FormattableString.Invariant($"{DateTime.Now:yyyy-MM-dd HH:mm},{duel.Temperament.Name},{known},{result.End},{result.Seconds:0},{result.Prize},{result.MainShot},{Player.Hull:0.00},{Player.Tally.Broadsides},{Player.Tally.Accuracy:0.00},{verdict}"));
-    }
+    private void Save(DuelReport result, string verdict) => Playtest.Save("duels",
+        ["captain", "captain known", "result", "seconds", "prize percent", "main shot", "my hull", "my broadsides", "my accuracy", "verdict"],
+        duel.Temperament.Name, known, result.End, (int)result.Seconds, result.Prize, result.MainShot, Player.Hull, Player.Tally.Broadsides, Player.Tally.Accuracy, verdict);
 
     private void BuildHud()
     {
