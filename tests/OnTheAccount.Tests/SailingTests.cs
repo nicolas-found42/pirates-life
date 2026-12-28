@@ -66,6 +66,12 @@ public class SailingTests
     {
         var world = Launch(ship, 5);
         Run(world, 1);
+        if (GameData.Ships[ship].WindCurve[0] > 0)
+        {
+            Assert.True(world.Ships[0].Speed > 0, "pinnaces have oars and go straight at it");
+            return;
+        }
+
         Assert.True(world.Ships[0].Speed < 0 && world.Ships[0].InIrons);
         Assert.True(world.Ships[0].Position.Z > 0, "she should drift downwind");
         Run(world, 30);

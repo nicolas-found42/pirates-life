@@ -205,7 +205,7 @@ public sealed partial class Career
             .OrderByDescending(p => p.Ratio).Where(p => p.Ratio > 1.3).Take(2);
         heard.AddRange(dear.Select(p => $"{Rules.Data.Goods[p.Good].Name} are fetching {p.Ratio:0.0} times the usual price in {PlaceName(p.Port)}."));
         var rich = State.Vessels.Where(v => v is { Trade: Trade.Merchant, Lying: false } && v.Laden > 10 && v.Nation != Here?.Nation).OrderByDescending(v => Worth(v.Cargo) + v.Gold).Take(2);
-        heard.AddRange(rich.Select(v => $"The {Adjective(v.Nation)} {Rules.Ships[v.Kind].Name.ToLowerInvariant()} {v.Name} is bound for {PlaceName(v.To)} with {Rules.Data.Goods[v.Cargo.MaxBy(c => c.Value).Key].Name.ToLowerInvariant()}. She was last seen off {Nearest(v.Position)}."));
+        heard.AddRange(rich.Select(v => $"The {Adjective(v.Nation)} {Rules.Ships[v.Kind].Called} {v.Name} is bound for {PlaceName(v.To)} with {Rules.Data.Goods[v.Cargo.MaxBy(c => c.Value).Key].Name.ToLowerInvariant()}. She was last seen off {Nearest(v.Position)}."));
         if (State.Vessels.Where(v => v is { Trade: Trade.Pirate, Lying: false }).MinBy(v => (v.Position - Player.Position).Length) is { } pirate)
             heard.Add($"The pirate {pirate.Name} is prowling off {Nearest(pirate.Position)}.");
         var hunters = State.Vessels.Where(v => v.Trade == Trade.Warship && State.Standing[v.Nation] <= Rules.Data.Standing.Hostile && !v.Lying).Take(1);

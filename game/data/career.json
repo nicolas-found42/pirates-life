@@ -40,6 +40,22 @@
       "spain": 2,
       "pirates": 3
     },
+    "fleets": {
+      "merchant": {
+        "england": { "pinnace": 8, "sloop": 15, "coastal_barque": 9, "barque": 9, "ocean_barque": 7, "brigantine": 14, "brig": 3, "fluyt": 6, "large_fluyt": 4, "west_indiaman": 4, "merchantman": 12, "large_merchantman": 6, "east_indiaman": 3 },
+        "france": { "pinnace": 8, "sloop": 14, "coastal_barque": 10, "barque": 12, "ocean_barque": 8, "brigantine": 14, "brig": 3, "fluyt": 9, "large_fluyt": 5, "west_indiaman": 3, "merchantman": 10, "large_merchantman": 4 },
+        "spain": { "pinnace": 8, "sloop": 8, "coastal_barque": 12, "barque": 12, "ocean_barque": 6, "brigantine": 9, "fluyt": 5, "merchantman": 10, "trade_galleon": 17, "royal_galleon": 8, "treasure_galleon": 5 }
+      },
+      "warship": {
+        "england": { "mail_runner": 8, "sloop": 10, "sloop_of_war": 18, "royal_sloop": 11, "brigantine": 19, "brig": 14, "brig_of_war": 8, "frigate": 8, "large_frigate": 3, "ship_of_the_line": 1 },
+        "france": { "mail_runner": 7, "sloop": 12, "sloop_of_war": 15, "royal_sloop": 6, "brigantine": 22, "brig": 16, "brig_of_war": 9, "frigate": 9, "large_frigate": 3, "ship_of_the_line": 1 },
+        "spain": { "mail_runner": 8, "sloop": 10, "sloop_of_war": 12, "brigantine": 20, "brig": 14, "brig_of_war": 5, "fast_galleon": 17, "war_galleon": 9, "flag_galleon": 5 }
+      },
+      "pirate": {
+        "pirates": { "war_canoe": 9, "pinnace": 12, "mail_runner": 9, "sloop": 26, "sloop_of_war": 12, "royal_sloop": 4, "brigantine": 17, "brig": 7, "merchantman": 4 }
+      }
+    },
+    "treasure": { "royal_galleon": 2, "treasure_galleon": 4 },
     "merchantCrew": 0.55,
     "near": 950,
     "far": 1250,

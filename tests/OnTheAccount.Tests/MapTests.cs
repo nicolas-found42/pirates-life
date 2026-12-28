@@ -44,7 +44,7 @@ public class MapTests
     {
         Parallel.ForEach(Chart.Map.Harbours.Keys.Where(k => k != from), to =>
         {
-            var (_, seconds, arrived, ashore, shallow) = Sail(ship, from, to, 90);
+            var (_, _, arrived, ashore, shallow) = Sail(ship, from, to, 90);
             Assert.True(arrived, $"{ship} never got from {from} to {to}");
             Assert.True(ashore == 0, $"{ship} ran ashore between {from} and {to}");
             if (GameData.Ships[ship].Draught != Draught.Shallow) Assert.True(shallow < 30, $"{ship} spent {shallow} ticks in shallows between {from} and {to}");
@@ -61,6 +61,18 @@ public class MapTests
             var back = Sail(ship, "tortuga", "santiago", wind);
             Assert.True(there.Arrived && back.Arrived, $"{ship} in a wind from {wind}");
             Assert.InRange(there.Seconds / back.Seconds, 1.25, 6);
+        }
+    }
+
+    [Theory, InlineData("fluyt"), InlineData("west_indiaman"), InlineData("treasure_galleon")]
+    public void A_square_rigger_can_tack_past_the_bank_outside_Petit_Goave(string kind)
+    {
+        foreach (var wind in new[] { 60, 90, 120 })
+        {
+            var voyage = Sail(kind, "tortuga", "petitGoave", wind);
+            Assert.True(voyage.Arrived, $"{kind} in a wind from {wind}");
+            Assert.Equal(0, voyage.Ashore);
+            if (GameData.Ships[kind].Draught != Draught.Shallow) Assert.Equal(0, voyage.Shallow);
         }
     }
 

@@ -45,6 +45,28 @@ public sealed class SaveTests : IDisposable
     }
 
     [Fact]
+    public void Ships_arriving_together_draw_the_same_gold_and_layover_after_loading()
+    {
+        var original = new Career(GameData.Rules, 5);
+        original.LeavePort();
+        var harbour = original.Rules.Chart.Places["portRoyal"];
+        var offing = harbour + new Vec2(0, 160);
+        var pair = original.State.Vessels.Where(v => v.Nation == Nation.England).Take(2).ToArray();
+        original.State.Vessels.RemoveAll(v => !pair.Contains(v));
+        foreach (var vessel in pair) vessel.Lying = true;
+        // They came into sight in the opposite order to the list in the save.
+        TrafficTests.Lay(original, pair[1], offing, new Vec2(90, 0));
+        TrafficTests.Lay(original, pair[0], offing, new Vec2(-90, 0));
+        for (var i = 0; i < 2; i++) original.World.Find(pair[i].Ship)!.MoveTo(harbour + new Vec2(60 * i - 30, 0), 0, 0);
+        original.State.UntilLooked = 0;
+        var loaded = Career.Load(GameData.Rules, original.Save(), "arrivals");
+        original.Step();
+        loaded.Step();
+        Assert.All(pair, vessel => Assert.True(vessel.Lying));
+        Assert.Equal(original.Save(), loaded.Save());
+    }
+
+    [Fact]
     public void Saves_carry_a_version_and_newer_ones_are_refused_politely()
     {
         var json = new Career(GameData.Rules, 1).Save();

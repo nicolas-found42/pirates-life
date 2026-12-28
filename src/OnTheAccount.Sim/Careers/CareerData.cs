@@ -102,6 +102,12 @@ public sealed record TrafficTuning
     public required Dictionary<Nation, int> Merchants { get; init; }
     public required Dictionary<Nation, int> Warships { get; init; }
 
+    /// <summary>What kinds of ship each nation uses for trade, for war and for piracy, and how common each is beside the others.</summary>
+    public required Dictionary<Trade, Dictionary<Nation, Dictionary<string, double>>> Fleets { get; init; }
+
+    /// <summary>Kinds of ship that carry this many times the usual money.</summary>
+    public required Dictionary<string, double> Treasure { get; init; }
+
     /// <summary>A merchant's owners pay for only this share of the men a fighting ship would carry.</summary>
     [Limits(0.1, 1)] public required double MerchantCrew { get; init; }
 

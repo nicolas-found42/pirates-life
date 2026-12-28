@@ -15,6 +15,9 @@ public sealed record ShipClass
 
     public required string Name { get; init; }
 
+    /// <summary>Her name in the middle of a sentence: "sloop of war", but "East Indiaman".</summary>
+    public string Called => Name.Skip(1).Any(char.IsUpper) ? Name : Name.ToLowerInvariant();
+
     /// <summary>Best speed in an ordinary breeze, in metres per second.</summary>
     [Limits(1, 60)] public required double Speed { get; init; }
 

@@ -14,7 +14,9 @@ public readonly record struct Reply(bool Done, string Text)
 public sealed partial class Career
 {
     private readonly SimRandom luck;
-    private readonly Dictionary<int, Vessel> near = [];
+    // Simultaneous arrivals draw gold and layover from the same random stream. Ship IDs
+    // survive a save, but the order ships first came into sight and dictionary slots do not.
+    private readonly SortedDictionary<int, Vessel> near = [];
 
     public Career(CareerRules rules, ulong seed, bool singleSave = false, string? captain = null)
     {
@@ -149,7 +151,8 @@ public sealed partial class Career
     public static string Adjective(Nation nation) => nation switch { Nation.England => "English", Nation.France => "French", Nation.Spain => "Spanish", _ => "Pirate" };
 
     /// <summary>"an English sloop"</summary>
-    public string Sort(Vessel vessel) => $"{(vessel.Nation == Nation.England ? "an" : "a")} {Adjective(vessel.Nation)} {Rules.Ships[vessel.Kind].Name}".ToLowerInvariant().Replace(Adjective(vessel.Nation).ToLowerInvariant(), vessel.Nation == Nation.Pirates ? "pirate" : Adjective(vessel.Nation));
+    public string Sort(Vessel vessel) =>
+        $"{(vessel.Nation == Nation.England ? "an" : "a")} {(vessel.Nation == Nation.Pirates ? "pirate" : Adjective(vessel.Nation))} {Rules.Ships[vessel.Kind].Called}";
 
     /// <summary>The nearest port, for saying where something happened.</summary>
     public string Nearest(Vec2 at) => Rules.Chart.Map.Harbours.Values.MinBy(h => (h.Anchorage() - at).Length)!.Name;

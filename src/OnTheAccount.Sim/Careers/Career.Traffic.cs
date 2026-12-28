@@ -54,13 +54,7 @@ public sealed partial class Career
         var names = Rules.Data.ShipNames[nation];
         var taken = State.Vessels.Select(v => v.Name).Concat(State.Prizes.Select(p => p.Name)).ToHashSet();
         var free = names.Where(n => !taken.Contains(n)).ToArray();
-        var roll = luck.NextDouble();
-        var kind = trade switch
-        {
-            Trade.Merchant => roll < 0.3 ? "sloop" : roll < 0.6 ? "brigantine" : "merchantman",
-            Trade.Pirate => roll < 0.6 ? "sloop" : "brigantine",
-            _ => roll < 0.3 ? "sloop" : "brigantine",
-        };
+        var kind = PickKind(trade, nation);
         var tempers = Rules.Temperaments.Where(t => t.Value.Trades.Contains(trade)).Select(t => t.Key).ToArray();
         var temper = Pick(tempers);
         var shipClass = Rules.Ships[kind];
@@ -70,7 +64,7 @@ public sealed partial class Career
         var vessel = new Vessel
         {
             Id = State.NextVessel++, Name = free.Length > 0 ? Pick(free) : $"{Pick(names)} {State.NextVessel}", Kind = kind, Nation = nation, Trade = trade, Temper = temper,
-            From = from, To = from, Way = [], Along = 0, Position = Rules.Chart.Places[from], Cargo = [], Gold = Gold(trade, shipClass),
+            From = from, To = from, Way = [], Along = 0, Position = Rules.Chart.Places[from], Cargo = [], Gold = Gold(trade, kind),
             Crew = Math.Max(shipClass.MinCrew, Math.Round(Aboard(FullCrew(trade, shipClass)))), Guns = (int)Math.Ceiling(Aboard(shipClass.Guns) / 2) * 2, Hull = 1, Sails = 1,
             SailsOn = Day + (first ? luck.Range(0, 20) : 0), Lying = true, Ship = -1,
         };
@@ -79,7 +73,17 @@ public sealed partial class Career
 
     private double FullCrew(Trade trade, ShipClass kind) => kind.Crew * (trade == Trade.Merchant ? Rules.Data.Traffic.MerchantCrew : 1);
 
-    private double Gold(Trade trade, ShipClass kind) => Math.Round(kind.Price * (trade == Trade.Merchant ? luck.Range(0.05, 0.3) : luck.Range(0.1, 0.4)));
+    private double Gold(Trade trade, string kind) => Math.Round(
+        Rules.Ships[kind].Price * Rules.Data.Traffic.Treasure.GetValueOrDefault(kind, 1) * (trade == Trade.Merchant ? luck.Range(0.05, 0.3) : luck.Range(0.1, 0.4)));
+
+    private string PickKind(Trade trade, Nation nation)
+    {
+        var fleet = Rules.Data.Traffic.Fleets[trade][nation];
+        var roll = luck.NextDouble() * fleet.Values.Sum();
+        foreach (var (kind, share) in fleet)
+            if ((roll -= share) < 0) return kind;
+        return fleet.Keys.Last();
+    }
 
     private T Pick<T>(IReadOnlyList<T> from) => from[Math.Min(from.Count - 1, (int)(luck.NextDouble() * from.Count))];
 
@@ -196,7 +200,7 @@ public sealed partial class Career
         (vessel.Hull, vessel.Sails) = (1, 1);
         vessel.Crew = Math.Max(vessel.Crew, Math.Round(FullCrew(vessel.Trade, kind) * Math.Max(0.5, Rules.Temperaments[vessel.Temper].Manned)));
         vessel.Guns = Math.Max(vessel.Guns, (int)Math.Ceiling(kind.Guns * Rules.Temperaments[vessel.Temper].Manned / 2) * 2);
-        vessel.Gold = Gold(vessel.Trade, kind);
+        vessel.Gold = Gold(vessel.Trade, vessel.Kind);
         vessel.SailsOn = Day + (IsPort(vessel.To) ? traffic.Layover : traffic.Abroad) * luck.Range(0.34, 1);
     }
 

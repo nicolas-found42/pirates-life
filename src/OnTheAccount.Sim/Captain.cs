@@ -247,6 +247,10 @@ public static partial class Seamanship
     /// <param name="nerve">Share of her fear of the coast she puts aside.</param>
     public static double Pilot(World world, Chart chart, Ship ship, string bound, double nerve = 0)
     {
+        // A ship that stalls even at the second wind sample needs enough speed to complete a tack.
+        // The simpler fixed-distance arc below would have her reverse the helm halfway through it.
+        if (ship.Class.WindShare(ShipClass.CurveAngles[1]) < 0) return Beat(world, chart, ship, bound);
+
         var (best, bestScore) = (ship.Heading, double.MinValue);
         var here = chart.StillToSail(bound, ship.Position);
         var reach = (chart.Places[bound] - ship.Position).Length;
@@ -258,6 +262,62 @@ public static partial class Seamanship
             var share = ship.Class.WindShare(Angles.Between(heading, world.Wind.From));
             var score = (gained > 0 ? share * gained : gained * 0.3) - (share <= 0 ? 0.5 : 0) - Angles.Between(heading, ship.Heading) / 180 * 0.2 - danger * (1 - nerve);
             if (score > bestScore) (best, bestScore) = (heading, score);
+        }
+
+        return best;
+    }
+
+    // Broad square rigs lose way in a tack. Estimate the next few seconds of the
+    // turn, including the time the bow will spend across the wind.
+    private static double Beat(World world, Chart chart, Ship ship, string bound)
+    {
+        var tuning = world.Tuning.Sailing;
+        var agility = tuning.TravelAgility + (1 - tuning.TravelAgility) * world.BattlePace;
+        var scale = world.SpeedScale;
+        var wind = world.Wind.From;
+        var type = ship.Class;
+        var shallow = type.Draught == Draught.Shallow;
+        var reduced = 1 - ship.SailSet;
+        var drive = type.Speed * (1 + (tuning.ReducedSailSpeed - 1) * reduced);
+        var turn = type.Turning * (1 + (type.ReducedTurning - 1) * reduced * ship.Sails) / (type.Speed + tuning.Steerage);
+        var best = ship.Heading;
+        var bestScore = double.MinValue;
+        // Five seconds at a steady wind and sail setting. Sample the same motion as Ship.Move
+        // more coarsely, without changing the ship or advancing the world's clock.
+        const double step = 0.25;
+        const int steps = 20;
+        var quick = step * agility;
+        var answer = 1 - Math.Exp(-quick * 2 / type.HelmSeconds);
+        var gather = 1 - Math.Exp(-quick * 2 / type.SpeedSeconds);
+        var to = chart.Places[bound];
+        for (var offset = -180; offset < 180; offset += 12)
+        {
+            if (Math.Abs(offset) < 48) continue;
+            var aim = Angles.Wrap360(wind + offset);
+            var at = ship.Position;
+            var way = ship.Heading;
+            var speed = ship.Speed;
+            var rate = ship.TurnSpeed;
+            var danger = 0.0;
+            for (var i = 0; i < steps; i++)
+            {
+                var helm = Math.Clamp(Angles.Wrap180(aim - way) / 20, -1, 1);
+                var share = type.WindShare(Angles.Between(way, wind));
+                var rateWanted = speed < 0 ? tuning.FallOff * (Angles.Wrap180(way - wind) < 0 ? -1 : 1)
+                    : helm * turn * (speed + tuning.Steerage);
+                speed += (drive * share * (1 - Math.Abs(rate) / tuning.TurnThatStops) - speed) * gather;
+                rate += (rateWanted - rate) * answer;
+                way = Angles.Wrap360(way + rate * quick * (share <= 0 ? tuning.TurningInIrons : 1));
+                at += Vec2.FromBearing(speed < 0 ? wind + 180 : way, Math.Abs(speed) * scale * step);
+                var clear = shallow ? chart.FromShore(at) - type.Length * 0.5 : chart.FromShoal(at);
+                if (chart.Outside(at) || clear < 8) danger += (steps - i) * 5;
+                if ((at - to).Length < 48) break;
+            }
+
+            // Prefer a long tack with speed in hand to a series of small, costly reversals.
+            var score = -chart.StillToSail(bound, at) - danger - Angles.Between(ship.Heading, aim) * 0.12
+                - Angles.Between(way, aim) * 0.08 + speed * 1.5;
+            if (score > bestScore) (best, bestScore) = (aim, score);
         }
 
         return best;
