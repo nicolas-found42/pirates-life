@@ -37,6 +37,9 @@ public partial class ShipDuel : SeaStage
     private float newsLeft, newsWeight, over;
     private bool closed;
 
+    /// <summary>Whether the player knew this captain's temper from the start.</summary>
+    private bool known;
+
     public override void _Ready()
     {
         base._Ready();
@@ -57,12 +60,12 @@ public partial class ShipDuel : SeaStage
         var captain = chosen ?? names[new SimRandom(seed).NextULong() % (ulong)names.Length];
         duel = new Duel(Data, Classes["sloop"], Classes["merchantman"], temperaments[captain], seed++);
         Open(duel.World, ("sloop", "a8552f"), ("merchantman", "6d4a7a"));
-        (over, closed, newsLeft) = (0, false, 0);
+        (over, closed, newsLeft, known) = (0, false, 0, chosen is not null);
         reportPanel.Visible = false;
         Rig.Framing = CameraRig.ToSeeBoth((float)(duel.Hers.Position - duel.Mine.Position).Length);
         Rig.Yaw = (float)(duel.Hers.Position - duel.Mine.Position).Bearing;
         Rig.Snap();
-        Tell(chosen is null ? "A merchantman. Who commands her?" : $"A merchantman under a {temperaments[chosen].Name.ToLowerInvariant()} captain", 1);
+        Tell(!known ? "A merchantman. Who commands her?" : $"A merchantman under a {duel.Temperament.Name.ToLowerInvariant()} captain", 1);
     }
 
     protected override void Advance(Command[] commands) => duel.Step(commands);
@@ -154,7 +157,7 @@ public partial class ShipDuel : SeaStage
         arcs.Show(ViewOf(Player), Data.Gunnery, side => World.Bears(Player, duel.Hers, side) && gap.Length < Data.Gunnery.Shots[Player.Battery(side).Loaded].Range);
         dial.Show(Player, World.Wind.From, World.Wind.Strength, Rig.Yaw, gap.Bearing);
         mine.Show("Your sloop", Player);
-        hers.Show(chosen is null ? "Merchantman" : $"Merchantman, {temperaments[chosen].Name.ToLowerInvariant()} captain", duel.Hers);
+        hers.Show(!known ? "Merchantman" : $"Merchantman, {duel.Temperament.Name.ToLowerInvariant()} captain", duel.Hers);
         var lasted = (int)(duel.Report?.Seconds ?? duel.Seconds);
         state.Text = $"{lasted / 60}:{lasted % 60:00}\n{gap.Length:0} m\n{(Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}";
 
@@ -234,7 +237,7 @@ public partial class ShipDuel : SeaStage
 
         if (fresh) file.StoreLine("when,captain,captain known,result,seconds,prize percent,main shot,my hull,my broadsides,my accuracy,verdict");
         file.SeekEnd();
-        file.StoreLine(FormattableString.Invariant($"{DateTime.Now:yyyy-MM-dd HH:mm},{duel.Temperament.Name},{chosen is not null},{result.End},{result.Seconds:0},{result.Prize},{result.MainShot},{Player.Hull:0.00},{Player.Tally.Broadsides},{Player.Tally.Accuracy:0.00},{verdict}"));
+        file.StoreLine(FormattableString.Invariant($"{DateTime.Now:yyyy-MM-dd HH:mm},{duel.Temperament.Name},{known},{result.End},{result.Seconds:0},{result.Prize},{result.MainShot},{Player.Hull:0.00},{Player.Tally.Broadsides},{Player.Tally.Accuracy:0.00},{verdict}"));
     }
 
     private void BuildHud()

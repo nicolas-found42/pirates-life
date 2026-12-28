@@ -71,6 +71,18 @@ public class DuelTests
     }
 
     [Fact]
+    public void The_moment_a_fight_ends_can_still_be_seen()
+    {
+        var duel = New("cautious", 2);
+        List<WorldEvent> last = [];
+        Assert.Equal(DuelEnd.Captured, Bot.Batter.Fight(duel, watch: d => last = [.. d.World.Events]).End);
+        Assert.Contains(last, e => e is WorldEvent.ShipStruck);
+
+        for (var i = 0; i < 120; i++) duel.Step();
+        Assert.Equal(1, duel.World.BattlePace);
+    }
+
+    [Fact]
     public void Fights_are_short_enough_to_repeat()
     {
         var seconds = All.Value.Values.SelectMany(r => r).Select(r => r.Report.Seconds).Order().ToArray();

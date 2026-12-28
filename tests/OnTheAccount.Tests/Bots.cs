@@ -22,13 +22,11 @@ public abstract class Bot
 
     public static readonly Bot[] All = [Batter, Rake, Sweep, ChainThenGrape, ChainThenRake];
 
-    /// <summary>Called every tick, for following a fight closely.</summary>
-    public Action<Duel>? Watch { get; set; }
-
     public abstract string Name { get; }
     protected abstract void Think(Duel duel, double sinceFired, List<Command> orders);
 
-    public DuelReport Fight(Duel duel, double limit = 480)
+    /// <param name="watch">Called after every tick, for following a fight closely.</param>
+    public DuelReport Fight(Duel duel, double limit = 480, Action<Duel>? watch = null)
     {
         List<Command> orders = [];
         var lastFired = 0.0;
@@ -38,7 +36,7 @@ public abstract class Bot
             Think(duel, duel.Seconds - lastFired, orders);
             duel.Step([.. orders]);
             if (duel.World.Events.OfType<WorldEvent.BroadsideFired>().Any(e => e.By == duel.Mine)) lastFired = duel.Seconds;
-            Watch?.Invoke(duel);
+            watch?.Invoke(duel);
         }
 
         return duel.Report ?? new DuelReport(DuelEnd.BrokeOff, duel.Seconds, 0, Shot.Round, ["Ran out of time."]);

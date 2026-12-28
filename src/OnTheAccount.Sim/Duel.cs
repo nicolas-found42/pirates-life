@@ -69,15 +69,17 @@ public sealed class Duel
 
     public void Step(params ReadOnlySpan<Command> commands)
     {
+        if (Report is not null)
+        {
+            // Stay at battle pace while the result sinks in.
+            World.Step([new Command.SetClock(ClockSpeed.Engagement), .. commands]);
+            return;
+        }
+
         World.Step(commands);
-        if (Report is not null) return;
         if (Hers.Sails < 0.4) sailsGone ??= Seconds;
         if (World.Captains[0].Goal == Goal.Flee) sheRan ??= Seconds;
-        if (World.Engagement is not null) return;
-        Report = Judge();
-
-        // Stay at battle pace while the result sinks in.
-        World.Step(new Command.SetClock(ClockSpeed.Engagement));
+        if (World.Engagement is null) Report = Judge();
     }
 
     private DuelReport Judge()
