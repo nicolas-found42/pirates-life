@@ -16,6 +16,7 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
         var (origin, specialty) = (Career.State.Profile.Nation, Career.State.Profile.Specialty);
         Write(specialty == Specialty.None ? "No specialty" : $"{Career.Adjective(origin)} captain  ·  {specialty}", 18, Ui.Faded);
         Choice($"Your sea chest   ·   {Career.State.Equipment.Count} of {Enum.GetValues<Gear>().Length} kinds", () => Pile.Open(new EquipmentSheet(Stage)));
+        Choice($"Top Ten Pirates · Rank #{Career.PlayerPirateRank}  ·  Pirates Defeated {Career.PiratesDefeatedCount}/9", () => Pile.Open(new RivalsSheet(Stage)));
         var fame = Career.Fame;
         Write($"{fame.Sum(line => line.Earned):0.#} fame", 30, Ui.Ink);
         if (Career.Retired)

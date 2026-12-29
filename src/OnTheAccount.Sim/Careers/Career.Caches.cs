@@ -28,15 +28,20 @@ public sealed partial class Career
     {
         var chart = Rules.Chart;
         var random = new SimRandom(State.Treasures[0].Seed ^ 0x3299a7ca4636d3aeUL);
-        var used = State.Treasures.Select(h => h.Mark).ToHashSet();
+        var used = State.Treasures.Select(h => h.Mark).Concat(State.RivalCaches.Select(c => c.Hunt.Mark)).ToHashSet();
         var unused = chart.Marks.Where(pair => !pair.Value.Offshore() && !used.Contains(pair.Key)).Select(pair => pair.Key).ToList();
         var start = departure ?? Rules.Data.Start.Port;
         var ports = chart.Map.Harbours.Keys.Where(Rules.Data.Towns.ContainsKey).ToArray();
         if (ports.Length < FragmentCount) return;
 
+        var existing = State.RivalCaches.Select(c => c.Rival).ToHashSet();
+        var usedIds = State.RivalCaches.Select(c => c.Hunt.Id).ToHashSet();
+        var nextId = FirstCacheId;
         foreach (var (key, owner) in CacheOwners())
         {
+            if (existing.Contains(key)) continue;
             if (unused.Count == 0) return;
+            while (usedIds.Contains(nextId)) nextId--;
             var index = State.RivalCaches.Count;
             var home = index == 0 ? start : owner.Home;
             var grounds = unused.OrderBy(mark => (chart.Aim(mark) - chart.Places[home]).Length).Take(5).ToArray();
@@ -47,9 +52,11 @@ public sealed partial class Career
                 .Take(8).OrderBy(_ => random.NextULong()).Take(FragmentCount - 1).Prepend(home).ToArray();
             var hunt = new TreasureHunt
             {
-                Id = FirstCacheId - index, Seed = random.NextULong(), Mark = target, Reference = reference,
+                Id = nextId, Seed = random.NextULong(), Mark = target, Reference = reference,
                 Options = choices.OrderBy(_ => random.NextULong()).ToArray(), CacheTitle = CacheTitle(owner),
             };
+            usedIds.Add(nextId);
+            nextId--;
             SetBearings(hunt);
             State.RivalCaches.Add(new RivalCache(key, hunt, sources));
         }
@@ -57,13 +64,8 @@ public sealed partial class Career
 
     private static string CacheTitle(RivalProfile owner) => $"{owner.Name}’s cache";
 
-    private RivalCache? CacheFor(TreasureHunt hunt)
-    {
-        if (hunt.Id > FirstCacheId) return null;
-        var index = (long)FirstCacheId - hunt.Id;
-        return index < State.RivalCaches.Count && ReferenceEquals(State.RivalCaches[(int)index].Hunt, hunt)
-            ? State.RivalCaches[(int)index] : null;
-    }
+    private RivalCache? CacheFor(TreasureHunt hunt) =>
+        hunt.Id > FirstCacheId ? null : State.RivalCaches.FirstOrDefault(c => ReferenceEquals(c.Hunt, hunt));
 
     private bool OwnsCache(RivalCache cache) => ReferenceEquals(CacheFor(cache.Hunt), cache);
 
@@ -141,21 +143,33 @@ public sealed partial class Career
         ReportRival(rival, $"{Profile(rival).Name} heard whose party dug up the cache and swore to find you.");
     }
 
+    private void UpgradeRivalCaches()
+    {
+        var owners = CacheOwners().ToArray();
+        var existing = State.RivalCaches.Select(c => c.Rival).ToHashSet();
+        if (owners.Any(o => !existing.Contains(o.Key)))
+            DrawRivalCaches();
+    }
+
     private void ValidateRivalCaches()
     {
         var marks = Rules.Chart.Marks;
         var known = State.Treasures.Select(hunt => hunt.Mark).ToHashSet();
-        var owners = CacheOwners().ToArray();
+        var owners = CacheOwners().ToDictionary(o => o.Key, o => o.Value);
         var portCount = Rules.Chart.Map.Harbours.Keys.Count(Rules.Data.Towns.ContainsKey);
         var siteCount = marks.Count(pair => !pair.Value.Offshore() && !known.Contains(pair.Key));
-        var expected = portCount < FragmentCount ? 0 : Math.Min(siteCount, owners.Length);
+        var expected = portCount < FragmentCount ? 0 : Math.Min(siteCount, owners.Count);
         if (State.RivalCaches.Count != expected) throw new InvalidDataException("The cache registry is incomplete.");
 
+        var seenOwners = new HashSet<string>();
+        var seenIds = new HashSet<int>();
         for (var i = 0; i < expected; i++)
         {
             var cache = State.RivalCaches[i];
             var hunt = cache.Hunt;
-            if (cache.Rival != owners[i].Key || hunt.Id != FirstCacheId - i || hunt.CacheTitle != CacheTitle(owners[i].Value) ||
+            if (!owners.TryGetValue(cache.Rival, out var owner) || !seenOwners.Add(cache.Rival) ||
+                hunt.Id > FirstCacheId || hunt.Id <= FirstCacheId - expected || !seenIds.Add(hunt.Id) ||
+                hunt.CacheTitle != CacheTitle(owner) ||
                 !known.Add(hunt.Mark) || !marks.TryGetValue(hunt.Mark, out var site) || site.Offshore() ||
                 !marks.ContainsKey(hunt.Reference) || hunt.Options.Length != 3 || hunt.Options.Distinct().Count() != 3 ||
                 !hunt.Options.Contains(hunt.Mark) || hunt.Options.Any(k => k == hunt.Reference || !marks.TryGetValue(k, out var point) || point.Offshore()) ||

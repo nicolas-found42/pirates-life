@@ -164,6 +164,7 @@ public sealed partial class Career
             case TownTerms.Plunder:
                 var plunder = CollectAssaultPayment(town, PlunderFrom(town, recovery));
                 var cargo = TakeFromStores(town, recovery);
+                State.Deeds.CitiesSacked++;
                 town.Wealth *= 0.82;
                 foreach (var good in Goods) town.RaidUntil[good] = Math.Max(town.RaidUntil.GetValueOrDefault(good), Day + 25);
                 outcome = $"You plundered {place} for {plunder:N0} pesos and {cargo:0.#} tons of stores";
@@ -172,6 +173,7 @@ public sealed partial class Career
                 break;
             case TownTerms.Ransom:
                 var ransom = CollectAssaultPayment(town, RansomFrom(town, result));
+                State.Deeds.CitiesSacked++;
                 outcome = $"You took {ransom:N0} pesos in ransom from {place} and left its stores alone";
                 Offend(previous, capture * 1.15, outcome);
                 GiveWord(Rules.Data.Renown.TermsKept, "You kept the terms you set for the town");
@@ -179,6 +181,7 @@ public sealed partial class Career
             case TownTerms.NewRuler when decisive && CanChangeRuler(port)
                 && Enum.TryParse<Nation>(key.AsSpan(6), out var crown) && IsCrown(crown) && crown != previous && AtWar(crown, previous) && !Hostile(crown):
                 ChangeRuler(port, crown);
+                State.Deeds.CitiesSacked++;
                 town.AssaultPlans = false;
                 outcome = $"You took {place} from {The(previous)} and handed it to {The(crown)}";
                 Offend(previous, capture * 3, outcome);

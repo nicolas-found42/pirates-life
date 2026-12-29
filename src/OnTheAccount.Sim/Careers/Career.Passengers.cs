@@ -52,6 +52,12 @@ public sealed partial class Career
         if (State.TavernReports.Contains(lead)) return Reply.No("This sighting is already on your chart.");
         State.TavernReports.RemoveAll(entry => entry.Kind == lead.Kind);
         State.TavernReports.Add(lead);
+        if (lead.Kind == BarmaidLeadKind.Pirate && lead.RivalId is { } rivalId &&
+            State.Rivals.Find(r => r.Id == rivalId) is { } rival)
+        {
+            var witness = BartenderPort is { } port ? $"{Town(port).Tavern} barmaid" : "Tavern barmaid";
+            ReportRival(rival, lead.Position, witness, lead.EstimatedGold, lead.To);
+        }
         Note(LogKind.Sea, BarmaidLeadText(lead));
         return Reply.Yes($"The chart now shows the reported passage of {lead.Ship}.");
     }
@@ -92,6 +98,8 @@ public sealed partial class Career
                 lead.Quantity is { } tons && (!double.IsFinite(tons) || tons < 1) ||
                 (lead.Kind == BarmaidLeadKind.Transport) != (lead.Transport != Consignment.None) ||
                 (lead.Kind == BarmaidLeadKind.Specialist) != (lead.Passenger is not null) ||
+                lead.EstimatedGold is < 0 ||
+                lead.RivalRank is < 1 or > 10 ||
                 lead.Passenger is { } id && (!OfficerRules.Roster.TryGetValue(id, out var profile) || !profile.Passenger))
                 throw new InvalidDataException("An entry in the tavern reports is invalid.");
         }

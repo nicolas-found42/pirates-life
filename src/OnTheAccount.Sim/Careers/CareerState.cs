@@ -225,4 +225,5 @@ public sealed class Deeds
     public required int Voyages { get; set; }
     public required double Plunder { get; set; }
     public int Missions { get; set; }
+    public int CitiesSacked { get; set; }
 }

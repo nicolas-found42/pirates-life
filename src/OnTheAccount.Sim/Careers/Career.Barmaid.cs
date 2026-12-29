@@ -8,6 +8,9 @@ public sealed record BarmaidLead(BarmaidLeadKind Kind, int VesselId, string Ship
 {
     public Good? Cargo { get; init; }
     public double? Quantity { get; init; }
+    public int? EstimatedGold { get; init; }
+    public int? RivalRank { get; init; }
+    public string? RivalId { get; init; }
 }
 
 public sealed partial class Career
@@ -39,8 +42,27 @@ public sealed partial class Career
         var pirate = local.FirstOrDefault(v => v.Trade == Trade.Pirate);
         if (pirate is not null)
         {
-            var warning = RivalOf(pirate) is { } rival ? $"Captained by {Profile(rival).Name}." : "A pirate reported in local waters.";
-            leads.Add(Describe(pirate, BarmaidLeadKind.Pirate, warning));
+            if (RivalOf(pirate) is { } rival)
+            {
+                var rank = RivalNotorietyRank(rival);
+                var gold = EstimateRivalGold(rival);
+                var rankTag = rank is { } r ? $" (#{r} among the Top Ten)" : "";
+                var warning = $"Captained by {Profile(rival).Name}{rankTag}, carrying roughly {gold:N0} pesos.";
+                leads.Add(Describe(pirate, BarmaidLeadKind.Pirate, warning) with
+                {
+                    EstimatedGold = gold,
+                    RivalRank = rank,
+                    RivalId = rival.Id,
+                });
+            }
+            else
+            {
+                var gold = Math.Max(100, (int)Math.Round(pirate.Gold / 50.0) * 50);
+                leads.Add(Describe(pirate, BarmaidLeadKind.Pirate, $"A pirate reported in local waters, carrying roughly {gold:N0} pesos.") with
+                {
+                    EstimatedGold = gold,
+                });
+            }
         }
 
         var specialist = local.Where(v => v.Passenger is not null && CanReach(v, port))

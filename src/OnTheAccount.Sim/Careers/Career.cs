@@ -547,7 +547,7 @@ public sealed partial class Career
         ValidateAccount();
         if (file.Version < 7 && State.Treasures.Count == 0) DrawTreasures(State.Luck);
         ValidateTreasures();
-        if (RivalCaches.Count == 0) DrawRivalCaches();
+        UpgradeRivalCaches();
         ValidateRivalCaches();
         ValidateHideout();
         ValidateRaids();
