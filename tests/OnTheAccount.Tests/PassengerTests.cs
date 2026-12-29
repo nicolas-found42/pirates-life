@@ -117,6 +117,40 @@ public class PassengerTests
     }
 
     [Fact]
+    public void Giving_Rose_a_command_cannot_replace_the_loan_in_Petit_Goave()
+    {
+        var c = NationTests.Start();
+        var vessel = c.State.Vessels.First(v => v.Trade == Trade.Merchant && v.Nation != Nation.France &&
+            c.Rules.Ships[v.Kind].MinCrew <= c.Player.Crew - c.Flagship.MinCrew);
+        vessel.Passenger = "roseLaurent";
+        Capture(c, vessel);
+        Assert.True(c.SignSpecialist().Done);
+        Assert.True(c.DecidePrize(PrizeFate.Keep).Done);
+        var rose = Assert.Single(c.State.Officers);
+        Assert.True(NationTests.Call(c, "leogane").Done);
+        Assert.True(c.ChooseOfficer(rose, "promise").Done);
+        Assert.True(c.ChooseOfficer(rose, "ask").Done);
+
+        var before = (rose.Loyalty, rose.Skill, c.Company.Fortune);
+        Assert.True(c.Assign(Assert.Single(c.State.Prizes), rose).Done);
+        Assert.Equal(OfficerQuest.Ready, rose.Quest);
+        Assert.Equal(before, (rose.Loyalty, rose.Skill, c.Company.Fortune));
+        Assert.Equal("petitGoave", c.OfficerDestination(rose));
+        Assert.False(c.ChooseOfficer(rose, "settle").Done);
+
+        c = Career.Load(c.Rules, c.Save(), "Rose under orders");
+        rose = Assert.Single(c.State.Officers);
+        Assert.True(NationTests.Call(c, "petitGoave").Done);
+        c.Company.Fortune = 149;
+        Assert.False(c.ChooseOfficer(rose, "settle").Done);
+        c.Company.Fortune = 150;
+        Assert.True(c.ChooseOfficer(rose, "settle").Done);
+        Assert.Equal(0, c.Company.Fortune);
+        Assert.Equal(OfficerQuest.Fulfilled, rose.Quest);
+        Assert.False(c.ChooseOfficer(rose, "settle").Done);
+    }
+
+    [Fact]
     public void A_specialist_with_a_free_trade_needs_an_open_officer_place()
     {
         var c = NationTests.Start();

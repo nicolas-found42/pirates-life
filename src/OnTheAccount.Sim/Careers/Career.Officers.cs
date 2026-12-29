@@ -222,7 +222,7 @@ public sealed partial class Career
 
     private void OfficerCommanded(Officer officer, Prize prize)
     {
-        if (officer is { Job: Job.Boatswain, Quest: OfficerQuest.Ready } && ReferenceEquals(CommandOf(officer), prize))
+        if (officer.Quest == OfficerQuest.Ready && Profile(officer).SettleAt is null && ReferenceEquals(CommandOf(officer), prize))
             CompleteOfficerQuest(officer);
     }
 
