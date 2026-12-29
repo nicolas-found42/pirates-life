@@ -108,7 +108,7 @@ public sealed partial class Career
     public double Dread => Repute.LeastDread + Repute.Dread * State.Renown.Fear / 100;
 
     private FlagTuning Flying => Repute.Flags[State.Flag.Kind];
-    private double Outmatched(Ship ship) => Player.Crew * Player.Morale / Math.Max(1, ship.Crew * ship.Morale);
+    private double Outmatched(Ship ship) => Player.FightingCrew * Player.Morale / Math.Max(1, ship.FightingCrew * ship.Morale);
 
     /// <summary>Under the red flag a crew with any hope expects no quarter, and gives none.</summary>
     private bool Defiant(Ship ship) => RedDefiant(ship) ||

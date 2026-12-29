@@ -26,7 +26,7 @@ public sealed record EngagementTuning
 }
 
 /// <summary>A battle or close chase between the player and one or more opponents.</summary>
-public sealed class Engagement(Ship startedBy, bool withGunfire)
+public sealed partial class Engagement(Ship startedBy, bool withGunfire, ulong seed = 0)
 {
     public const int MostAllies = 3;
 
@@ -41,6 +41,12 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
 
     /// <summary>Seconds that every opponent has been out of reach.</summary>
     public double ApartFor { get; private set; }
+
+    public double QuietSeconds { get; private set; }
+
+    /// <summary>In a minute without a shot the lookout loses two fifths of her reach.</summary>
+    public double EscapeDistance(EngagementTuning tuning, double clearness) =>
+        tuning.EscapeRange * clearness * (1 - 0.4 * Math.Min(1, QuietSeconds / 60));
 
     internal void Join(Ship ship)
     {
@@ -65,7 +71,7 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
     internal bool Step(Ship player, EngagementTuning tuning, double clearness, double seconds)
     {
         if (player.Fate != Fate.Afloat) return true;
-        var escape = tuning.EscapeRange * clearness;
+        var escape = EscapeDistance(tuning, clearness);
         var anyLeft = false;
         foreach (var opponent in opponents)
         {
@@ -92,9 +98,12 @@ public abstract record WorldEvent
     /// <summary>A single shot across the water that starts a fight.</summary>
     public sealed record ShotFired(Ship By, Ship At) : WorldEvent;
     public sealed record BroadsideFired(Ship By, Side Side, Shot Shot) : WorldEvent;
-    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking, double Killed) : WorldEvent;
+    public sealed record CannonDischarged(Ship By, Side Side, Shot Shot, Vec2 Position) : WorldEvent;
+    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking, double Killed, double HullLost) : WorldEvent;
+    public sealed record Recovered(FlotsamKind Kind, int Count) : WorldEvent;
     public sealed record BallSplashed(Ball Ball) : WorldEvent;
     public sealed record GoalChanged(Captain Captain, Goal Goal) : WorldEvent;
+    public sealed record RockStruck(Ship Ship, LandmarkData Rock, double HullLost) : WorldEvent;
     public sealed record ShipsTouched(Ship One, Ship Other) : WorldEvent;
     public sealed record ShipStruck(Ship Ship) : WorldEvent;
     public sealed record ShipSunk(Ship Ship, bool WasOpponent) : WorldEvent;

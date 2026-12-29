@@ -8,7 +8,7 @@ public static class Rehearsal
 {
     /// <summary>
     /// `--seed=3` picks the career, `--open=name` opens a save, `--at=x,z,heading` puts the flagship at sea, `--storm=300` brings
-    /// a storm that far east of her, `--hour=0.8` sets the time of day `--ships=8` gathers others round, `--near=60`
+    /// a storm that far east of her (`--squall` for a fair wind), `--hour=0.8` sets the time of day `--ships=8` gathers others round, `--near=60`
     /// says how close, and `--morale=1` and `--rich` do what they say. `--standing=spain:-60,england:30` and `--rank=england:2`
     /// set what nations think, `--renown=80,70` sets fear and word, `--flag=black` or `--flag=france` raises one, and
     /// `--call=portRoyal` puts into a port. `--take` accepts the first work on offer there, and `--sail` leaves again.
@@ -38,6 +38,7 @@ public static class Rehearsal
             career.Hoist(Enum.TryParse<Colours>(flag, true, out var kind) ? new Ensign(kind) : new Ensign(Colours.Nation, Enum.Parse<Nation>(flag, true)));
         if (DevCapture.Argument("ships") is { } ships) career.Muster(ships.ToInt() + 1, DevCapture.Argument("near")?.ToFloat() ?? 260);
         if (DevCapture.Argument("hour") is { } hour) career.Step(new Command.SetHour(hour.ToFloat()));
+        if (DevCapture.Argument("squall") is { } fair) career.Step(new Command.Brew(career.Player.Position + new Vec2(fair.ToFloat(), 0), 420, 600, Fair: true));
         if (DevCapture.Argument("storm") is { } storm) career.Step(new Command.Brew(career.Player.Position + new Vec2(storm.ToFloat(), 0), 420, 600));
         if (DevCapture.Argument("morale") is { } morale) career.Company.Morale = morale.ToFloat();
         if (DevCapture.Argument("rich") is not null) (career.Company.Chest, career.Company.Fortune) = (12000, 3000);

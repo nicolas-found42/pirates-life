@@ -9,10 +9,33 @@ public sealed partial class Career
     // Independent captains feed their own crews, but those hands are still owed their shares.
     private double AllHands => Men + State.Cruises.Sum(c => PrizeCrew(c.Prize)) + State.Hideout.Guards.Sum(PrizeCrew);
 
-    /// <summary>Free places for men aboard the flagship.</summary>
-    public int Berths => Math.Max(0, BerthLimit - (int)Player.Crew);
+    public const double TonsPerReserve = .5;
 
-    public double Hold => Flagship.Hold + State.Prizes.Sum(p => Rules.Ships[p.Kind].Hold);
+    /// <summary>Places still free aboard the flagship, including spare space in her hold.</summary>
+    public int Berths
+    {
+        get
+        {
+            var remaining = CarryingCrewLimit(Player.Kind, State.Fittings) - Player.Crew;
+            var space = Math.Max(0, BerthLimit - Player.Crew) + Room / TonsPerReserve;
+            return Math.Max(0, (int)Math.Floor(Math.Min(remaining, space) + 1e-9));
+        }
+    }
+
+    public double ReserveCrew => Math.Max(0, Player.Crew - BerthLimit);
+
+    private static double ReserveSpace(double crew, int rating) => Math.Max(0, crew - rating) * TonsPerReserve;
+
+    /// <summary>Fighting berths and reserve places if there is room for them. Reserves may take up to half the hold.</summary>
+    public int CarryingCrewLimit(string kind, List<Fitting> fittings) =>
+        Capacity(kind, fittings) + (int)Math.Floor(Rules.Ships[kind].Hold / (2 * TonsPerReserve));
+
+    public double PrizeFightingCrew(Prize prize) => Math.Min(PrizeCrew(prize), Capacity(prize.Kind, prize.Fittings));
+
+    private double PrizeHold(Prize prize) => Rules.Ships[prize.Kind].Hold -
+        ReserveSpace(PrizeCrew(prize), Capacity(prize.Kind, prize.Fittings));
+
+    public double Hold => Flagship.Hold - ReserveSpace(Player.Crew, BerthLimit) + State.Prizes.Sum(PrizeHold);
     public double Laden => Company.Cargo.Values.Sum();
     public double Room => Math.Max(0, Hold - Laden);
 

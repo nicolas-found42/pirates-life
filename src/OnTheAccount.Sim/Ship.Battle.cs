@@ -11,7 +11,24 @@ public sealed partial class Ship
     /// <summary>Share of the sails and rigging left.</summary>
     public double Sails { get; private set; } = 1;
     public double Crew { get; private set; } = shipClass.Crew;
-    public double CrewShare => Crew / (Effects.Berths > 0 ? Effects.Berths : Class.Crew);
+    private int Stations => Effects.Berths > 0 ? Effects.Berths : Class.Crew;
+    public double FightingCrew => Math.Min(Crew, Stations);
+    public double CrewShare => FightingCrew / Stations;
+
+    public bool CanLoad(Shot shot) => shot switch
+    {
+        Shot.Round => true,
+        Shot.Grape => Effects.GrapeShot,
+        Shot.Chain => Effects.ChainShot,
+        _ => false,
+    };
+
+    public double OpeningRange(EngagementTuning tuning) => tuning.FireRange * Effects.Range;
+
+    public double AimArc(GunneryTuning tuning) => Math.Max(2, tuning.AimHelp * Effects.Aiming + tuning.Spread * 0.5 / Effects.Aiming);
+
+    public double ShotRange(GunneryTuning tuning, Shot shot) => Battery?.Range ?? tuning.Shots[shot].Range * Effects.Range;
+
     public Fate Fate { get; internal set; }
 
     /// <summary>All her sails are gone, and most of her speed with them.</summary>
@@ -44,10 +61,10 @@ public sealed partial class Ship
     public Tally Tally { get; } = new();
 
     /// <summary>Loading speed. 1 is men enough for every gun, give or take a couple, and fewer load more slowly.</summary>
-    public double Hands(GunneryTuning tuning) => Guns == 0 ? 1 : (Math.Min(Crew, Guns * tuning.MenPerGun) + 2) / (Guns * tuning.MenPerGun);
+    public double Hands(GunneryTuning tuning) => Guns == 0 ? 1 : (Math.Min(FightingCrew, Guns * tuning.MenPerGun) + 2) / (Guns * tuning.MenPerGun);
 
     /// <summary>Rough fighting power, for a captain weighing up the odds.</summary>
-    public double Strength(GunneryTuning tuning) => (Guns * Hands(tuning) + Crew * 0.1) * Class.Hull * Hull * Effects.HullGuard * (0.4 + 0.6 * Sails);
+    public double Strength(GunneryTuning tuning) => (Guns * Hands(tuning) + FightingCrew * 0.1) * Class.Hull * Hull * Effects.HullGuard * (0.4 + 0.6 * Sails);
 
     /// <summary>The speed she could make with a fair wind, in the state she is in.</summary>
     public double Pace(GunneryTuning tuning) => Class.Speed * Drive(tuning) * Effects.Sailing;
@@ -120,7 +137,7 @@ public sealed partial class Ship
         else if ((roll -= data.Crew) < 0)
         {
             // Somebody is always left to haul down the colours.
-            var lost = Math.Min(Crew - 1, Math.Round(force * (1 + Math.Floor(random.Range(0, tuning.MenPerHit + Crew * tuning.CrewPerHit)))));
+            var lost = Math.Min(Crew - 1, Math.Round(force * (1 + Math.Floor(random.Range(0, tuning.MenPerHit + FightingCrew * tuning.CrewPerHit)))));
             // A surgeon can save a fraction of the wounded without taking fractional sailors off the roll.
             if (lost > 0 && Effects.CasualtyShare < 1)
             {

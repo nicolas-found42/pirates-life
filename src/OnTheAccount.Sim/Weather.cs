@@ -37,11 +37,17 @@ public sealed record WeatherTuning
     [Limits(0, 1)] public required double SailsPerSecond { get; init; }
     [Limits(0, 1)] public required double HullPerSecond { get; init; }
 
+    /// <summary>Fair squalls move with the wind and strengthen it without rain or damage.</summary>
+    [Limits(10, 3600)] public double FairClearSeconds { get; init; } = 85;
+    [Limits(10, 3600)] public double FairSeconds { get; init; } = 75;
+    [Limits(50, 2000)] public double FairRadius { get; init; } = 240;
+    [Limits(1, 4)] public double FairWind { get; init; } = 1.32;
+
     /// <summary>Share of that harm taken under reduced sail.</summary>
     [Limits(0, 1)] public required double ReducedSailHarm { get; init; }
 }
 
-/// <summary>One storm crossing the sea.</summary>
+/// <summary>A cloud bank crossing the sea.</summary>
 public sealed class Storm
 {
     public Vec2 Position { get; internal set; }
@@ -59,12 +65,20 @@ public sealed class Storm
 /// <summary>Storms that can be seen coming, and light that comes and goes.</summary>
 public sealed class Weather
 {
-    internal Weather(WeatherTuning tuning) => (Tuning, untilStorm) = (tuning, tuning.ClearSeconds);
+    internal Weather(WeatherTuning tuning, ulong seed = 0)
+    {
+        Tuning = tuning;
+        untilStorm = tuning.ClearSeconds;
+        untilFair = tuning.FairClearSeconds;
+        fairRandom = new SimRandom(seed ^ 0xc666d6c4f0beb7d3UL);
+    }
 
-    private double untilStorm;
+    private double untilStorm, untilFair;
+    private SimRandom fairRandom;
 
     public WeatherTuning Tuning { get; }
     public Storm? Storm { get; private set; }
+    public Storm? FairSquall { get; private set; }
 
     /// <summary>Time of day from 0 to 1, starting at sunrise.</summary>
     public double Hour { get; private set; } = 0.08;
@@ -87,13 +101,16 @@ public sealed class Weather
     /// <summary>Multiplies the ordinary wind.</summary>
     public double WindAt(Vec2 at)
     {
-        if (Storm is null) return 1;
+        var fairWind = FairSquall is { } fair
+            ? 1 + (Tuning.FairWind - 1) * Math.Min(1, 2 * fair.DepthAt(at)) * fair.Power
+            : 1;
+        if (Storm is null) return fairWind;
         var depth = Storm.DepthAt(at);
         var rim = 1 - Tuning.StormCore;
         var gale = depth < rim * 0.4 ? 1 + (Tuning.EdgeWind - 1) * depth / (rim * 0.4)
             : depth < rim ? Tuning.EdgeWind
             : Tuning.EdgeWind + (Tuning.CoreWind - Tuning.EdgeWind) * Math.Min(1, (depth - rim) / 0.15);
-        return 1 + (gale - 1) * Storm.Power;
+        return Math.Max(fairWind, 1 + (gale - 1) * Storm.Power);
     }
 
     /// <summary>Share of full harm the storm does at a point. None at its edge.</summary>
@@ -112,11 +129,13 @@ public sealed class Weather
     internal void Step(SimRandom random, Wind wind, SeaData sea, Vec2 player, double speedScale, double seconds, bool hurricaneSeason = false)
     {
         Hour = (Hour + seconds / Tuning.LightSeconds) % 1;
+        var drift = Storm is not null || FairSquall is not null
+            ? Vec2.FromBearing(wind.From + 180, Tuning.StormSpeed * speedScale * seconds)
+            : default;
+        StepFairSquall(sea, player, wind.From, drift, seconds);
         if (Storm is { } storm)
         {
-            storm.Age += seconds;
-            storm.Left -= seconds;
-            storm.Position += Vec2.FromBearing(wind.From + 180, Tuning.StormSpeed * speedScale * seconds);
+            MoveCloud(storm, drift, seconds);
             if (storm.Left > 0) return;
             Storm = null;
             untilStorm = Tuning.ClearSeconds * random.Range(0.5, 1);
@@ -131,18 +150,73 @@ public sealed class Weather
         Storm = new Storm { Position = sea.Chart?.Inside(at) ?? at, Radius = Tuning.StormRadius * random.Range(0.8, 1.2) * (hurricaneSeason ? 1.35 : 1), Left = Tuning.StormSeconds * random.Range(0.5, 1) };
     }
 
-    /// <summary>Used by tests and the stress scene.</summary>
-    internal void Brew(Vec2 at, double radius, double seconds) => Storm = new Storm { Position = at, Radius = radius, Age = 10, Left = seconds };
+    private static void MoveCloud(Storm cloud, Vec2 drift, double seconds)
+    {
+        cloud.Age += seconds;
+        cloud.Left -= seconds;
+        cloud.Position += drift;
+    }
+
+    private void StepFairSquall(SeaData sea, Vec2 player, double windFrom, Vec2 drift, double seconds)
+    {
+        if (FairSquall is { } fair)
+        {
+            MoveCloud(fair, drift, seconds);
+            if (fair.Left > 0) return;
+            FairSquall = null;
+            untilFair = Tuning.FairClearSeconds * fairRandom.Range(0.65, 1);
+            return;
+        }
+
+        untilFair -= seconds;
+        if (untilFair > 0) return;
+
+        var radius = Tuning.FairRadius * fairRandom.Range(0.8, 1.2);
+        var at = player + Vec2.FromBearing(windFrom + fairRandom.Range(-65, 65), radius + Tuning.Sight * 0.45);
+        FairSquall = new Storm
+        {
+            Position = sea.Chart?.Inside(at) ?? at,
+            Radius = radius,
+            Left = Tuning.FairSeconds * fairRandom.Range(0.7, 1),
+        };
+    }
+
+    /// <summary>Used by tests and rehearsal scenes.</summary>
+    internal void Brew(Vec2 at, double radius, double seconds, bool fair = false)
+    {
+        var cloud = new Storm { Position = at, Radius = radius, Age = 10, Left = seconds };
+        if (fair) FairSquall = cloud;
+        else Storm = cloud;
+    }
+
     internal void SetHour(double hour) => Hour = hour;
 
-    internal WeatherState Save() => new(Hour, untilStorm, Storm is { } s ? new StormState(s.Position, s.Radius, s.Age, s.Left) : null);
+    private static StormState? Pack(Storm? cloud) => cloud is { } s ? new(s.Position, s.Radius, s.Age, s.Left) : null;
+    private static Storm? Unpack(StormState? state) => state is { } s
+        ? new Storm { Position = s.Position, Radius = s.Radius, Age = s.Age, Left = s.Left }
+        : null;
+
+    internal WeatherState Save() => new(Hour, untilStorm, Pack(Storm))
+    {
+        FairSquall = Pack(FairSquall),
+        UntilFair = untilFair,
+        FairRandom = fairRandom.State,
+    };
 
     internal void Restore(WeatherState state)
     {
         (Hour, untilStorm) = (state.Hour, state.UntilStorm);
-        Storm = state.Storm is { } s ? new Storm { Position = s.Position, Radius = s.Radius, Age = s.Age, Left = s.Left } : null;
+        Storm = Unpack(state.Storm);
+        FairSquall = Unpack(state.FairSquall);
+        untilFair = state.UntilFair ?? Tuning.FairClearSeconds;
+        if (state.FairRandom is { } random) fairRandom = new SimRandom(random);
     }
 }
 
 public sealed record StormState(Vec2 Position, double Radius, double Age, double Left);
-public sealed record WeatherState(double Hour, double UntilStorm, StormState? Storm);
+public sealed record WeatherState(double Hour, double UntilStorm, StormState? Storm)
+{
+    public StormState? FairSquall { get; init; }
+    public double? UntilFair { get; init; }
+    public ulong? FairRandom { get; init; }
+}

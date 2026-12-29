@@ -104,7 +104,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         var port = Career.State.Ports[Career.State.InPort!];
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 17, Ui.Green);
         Rule();
-        Choice($"The merchant{Wants(Giver.Merchant)}\nBuy and sell cargo and provisions", () => Pile.Open(new MerchantSheet(Stage)));
+        Choice($"The merchant{Wants(Giver.Merchant)}\nBuy and sell cargo, provisions and cannon", () => Pile.Open(new MerchantSheet(Stage)));
         var tavern = Career.Candidates.Any() ? "Crew and officers looking for a ship" : "Men looking for a ship, and talk";
         Choice($"{Town.Tavern}{Wants(Giver.Tavern)}\n{tavern}", () => Pile.Open(new TavernSheet(Stage)));
         Choice("The shipwright\nRepairs, fittings and prizes", () => Pile.Open(new YardSheet(Stage)), Town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
@@ -176,6 +176,12 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         }
 
         Rule();
+        var cannon = Career.QuoteCannon();
+        Write($"Cannon · {Career.Player.Guns} of {Career.Flagship.Guns} mounted · {cannon.Stock} in stock", 22);
+        Choice($"Buy one cannon · {cannon.Buy:0} pesos", () => Say(Career.BuyCannon()), cannon.CannotBuy);
+        Choice($"Sell one cannon · {cannon.Sell:0} pesos", () => Say(Career.SellCannon()), cannon.CannotSell);
+
+        Rule();
         Jobs(Giver.Merchant);
         Choice("Done", Back);
         Foot.Say("Prices in pesos a ton. Spare keeps a month of food aboard.      Esc  back", "Prices in pesos a ton. Spare keeps a month of food aboard.      {B}  back");
@@ -207,9 +213,14 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         TavernContacts();
         var (room, willing) = (Career.Berths, Career.Willing);
         var most = Math.Min(room, willing);
+        var onDeck = Math.Min(most, Math.Max(0, (int)Math.Floor(Career.BerthLimit - Career.Player.Crew)));
         var closed = room == 0 ? "Your ship has all the men she can hold." : willing == 0 ? "Pay a crew well, and word gets round." : null;
-        Choice($"Sign on {most} men\nRoom for {room} more aboard", () => Say(Career.Recruit(most), "stamp"), closed);
-        if (closed is null && most > 10) Choice("Sign on 10 men", () => Say(Career.Recruit(10), "stamp"));
+        if (onDeck > 0 || closed is not null)
+            Choice($"Sign on {onDeck} men\n{Career.BerthLimit} places on deck", () => Say(Career.Recruit(onDeck), "stamp"), closed);
+        if (onDeck > 10) Choice("Sign on 10 men", () => Say(Career.Recruit(10), "stamp"));
+        if (most > onDeck)
+            Choice($"Sign on {most} men, including {most - onDeck} reserves\nReserves stay below during a fight and take {(most - onDeck) * OnTheAccount.Sim.Career.TonsPerReserve:0.#} tons of cargo space.",
+                () => Say(Career.Recruit(most), "stamp"));
         Choice($"Stand the crew a night's drinking, {Career.DrinksCost:N0} pesos\nOut of your own purse. It lifts a gloomy crew for a while", () => Say(Career.StandDrinks(), "coins"),
             Career.Company.Fortune < Career.DrinksCost ? $"You have only {Career.Company.Fortune:N0} pesos of your own." : null);
         Choice("Meet a chart dealer\nMap fragments and rival caches", () => Pile.Open(new RivalCachesSheet(Stage)));

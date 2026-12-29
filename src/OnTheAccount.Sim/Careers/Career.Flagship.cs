@@ -12,7 +12,7 @@ public sealed partial class Career
     {
         var saved = Math.Round(casualties * SurgeonFactor);
         if (saved > 0) Note(LogKind.Crew, $"{Aboard(Job.Surgeon)?.Name ?? "Your treatment"} saved {saved:0} men after the fight.");
-        if (WoundDays == 0 && casualties >= Math.Max(5, Player.Crew / 5)) WoundCaptain(how);
+        if (WoundDays == 0 && casualties >= Math.Max(5, Player.FightingCrew / 5)) WoundCaptain(how);
         LoseMen(casualties - saved, how);
     }
 

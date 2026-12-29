@@ -301,23 +301,32 @@ public sealed partial class Career
 
     // The shipwright
 
-    public double RepairCost => Here is not { Yard: > 0 } town ? 0
-        : Math.Round(town.Yard * (RankHere?.Repairs ?? 1) * (Flagship.Price * (Rules.Data.Yard.Hull * (1 - Player.Hull) + Rules.Data.Yard.Sails * (1 - Player.Sails)) + Rules.Data.Yard.Gun * (Flagship.Guns - Player.Guns)));
-    public double RepairDays => Math.Ceiling(Rules.Data.Yard.Days * Math.Max(1 - Player.Hull, 0.6 * (1 - Player.Sails)) + (Flagship.Guns - Player.Guns) * 0.2);
+    private double YardLabour(TownData town) => Math.Round(town.Yard * (RankHere?.Repairs ?? 1) * Flagship.Price *
+        (Rules.Data.Yard.Hull * (1 - Player.Hull) + Rules.Data.Yard.Sails * (1 - Player.Sails)));
+    private double RepairLabourDays => Rules.Data.Yard.Days * Math.Max(1 - Player.Hull, 0.6 * (1 - Player.Sails));
+
+    public double RepairCost => Here is not { Yard: > 0 } town ? 0 : YardLabour(town) + YardGunPrice(town.Yard) * MissingGuns;
+    public double RepairDays => Math.Ceiling(RepairLabourDays + MissingGuns * 0.2);
 
     /// <summary>Puts the flagship right. With too little money it does what it can.</summary>
     public Reply Repair()
     {
-        if (Here is not { Yard: > 0 }) return Reply.No("There is no shipwright here.");
-        var cost = RepairCost;
-        if (cost < 1 && RepairDays < 1) return Reply.No("She is sound from truck to keel.");
-        var share = cost < 1 ? 1 : Math.Min(1, Purse / cost);
+        if (Here is not { Yard: > 0 } town) return Reply.No("There is no shipwright here.");
+        if (RepairDays < 1) return Reply.No("She is sound from truck to keel.");
+        var labour = YardLabour(town);
+        var share = labour == 0 ? 1 : Math.Min(1, Purse / labour);
         if (share < 0.02) return Reply.No("You can't pay for any of it.");
-        var days = Math.Max(1, Math.Ceiling(RepairDays * share));
-        Spend(cost * share);
-        Player.Fit(Player.Hull + (1 - Player.Hull) * share, Player.Sails + (1 - Player.Sails) * share, guns: Player.Guns + (int)Math.Floor((Flagship.Guns - Player.Guns) * share + 1e-9));
+        var gunPrice = YardGunPrice(town.Yard);
+        var guns = (int)Math.Min(MissingGuns, Math.Floor(Math.Max(0, Purse - labour * share) / gunPrice));
+        if (guns == 0 && RepairLabourDays == 0)
+            return Reply.No("You can't pay for a replacement cannon.");
+        var days = Math.Max(1, Math.Ceiling(RepairLabourDays * share + guns * .2));
+        var paid = labour * share + gunPrice * guns;
+        Spend(paid);
+        Player.Fit(Player.Hull + (1 - Player.Hull) * share, Player.Sails + (1 - Player.Sails) * share, guns: Player.Guns + guns);
         Pass(days);
-        return Reply.Yes(share < 1 ? $"All that {cost * share:0} pesos would buy, in {days:0} days." : $"As good as new, {(cost < 1 ? "at the crown's expense," : $"for {cost:0} pesos and")} {(cost < 1 ? "in " : "")}{days:0} days.");
+        var work = share < 1 || MissingGuns > 0 ? "The shipwright does what he can" : "She is as good as new";
+        return Reply.Yes(paid < 1 ? $"{work}, at the crown's expense, in {days:0} days." : $"{work} for {paid:0} pesos, in {days:0} days.");
     }
 
     public double Fetches(Prize prize) => Here is null && !VisitingHideout ? 0
@@ -327,7 +336,7 @@ public sealed partial class Career
     public string? CannotSell(Prize prize) => Here is not { Yard: > 0 } ? "There is no shipwright here."
         : !State.Prizes.Contains(prize) ? "She isn't here to sell."
         : prize.Captain is not null ? "Recall her captain to the flagship before you sell her."
-        : Laden > Hold - Rules.Ships[prize.Kind].Hold + 0.01 ? $"Without her you couldn't carry your cargo. Sell {Laden - Hold + Rules.Ships[prize.Kind].Hold:0} tons first." : null;
+        : Laden > Hold - PrizeHold(prize) + 0.01 ? $"Without her you couldn't carry your cargo. Sell {Laden - Hold + PrizeHold(prize):0.##} tons first." : null;
 
     public Reply SellPrize(Prize prize)
     {
@@ -342,7 +351,7 @@ public sealed partial class Career
     }
 
     /// <summary>A prize crew comes back aboard, as far as there is room. The rest are paid off.</summary>
-    private void MenBack(int men) => Player.Fit(crew: Math.Min(Math.Max(Player.Crew, BerthLimit), Player.Crew + men));
+    private void MenBack(int men) => Player.Fit(crew: Player.Crew + Math.Min(men, Berths));
 
     /// <summary>Moves your flag to a prize. The old flagship follows in her place.</summary>
     public Reply ShiftFlag(Prize prize)
@@ -355,8 +364,11 @@ public sealed partial class Career
         var crew = old.Crew - old.Class.MinCrew + PrizeCrew(prize);
         if (old.Crew < old.Class.MinCrew) return Reply.No("There are too few men to leave on the old flagship.");
         if (crew < next.MinCrew) return Reply.No("You don't have the men to sail them all.");
-        var capacity = Capacity(prize.Kind, prize.Fittings);
-        if (crew > capacity) return Reply.No($"The {prize.Name} has room for {capacity} men. You'd need room for {crew:0}.");
+        var capacity = CarryingCrewLimit(prize.Kind, prize.Fittings);
+        if (crew > capacity) return Reply.No($"The {prize.Name} can carry {capacity} men. You'd need room for {crew:0}.");
+        var extra = ReserveSpace(crew, Capacity(prize.Kind, prize.Fittings)) -
+            ReserveSpace(Player.Crew, BerthLimit) - (next.Hold - PrizeHold(prize));
+        if (extra > Room + 1e-9) return Reply.No("Free space in the hold before moving that many hands.");
         var ship = World.AddShip(next, old.Position, old.Heading, prize.Kind);
         World.TakeCommand(ship, keepOld: false);
         ship.Fit(prize.Hull, prize.Sails, crew, prize.Guns);
@@ -422,7 +434,7 @@ public sealed partial class Career
         PayCompany(share.Yours, ashore: true);
         var lostGear = LoseGear(divided: true);
         Company.Repute = share.Repute;
-        Player.Fit(1, 1, share.Staying - State.Prizes.Sum(PrizeCrew), Flagship.Guns);
+        Player.Fit(1, 1, share.Staying - State.Prizes.Sum(PrizeCrew));
         OfficersDivided(share.Each / Math.Max(20, share.Expected));
         TrimCargo();
         Note(LogKind.Crew, $"You divided {share.Chest + share.Extra:0} pesos after {months:0} months. Each of {Company.Shares:0} shares came to {share.Each:0}, against {share.Expected:0} hoped for. "

@@ -4,7 +4,7 @@
 
 Begin in Tortuga with seed 7. Open **The Turned Turtle → Ask the bartender**. Look for current work, an introduction to Mara Vale and a warrant for Theo Brandt. Ask where to fit strong frames. The recommendation should open the chart at Port-de-Paix. A closed harbour should lose priority to another open yard that can do the work.
 
-Go back and choose **Talk to the barmaid**. A fresh career starts with ships in harbour. Wait for the morning boats twice, checking the date each time. Waiting advances the ordinary calendar, including mission deadlines. On 3 March 1690 the inbound French barque La Sirène 68 carries Luz Ortiz, a navigator, and about 30 tons of cloth and tools. Other seeds and later dates give different leads.
+Go back and choose **Talk to the barmaid**. A fresh career starts with ships in harbour. Wait for the morning boats twice, checking the date each time. Waiting advances the ordinary calendar, including mission deadlines. On 3 March 1690 the inbound French barque carries Luz Ortiz, a navigator, and about 30 tons of cloth and tools. Other seeds and later dates give different leads.
 
 Select the skilled passenger. The chart should focus on that passage and the date of the sighting. The circle marks where the ship was reported, even after she sails farther. Save, reopen and compare the report with the log. The chart should drop it if the ship reaches port or is lost. If a captain gives their word to escort a reported ship, she also stops appearing as a target.
 

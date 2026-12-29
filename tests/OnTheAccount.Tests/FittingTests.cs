@@ -70,7 +70,7 @@ public class FittingTests
         Assert.Equal(prize.Name, career.State.Flagship);
         Assert.True(career.Fitted(Fitting.Hammocks));
         Assert.True(career.BerthLimit > unhoused);
-        Assert.Equal(career.BerthLimit - (int)career.Player.Crew, career.Berths);
+        Assert.Equal(career.CarryingCrewLimit(career.Player.Kind, career.State.Fittings) - (int)career.Player.Crew, career.Berths);
         Assert.Equal(career.Player.Crew / career.BerthLimit, career.Player.CrewShare);
         Assert.False(career.Fitted(Fitting.CleanHull));
 
@@ -109,6 +109,123 @@ public class FittingTests
         Assert.True(after.Position.X > before.Position.X);
         Assert.True(after.Speed > before.Speed);
         Assert.True(after.SailSet < before.SailSet);
+    }
+
+    [Fact]
+    public void Tortuga_sells_each_special_shot_and_the_unlock_stays_with_its_hull()
+    {
+        var career = Start();
+        var prize = Prize(career);
+        Assert.Equal(Fitting.ChainShot, career.MissingShotFitting(Shot.Chain));
+        Assert.Equal(Fitting.GrapeShot, career.MissingShotFitting(Shot.Grape, prize));
+        Assert.True(career.Player.CanLoad(Shot.Round));
+        Assert.False(career.Player.CanLoad(Shot.Chain));
+        Assert.False(career.Player.CanLoad(Shot.Grape));
+        Assert.True(NewTarget().CanLoad(Shot.Chain));
+        Assert.True(NewTarget().CanLoad(Shot.Grape));
+
+        Assert.True(career.FitShip(Fitting.ChainShot).Done);
+        Assert.True(career.FitShip(Fitting.GrapeShot, prize).Done);
+        Assert.Null(career.MissingShotFitting(Shot.Chain));
+        Assert.Null(career.MissingShotFitting(Shot.Grape, prize));
+        Assert.True(career.Player.CanLoad(Shot.Chain));
+        Assert.False(career.Player.CanLoad(Shot.Grape));
+
+        Assert.True(career.ShiftFlag(prize).Done);
+        Assert.Equal(Fitting.ChainShot, Assert.Single(Assert.Single(career.State.Prizes).Fittings));
+        var restored = Career.Load(career.Rules, career.Save(), "Shot on two hulls");
+        Assert.False(restored.Player.CanLoad(Shot.Chain));
+        Assert.True(restored.Player.CanLoad(Shot.Grape));
+        Assert.True(restored.LeavePort().Done);
+        restored.Step(new Command.LoadShot(restored.Player.Id, Shot.Grape));
+        Assert.Equal(Shot.Grape, restored.Player.Shot);
+        restored.Step(new Command.LoadShot(restored.Player.Id, Shot.Chain));
+        Assert.Equal(Shot.Grape, restored.Player.Shot);
+        var former = Assert.Single(restored.State.Prizes);
+        var hull = Assert.IsType<Ship>(restored.World.Find(former.Ship));
+        Assert.True(hull.CanLoad(Shot.Chain));
+        Assert.False(hull.CanLoad(Shot.Grape));
+    }
+
+    [Fact]
+    public void A_save_with_special_shot_selected_before_it_required_a_fitting_recovers_round_shot()
+    {
+        var career = Start();
+        var prize = Prize(career);
+        Assert.True(career.LeavePort().Done);
+        career.Step();
+        var oldPrize = Assert.IsType<Ship>(career.World.Find(prize.Ship));
+        career.Player.Prepare(Shot.Chain);
+        oldPrize.Prepare(Shot.Grape);
+        var restored = Career.Load(career.Rules, career.Save(), "Old ammunition rules");
+        Assert.Equal(Shot.Round, restored.Player.Shot);
+        Assert.Empty(restored.State.Fittings);
+        Assert.False(restored.Player.CanLoad(Shot.Chain));
+        var restoredPrize = Assert.IsType<Ship>(restored.World.Find(prize.Ship));
+        Assert.Equal(Shot.Round, restoredPrize.Shot);
+        Assert.False(restoredPrize.CanLoad(Shot.Grape));
+    }
+
+    [Fact]
+    public void Copper_plating_tightens_the_turn_and_cotton_sails_raise_steady_speed()
+    {
+        var plain = Start();
+        var plated = Start();
+        var cotton = Start();
+        Assert.True(NationTests.Call(plated, "portDePaix").Done);
+        Assert.True(plated.FitShip(Fitting.CopperPlating).Done);
+        Assert.True(NationTests.Call(cotton, "petitGoave").Done);
+        Assert.True(cotton.FitShip(Fitting.CottonSails).Done);
+
+        foreach (var hull in new[] { plain.Player, plated.Player, cotton.Player })
+        {
+            hull.MoveTo(default, 90, 0);
+            for (var i = 0; i < 60; i++) Move(hull, 1);
+        }
+        Assert.Equal(plain.Player.Speed, plated.Player.Speed, 7);
+        Assert.True(cotton.Player.Speed > plain.Player.Speed);
+        Assert.True(cotton.SailingFactor > plain.SailingFactor);
+        foreach (var hull in new[] { plain.Player, plated.Player })
+        {
+            hull.Helm = 1;
+            Move(hull, .5);
+        }
+        Assert.True(plated.Player.Heading > plain.Player.Heading);
+    }
+
+    [Fact]
+    public void Powder_extends_ball_flight_and_bronze_narrows_shot_error()
+    {
+        var profile = new CaptainProfile(Gender.Man, 0, Nation.France, Specialty.Gunnery);
+        var fitted = new Career(GameData.Rules, 7, profile: profile);
+        var plain = new Career(GameData.Rules, 7, profile: profile);
+        fitted.Company.Fortune = 5000;
+        Assert.True(NationTests.Call(fitted, "havana").Done);
+        Assert.True(fitted.FitShip(Fitting.FinePowder).Done);
+        Assert.True(fitted.FitShip(Fitting.BronzeCannon).Done);
+
+        var tuning = GameData.Tuning.Gunnery with { FlightError = 0 };
+        var target = NewTarget();
+        target.MoveTo(new Vec2(1800, 0), 0, 0);
+        Ball Example(Ship ship)
+        {
+            ship.MoveTo(default, 0, 0);
+            ship.AimedShare = 1;
+            ship.Prepare(Shot.Round);
+            var battery = new Gunnery();
+            Assert.True(battery.Fire(ship, target, tuning, new SimRandom(13), []));
+            return Assert.Single(battery.Balls);
+        }
+
+        var basic = Example(plain.Player);
+        var better = Example(fitted.Player);
+        Assert.Equal(tuning.Shots[Shot.Round].Range, basic.Carries);
+        Assert.Equal(fitted.Player.ShotRange(tuning, Shot.Round), better.Carries);
+        Assert.True(better.Carries > basic.Carries);
+        Assert.Equal(plain.Player.Effects.Aiming * fitted.Rules.Data.Fittings.Types[Fitting.BronzeCannon].Factor,
+            fitted.Player.Effects.Aiming);
+        var bearing = (target.Position - basic.Position).Bearing;
+        Assert.True(Angles.Between(better.Velocity.Bearing, bearing) < Angles.Between(basic.Velocity.Bearing, bearing));
     }
 
     [Fact]

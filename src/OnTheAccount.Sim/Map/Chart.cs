@@ -6,7 +6,7 @@ namespace OnTheAccount.Sim;
 /// The map turned into something quick to ask: how far a point is from land and from shallow water, and how to sail
 /// from one place to another. Ships, the display and the sea's colours all read the same grid.
 /// </summary>
-public sealed class Chart
+public sealed partial class Chart
 {
     /// <summary>Metres between grid points, and how far the grid runs past the edge of the sea.</summary>
     public const double Cell = 8;
@@ -37,6 +37,7 @@ public sealed class Chart
         Down = (int)((map.South - map.North) / Step) + 1;
         (shore, shoal) = (new float[Columns * Rows], new float[Columns * Rows]);
         Survey();
+        ChartRocks();
         Marks = map.Landmarks.Select((mark, i) => (mark, i)).ToDictionary(m => $"mark{m.i}", m => m.mark);
         Places = map.Harbours.ToDictionary(h => h.Key, h => h.Value.Anchorage());
         foreach (var (key, passage) in map.Passages) Places.Add(key, new Vec2(passage.X, passage.Z));

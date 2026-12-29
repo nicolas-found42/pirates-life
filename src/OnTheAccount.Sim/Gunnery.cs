@@ -133,11 +133,36 @@ public sealed class Tally
 
 internal sealed class Gunnery
 {
+    private sealed class Broadside(Ship by, Ship at, Side side, Shot shot, int guns, double accuracy)
+    {
+        public readonly Ship By = by;
+        public readonly Ship At = at;
+        public readonly Side Side = side;
+        public readonly Shot Shot = shot;
+        public readonly int Guns = guns;
+        public readonly double Accuracy = accuracy;
+        public int Fired;
+        public double UntilNext = CannonInterval;
+    }
+
+    private const double CannonInterval = 2 * World.TickSeconds;
     private readonly List<Ball> balls = [];
+    private readonly List<Broadside> broadsides = [];
 
     public IReadOnlyList<Ball> Balls => balls;
 
-    public void Clear() => balls.Clear();
+    public bool IsFiring(Ship ship)
+    {
+        foreach (var broadside in broadsides)
+            if (broadside.By == ship) return true;
+        return false;
+    }
+
+    public void Clear()
+    {
+        balls.Clear();
+        broadsides.Clear();
+    }
 
     /// <summary>The side of a ship that faces another.</summary>
     public static Side Facing(Ship by, Ship at) => Angles.Wrap180((at.Position - by.Position).Bearing - by.Heading) < 0 ? Side.Port : Side.Starboard;
@@ -163,39 +188,88 @@ internal sealed class Gunnery
         return false;
     }
 
-    /// <summary>Fires whatever is loaded out of the side that faces the target, lined up or not.</summary>
-    /// <returns>False when nothing is loaded.</returns>
+    /// <summary>Starts firing the loaded guns on one side. The rest follow the opening cannon.</summary>
     public bool Fire(Ship by, Ship at, GunneryTuning tuning, SimRandom random, List<WorldEvent> events, double accuracyAgainstFlagship = 1)
     {
-        if (by.Fate != Fate.Afloat || at.Fate == Fate.Sunk || by.Broadside == 0) return false;
+        if (by.Fate != Fate.Afloat || at.Fate == Fate.Sunk || by.Broadside == 0 || IsFiring(by)) return false;
         if (by.Battery is { } fort && !fort.Covers(at.Position)) return false;
         var side = by.IsBattery ? Side.Port : Facing(by, at);
-        var beam = Beam(by, side);
-        var data = tuning.Shots[by.Shot];
-        var range = by.Battery?.Range ?? data.Range;
-        var balls = by.Broadside;
-        for (var gun = 0; gun < balls; gun++)
-        {
-            var from = by.Position + Vec2.FromBearing(by.Heading, ((gun + 0.5) / balls - 0.5) * by.Class.Length * 0.67);
-            var to = Lead(from, at, 0, data.Speed) - from;
-            var aimed = by.IsBattery || Angles.Between(to.Bearing, beam) <= tuning.AimHelp * by.Effects.Aiming && random.Range(0, 1) < by.AimedShare;
-            var error = random.Range(-1, 1) * (aimed ? tuning.Spread : tuning.UnaimedSpread / (by.Morale * (0.5 + by.Hull))) / by.Effects.Aiming;
-            var carries = Math.Clamp(to.Length, Math.Min(tuning.LeastRange, range), range) + random.Range(-1, 1) * tuning.FlightError * data.Speed;
-            this.balls.Add(new Ball(by, at, by.Shot, from, Vec2.FromBearing((aimed ? to.Bearing : beam) + error, data.Speed), carries)
-            {
-                AccuracyAgainstFlagship = accuracyAgainstFlagship,
-            });
-        }
-
+        var broadside = new Broadside(by, at, side, by.Shot, by.Broadside, accuracyAgainstFlagship);
         by.Tally.Broadsides++;
-        by.Tally.Fired[by.Shot] += balls;
         by.Emptied();
-        events.Add(new WorldEvent.BroadsideFired(by, side, by.Shot));
+        events.Add(new WorldEvent.BroadsideFired(by, side, broadside.Shot));
+        Discharge(broadside, tuning, random, events);
+        if (broadside.Fired < broadside.Guns) broadsides.Add(broadside);
         return true;
+    }
+
+    private void Discharge(Broadside broadside, GunneryTuning tuning, SimRandom random, List<WorldEvent> events)
+    {
+        var by = broadside.By;
+        var at = broadside.At;
+        var shot = broadside.Shot;
+        var beam = Beam(by, broadside.Side);
+        var data = tuning.Shots[shot];
+        var range = by.ShotRange(tuning, shot);
+        var station = ((broadside.Fired + 0.5) / broadside.Guns - 0.5) * by.Class.Length * 0.67;
+        var from = by.Position + Vec2.FromBearing(by.Heading, station);
+        var to = Lead(from, at, 0, data.Speed) - from;
+        var traverse = tuning.AimHelp * by.Effects.Aiming;
+        if (!by.IsBattery && Angles.Between(to.Bearing, beam) > traverse)
+        {
+            // A ship can bear on the bow or stern even when the centre is out of traverse.
+            foreach (var along in (ReadOnlySpan<double>)[-0.4, 0.4])
+            {
+                var end = Lead(from, at, along, data.Speed) - from;
+                if (Angles.Between(end.Bearing, beam) > traverse) continue;
+                to = end;
+                break;
+            }
+        }
+        var aimed = by.IsBattery || Angles.Between(to.Bearing, beam) <= traverse && random.Range(0, 1) < by.AimedShare;
+        var error = random.Range(-1, 1) * (aimed ? tuning.Spread : tuning.UnaimedSpread / (by.Morale * (0.5 + by.Hull))) / by.Effects.Aiming;
+        var carries = Math.Clamp(to.Length, Math.Min(tuning.LeastRange, range), range) + random.Range(-1, 1) * tuning.FlightError * data.Speed;
+        balls.Add(new Ball(by, at, shot, from, Vec2.FromBearing((aimed ? to.Bearing : beam) + error, data.Speed), carries)
+        {
+            AccuracyAgainstFlagship = broadside.Accuracy,
+        });
+        broadside.Fired++;
+        by.Tally.Fired[shot]++;
+        events.Add(new WorldEvent.CannonDischarged(by, broadside.Side, shot, from));
+    }
+
+    private void FireRemaining(IReadOnlyList<Ship> ships, GunneryTuning tuning, SimRandom random, List<WorldEvent> events, double seconds, Chart? chart)
+    {
+        for (var i = 0; i < broadsides.Count;)
+        {
+            var broadside = broadsides[i];
+            // Losing the firing ship, the target, or the remaining guns ends the ripple.
+            var by = broadside.By;
+            var at = broadside.At;
+            var available = Math.Min(broadside.Guns, by.Guns == 0 ? 0 : Math.Max(1, by.Guns / 2));
+            if (broadside.Fired >= available || by.Fate != Fate.Afloat || by.Hull <= 1e-9 || at.Fate == Fate.Sunk
+                || !ships.Contains(by) || !ships.Contains(at)
+                || by.Battery is { } battery && (!battery.Covers(at.Position) || !battery.HasLine(chart, at.Position)))
+            {
+                broadsides.RemoveAt(i);
+                continue;
+            }
+
+            broadside.UntilNext -= seconds;
+            while (broadside.UntilNext <= 1e-9 && broadside.Fired < available)
+            {
+                Discharge(broadside, tuning, random, events);
+                broadside.UntilNext += CannonInterval;
+            }
+
+            if (broadside.Fired >= available) broadsides.RemoveAt(i);
+            else i++;
+        }
     }
 
     public void Step(IReadOnlyList<Ship> ships, GunneryTuning tuning, SimRandom random, List<WorldEvent> events, double seconds, Chart? chart)
     {
+        FireRemaining(ships, tuning, random, events, seconds, chart);
         for (var i = balls.Count - 1; i >= 0; i--)
         {
             var ball = balls[i];
@@ -237,8 +311,9 @@ internal sealed class Gunnery
             else
             {
                 var before = struck.Crew;
+                var hull = struck.Hull;
                 var raking = struck.Take(ball, tuning, random);
-                events.Add(new WorldEvent.BallHit(ball, struck, raking, before - struck.Crew));
+                events.Add(new WorldEvent.BallHit(ball, struck, raking, before - struck.Crew, hull - struck.Hull));
             }
         }
     }

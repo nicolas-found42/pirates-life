@@ -162,7 +162,7 @@ public sealed partial class Career
         : prize.Captain is not null ? "Recall her captain before tying her up."
         : Hideaway.Berths.Count >= HideoutBerths ? "There is no berth left at the dock."
         : prize.Ship >= 0 && World.Find(prize.Ship)?.Fate != Fate.Afloat ? "She will not make it to the berth."
-        : Laden > Hold - Rules.Ships[prize.Kind].Hold ? "Unload cargo before giving up her hold." : null;
+        : Laden > Hold - PrizeHold(prize) ? "Unload cargo before giving up her hold." : null;
 
     public Reply BerthPrize(Prize prize)
     {
@@ -198,8 +198,9 @@ public sealed partial class Career
     }
 
     public double HideoutRepairCost => HomeCove is not { } cove || Hideaway.Dock == 0 ? 0
-        : Math.Ceiling((Flagship.Price * (Rules.Data.Yard.Hull * (1 - Player.Hull) + Rules.Data.Yard.Sails * (1 - Player.Sails)) +
-            Rules.Data.Yard.Gun * Math.Max(0, Flagship.Guns - Player.Guns)) * (1.2 - .09 * Hideaway.Dock - .04 * cove.Shelter));
+        : Math.Ceiling(Flagship.Price * (Rules.Data.Yard.Hull * (1 - Player.Hull) + Rules.Data.Yard.Sails * (1 - Player.Sails)) *
+            (1.2 - .09 * Hideaway.Dock - .04 * cove.Shelter) +
+            YardGunPrice(1.2 - .09 * Hideaway.Dock - .04 * cove.Shelter) * MissingGuns);
 
     public string? CannotRepairAtHideout => !VisitingHideout || Hideaway.Dock == 0 ? "You need a dock at your hideout."
         : HideoutRepairCost == 0 ? "The flagship is sound."

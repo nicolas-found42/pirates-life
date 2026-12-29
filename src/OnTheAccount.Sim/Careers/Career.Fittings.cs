@@ -1,6 +1,10 @@
 namespace OnTheAccount.Sim;
 
-public enum Fitting { CleanHull, LightSails, StrongFrames, FinePowder, Hammocks, SwivelGuns }
+public enum Fitting
+{
+    CleanHull, LightSails, StrongFrames, FinePowder, Hammocks, SwivelGuns,
+    ChainShot, GrapeShot, CopperPlating, CottonSails, BronzeCannon,
+}
 
 public sealed record FittingData
 {
@@ -9,8 +13,8 @@ public sealed record FittingData
     [Limits(0, 1)] public required double Materials { get; init; }
     [Limits(1, 60)] public required int Days { get; init; }
 
-    /// <summary>Multiplier on the capacity or capability named by the fitting.</summary>
-    [Limits(1.01, 2)] public required double Factor { get; init; }
+    /// <summary>Multiplier on the fitting's capability, or 1 for an ammunition unlock.</summary>
+    [Limits(1, 2)] public required double Factor { get; init; }
 }
 
 public sealed record FittingsTuning
@@ -30,6 +34,9 @@ public sealed record FittingsTuning
         var types = Enum.GetValues<Fitting>();
         if (!Types.Keys.ToHashSet().SetEquals(types))
             throw new DataFileException("career.json", "fittings.types", "must define each fitting");
+        if (Types.Any(pair => pair.Key is Fitting.ChainShot or Fitting.GrapeShot
+                ? pair.Value.Factor != 1 : pair.Value.Factor < 1.01))
+            throw new DataFileException("career.json", "fittings.types", "ammunition unlocks need a factor of 1 and other fittings need a benefit");
         if (Yards.Keys.Any(port => !towns.TryGetValue(port, out var town) || town.Yard <= 0))
             throw new DataFileException("career.json", "fittings.yards", "contains a port without a shipwright");
 
@@ -76,6 +83,11 @@ public sealed partial class Career
         Fitting.FinePowder => "Fine powder",
         Fitting.Hammocks => "Extra hammocks",
         Fitting.SwivelGuns => "Swivel guns",
+        Fitting.ChainShot => "Chain shot",
+        Fitting.GrapeShot => "Grape shot",
+        Fitting.CopperPlating => "Copper plating",
+        Fitting.CottonSails => "Cotton sails",
+        Fitting.BronzeCannon => "Bronze cannon",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -89,9 +101,14 @@ public sealed partial class Career
             Fitting.CleanHull => $"{more:P0} faster with a fair wind",
             Fitting.LightSails => $"Set and reduce sail {more:P0} faster",
             Fitting.StrongFrames => $"{1 - 1 / factor:P0} less damage to the hull",
-            Fitting.FinePowder => $"{more:P0} more damage to hulls and rigging",
+            Fitting.FinePowder => $"{more:P0} more range and damage to hulls and rigging",
             Fitting.Hammocks => $"Room for {(int)Math.Floor(capacity * factor) - capacity} more hands",
             Fitting.SwivelGuns => $"{more:P0} stronger in a boarding",
+            Fitting.ChainShot => "Load chain shot to damage sails and rigging",
+            Fitting.GrapeShot => "Load grape shot against enemy crews at close range",
+            Fitting.CopperPlating => $"Turn {more:P0} faster",
+            Fitting.CottonSails => $"Sail {more:P0} faster",
+            Fitting.BronzeCannon => $"{1 - 1 / factor:P0} less shot spread",
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
     }
@@ -140,9 +157,24 @@ public sealed partial class Career
     public int Capacity(string kind, List<Fitting> fittings) =>
         (int)Math.Floor(Rules.Ships[kind].Crew * Effect(fittings, Fitting.Hammocks));
 
-    public double SailingFactor => Effect(State.Fittings, Fitting.CleanHull) * Specialist(Job.Navigator, FittingRules.Navigator) * SpecialtyBonus(Specialty.Navigation, 1.12);
+    public double SailingFactor => HullSpeed(State.Fittings) * Specialist(Job.Navigator, FittingRules.Navigator) * SpecialtyBonus(Specialty.Navigation, 1.12);
 
-    public double FittingsTravelFactor(Prize prize) => Effect(prize.Fittings, Fitting.CleanHull);
+    public double FittingsTravelFactor(Prize prize) => HullSpeed(prize.Fittings);
+
+    private double HullSpeed(List<Fitting> fittings) =>
+        Effect(fittings, Fitting.CleanHull) * Effect(fittings, Fitting.CottonSails);
+
+    /// <summary>The yard purchase needed to load this shot on the chosen hull.</summary>
+    public Fitting? MissingShotFitting(Shot shot, Prize? prize = null)
+    {
+        var fittings = prize?.Fittings ?? State.Fittings;
+        return shot switch
+        {
+            Shot.Chain when !fittings.Contains(Fitting.ChainShot) => Fitting.ChainShot,
+            Shot.Grape when !fittings.Contains(Fitting.GrapeShot) => Fitting.GrapeShot,
+            _ => null,
+        };
+    }
 
     public double BoardingFactor => Effect(State.Fittings, Fitting.SwivelGuns) * Specialist(Job.Boatswain, FittingRules.Boarding);
 
@@ -154,18 +186,24 @@ public sealed partial class Career
 
     private double GunneryReloading => Specialist(Job.MasterGunner, FittingRules.Gunner) * SpecialtyBonus(Specialty.Gunnery, 1.18);
 
-    private void EquipFleet()
+    private static readonly ShipEffects BasicCareerGuns = ShipEffects.Ordinary with { ChainShot = false, GrapeShot = false };
+
+    private void EquipFleet(bool refreshAll = false)
     {
         if (State.Fittings.Count != 0 || State.Officers.Count != 0 || State.Profile.Specialty != Specialty.None)
             Equip(Player, State.Fittings, flagship: true);
-        else Player.Effects = ShipEffects.Ordinary;
+        else
+        {
+            Player.Effects = BasicCareerGuns;
+            if (!Player.CanLoad(Player.Shot)) Player.Shot = Shot.Round;
+        }
 
         foreach (var prize in State.Prizes)
-            if (prize.Fittings.Count != 0 && prize.Ship >= 0 && World.Find(prize.Ship) is { } ship)
+            if ((refreshAll || prize.Fittings.Count != 0) && prize.Ship >= 0 && World.Find(prize.Ship) is { } ship)
                 EquipPrize(prize, ship);
 
         foreach (var cruise in State.Cruises)
-            if (cruise.Prize.Fittings.Count != 0 && cruise.Prize.Ship >= 0 && World.Find(cruise.Prize.Ship) is { } ship)
+            if ((refreshAll || cruise.Prize.Fittings.Count != 0) && cruise.Prize.Ship >= 0 && World.Find(cruise.Prize.Ship) is { } ship)
                 EquipPrize(cruise.Prize, ship);
     }
 
@@ -175,15 +213,24 @@ public sealed partial class Career
     {
         var sailWork = Effect(fittings, Fitting.LightSails);
         if (flagship) sailWork *= Specialist(Job.Boatswain, FittingRules.Boatswain);
+        var powder = Effect(fittings, Fitting.FinePowder);
+        var aiming = Effect(fittings, Fitting.BronzeCannon);
+        if (flagship) aiming *= SpecialtyBonus(Specialty.Gunnery, 1.2);
         ship.Effects = new ShipEffects(
-            Sailing: flagship ? SailingFactor : Effect(fittings, Fitting.CleanHull),
+            Sailing: flagship ? SailingFactor : HullSpeed(fittings),
             SailWork: sailWork,
             HullGuard: Effect(fittings, Fitting.StrongFrames),
             Reloading: flagship ? GunneryReloading : 1,
-            Powder: Effect(fittings, Fitting.FinePowder),
+            Powder: powder,
             CasualtyShare: flagship ? 1 - SurgeonFactor : 1,
             Berths: Capacity(ship.Kind, fittings),
-            Aiming: flagship ? SpecialtyBonus(Specialty.Gunnery, 1.2) : 1);
+            Aiming: aiming,
+            Turning: Effect(fittings, Fitting.CopperPlating),
+            Range: powder,
+            ChainShot: fittings.Contains(Fitting.ChainShot),
+            GrapeShot: fittings.Contains(Fitting.GrapeShot));
+        // Earlier saves could carry any selected shot on an unfitted hull.
+        if (!ship.CanLoad(ship.Shot)) ship.Shot = Shot.Round;
     }
 
     private void ValidateFittings()

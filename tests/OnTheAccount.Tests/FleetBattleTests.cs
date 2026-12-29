@@ -44,7 +44,7 @@ public sealed class FleetBattleTests
 
         Assert.True(career.OrderPrize(prize, FleetOrder.Board, closest).Done);
         Assert.Same(closest, captain.Fleet?.Target);
-        Assert.Contains("weakening", career.PrizeOrder(prize));
+        Assert.Contains("waiting", career.PrizeOrder(prize));
     }
 
     [Fact]
@@ -65,6 +65,37 @@ public sealed class FleetBattleTests
 
         Assert.Contains(career.World.Events, e => e is WorldEvent.BroadsideFired { By: var fired, Shot: Shot.Round } && fired == follower);
         Assert.True(follower.Tally.Broadsides > 0);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(Fitting.ChainShot, Shot.Chain)]
+    [InlineData(Fitting.GrapeShot, Shot.Grape)]
+    public void A_boarding_order_preserves_the_target_by_firing_only_fitted_chain_or_grape(Fitting? fitting, Shot? expected)
+    {
+        var career = Battle();
+        var prize = BringPrize(career, 0);
+        if (fitting is { } installed) prize.Fittings.Add(installed);
+        var enemy = PutEnemy(career, new Vec2(155, 0));
+        var follower = Find(career, prize);
+        enemy.Fit(hull: 1, sails: 1, crew: 100);
+        career.Step(new Command.Engage(enemy.Id, true), new Command.CutClock(true), new Command.HoldWind(0, 0));
+        Assert.True(career.OrderPrize(prize, FleetOrder.Board, enemy).Done);
+        follower.MoveTo(enemy.Position + new Vec2(-70, 0), 0, 0);
+        follower.Prepare(Shot.Round);
+        enemy.UnderWay(0);
+        career.Step();
+        var shots = career.World.Events.OfType<WorldEvent.CannonDischarged>().Where(gun => gun.By == follower);
+        if (expected is { } shot)
+        {
+            Assert.Equal(shot, Assert.Single(shots).Shot);
+            Assert.Contains("weakening", career.PrizeOrder(prize));
+        }
+        else
+        {
+            Assert.Empty(shots);
+            Assert.Contains("no chain or grape shot", career.PrizeOrder(prize));
+        }
     }
 
     [Fact]
@@ -160,7 +191,7 @@ public sealed class FleetBattleTests
             Assert.Equal(1, career.World.Engagement?.Opponents.Count);
             Assert.Null(career.Spoils);
             Assert.Equal(crew, follower.Crew);
-            Assert.Contains("weakening", career.PrizeOrder(prize));
+            Assert.Contains("waiting", career.PrizeOrder(prize));
             return;
         }
 

@@ -45,11 +45,11 @@ public sealed partial class Captain
     {
         static int Compare(double hers, double yours, double worse) => hers < yours * worse ? 0 : yours < hers * worse ? 2 : 1;
         // It takes two men to fight a gun.
-        static double Usable(Ship s) => Math.Min(s.Guns, Math.Floor(s.Crew / 2));
+        static double Usable(Ship s) => Math.Min(s.Guns, Math.Floor(s.FightingCrew / 2));
 
         if (ship.Dismasted) return Goal.Surrender;
         var sails = Compare(ship.Sails, enemy.Sails, temperament.WorseSails);
-        var crew = Compare(ship.Crew * ship.Morale, enemy.Crew * enemy.Morale * menace, temperament.WorseCrew);
+        var crew = Compare(ship.FightingCrew * ship.Morale, enemy.FightingCrew * enemy.Morale * menace, temperament.WorseCrew);
         var guns = Compare(Usable(ship), Usable(enemy) * menace, temperament.WorseGuns);
 
         var plan = Plans[(sails * 3 + crew) * 3 + guns];
@@ -108,10 +108,10 @@ public sealed partial class Captain
             return;
         }
 
-        double Reach(Shot shot) => tuning.Shots[shot].Range;
+        double Reach(Shot shot) => Ship.ShotRange(tuning, shot);
 
         // Round shot is all that carries when the shot she wants would fall short.
-        Ship.Shot = range > Reach(wantedShot) ? Shot.Round : wantedShot;
+        Ship.Shot = !Ship.CanLoad(wantedShot) || range > Reach(wantedShot) ? Shot.Round : wantedShot;
 
         // Think a few times a second. It is enough to fight well and leaves room to be outmanoeuvred.
         untilThought -= seconds;

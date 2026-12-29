@@ -133,7 +133,8 @@ Small islands and narrow passages are widened so they can be sailed and fought i
 - Every ship has a speed curve across the angles to the wind. Straight into it, a sloop creeps and a big ship stops.
 - Small fore-and-aft ships do best across the wind. Large square-rigged ships do best with it behind them.
 - Reduced sail is slower and takes less damage from shot and storms. Big ships turn much tighter with it, and small ones hardly change.
-- Shoals block or damage deep ships. Shallow ones can escape across them.
+- Shoals block or damage deep ships. Shallow ones can escape across them. Exposed reef rocks can damage any hull that hits them. A glancing blow costs less than a head-on strike.
+- White squalls bring extra wind. Dark storms also reduce sight and can damage a ship.
 
 ### Seasons and currents
 
@@ -168,7 +169,9 @@ There are 27 ships in nine families. Every type can appear in traffic and can be
 | Frigates | Frigate | Large frigate | Ship of the line |
 
 - **Unique ships** belong to famous captains and to the main story. They use a family's hull with their own fittings and appearance.
-- **Upgrades ◇:** cleaner hull, lighter sails, stronger frames, better powder, extra hammocks and swivel guns. Each port's shipwright offers only some of them.
+- A shipwright can clean the hull or fit light sails, strong frames, fine powder, extra hammocks, swivel guns, chain shot, grape shot, copper plating, cotton sails and bronze cannon. Each yard carries a selection. Fittings stay on the hull when the captain moves the flag.
+- Fine powder extends range, bronze cannon improve aim, copper plating tightens turns and cotton sails increase speed. The bartender can point to a yard with the fitting you need.
+- Merchant, naval and pirate ship names draw from separate lists for their flag and service. Famous ships retain their names.
 - **Repairs** take money and days, and need a port or your hideout. A Carpenter makes slow repairs at sea.
 
 ---
@@ -177,9 +180,11 @@ There are 27 ships in nine families. Every type can appear in traffic and can be
 
 ### The fight
 
-- Guns fire broadsides, nearly straight out from the side. You aim with the helm.
+- Guns fire in succession down the side of the ship. You aim with the helm, and the ship keeps moving as each gun fires.
 - One crew loads both sides, and the last guns load fastest. Firing either side empties both, and loading stops while sails are changed.
-- You can change shot at any moment.
+- Round shot is always available. You can change to any shot fitted aboard at any moment. Guns already firing finish the broadside with their original shot.
+- A hit on an enemy ship can put a sailor or a barrel in the water. Sail over a swimmer to recruit a hand if there is space. Each barrel adds 50 pesos to the shared chest. Wreckage drifts away after 45 seconds or when the fight ends.
+- To escape, get clear of every opponent and stay clear. Darkness and silence shorten the distance. Each shot gives you away again. A fort still guards its approaches until you clear its guns.
 - Sitting off an enemy's bow or stern keeps you clear of her guns. Extra raking damage is off to begin with, as in 2004, and has a dial.
 - Each ball that hits harms one thing: the hull, the sails, a gun or some of the crew.
 - When hulls touch, a boarding begins. A ship that strikes must be reached before she is yours, and one that is running gives up when you get within 60 m.
@@ -193,7 +198,7 @@ There are 27 ships in nine families. Every type can appear in traffic and can be
 | Part damaged | Effect |
 |---|---|
 | **Hull** | Costs up to a quarter of her speed. At zero she sinks with her cargo |
-| **Sails** | Costs up to three quarters of her speed, and turning with it. With none left an enemy strikes |
+| **Sails** | Costs up to three quarters of her speed, and turning with it. At zero the rig falls overboard and an enemy strikes. Sail repairs restore the rig |
 | **Guns** | Fewer shots |
 | **Crew** | Slower reloading and weaker boarding |
 
@@ -301,6 +306,8 @@ Killing people who surrendered destroys your word quickly. Rebuilding it is slow
 
 Crew come from taverns, captured ships, pirate anchorages and your hideout. Numbers depend on the town, your notoriety, and how well your last crew was paid.
 
+The fighting crew is limited by the ship’s berths, including any extra hammocks. Additional hands travel below deck. Each takes half a ton of space, up to half the ship’s hold. They draw provisions and shares and replace losses on deck. They add no extra hands to a full gun crew or boarding party.
+
 ### Morale
 
 Morale runs from 0 to 100 and moves a little each month towards a target.
@@ -399,11 +406,13 @@ These are real ships on the map. They can be attacked, rescued, or met by chance
 | Munitions | 90 | Arrives from Europe | Towns at war |
 | Luxuries | 160 | Arrives from Europe | Rich ports |
 
+Merchants also buy and sell cannon one at a time. Each gun occupies a gunport on the flagship. The merchant uses the same purse as for cargo and keeps a separate stock of cannon. A yard can replace missing guns for a fee even when the crown pays for repairs to hull and sails.
+
 ### ◇ Prices
 
 `price = base × (normal stock ÷ current stock)^0.6 × events`, kept between 0.4 and 3 times the base.
 
-- Stock changes when ships arrive, not on a timer. Cut off a town's shipping and its prices rise.
+- Cargo prices rise when shipping is cut off. Cannon stock recovers towards the local supply level by one gun every three days.
 - Merchants have limited money, which returns slowly. Leaving and coming back does nothing.
 - War, storms, raids and shortages change prices, and rumours carry the news.
 

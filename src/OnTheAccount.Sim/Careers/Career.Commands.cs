@@ -69,18 +69,44 @@ public sealed partial class Career
     public Reply SetPrizeCrew(Prize prize, int men)
     {
         if (Here is null || !State.Prizes.Contains(prize)) return Reply.No("Both ships must be here in port.");
-        var min = Rules.Ships[prize.Kind].MinCrew;
-        var max = Capacity(prize.Kind, prize.Fittings);
+        if (CrewTransferBlocked(prize, men) is { } reason) return Reply.No(reason);
         var change = men - PrizeCrew(prize);
-        if (men < min || men > max) return Reply.No($"The {prize.Name} takes between {min} and {max} men.");
-        if (Player.Crew - change < Flagship.MinCrew) return Reply.No($"Keep at least {Flagship.MinCrew} men on the flagship.");
-        if (Player.Crew - change > BerthLimit) return Reply.No("There is no room aboard the flagship for the returning crew.");
-        if (change == 0) return Reply.No("They are aboard already.");
         prize.Crew = men;
         Player.Fit(crew: Player.Crew - change);
         var text = $"{men} men aboard the {prize.Name}, {Player.Crew:0} on the flagship.";
         Note(LogKind.Crew, text);
         return Reply.Yes(text);
+    }
+
+    /// <summary>Most hands that can move in one direction, accounting for the hold space released and occupied.</summary>
+    public int TransferableHands(Prize prize, bool toPrize)
+    {
+        var current = (int)PrizeCrew(prize);
+        var upper = toPrize
+            ? Math.Min(CarryingCrewLimit(prize.Kind, prize.Fittings) - current, (int)Player.Crew - Flagship.MinCrew)
+            : Math.Min(CarryingCrewLimit(Player.Kind, State.Fittings) - (int)Math.Ceiling(Player.Crew),
+                current - Rules.Ships[prize.Kind].MinCrew);
+        var rating = Capacity(prize.Kind, prize.Fittings);
+        var spaceInBerths = toPrize ? Math.Max(0, rating - current) : Math.Max(0, BerthLimit - Player.Crew);
+        var reservesLeaving = toPrize ? ReserveCrew : Math.Max(0, current - rating);
+        var across = (int)Math.Floor(spaceInBerths + reservesLeaving + Room / TonsPerReserve + 1e-9);
+        return Math.Max(0, Math.Min(upper, across));
+    }
+
+    private string? CrewTransferBlocked(Prize prize, int men)
+    {
+        var min = Rules.Ships[prize.Kind].MinCrew;
+        var max = CarryingCrewLimit(prize.Kind, prize.Fittings);
+        var current = PrizeCrew(prize);
+        var flagship = Player.Crew + current - men;
+        if (men < min || men > max) return $"The {prize.Name} takes between {min} and {max} men.";
+        if (flagship < Flagship.MinCrew) return $"Keep at least {Flagship.MinCrew} men on the flagship.";
+        if (flagship > CarryingCrewLimit(Player.Kind, State.Fittings)) return "The flagship has nowhere to put the returning crew.";
+        if (men == current) return "They are aboard already.";
+        var rating = Capacity(prize.Kind, prize.Fittings);
+        var extra = ReserveSpace(flagship, BerthLimit) + ReserveSpace(men, rating)
+            - ReserveSpace(Player.Crew, BerthLimit) - ReserveSpace(current, rating);
+        return extra > Room + 1e-9 ? "Make room in the hold for the extra hands first." : null;
     }
 
     private void LoseOfficer(Officer officer, string reason)
@@ -121,7 +147,7 @@ public sealed partial class Career
                 throw new InvalidDataException("A prize is not sailing independently of the other hulls.");
             if (prize.Captain is { } id && (Skipper(prize) is null || !commanders.Add(id)))
                 throw new InvalidDataException("A prize has a missing captain or one who commands another ship.");
-            if (prize.Crew is { } crew && (crew < 0 || crew > Capacity(prize.Kind, prize.Fittings)))
+            if (prize.Crew is { } crew && (crew < 0 || crew > CarryingCrewLimit(prize.Kind, prize.Fittings)))
                 throw new InvalidDataException("A prize has an impossible crew.");
         }
     }

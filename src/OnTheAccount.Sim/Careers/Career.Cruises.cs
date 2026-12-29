@@ -32,7 +32,7 @@ public sealed partial class Career
         : Skipper(prize) is null ? "Put an officer in command first."
         : PrizeCrew(prize) < Rules.Ships[prize.Kind].MinCrew ? "She needs more hands."
         : prize.Hull < .35 || prize.Sails < .25 ? "She needs to be sound enough for the crossing."
-        : Laden > Hold - Rules.Ships[prize.Kind].Hold + .01 ? "Unload some of your fleet's cargo before she leaves."
+        : Laden > Hold - PrizeHold(prize) + .01 ? "Unload some of your fleet's cargo before she leaves."
         : null;
 
     public Reply DispatchPrize(Prize prize, CruiseTask task, string destination)
@@ -74,7 +74,7 @@ public sealed partial class Career
     }
 
     private int FreightTons(string from, Prize prize, Good good) =>
-        (int)Math.Floor(Math.Min(Rules.Ships[prize.Kind].Hold * .65, State.Ports[from].Stores[good] * .22)) is > 0 and var tons ? tons : 1;
+        (int)Math.Floor(Math.Min(PrizeHold(prize) * .65, State.Ports[from].Stores[good] * .22)) is > 0 and var tons ? tons : 1;
 
     private string ReturnPort(Cruise cruise) => Refusal(cruise.Origin) is null && !Blockaded(cruise.Origin)
         ? cruise.Origin
@@ -460,14 +460,14 @@ public sealed partial class Career
         var prize = cruise.Prize;
         var skill = Skipper(prize)?.Skill ?? 1;
         var live = World.Find(prize.Ship);
-        return Math.Max(1, (.55 * PrizeCrew(prize) + (live?.Guns ?? prize.Guns) * 1.8 * Effect(prize.Fittings, Fitting.FinePowder)) * (live?.Hull ?? prize.Hull) * (1 + .15 * skill));
+        return Math.Max(1, (.55 * PrizeFightingCrew(prize) + (live?.Guns ?? prize.Guns) * 1.8 * Effect(prize.Fittings, Fitting.FinePowder)) * (live?.Hull ?? prize.Hull) * (1 + .15 * skill));
     }
 
     private bool DefendCruise(Cruise cruise, Vessel attacker)
     {
         var odds = Odds.FromRatio(CruiseMight(cruise) / PatrolMight(attacker));
         var held = luck.Chance(odds);
-        HarmCruise(cruise, held ? .08 : .32, held ? .10 : .36, held ? 0 : Math.Ceiling(PrizeCrew(cruise.Prize) * .16));
+        HarmCruise(cruise, held ? .08 : .32, held ? .10 : .36, held ? 0 : Math.Ceiling(PrizeFightingCrew(cruise.Prize) * .16));
         HurtAttacker(attacker, held ? .22 : .08);
         var name = cruise.Prize.Name;
         var off = Nearest(CruisePosition(cruise));

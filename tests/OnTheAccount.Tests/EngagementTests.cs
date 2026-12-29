@@ -97,7 +97,8 @@ public class EngagementTests
             for (var i = 0; i < 60 * 180 && world.Engagement is not null; i++)
             {
                 var away = world.Ships[0].Position - world.Ships[1].Position;
-                apart = away.Length > 400 ? apart + 1 : 0;
+                var escape = world.Engagement.EscapeDistance(tuning.Engagement, world.Clearness);
+                apart = away.Length > escape ? apart + 1 : 0;
                 world.Step(new Command.SetHelm(0, Angles.Wrap180(Seamanship.BestHeading(world, world.Ships[0], away.Bearing) - world.Ships[0].Heading) / 12));
             }
 

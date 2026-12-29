@@ -14,6 +14,7 @@ public partial class CareerStage(Career career) : SeaStage
     private readonly Smoke smoke = new();
     private readonly GunArcs arcs = new();
     private readonly Shots shots = new();
+    private readonly Wreckage wreckage = new();
     private CareerHud? hud;
     private LogLine? lastLine;
     private Vector3 ahead;
@@ -53,6 +54,7 @@ public partial class CareerStage(Career career) : SeaStage
         AddChild(smoke);
         AddChild(arcs);
         AddChild(shots);
+        AddChild(wreckage);
         AddChild(Sheets);
         Dress();
         Rig.Tilt = 40;
@@ -251,6 +253,12 @@ public partial class CareerStage(Career career) : SeaStage
             foreach (var shot in Enum.GetValues<Shot>())
                 if (Input.IsActionJustPressed($"shot_{shot.ToString().ToLowerInvariant()}") && Player.Shot != shot)
                 {
+                    if (career.MissingShotFitting(shot) is { } missing)
+                    {
+                        hud!.Tell($"Ask a shipwright to fit {career.FittingName(missing).ToLowerInvariant()}", 2);
+                        Sound.Play("ui_refuse", 0.6f);
+                        continue;
+                    }
                     Send(new Command.LoadShot(Player.Id, shot));
                     Sound.Play("page", 0.5f);
                 }
@@ -303,9 +311,15 @@ public partial class CareerStage(Career career) : SeaStage
 
     private void Fire()
     {
+        if (World.Firing(Player)) return;
+        if (Player.Broadside == 0)
+        {
+            hud!.Tell(Player.Guns == 0 ? "No cannon aboard. Buy guns from a merchant" : "Still loading", 2);
+            return;
+        }
         if (World.Engagement is null)
         {
-            var reach = Math.Min(World.Tuning.Engagement.FireRange, World.Tuning.Gunnery.Shots[Player.Shot].Range);
+            var reach = Math.Min(Player.OpeningRange(World.Tuning.Engagement), Player.ShotRange(World.Tuning.Gunnery, Player.Shot));
             var her = Target is { } chosen && Gap(chosen) < reach ? chosen : InSight.FirstOrDefault(s => career.VesselOf(s) is not null && Gap(s) < reach);
             if (her is null)
             {
@@ -318,8 +332,7 @@ public partial class CareerStage(Career career) : SeaStage
             asked = true;
         }
 
-        if (Player.Broadside == 0) hud!.Tell("Still loading", 1);
-        else Send(new Command.Fire(Target is { } target && World.Engagement?.Opponents.Contains(target) == true ? target.Id : null));
+        Send(new Command.Fire(Target is { } target && World.Engagement?.Opponents.Contains(target) == true ? target.Id : null));
     }
 
     private void PutIn()
@@ -364,14 +377,18 @@ public partial class CareerStage(Career career) : SeaStage
     {
         switch (happened)
         {
+            case WorldEvent.RockStruck hit when hit.Ship == Player:
+                Rig.Jolt(0.5f);
+                Sound.Play("hit_hull_*");
+                hud!.Tell($"Struck rocks at {hit.Rock.Name}! Hull lost {hit.HullLost:P0}", 3);
+                break;
+            case WorldEvent.Recovered found:
+                Sound.Play("ship_bell", 0.55f);
+                hud!.Tell(found.Kind == FlotsamKind.Barrel ? $"+{found.Count * Flotsam.Gold} pesos in the chest"
+                    : found.Count == 1 ? "One sailor rescued" : $"{found.Count} sailors rescued", 2);
+                break;
             case WorldEvent.BroadsideFired fired:
                 sinceShot = 0;
-                var out_ = Vec2.FromBearing(fired.By.Heading + (fired.Side == Sim.Side.Port ? -90 : 90)).ToScene();
-                var along = Vec2.FromBearing(fired.By.Heading).ToScene();
-                var from = fired.By.Battery is { } battery
-                    ? (battery.Position + Vec2.FromBearing(battery.Heading, 19)).ToScene(12)
-                    : fired.By.Position.ToScene(4);
-                for (var i = -1; i <= 1; i++) smoke.Burst(from + out_ * 6 + along * i * 7, out_, 3);
                 if (fired.By == Player)
                 {
                     Sound.Play("broadside_*");
@@ -379,6 +396,13 @@ public partial class CareerStage(Career career) : SeaStage
                 }
                 else if (Gap(fired.By) < 260) Sound.Play("broadside_*", Sound.From(Gap(fired.By)) * 0.8f, 0.92f);
                 else Sound.Play("cannon_far", Sound.From(Gap(fired.By)));
+                break;
+            case WorldEvent.CannonDischarged gun:
+                var discharge = Vec2.FromBearing(gun.By.Heading + (gun.Side == Sim.Side.Port ? -90 : 90)).ToScene();
+                var muzzle = gun.By.Battery is { } battery
+                    ? (battery.Position + Vec2.FromBearing(battery.Heading, 19)).ToScene(12)
+                    : gun.Position.ToScene(4) + discharge * 6;
+                smoke.Burst(muzzle, discharge, 1);
                 break;
             case WorldEvent.BallHit hit:
                 smoke.Burst(hit.Ball.Position.ToScene(5), -hit.Ball.Velocity.ToScene().Normalized(), 2, "8a6140", 0.55f);
@@ -530,11 +554,12 @@ public partial class CareerStage(Career career) : SeaStage
     {
         smoke.Drift(Vec2.FromBearing(World.Wind.From + 180, 6 * World.Wind.Strength).ToScene(), Frozen ? 0 : delta);
         shots.Show(World.Balls);
+        wreckage.Show(World.Engagement?.Flotsam ?? [], Clock);
         if (Target is { } t && (World.Find(t.Id) != t || t.Fate == Fate.Sunk || Gap(t) > Sight * 1.15)) Target = null;
         if (World.Engagement is { } fight && (Target is null || !fight.Opponents.Contains(Target))) Target = fight.Opponents.Where(o => o.Fate != Fate.Sunk).MinBy(Gap);
 
-        arcs.Visible = World.Engagement is not null || Target is not null && Gap(Target) < 260;
-        if (arcs.Visible) arcs.Show(ViewOf(Player), World.Tuning.Gunnery, Target is not null && World.Bears(Player, Target) && Gap(Target) < World.Tuning.Gunnery.Shots[Player.Shot].Range);
+        arcs.Visible = World.Engagement is not null || Target is not null && Gap(Target) < Math.Max(260, Player.ShotRange(World.Tuning.Gunnery, Player.Shot));
+        if (arcs.Visible) arcs.Show(ViewOf(Player), World.Tuning.Gunnery, Target is not null && World.Bears(Player, Target) && Gap(Target) < Player.ShotRange(World.Tuning.Gunnery, Player.Shot));
 
         ShowFort();
         ShowNames();
@@ -571,7 +596,7 @@ public partial class CareerStage(Career career) : SeaStage
                 detail = $"{career.Profile(rival).Name}{(hunting ? " · pursuing" : "")}";
             var size = new Vector2(24 + 11 * Math.Max(name.Length, detail.Length), detail.Length == 0 ? 32 : 59) * scale;
             var box = new Rect2(Rig.OnScreen(view.TagPosition) - size / 2, size);
-            if (prize is not null && (!screen.Encloses(box) || hud!.Covers(box)) || labels.Exists(other => other.Intersects(box)))
+            if (!screen.Encloses(box) || hud!.Covers(box) || labels.Exists(other => other.Intersects(box)))
             {
                 view.Tag = "";
                 continue;
