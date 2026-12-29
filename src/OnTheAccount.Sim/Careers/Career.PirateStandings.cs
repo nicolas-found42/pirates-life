@@ -39,8 +39,7 @@ public sealed partial class Career
     private static readonly string[] ClassicNineOrder =
         ["morgan", "teach", "kidd", "lafitte", "roberts", "lolonnais", "brasiliano", "rackham", "bonnet"];
 
-    public bool IsRivalDefeated(Rival rival) =>
-        SettledRival(rival) || rival.Status is RivalStatus.Captured or RivalStatus.Recruited;
+    public bool IsRivalDefeated(Rival rival) => SettledRival(rival);
 
     /// <summary>Rounded tavern estimate of the gold a rival currently holds or carries aboard.</summary>
     public int EstimateRivalGold(Rival rival)
@@ -164,6 +163,7 @@ public sealed partial class Career
                 : live.Status switch
                 {
                     RivalStatus.Active => "At sea",
+                    RivalStatus.Captured => "Captured by another captain",
                     RivalStatus.Lost => "Lost at sea",
                     RivalStatus.Retired => "Retired",
                     _ => live.Status.ToString(),

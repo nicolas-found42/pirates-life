@@ -90,6 +90,19 @@ public sealed class PirateCompetitionTests
         Assert.True(updated.Single(s => s.Id == "morgan").Defeated);
         Assert.True(updated.Single(s => s.Id == "teach").Defeated);
         Assert.False(updated.Single(s => s.Id == "kidd").Defeated);
+
+        // An NPC capture (Status == Captured without Encounters.Captive) must NOT count as a player defeat.
+        c.State.Rivals.Add(new Rival
+        {
+            Id = "kidd",
+            Home = "tortuga",
+            Status = RivalStatus.Captured,
+            Started = c.Day,
+        });
+        Assert.Equal(2, c.PiratesDefeatedCount);
+        var kiddSlot = c.NineRivalsProgress().Single(s => s.Id == "kidd");
+        Assert.False(kiddSlot.Defeated);
+        Assert.Equal("Captured by another captain", kiddSlot.StatusText);
     }
 
     [Fact]
