@@ -67,7 +67,7 @@ public partial class RivalCacheSheet(CareerStage stage, RivalCache cache) : Care
                 Choice($"{(char)('A' + index)}  ·  {Career.PlaceName(mark)}",
                     () => Pile.Open(new CacheLandmarkSheet(Stage, cache, mark)),
                     cache.Rejected.Contains(mark) || cache.Dug.Contains(mark) ? "Already ruled out." : null);
-            Choice("Compare other coastal landmarks", () => Pile.Open(new CacheCoastSheet(Stage, cache)));
+            Choice("Choose another charted landing", () => Pile.Open(new CacheCoastSheet(Stage, cache)));
 
         }
         else
@@ -90,8 +90,12 @@ public partial class RivalCacheSheet(CareerStage stage, RivalCache cache) : Care
             Choice($"{label} · {piece.Price:N0} pesos\nSeller at {Career.PlaceName(piece.Source)}",
                 () => KeepFragment(Career.ReadCacheFragment(cache, piece.Index)), blocked);
         }
-        if (Career.CannotObtainCacheFromRival(cache) is null)
-            Choice("Claim a fragment from the rival", () => KeepFragment(Career.ObtainCacheFromRival(cache)));
+        if (!cache.Fragments.Contains(3) && !Hunt.Solved)
+        {
+            Write("For the bearing, you can also bring the rival to terms or ask at a staffed hideout tavern.", 16, Ui.Faded);
+            Choice("Ask the rival for the bearing", () => KeepFragment(Career.ObtainCacheFromRival(cache)),
+                Career.CannotObtainCacheFromRival(cache));
+        }
         Choice("Back to the journal", Back);
     }
 
@@ -146,13 +150,13 @@ public partial class CacheLandmarkSheet(CareerStage stage, RivalCache cache, str
 
 public partial class CacheCoastSheet(CareerStage stage, RivalCache cache) : CareerSheet(stage)
 {
-    protected override string Title => "Compare neighbouring coasts";
+    protected override string Title => "Charted shore landings";
     protected override string Subtitle => cache.Hunt.Title;
     protected override string Picture => "scenes/chart_paper.jpg";
 
     protected override void Fill()
     {
-        Write($"Landmarks around {Career.CacheLandmarkName(cache, cache.Hunt.Reference)}.", 18);
+        Write($"All charted landings, nearest to {Career.CacheLandmarkName(cache, cache.Hunt.Reference)} first.", 18);
         foreach (var mark in Career.OtherCacheSearchSites(cache))
         {
             var chart = Career.Rules.Chart;

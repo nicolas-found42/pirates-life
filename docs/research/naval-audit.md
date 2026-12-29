@@ -78,7 +78,7 @@ The 12% floor applies only to environmental damage and cannot heal a hull alread
 
 From 80 m behind an otherwise identical reduced-sail sloop across a fixed 90° wind, the full-sail sloop overtook in 15.667 s on all four difficulties. This is a matched motion comparison without steering AI. Keep equivalent hull physics at every setting. The pilot should be able to judge a chase by wind, damage and hull rather than having the same opposing vessel get faster when the player changes difficulty. Tougher settings change fire cadence and damaging-hit conversion.
 
-Proud and Cautious captains, for example, seek 90 m and 130 m respectively, both hold fire until loaded, and can choose a different shot at their selected ranges. An escort chooses protection using the mission and threat. The fight indicator reports the selected hull, bearing of the guns and the breakaway threshold. A normal close attack starts at 380 m times clarity, while firing from outside battle requires the narrower of opening range and the shot's useful range. Battle starts in place. The test fixture crosses 900 m to 500 m, checks the separation counter reset by re-entry, crosses the shortened darkness threshold and resets separation by re-opening fire. `Engagement.Step` imposes a fort-range minimum of battery range plus 45 m and does so independently of other contacts. The planned live paired escort timing comparison remains distinct from these stationary or matched manual-helm benchmarks.
+Proud and Cautious captains, for example, seek 90 m and 130 m respectively, both hold fire until loaded, and can choose a different shot at their selected ranges. An escort chooses protection using the mission and threat. The fight indicator reports the selected hull, bearing of the guns and the breakaway threshold. A normal close attack starts at 380 m times clarity, while firing from outside battle requires the narrower of opening range and the shot's useful range. Battle starts in place. The test fixture crosses 900 m to 500 m, checks the separation counter reset by re-entry, crosses the shortened darkness threshold and resets separation by re-opening fire. `Engagement.Step` imposes a fort-range minimum of battery range plus 45 m and does so independently of other contacts. In a paired convoy fixture with fixed starting bearings the Proud merchant chose Outgun and fired from 95 m in 0.017 s. The Cautious merchant chose Flee and fired no shot through two seconds. In both fixtures the Steady armed escort joined the fight and fired from 115 m in 0.033 s. At 238 m a close chase and direct fire each kept both nearby ships and opened with the same position. Direct fire also discharged a round. At night near a 255 m fort battery, 290 m was still inside the breakaway minimum. Spacing to 320 m for ten seconds released the engagement. Native captures at 135 m show close chase and direct fire each supplying the live breakaway threshold and which side bears.
 
 ## #129 · Shipwright fittings · SEA-14 through SEA-19
 
@@ -86,14 +86,14 @@ Keep the current modifiers. Each purchase alters a different decision and multip
 
 | Check | Controlled observation or shipped calculation |
 | --- | --- |
-| Copper plating | On the first equal-speed helm tick the pinnace turned 0.0299° plain and 0.0365° plated. The frigate turned 0.0104° plain and 0.0126° plated. Commanded turn-rate factor is 1.22. |
+| Copper plating | On the first equal-speed helm tick the pinnace turned 0.0299° plain and 0.0365° plated. The frigate turned 0.0104° plain and 0.0126° plated. Commanded turn-rate factor is 1.22. A 30° turn took 0.983 s plain and 0.883 s plated on the pinnace, and 2.033 s and 1.767 s on the frigate. |
 | Cotton sails | Measured fair-wind sloop 19.324 m/s plain, 21.836 cotton only and 25.233 stacked with clean hull and a Navigator at skill 2. Hull and Navigator bonuses multiply. |
-| Fine powder | Round, chain and grape nominal reach changes 240/120/80 m → 276/138/92 m. On damage branches that use the powder factor it adds 15% to hull and sail harm. It does not change crew shots. |
-| Bronze cannon | 10° nominal aiming gate becomes 12.5°. Spread becomes 80% of plain guns at the same aim. Fitting and Gunnery specialty stack as 1.25 × 1.20 before calculating those values. |
-| Strong frames | Hull damage becomes 80% of its otherwise applicable value. Crew casualties do not change solely from fitting a frame. A Surgeon or Medicine specialty is the separate route to protecting crew. |
+| Fine powder | Round, chain and grape nominal reach changes 240/120/80 m → 276/138/92 m. At 60 m the matched round hit took 0.1298 hull plain and 0.1493 with powder. A chain hit took 0.0888 sail plain and 0.1021 with powder. Grape cost three hands in both. The short-shot carry floor remains 40 m. |
+| Bronze cannon | 10° nominal aiming gate becomes 12.5°. Spread becomes 80% of plain guns at the same aim. Bronze and Gunnery together widen the aiming gate to 15°. Across 96 matched seeds the maximum observed spread was 4.969° plain, 3.975° with bronze and 3.313° with both. |
+| Strong frames | Across 96 matched hits cumulative hull fraction removed fell from 19.560 to 15.648. Total crew casualties stayed at 440. A Surgeon or Medicine specialty is the separate route to protecting crew. |
 | Hammocks | The stock sloop goes from 75 to 90 deck berths. Adding its 45 possible reserve places uses 22.5 t of the 45 t hold under either setup. |
 
-The handling test isolates one change at a time. Existing shipwright tests verify different shot range on live rounds and stat ownership through flagship changes. The powder and strong-frame figures above are rule-derived across ammo and damage classes. They do not claim statistical equivalence to the original.
+The handling test isolates one change at a time. Existing shipwright tests verify different shot range on live rounds and stat ownership through flagship changes. The powder and strong-frame figures are measurements from matched tests with each fitting the sole change. The original comparison remains a difference in how the benefits are defined.
 
 ## #130 · Starting ammunition and market stock · SEA-20, SEA-39
 
@@ -104,7 +104,7 @@ All openings use round shot until the appropriate hardware is fitted. Continue t
 | Tortuga | 7 cannon at 29 pesos | 56 pesos, unavailable | 1 |
 | Antigua | 7 cannon at 36 pesos | 62 pesos, unavailable | 1 |
 
-Each port's ordinary cannon stock is bounded, moves toward its normal stock by one unit every three calendar days and does not consume the merchant's munitions stock. The yard independently quotes replacement mounts as part of its repair route. `CannonTradeTests` cover zero funds, full gunports, save/load and rank-rated yard charges. `FittingTests` exercise Tortuga upgrades, different ships' fittings after shifting the flag and successful selection of the unlocked shot.
+Each port's ordinary cannon stock is bounded, moves toward its normal stock by one unit every three calendar days and does not consume the merchant's munitions stock. The yard independently quotes replacement mounts as part of its repair route. Replacing all twelve mounts on the fixture sloop took three days at either yard. The per-mount prices were 25 pesos in Tortuga and 28 in Antigua. `CannonTradeTests` cover zero funds, full gunports, save/load and rank-rated yard charges. `FittingTests` exercise Tortuga upgrades, different ships' fittings after shifting the flag and successful selection of the unlocked shot.
 
 ## #131 · Prize fittings and gun salvage · SEA-21, SEA-38
 
@@ -123,11 +123,11 @@ The 24-gun broadside ran across 0.750 s in the 60 Hz fixture. Starting with a re
 | 8 | 29.760 s | 25.655 s | 37.200 s | 29.760 s | 25.655 s | 22.545 s |
 | 75 | 5.952 s | 5.131 s | 7.440 s | 5.952 s | 5.131 s | 4.509 s |
 
-These reload values are derived from the measured formula with fixed hands. If a gun or a crew member is lost while loading, the subsequent steps use the new condition.
+These reload values are derived from the measured formula with fixed hands. The two player columns apply at every difficulty. Only the opposing load timer uses the difficulty factor. If a gun or a crew member is lost while loading, the subsequent steps use the new condition.
 
 ## #133 · Securing a surrendered prize and grappling · SEA-30, SEA-31
 
-The HUD gives the 60 m approach range for taking a struck ship. Reaching that distance secures it and removes that surrendered hull from the active surface battle. In the two-opponent regression the nearer ship struck 52 m away, the prize sheet opened and the enemy 180 m away remained engaged throughout the choice. Letting the captured crew go resumed their separate voyage. The campaign retains the tactical choice deck when we initiate and the defensive scene when they board. On contact the message now names whose party goes across. Cutting free sets the existing grace interval and pushes the ships apart as space permits. The encounter remains continuous through the player's subsequent choices.
+The HUD gives the 60 m approach range for taking a struck ship. Reaching that distance secures it and removes that surrendered hull from the active surface battle. In the two-opponent regression the nearer ship struck 52 m away, the prize sheet opened and the enemy 180 m away remained engaged throughout the choice. Letting the captured crew go resumed their separate voyage. When the second engagement expired out of range, the released hull stayed afloat, the prize sheet stayed closed and the career could be saved. The campaign retains the tactical choice deck when we initiate and the defensive scene when they board. On contact the message now names whose party goes across. Cutting free sets the existing grace interval and pushes the ships apart as space permits. The encounter remains continuous through the player's subsequent choices. The player-led fixture sheered off, reached at least 40 m separation and retained control even when placed back in immediate contact. A seeded set of three enemy-led defensive scenes likewise returned the helm and opened the gap after a successful cut. Passing contact and contact while the grapple grace interval is active display different sailing messages.
 
 ## #134 · Third-party projectile investigation · SEA-34
 
@@ -137,11 +137,11 @@ Our fixed fixture used a 76 m third party in front of the 95 m target. Both neut
 
 ## #135 · Survivors and volunteers · SEA-36, SEA-44
 
-After an opponent sinks within 120 m, a boat can carry up to one quarter of the people still aboard, capped at 12. The offer waits for the engagement to end and for the prize sheet to close. If boats are outside reach by then, the captain cannot take their people. The sink tally excludes people already knocked overboard by earlier gunfire, so swimmer pickups and boats draw from separate parts of the crew count. A 24-person wreck offered six hands in the probe. Accepting added six once and declining left the original crew untouched. The capture screen separately shows how many remaining volunteers will fit on deck and in reserve. Taking volunteers reduces the count aboard the prize before it is let go.
+After an opponent sinks within 120 m, a boat can carry up to one quarter of the people still aboard, capped at 12. The offer waits for the engagement to end and for the prize sheet to close. If boats are outside reach by then, the captain cannot take their people. The sink tally excludes people already knocked overboard by earlier gunfire, so swimmer pickups and boats draw from separate parts of the crew count. A 24-person wreck offered six hands in the probe. Accepting added six once and declining left the original crew untouched. The capture screen separately shows how many remaining volunteers will fit on deck and in reserve. Taking volunteers reduces the count aboard the prize before it is let go. At morale 95 and reputation 1.2 the 30-person prize yielded twelve volunteers and the nine-person prize yielded three. With one deck berth and half a ton free for a reserve berth, two signed and a repeat attempt was refused.
 
 ## #136 · Ordinary traffic identity and armament · SEA-41, SEA-43
 
-The four naval name pools add five original names apiece. England now has 46 merchant / 19 naval, France 44 / 19, Spain 72 / 25 and the Netherlands 50 / 19. Pirates draw from their separate 24-name pool. Generic ships avoid all occupied ship names and story and rival ship names case-insensitively. Pool exhaustion appends and advances a unique vessel suffix. No story or rival naming rules changed.
+The four naval name pools add five original names apiece. England now has 46 merchant / 19 naval, France 44 / 19, Spain 72 / 25 and the Netherlands 50 / 19. Pirates draw from their separate 24-name pool. Generic ships avoid all occupied ship names and story and rival ship names case-insensitively. Pool exhaustion appends and advances a unique vessel suffix. The exhaustion test fills every flag and role pool with prize names, then checks its suffix against those held hulls and against reserved story and rival names. A separate test retains the captured ship name through a save and flagship change.
 
 | Hull | Ordinary merchant hands before normal rounding | Typical armed hands before normal rounding | Merchant guns | Armed guns |
 | --- | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ This table compares 50–100% manning bounds before the actual minimum and integ
 
 The view keeps one rig state across both models and reserves a 32 m range around the model switch to avoid flicker. A flag keeps its white surrender texture during a livery change. Both changes are renderer-only. Automated inspection opened all 54 near and far GLB packages, checked the rig, flag anchor and cloth, damage cues and sail node pairs, and found those components in every package. The pinnace contains two yard nodes, the sloop four and the war galleon eleven in each respective model. The geometry uses a separate pared-down mesh at distance. The simulation still owns heading, sail order, speed and damage.
 
-Use the exported test fixtures with `tools/capture`, loading the 1, 0.42 and 0 rig-condition saves. At low detail, steer the camera through the switch with X and back with Z. Reduced sail is a separate control (S) on a standing rig. Compare one ship family to another at the same angle and distance and confirm that a stationary flag remains tied to the hull when a mast is gone. The nine rendered combinations at 1440×900 covered each representative hull with 100%, 42% and 0% rig. The 0% fixture kept the mast absent while zooming out and back. The rig inspection does not establish a per-hull fresh dismasting animation or a stock PC graphical match.
+Use the exported test fixtures with `tools/capture`, loading the 1, 0.42 and 0 rig-condition saves. At low detail, steer the camera through the switch with X and back with Z. Reduced sail is a separate control (S) on a standing rig. A separate 1440×900 render sequence verified full, reduced near and reduced far on the pinnace, sloop and war galleon. Compare one ship family to another at the same angle and distance and confirm that a stationary flag remains tied to the hull when a mast is gone. The nine rendered combinations at 1440×900 covered each representative hull with 100%, 42% and 0% rig. The 0% fixture kept the mast absent while zooming out and back. The rig inspection does not establish a per-hull fresh dismasting animation or a stock PC graphical match.
 
 
 ### Repeat the naval probes
@@ -164,7 +164,7 @@ From the repository root, use isolated output for fixtures and native embedded r
 
 ```sh
 audit_out="$(mktemp -d)"
-OTA_NAVAL_VIEW_FIXTURES="$audit_out" dotnet test --project tests/OnTheAccount.Tests --no-restore --filter 'FullyQualifiedName~NavalAuditTests' --output detailed
+OTA_NAVAL_VIEW_FIXTURES="$audit_out" dotnet test --project tests/OnTheAccount.Tests -- --filter-query '/*/*/NavalAuditTests/*' --output detailed
 tools/capture "$audit_out/prize" --movie --open-file="$audit_out/prize.career" --keys=Tab@1.05,F@1.52 --shots=1.38,3.1,5.4 '--options={"teaching":false}'
 tools/capture "$audit_out/rig" --open-file="$audit_out/war_galleon-0.career" --keys=X@1.7-3.4,Z@4.4-6.2 --shots=1.5,3.8,6.4 '--options={"objectDetail":0,"teaching":false}'
 ```

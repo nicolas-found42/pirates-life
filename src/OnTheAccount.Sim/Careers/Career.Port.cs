@@ -129,7 +129,7 @@ public sealed partial class Career
     }
 
     /// <summary>Unhappy men slip away when there is a town to slip into.</summary>
-    private void Desert()
+    internal void Desert()
     {
         if (Company.Morale >= Rules.Data.Crew.DesertBelow || Player.Crew <= Flagship.MinCrew) return;
         var gone = Math.Min(Player.Crew - Flagship.MinCrew, Math.Ceiling(Player.Crew * luck.Range(0.06, 0.18)));

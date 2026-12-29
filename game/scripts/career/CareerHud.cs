@@ -186,6 +186,7 @@ public partial class CareerHud(CareerStage stage) : Control
         herLead.AddThemeFontOverride("font", Ui.SmallCaps);
         herColumn.AddChild(new ColorRect { Color = new Color(Ui.Gold, 0.42f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
         herWhat = herColumn.Text(size: 17);
+        herWhat.AddThemeConstantOverride("line_spacing", 2);
         Wrap(herWhat, SideWidth);
         herView = herColumn.Text(size: 17, colour: Ui.Soft);
         Wrap(herView, SideWidth);
@@ -441,12 +442,12 @@ public partial class CareerHud(CareerStage stage) : Control
         var wind = World.WindAt(Player.Position);
         var flow = Passage.Current(Career.Rules.Chart, Player.Position);
         sailing.Text = $"{(Player.Dismasted ? "Rig down" : Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}  ·  "
-            + $"{(Player.InIrons ? "In irons!" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely moving", < 0.55 => "Slow", < 0.85 => "Good speed", _ => "Flying" })}\n"
+            + $"{(Player.InIrons ? "In irons!" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely\u00a0moving", < 0.55 => "Slow", < 0.85 => "Good\u00a0speed", _ => "Flying" })}\n"
             + $"{(wind < 0.7 ? "Light airs" : wind < 1.2 ? "Fair breeze" : wind < 1.6 ? "Strong wind" : "Gale")} · {CareerStage.Compass(World.Wind.From)}"
             + (World.Weather?.FairSquall is { } cloud && cloud.Power * cloud.DepthAt(Player.Position) > 0.02 ? "\nWhite squall · extra speed" : "")
-            + (flow.Length > .4 ? $"\nCurrent {CareerStage.Compass(flow.Bearing)} {flow.Length:0.#} m/s" : "")
+            + (flow.Length > .4 ? $"\nCurrent {CareerStage.Compass(flow.Bearing)} {flow.Length:0.#}\u00a0m/s" : "")
             + (stage.Course is { } to ? $"\nTo {Career.PlaceName(to)}: {ChartSheet.TravelTime(Career, to)}" : "")
-            + (Options.Now.Figures ? $"\n{Player.Speed:0.0} / {Player.Class.Speed:0.0} m/s · Wind ×{wind:0.0#}" : "");
+            + (Options.Now.Figures ? $"\n{Player.Speed:0.0} / {Player.Class.Speed:0.0}\u00a0m/s{(Ui.Scale > 1.25f ? "\n" : " · ")}Wind ×{wind:0.0#}" : "");
     }
 
     private double Towards(string place)
@@ -498,6 +499,11 @@ public partial class CareerHud(CareerStage stage) : Control
         var gap = stage.Target is { } her ? stage.Gap(her) : 0;
         loaded.Text = World.Firing(Player) ? "Firing broadside…" : $"{(int)Player.Loaded} of {Player.Guns} loaded" + (Player.ChangingSail && !Player.Ready ? ", waiting for the sails"
             : gap > reach ? $"  ·  {gap:0} m off (range {reach:0} m)" : Player.Ready ? "  ·  Ready" : "");
+        if (Options.Now.Figures)
+        {
+            var factors = Career.FlagshipModifiers;
+            loaded.Text += $"\nAim ×{factors.Aiming:0.##} · Reload ×{factors.Reloading:0.##}";
+        }
         if (fight is not null)
         {
             var selected = stage.Target is { } target && fight.Opponents.Contains(target) ? target.Id : (int?)null;
@@ -519,7 +525,7 @@ public partial class CareerHud(CareerStage stage) : Control
             }
             else if (fight.ApartFor > 0)
                 loaded.Text += $"\nBreaking away · {Math.Ceiling(World.Tuning.Engagement.EscapeSeconds - fight.ApartFor)} s";
-            else if (gap > reach)
+            else
                 loaded.Text += $"\nBreak away beyond {distance:0} m · hold fire";
         }
         load.Value = Player.Guns == 0 ? 0 : Player.Loaded / Player.Guns;
@@ -537,11 +543,11 @@ public partial class CareerHud(CareerStage stage) : Control
             herLead.Text = vessel is null ? "Your prize" : "Another sail";
             var hostile = vessel is not null && Career.State.Standing.TryGetValue(vessel.Nation, out var standing) ? Opinion(standing, Career) : "nobody's friend";
             herWhat.Text = vessel is null ? "Your prize" : $"{Career.Adjective(vessel.Nation)} {her.Class.Called}, {(stage.Gap(her) < 350 ? Career.Purpose(vessel) : vessel.Trade.ToString().ToLowerInvariant())}{temper}\n"
-                + $"{Career.Of(vessel.Nation)}: {hostile}  ·  {stage.Gap(her):0} m off{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
+                + $"{stage.Gap(her):0}\u00a0m\u00a0off · {hostile}{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
             if (vessel is not null && stage.Gap(her) < 350 && World.Engagement is null)
                 herWhat.Text += $"\n{Career.PlaceName(vessel.From)} → {Career.PlaceName(vessel.To)}";
             if (stage.TargetRival is { } rival)
-                herWhat.Text = $"{Career.Profile(rival).Name} · {her.Class.Called}\n{stage.Gap(her):0} m off · {(Controls.Pad ? "Papers › Rivals" : "N for the dossier")}";
+                herWhat.Text = $"{Career.Profile(rival).Name} · {her.Class.Called}\n{stage.Gap(her):0}\u00a0m\u00a0off · {(Controls.Pad ? "Papers › Rivals" : "N for the dossier")}";
             ShowView(vessel, her);
             var identified = vessel is not null && PursuitLead.Sighted(stage, her, vessel) is { } pursuit
                 ? $"{Career.NameOf(her)} · {pursuit}" : Career.NameOf(her);

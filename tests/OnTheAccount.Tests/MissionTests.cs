@@ -509,6 +509,74 @@ public class MissionTests
     }
 
     [Fact]
+    public void A_mostly_guarded_escort_pays_the_same_from_a_reload_at_the_harbour_approach()
+    {
+        var (career, mission) = Take(Errand.Escort, offer => offer.Decree is null && offer.For != Nation.Kalinago);
+        career.LeavePort();
+        var ship = career.ShipOf(mission)!;
+        GameData.RemoveTraffic(career, vessel => vessel.Prey == ship.Id);
+        var remaining = 0.0;
+        for (var i = 1; i < ship.Way.Length; i++) remaining += (ship.Way[i] - ship.Way[i - 1]).Length;
+        ship.Along = remaining - 1;
+        ship.Position = career.Rules.Chart.Aim(ship.To);
+        career.Player.MoveTo(ship.Position, 0, 0);
+        mission.Sailed = 1000;
+        mission.Guarded = 850;
+
+        var resumed = Career.Load(career.Rules, career.Save(), "Before arrival");
+        var late = Career.Load(career.Rules, career.Save(), "Too late");
+        var overdue = Assert.Single(late.Orders);
+        overdue.Until = late.Day + .01;
+        career.Pass(.2);
+        resumed.Pass(.2);
+        late.Pass(.2);
+        var originalResult = Assert.Single(career.State.Missions, order => order.Id == mission.Id);
+        var resumedResult = Assert.Single(resumed.State.Missions, order => order.Id == mission.Id);
+        var lateResult = Assert.Single(late.State.Missions, order => order.Id == mission.Id);
+        Assert.Equal(Progress.Done, originalResult.State);
+        Assert.Equal((mission.Pay, mission.Standing, originalResult.EscortOutcome),
+            (resumedResult.Pay, resumedResult.Standing, resumedResult.EscortOutcome));
+        Assert.Equal(Progress.Failed, lateResult.State);
+        Assert.Contains(late.Log, entry => entry.Text.Contains("arrived after the deadline"));
+    }
+
+    [Fact]
+    public void An_accepted_diplomatic_escort_loads_its_named_dispatch_only_at_departure()
+    {
+        var (career, order) = Find(Errand.Escort, offer => offer.Decree is not null);
+        var terms = Assert.IsType<Decree>(order.Decree);
+        var saved = career.Save();
+        var skipped = Career.Load(career.Rules, saved, "Let the offer go");
+        var lost = Career.Load(career.Rules, saved, "Dispatch lost");
+        Assert.True(skipped.LeavePort().Done);
+        Assert.DoesNotContain(skipped.Orders, offer => offer.Id == order.Id);
+        Assert.DoesNotContain(skipped.State.Vessels, vessel => vessel.Dispatch?.Decree == terms);
+
+        foreach (var attempt in new[] { career, lost })
+        {
+            var offer = Assert.Single(attempt.Offers, candidate => candidate.Id == order.Id);
+            Assert.True(attempt.Accept(offer).Done);
+            Assert.Null(attempt.ShipOf(offer)!.Dispatch);
+            Assert.True(attempt.LeavePort().Done);
+            var courier = attempt.ShipOf(offer)!;
+            Assert.Equal((order.Ship, order.To, terms), (courier.Name, courier.To, courier.Dispatch!.Decree));
+            Assert.Contains(attempt.Log, line => line.Text.Contains(order.Ship) && line.Text.Contains("accepted escort"));
+            Assert.NotEqual(terms.War, attempt.AtWar(terms.By, terms.With));
+            if (attempt == lost) attempt.Lose(courier);
+            else
+            {
+                var end = 0.0;
+                for (var i = 1; i < courier.Way.Length; i++) end += (courier.Way[i] - courier.Way[i - 1]).Length;
+                courier.Along = end + 100;
+                attempt.Pass(.2);
+            }
+        }
+        Assert.Equal(terms.War, career.AtWar(terms.By, terms.With));
+        Assert.NotEqual(terms.War, lost.AtWar(terms.By, terms.With));
+        Assert.Equal(Progress.Failed, lost.State.Missions.Single(offer => offer.Id == order.Id).State);
+    }
+
+    [Fact]
     public void A_convoy_loads_the_same_cargo_after_the_career_is_loaded()
     {
         var sailed = 0;

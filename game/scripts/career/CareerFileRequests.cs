@@ -5,11 +5,20 @@ using System.Collections.Concurrent;
 namespace OnTheAccount.Game;
 
 /// <summary>Receives Finder documents forwarded by the secondary process the macOS export starts.</summary>
-internal partial class CareerFileRequests(CareerFileInbox inbox) : Node
+internal partial class CareerFileRequests(CareerFileInbox inbox, bool verification = false) : Node
 {
     private readonly ConcurrentQueue<string> pending = new();
     private readonly CancellationTokenSource stop = new();
     private Sheet? shown;
+    private readonly Queue<string> verificationActions = verification
+        ? new Queue<string>((DevCapture.Argument("verify-document-actions") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        : new Queue<string>();
+
+    internal static void Trace(string message)
+    {
+        Console.WriteLine(message);
+        Console.Out.Flush();
+    }
 
     public override void _Ready() => _ = Receive();
     public override void _ExitTree() => stop.Cancel();
@@ -50,9 +59,15 @@ internal partial class CareerFileRequests(CareerFileInbox inbox) : Node
                 Prototypes.Show(tree, new CareerStage(incoming));
                 return;
             }
-            shown = new OpenCareerDocumentSheet(play, incoming, path, tree);
+            shown = new OpenCareerDocumentSheet(play, incoming, path, tree, verification);
             play.Sheets.Open(shown);
-            GetWindow().GrabFocus();
+            if (verification)
+            {
+                Trace("Verification document prompt opened.");
+                if (verificationActions.TryDequeue(out var action))
+                    Callable.From(() => PressVerificationChoice(action)).CallDeferred();
+            }
+            else GetWindow().GrabFocus();
         }
         catch (DataFileException error)
         {
@@ -60,14 +75,33 @@ internal partial class CareerFileRequests(CareerFileInbox inbox) : Node
             {
                 shown = new CareerDocumentErrorSheet(Path.GetFileName(path), Session.DocumentProblem(error));
                 play.Sheets.Open(shown);
-                GetWindow().GrabFocus();
+                if (!verification) GetWindow().GrabFocus();
             }
             else GD.PushWarning(error.Message);
         }
     }
+
+    private void PressVerificationChoice(string action)
+    {
+        var label = action switch
+        {
+            "keep" => "Keep playing here",
+            "save" => "Save this career, then open the document",
+            "discard" => "Open without saving the current scene",
+            _ => "",
+        };
+        var button = shown?.FindChildren("*", "Button", true, false).OfType<Button>()
+            .FirstOrDefault(choice => choice.IsVisibleInTree() && !choice.Disabled && choice.Text == label);
+        if (button is null) GD.PushError($"Document verification could not press '{label}'.");
+        else
+        {
+            Trace($"Verification selected {action}.");
+            button.EmitSignal(Button.SignalName.Pressed);
+        }
+    }
 }
 
-internal partial class OpenCareerDocumentSheet(CareerStage active, Career incoming, string path, SceneTree tree) : Sheet
+internal partial class OpenCareerDocumentSheet(CareerStage active, Career incoming, string path, SceneTree tree, bool verification = false) : Sheet
 {
     protected override string Title => $"Open {incoming.State.Captain}’s career";
     protected override string Subtitle => $"{incoming.Date:d MMMM yyyy} · {Path.GetFileName(path)}";
@@ -82,6 +116,12 @@ internal partial class OpenCareerDocumentSheet(CareerStage active, Career incomi
         Choice("Open without saving the current scene", () => Open(keep: false));
     }
 
+    public override void Back()
+    {
+        if (verification) CareerFileRequests.Trace("Verification kept the active career.");
+        base.Back();
+    }
+
     private void Open(bool keep)
     {
         if (keep && active.SaveForDocumentSwitch() is { } error)
@@ -89,6 +129,7 @@ internal partial class OpenCareerDocumentSheet(CareerStage active, Career incomi
             Say(Reply.No(error));
             return;
         }
+        if (verification) CareerFileRequests.Trace(keep ? "Verification saved and switched careers." : "Verification switched without saving.");
         Session.AdoptOpenedCareer(incoming);
         Prototypes.Show(tree, new CareerStage(incoming));
     }

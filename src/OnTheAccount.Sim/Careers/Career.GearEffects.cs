@@ -12,7 +12,7 @@ public sealed partial class Career
         Gear.Medicine => $"Heal wounds {25 * tier}% faster, multiplicatively with a surgeon and the Medicine specialty. Retirement stays on the career calendar.",
         Gear.Artifact => $"Cuts the merchant’s remaining margin at independent ports and villages by {20 * tier}%. Lost City map gifts are waived without consuming the item.",
         Gear.Relic => $"Cuts the merchant’s remaining margin at missions by {20 * tier}%. Intercession costs {(tier == 1 ? 90 : 0)} and an amnesty voyage {(tier == 1 ? 110 : 0)} pesos. Lost City gifts are waived. The item stays in the chest.",
-        Gear.Jewelry => tier == 1 ? "Give to a Confidant as a keepsake. The ring leaves your chest." : "Give to a Confidant for +2 Word. The necklace leaves your chest.",
+        Gear.Jewelry => tier == 1 ? "Give to a Confidant as a keepsake. The ring leaves your chest." : "Give to a Confidant to strengthen your Word. The necklace leaves your chest.",
         Gear.Lockpicks => $"Opens a town jail lock after {(tier == 1 ? "half" : "a quarter of")} the term. If retained after capture at sea, escape attempts take about {20 * tier}% less time with a {13 * tier}-point advantage before difficulty and caps.",
         Gear.Signal => $"Signal a passing ship when marooned. If retained, each attempt takes about {20 * tier}% less time with a {13 * tier}-point advantage before difficulty and caps.",
         Gear.Sword => $"+{5 * tier} points to Strike in a face-off before caps. No effect on gunfire or party strength.",

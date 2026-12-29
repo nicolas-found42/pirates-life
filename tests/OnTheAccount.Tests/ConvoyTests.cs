@@ -46,6 +46,9 @@ public sealed class ConvoyTests
         TrafficTests.Lay(career, ships[0], at, new Vec2(140, 0), "florida");
         var lead = Assert.IsType<SilverConvoyLead>(career.SilverConvoyLead);
         Assert.Equal(("havana", "florida", 1, "Your lookout"), (lead.From, lead.To, lead.Ships, lead.Source));
+        Assert.Equal(ships[0].Name, lead.Vessel);
+        Assert.NotNull(lead.SeenAt);
+        Assert.Equal(lead, Career.Load(career.Rules, career.Save(), "lookout report").SilverConvoyLead);
         Assert.True(career.PassageDays(lead.To) > 0);
         career.Player.MoveTo(career.Rules.Chart.Aim(lead.To), 0, 0);
         Assert.Equal("Passage reached", new PassagePilot(lead.To).Stop(career.World));
@@ -97,6 +100,51 @@ public sealed class ConvoyTests
         var wreck = Assert.IsType<TreasureHunt>(restored.State.FleetWreck);
         Assert.Equal(0, restored.TreasureValue(wreck));
         Assert.DoesNotContain(wreck, restored.TreasureCourses);
+    }
+
+    [Fact]
+    public void Blockaded_arrival_waits_and_a_changed_stop_redirects_survivors_across_reload()
+    {
+        var (c, ships, _) = BuildConvoy(1691);
+        var convoy = Assert.IsType<SilverConvoy>(c.State.SilverConvoy);
+        convoy.Stops.Insert(1, "cartagena");
+        c.Pass(1);
+        Assert.All(ships, ship => Assert.Equal("cartagena", ship.To));
+        Assert.True(NationTests.Call(c, "santiago").Done);
+        Assert.True(c.AskAboutSilverConvoy().Done);
+        var original = Assert.IsType<SilverConvoyLead>(c.SilverConvoyLead);
+        Assert.NotNull(original.SeenAt);
+        Assert.Equal("cartagena", original.To);
+        Assert.True(c.LeavePort().Done);
+
+        c.State.Ports["cartagena"].Ruler = Nation.France;
+        c.Pass(1);
+        Assert.True(c.SilverConvoyLead!.Changed);
+        Assert.True(c.SilverLeadStale(c.SilverConvoyLead));
+        Assert.All(ships, ship =>
+        {
+            Assert.Equal("havana", ship.To);
+            Assert.Equal(c.Rules.Chart.Aim("havana"), ship.Way[^1]);
+        });
+        var lost = ships.First(ship => ship.Trade == Trade.Merchant);
+        c.Lose(lost, byPlayer: true);
+        var restored = Career.Load(c.Rules, c.Save(), "redirected surviving ships");
+        var resumed = Assert.IsType<SilverConvoy>(restored.State.SilverConvoy);
+        Assert.Equal(convoy.Transports, resumed.Transports);
+        Assert.DoesNotContain(lost.Id, resumed.Transports);
+        Assert.All(resumed.Transports, id => Assert.Equal("havana", restored.State.Vessels.Single(v => v.Id == id).To));
+        Assert.True(restored.SilverLeadStale(restored.SilverConvoyLead!));
+        Assert.Equal("havana", restored.SilverConvoyLead!.RedirectedTo);
+        Assert.Equal(resumed.Year, restored.State.LastSilverConvoyYear);
+
+        restored.Stand(c.Rules.Chart.Aim("havana"), 0);
+        restored.State.Missions.Add(new Mission
+        {
+            Id = restored.State.NextMission++, Kind = Errand.Blockade, Giver = Giver.Governor, For = Nation.France,
+            Against = Nation.Spain, From = "tortuga", To = "havana", Title = "Blockade", Story = "Keep the roadstead closed.",
+            Pay = 0, Standing = 0, Days = 2, Until = restored.Day + 10, State = Progress.Taken, Along = 1
+        });
+        Assert.Contains("hold", restored.SilverSeasonReport());
     }
 
     private static (Career Career, Vessel[] Ships, Dictionary<int, double> Gold) BuildConvoy(int year)

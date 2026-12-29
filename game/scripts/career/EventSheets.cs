@@ -126,6 +126,12 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
             };
         }
 
+        if (scene is Boarding { Result.End: BoardingEnd.Yielded or BoardingEnd.CapturedOnTerms })
+        {
+            if (Career.Spoils is not null) Stage.HeardNegotiatedPrize();
+            return "audience_peace";
+        }
+
         // The prize or succeeding captivity sheet owns its own one-shot.
         if (Career.Spoils is not null) return null;
         return scene switch
@@ -133,13 +139,12 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
             Boarding { Result.End: BoardingEnd.Withdrew } => "shore_retreat",
             Boarding { Result.End: BoardingEnd.ThrownBack } => "encounter_loss",
             Boarding { Result.End: BoardingEnd.ShipLost } => null,
-            Boarding { Result.End: BoardingEnd.Yielded or BoardingEnd.CapturedOnTerms } => "audience_peace",
             Boarding { Result.Won: true } => "encounter_gain",
             Repel { Result.End: RepelEnd.CutFree } => "shore_retreat",
             Repel { Result.End: RepelEnd.GaveUp } => "sail_reef",
             Repel { Result.End: RepelEnd.ShipLost } => null,
             Repel { Result.End: RepelEnd.TookHer or RepelEnd.ThrownBack } => "encounter_gain",
-            FaceOff { Result.End: FaceOffEnd.Escape } => "shore_retreat",
+            FaceOff { Result.End: FaceOffEnd.Escape or FaceOffEnd.Release } => "shore_retreat",
             FaceOff { Result.End: FaceOffEnd.Deal or FaceOffEnd.Settle } => "audience_peace",
             FaceOff { Result: not null } => "encounter_gain",
             Boarding or Repel or FaceOff when Edge != edge => Edge > edge ? "encounter_gain" : "encounter_loss",

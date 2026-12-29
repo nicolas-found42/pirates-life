@@ -219,10 +219,18 @@ public class AdventureRelationshipsTests
 
         // Settle prize and verify reunion persists and unlocks marriage.
         Assert.True(loaded.DecidePrize(PrizeFate.Sink).Done);
+        var rescuedChest = loaded.Company.Chest;
+        Assert.True(NationTests.Call(loaded, kidnap.ToPort).Done);
+        Assert.False(loaded.RescueAshore(true).Done);
+        Assert.Equal(rescuedChest, loaded.Company.Chest);
+        Assert.Single(loaded.Ceremonies, c => c.Kind == CeremonyKind.Rescue);
         Assert.True(NationTests.Call(loaded, contact.Port).Done);
         var reloaded = Career.Load(GameData.Rules, loaded.Save(), "After Mendoza rescue");
         Assert.True(reloaded.WasPartnerRescued(contact));
         Assert.Contains(reloaded.PartnerChoices(contact), choice => choice.Key == "marry" && choice.Closed is null);
+        Assert.True(reloaded.ChoosePartner(contact, "reunion").Done);
+        Assert.Single(reloaded.LostCities.First().Pieces);
+        Assert.False(reloaded.ChoosePartner(contact, "reunion").Done);
     }
 
     [Fact]

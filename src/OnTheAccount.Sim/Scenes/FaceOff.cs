@@ -2,7 +2,7 @@ namespace OnTheAccount.Sim;
 
 public enum FaceOffTemperament { Proud, Cautious, Desperate, Calculating, Vain }
 public enum FaceOffApproach { Strike, Bluff, Bargain }
-public enum FaceOffEnd { Capture, Death, Deal, Escape, Expose, Blackmail, Settle }
+public enum FaceOffEnd { Capture, Death, Deal, Escape, Expose, Blackmail, Settle, Release }
 public enum FaceOffEdge { Weak, Even, Strong }
 
 public sealed record FaceOffSituation(
@@ -146,6 +146,7 @@ public sealed class FaceOff : IScene<FaceOffResult>
                 "capture" => FaceOffEnd.Capture,
                 "death" => FaceOffEnd.Death,
                 "deal" => FaceOffEnd.Deal,
+                "release" => FaceOffEnd.Release,
                 "expose" => FaceOffEnd.Expose,
                 "blackmail" => FaceOffEnd.Blackmail,
                 "settle" => FaceOffEnd.Settle,
@@ -199,6 +200,7 @@ public sealed class FaceOff : IScene<FaceOffResult>
             new("capture", "Take them alive", "Take their ship as a prize and keep the captain under guard."),
             new("death", "Finish the fight", "The captain dies. Their ship is still yours to deal with."),
             new("deal", "Let them sail on your terms", "Leave their ship and cargo alone in exchange for goodwill.", Closed: situation.NoDeal),
+            new("release", "Let them sail without terms", "Spare the captain, ship and cargo. No pact, prize or reward."),
         ]);
     }
 

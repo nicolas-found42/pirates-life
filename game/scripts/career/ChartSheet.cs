@@ -173,13 +173,15 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
                 mail.Purpose is Consignment.None or Consignment.Governor or Consignment.Settlers) continue;
             var target = mail.LocalApproach && mail.TargetMark is { } mark ? mark : mail.Destination;
             var departure = mail.Purpose == Consignment.VillageRaid ? patron.Name : Career.PlaceName(vessel.From);
-            var order = Choice($"{vessel.Name} · {Career.Purpose(vessel)}\n{departure} → {Career.PlaceName(target)} · Dispatch from {patron.Name}",
-                () => Steer(target));
+            var meeting = vessel.Lying ? vessel.From : target;
+            var standingBy = vessel.Lying ? $" · Meet by {Career.ReportDay(vessel.SailsOn):d MMM}" : "";
+            var order = Choice($"{vessel.Name} · {Career.Purpose(vessel)}\n{departure} → {Career.PlaceName(target)}{standingBy}",
+                () => Steer(meeting));
             order.FocusEntered += () =>
             {
-                if (chart.Marks.TryGetValue(target, out var site))
-                    view.Point(site, Career.NearestHarbourTo(target), target);
-                else view.Point(target);
+                if (chart.Marks.TryGetValue(meeting, out var site))
+                    view.Point(site, Career.NearestHarbourTo(meeting), meeting);
+                else view.Point(meeting);
             };
             ports.Add(order);
         }

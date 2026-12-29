@@ -53,6 +53,8 @@ public partial class Sound : Node
             AudioServer.SetBusName(AudioServer.BusCount - 1, bus);
         }
 
+        // Concurrent broadsides can saturate the sum even when every bus has headroom.
+        AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1.5f, Release = .08f });
         if (DevCapture.Rehearsing) AudioServer.SetBusMute(0, true);
         for (var i = 0; i < Voices; i++) AddChild(voices[i] = new AudioStreamPlayer { Bus = "Effects" });
         foreach (var (name, i) in new[] { ("music_calm", 0), ("music_chase", 1), ("music_battle", 2) })

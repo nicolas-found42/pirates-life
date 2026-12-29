@@ -205,7 +205,7 @@ public sealed partial class Career
         if (State.Divided is { } divided && PactOf(divided.A, divided.B)!.Heard && !divided.Told)
         {
             State.Divided = divided with { Told = true };
-            Note(LogKind.Nation, $"{Of(divided.A)} and {The(divided.B)} both count on you, and they are at war. Declare for one before {ReportDay(divided.Until):d MMMM yyyy}, or the cooler of the two will drop you.");
+            Note(LogKind.Nation, $"{Of(divided.A)} and {The(divided.B)} both count on you, and they are at war. {LoyaltyReport(divided)}");
         }
 
         foreach (var hunter in State.Vessels.Where(v => v is { Hunting: true, Told: false } && Day >= v.SailsOn + 5))

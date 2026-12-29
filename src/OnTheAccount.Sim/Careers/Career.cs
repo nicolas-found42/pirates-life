@@ -79,7 +79,7 @@ public sealed partial class Career
     public Ship Player => World.Player;
     public ShipClass Flagship => Rules.Ships[Player.Kind];
     public double Day => World.Day;
-    public DateOnly Date => ReportDay(Day);
+    public DateOnly Date => World.CalendarDate ?? ReportDay(Day);
     public IReadOnlyList<LogLine> Log => State.Log;
 
     public static Good[] Goods { get; } = Enum.GetValues<Good>();
@@ -484,7 +484,7 @@ public sealed partial class Career
             World.Ships.Any(s => s.Id >= file.World.NextId || !Enum.IsDefined(s.Shot)) ||
             World.Captains.Any(c => c.Bound != "" && !rules.Chart.Places.ContainsKey(c.Bound) && !rules.Chart.Marks.ContainsKey(c.Bound)))
             throw new InvalidDataException("The ship list is incomplete.");
-        if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - new DateOnly(StartYear, 3, 1).DayNumber ||
+        if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - OpeningDate(StartYear).DayNumber ||
             State.Calendar != (long)Day || State.InPort is { } port && !rules.Data.Towns.ContainsKey(port))
             throw new InvalidDataException("The date or port is invalid.");
         // Before version 3 the wars never changed.

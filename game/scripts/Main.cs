@@ -153,16 +153,27 @@ public partial class Main : Control
         var wanted = DevCapture.Argument("scene") ?? "";
         // A warm Finder open starts another copy of Godot with the document in argv.
         // Keep captures, headless tests and developer-run instances out of the live inbox.
-        if (wanted.Length == 0 && !DevCapture.Rehearsing && OS.GetName() == "macOS"
-            && OS.HasFeature("template") && DisplayServer.GetName() != "headless")
+        var verificationId = OS.HasFeature("template") && DisplayServer.GetName() == "headless"
+            && DevCapture.Argument("capture") is not null && DevCapture.Argument("saves") is not null
+            && Guid.TryParseExact(DevCapture.Argument("verify-document-inbox"), "N", out var id) ? id : (Guid?)null;
+        var desktopInbox = wanted.Length == 0 && !DevCapture.Rehearsing && OS.GetName() == "macOS"
+            && OS.HasFeature("template") && DisplayServer.GetName() != "headless";
+        if (desktopInbox || verificationId is not null)
         {
-            var inbox = new Sim.CareerFileInbox("on-the-account-files-v1");
+            var inbox = new Sim.CareerFileInbox(verificationId is { } test ? $"ota-verify-{test.ToString("N")[..12]}" : "on-the-account-files-v1");
             if (directFile is not null && inbox.ForwardAsync(directFile).GetAwaiter().GetResult())
             {
+                if (verificationId is not null) CareerFileRequests.Trace("Verification document forwarded.");
                 Callable.From(() => Sound.Finish(GetTree())).CallDeferred();
                 return;
             }
-            GetTree().Root.CallDeferred(Node.MethodName.AddChild, new CareerFileRequests(inbox));
+            if (verificationId is not null && directFile is not null)
+            {
+                GD.PushError("Verification could not forward the requested document.");
+                Callable.From(() => Sound.Finish(GetTree(), 1)).CallDeferred();
+                return;
+            }
+            GetTree().Root.CallDeferred(Node.MethodName.AddChild, new CareerFileRequests(inbox, verificationId is not null));
         }
         if (directFile is not null && wanted == "") Callable.From(() => OpenDirectFile(directFile)).CallDeferred();
         else if (wanted == "playtest") Callable.From(() => Playtest.Continue(GetTree())).CallDeferred();

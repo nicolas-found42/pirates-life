@@ -4,9 +4,20 @@ public sealed partial class Career
 {
     private static bool NeedsWorkInvitation(PartnerProfile contact) => contact.Id == "vale";
 
+    internal string InvitationPort(PartnerProfile contact)
+    {
+        if (IsCrown(RulerOf(contact.Port))) return contact.Port;
+        if (IsCrown(RulerOf(contact.Correspondent))) return contact.Correspondent;
+        var home = Rules.Chart.Aim(contact.Port);
+        return ActivePorts.Where(port => IsCrown(RulerOf(port)))
+            .MinBy(port => (Rules.Chart.Aim(port) - home).Length) ?? contact.Correspondent;
+    }
+
+    private bool HasInvitationRank(PartnerProfile contact) => RankOf(RulerOf(InvitationPort(contact))) is not null;
+
     private string? CourtInvitationRefusal(PartnerProfile contact, Partner record) =>
-        NeedsWorkInvitation(contact) && !record.WorkInvitation && RankOf(RulerOf(contact.Port)) is null
-            ? "Arrange a meeting through their work or earn a local title. They still want to hear your intentions in person."
+        NeedsWorkInvitation(contact) && !record.WorkInvitation && !HasInvitationRank(contact)
+            ? $"Arrange a meeting through their work or earn a title recognized at {PlaceName(InvitationPort(contact))}. They still want to hear your intentions in person."
             : null;
 
     private Reply ResolvePartnerDispute(PartnerProfile contact, Partner record, string key)

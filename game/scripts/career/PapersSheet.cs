@@ -18,6 +18,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override string Title => Pages[page];
     protected override string Subtitle => Standing();
+    protected override string Portrait => CaptainPortrait.Key(Career.State.Profile);
     protected override (float Left, float Right) Place => (0.18f, 0.82f);
 
     public override void Turn(int by)
@@ -175,7 +176,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             Write($"{(foes.Length > 0 ? $"At war with {Listed(foes)}, and glad of anyone who hurts them" : "At peace")}{(friends.Length > 0 ? $". Allied with {Listed(friends)}" : "")}.", 16, Ui.Faded);
             if (standing <= hostile)
             {
-                Write($"Its ports are shut to you, and there are {Career.Bounty(nation):N0} pesos on your head.{(service.Seen is { } seen && Career.Day - seen.Day < Career.Rules.Data.Hunters.SightingDays ? $" It knows where you were {Career.Day - seen.Day:0} days ago, and sends ships to look." : " It has lost track of you.")}", 17, Ui.Red);
+                Write($"Its ports are shut to you, and there are {Career.Bounty(nation):N0} pesos on your head.{(service.Seen is { } seen && Career.Day - seen.Day < Career.Rules.Data.Hunters.SightingDays ? $" Last sighting · {ReportSightingAge(Career.Day - seen.Day)}." : " It has lost track of you.")}", 17, Ui.Red);
                 Write("Settle with one of its governors or the go-between in a haven. Take a pardon if it is at war. Send an envoy from a friendly port, or wait: old quarrels fade.", 16, Ui.Faded);
             }
             else if (service.PardonUntil > Career.Day) Write($"You promised to leave its ships alone for another {service.PardonUntil - Career.Day:0} days.", 17, Ui.Red);
@@ -192,6 +193,13 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             Rule();
         }
     }
+
+    private static string ReportSightingAge(double days) => Math.Round(days) switch
+    {
+        0 => "today",
+        1 => "one day ago",
+        _ => $"{days:0} days ago",
+    };
 
     private void Log()
     {

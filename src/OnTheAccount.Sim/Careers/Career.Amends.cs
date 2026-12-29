@@ -51,12 +51,12 @@ public sealed partial class Career
             }
 
             if (Day < service.HunterAfter || Day < State.Peace || !Fresh(service)) continue;
-            var wanted = Math.Min(tuning.Most, 1 + (int)((Rules.Data.Standing.Hostile - State.Standing[nation]) / tuning.PointsEach));
+            var wanted = HunterLimit(nation);
             if (out_.Length >= wanted || State.Vessels.Count(v => v.Hunting) >= tuning.MostInAll) continue;
 
             // Somebody who is a match for you and not too far off. They know roughly what you sail.
             var mine = Match(Player.Crew, Player.Guns);
-            var ship = State.Vessels.Where(v => v.Nation == nation && v.Trade == Trade.Warship && Idle(v) && IsPort(v.From))
+            var ship = IdleHunterHulls(nation)
                 .MinBy(v => Math.Abs(Math.Log(Match(v.Crew, v.Guns) / Math.Max(1, mine * 1.15))) * 3000 + (v.Position - service.Seen!.At).Length);
             if (ship is null) continue;
             service.HunterAfter = Day + tuning.EveryDays;
@@ -75,6 +75,15 @@ public sealed partial class Career
     }
 
     private bool Fresh(Service service) => service.Seen is { } seen && Day - seen.Day < Rules.Data.Hunters.SightingDays;
+
+    private int HunterLimit(Nation nation)
+    {
+        var settings = Rules.Data.Hunters;
+        return Math.Min(settings.Most, 1 + (int)((Rules.Data.Standing.Hostile - State.Standing[nation]) / settings.PointsEach));
+    }
+
+    private IEnumerable<Vessel> IdleHunterHulls(Nation nation) => State.Vessels
+        .Where(v => v.Nation == nation && v.Trade == Trade.Warship && Idle(v) && IsPort(v.From));
 
     private void Recall(Vessel hunter) => (hunter.Hunting, hunter.Told) = (false, false);
 

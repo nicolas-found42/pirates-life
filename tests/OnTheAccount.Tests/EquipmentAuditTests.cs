@@ -37,6 +37,25 @@ public class EquipmentAuditTests
             }
     }
 
+    [Theory]
+    [InlineData("boarding")]
+    [InlineData("cover")]
+    [InlineData("assault")]
+    [InlineData("shore")]
+    public void Encounter_guides_link_each_outcome_and_back_to_the_original_guide(string flow)
+    {
+        var book = EncyclopediaBook.Build(GameData.Rules);
+        var guide = Assert.IsType<EncyclopediaArticle>(book.Find($"guide:{flow}"));
+        foreach (var outcome in new[] { "success", "withdrawal", "failure" })
+        {
+            var id = $"{guide.Id}-{outcome}";
+            Assert.Contains(id, guide.Links);
+            var detail = Assert.IsType<EncyclopediaArticle>(book.Find(id));
+            Assert.Equal(guide.Category, detail.Category);
+            Assert.Contains(guide.Id, detail.Links);
+        }
+    }
+
     [Fact]
     public void Minor_tavern_charges_the_advertised_price_and_rejects_a_repeated_purchase()
     {

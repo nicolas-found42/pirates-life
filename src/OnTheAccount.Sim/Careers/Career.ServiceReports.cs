@@ -32,16 +32,21 @@ public sealed partial class Career
 
     public string HunterReport(Nation nation)
     {
-        var reported = State.Vessels.Where(v => v.Hunting && v.Told && v.Nation == nation).ToArray();
+        var hunters = State.Vessels.Where(v => v.Hunting).ToArray();
+        var reported = hunters.Where(v => v.Told && v.Nation == nation).ToArray();
         var names = reported.Length == 0 ? "" : $" Reported hunters — {string.Join(", ", reported.Select(v => v.Name))}.";
         var service = With(nation);
+        if (!Hostile(nation)) return $"The crown has no warrant for a new pursuit.{names}";
         if (!Fresh(service))
             return $"No new pursuit without a sighting within {Rules.Data.Hunters.SightingDays:0} days.{names}";
         if (Day < State.Peace)
             return State.Peace > World.DayLimit ? $"No new pursuit is due in this career.{names}"
                 : $"Your spell of respite delays new hunters until {ReportDay(State.Peace):d MMM yyyy}.{names}";
         if (Day < service.HunterAfter) return $"Another hunter may sail from {ReportDay(service.HunterAfter):d MMM yyyy}.{names}";
-        return $"A fresh sighting can bring a hunter if the crown has an idle warship and room in its patrol.{names}";
+        if (hunters.Count(v => v.Nation == nation) >= HunterLimit(nation) || hunters.Length >= Rules.Data.Hunters.MostInAll)
+            return $"The patrol is at its dispatch limit. New pursuit must wait for a ship to stand down.{names}";
+        if (!IdleHunterHulls(nation).Any()) return $"No idle warship is available to follow the sighting yet.{names}";
+        return $"A fresh sighting and an idle warship make a new pursuit possible.{names}";
     }
 
     public string LoyaltyReport(Divided oath)

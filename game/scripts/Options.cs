@@ -73,41 +73,74 @@ public static class Options
 
     private static Vector2I? initialWindowSize;
     private static bool explicitResolutionApplied;
-    private static (bool Full, int Width, int Height, int Screen)? appliedDisplay;
+    private static (bool Full, int Width, int Height, int Screen, Rect2I Usable)? appliedDisplay;
+    private static bool watchingDisplay;
 
     public static void Apply()
     {
         Ui.Scale = (float)Now.TextSize;
-        var screen = DisplayServer.WindowGetCurrentScreen();
-        var request = (Now.FullScreen, Now.ResolutionWidth, Now.ResolutionHeight, screen);
-        if (!DevCapture.Rehearsing && DisplayServer.GetName() != "headless" && appliedDisplay != request)
+        if (!DevCapture.Rehearsing && DisplayServer.GetName() != "headless")
         {
-            appliedDisplay = request;
-            initialWindowSize ??= DisplayServer.WindowGetSize();
-            var wanted = Now.FullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
-            if (DisplayServer.WindowGetMode() != wanted && (Now.FullScreen || DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen)) DisplayServer.WindowSetMode(wanted);
-            if (!Now.FullScreen)
+            ApplyDisplay();
+            if (!watchingDisplay && Engine.GetMainLoop() is SceneTree tree)
             {
-                if (Now.ResolutionWidth >= 800 && Now.ResolutionHeight >= 600)
-                {
-                    var usable = DisplayServer.ScreenGetUsableRect(screen).Size;
-                    var target = new Vector2I(Now.ResolutionWidth, Now.ResolutionHeight);
-                    if (usable.X > 0 && usable.Y > 0) target = target.Min(usable);
-                    if (DisplayServer.WindowGetSize() != target) DisplayServer.WindowSetSize(target);
-                    explicitResolutionApplied = true;
-                }
-                else if (Now.ResolutionWidth == 0 && Now.ResolutionHeight == 0 && explicitResolutionApplied)
-                {
-                    var usable = DisplayServer.ScreenGetUsableRect(screen).Size;
-                    var automatic = initialWindowSize ?? new Vector2I(1440, 900);
-                    if (usable.X > 0 && usable.Y > 0) automatic = automatic.Min(usable);
-                    if (DisplayServer.WindowGetSize() != automatic) DisplayServer.WindowSetSize(automatic);
-                    explicitResolutionApplied = false;
-                }
+                tree.ProcessFrame += CheckDisplay;
+                watchingDisplay = true;
             }
         }
 
         Changed?.Invoke();
+    }
+
+    private static void CheckDisplay()
+    {
+        if (Engine.GetProcessFrames() % 30 == 0) ApplyDisplay();
+    }
+
+    private static void ApplyDisplay()
+    {
+        var screen = DisplayServer.WindowGetCurrentScreen();
+        if (screen < 0) return;
+        var usable = DisplayServer.ScreenGetUsableRect(screen);
+        var request = (Now.FullScreen, Now.ResolutionWidth, Now.ResolutionHeight, screen, usable);
+        if (appliedDisplay == request) return;
+        appliedDisplay = request;
+
+        initialWindowSize ??= DisplayServer.WindowGetSize();
+        var currentMode = DisplayServer.WindowGetMode();
+        if (Now.FullScreen)
+        {
+            if (currentMode != DisplayServer.WindowMode.Fullscreen) DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+            return;
+        }
+
+        var explicitResolution = WindowSizing.IsExplicit(Now.ResolutionWidth, Now.ResolutionHeight);
+        var leftFullscreen = currentMode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+        if (leftFullscreen || (explicitResolution && currentMode == DisplayServer.WindowMode.Maximized))
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+
+        // A preferred window keeps its original size on disk. Refit on each display move.
+        // Automatic windows keep manual sizes unless the player is leaving an explicit mode.
+        var startup = initialWindowSize.Value;
+        var measured = DisplayServer.WindowGetSize();
+        var decoration = (DisplayServer.WindowGetSizeWithDecorations() - measured).Max(Vector2I.Zero);
+        var workingArea = usable.Size - decoration;
+        var fallback = explicitResolutionApplied || leftFullscreen ? startup : measured;
+        var (width, height) = WindowSizing.Fit(Now.ResolutionWidth, Now.ResolutionHeight,
+            fallback.X, fallback.Y, workingArea.X, workingArea.Y);
+        var size = new Vector2I(width, height);
+        if (currentMode != DisplayServer.WindowMode.Maximized || explicitResolution)
+        {
+            if (measured != size) DisplayServer.WindowSetSize(size);
+            if (workingArea.X > 0 && workingArea.Y > 0)
+            {
+                var frame = DisplayServer.WindowGetPositionWithDecorations();
+                var position = frame.Clamp(usable.Position, usable.End - size - decoration);
+                if (position != frame)
+                    DisplayServer.WindowSetPosition(DisplayServer.WindowGetPosition() + position - frame);
+            }
+        }
+        explicitResolutionApplied = explicitResolution;
     }
 
     public static bool Learn(string lesson)

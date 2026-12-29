@@ -164,7 +164,13 @@ public partial class OptionsSheet(string hull = "sloop") : Sheet
         Write("Brightness affects the horizon, ships and sky. Paper, menus and ink keep their original contrast.", 17, Ui.Faded);
         Set($"Window: {(now.FullScreen ? "full screen" : "in a window")}", "", o => o.FullScreen = !o.FullScreen);
         var resIndex = Math.Max(0, Array.FindIndex(Resolutions, r => r.Width == now.ResolutionWidth && r.Height == now.ResolutionHeight));
-        Set($"Resolution: {Resolutions[resIndex].Label}", "Applies immediately in a window. Sizes larger than the display fit its usable area.", o =>
+        var resolution = resIndex == 0 && (now.ResolutionWidth != 0 || now.ResolutionHeight != 0)
+            ? WindowSizing.IsExplicit(now.ResolutionWidth, now.ResolutionHeight)
+                ? $"{now.ResolutionWidth} × {now.ResolutionHeight}"
+                : "automatic · saved size unavailable"
+            : Resolutions[resIndex].Label;
+        var resolutionHint = now.FullScreen ? "Saved for when you return to a window." : "Refits to the usable area when you move the window to another display.";
+        Set($"Window size: {resolution}", resolutionHint, o =>
         {
             var next = Resolutions[(resIndex + 1) % Resolutions.Length];
             (o.ResolutionWidth, o.ResolutionHeight) = (next.Width, next.Height);

@@ -17,12 +17,15 @@ public partial class CareerStage(Career career) : SeaStage
     private readonly Wreckage wreckage = new();
     private CareerHud? hud;
     private LogLine? lastLine;
+    private LogLine? heardNegotiatedPrize;
     private Vector3 ahead;
     private float dressedFor;
     private double sinceSaved, sinceShot = 100, toldWind, wait;
+    private long nextHullNotice;
     private Ship? lastHeard;
     private int heardWars = ReportedWars(career);
-    private int fameMark = (int)career.EarnedFame, lastFoodDays = (int)(career.MonthsOfFood * 30.4);
+    private int fameMark = (int)career.EarnedFame;
+    private bool crewWasHungry = career.Company.Hungry > 0;
     private bool heardOpeningState;
     private readonly HashSet<Ball> heardShots = [];
     private int gunsLoaded;
@@ -45,7 +48,7 @@ public partial class CareerStage(Career career) : SeaStage
     public double Sight => career.Sight;
 
     /// <summary>Other ships near enough to see, nearest first.</summary>
-    public IEnumerable<Ship> InSight => World.Ships.Where(s => s != Player && s.Fate != Fate.Sunk && Gap(s) < Sight).OrderBy(Gap);
+    public IEnumerable<Ship> InSight => World.Ships.Where(career.VisibleToLookout).OrderBy(Gap);
     internal bool HasBattleCaptains => World.Engagement is not null && career.State.Prizes.Any(p => career.Skipper(p) is not null);
 
     internal Cruise? DistressInSight => career.State.Cruises.Where(c => c.Phase == CruisePhase.Distress && c.Prize.Ship >= 0)
@@ -596,6 +599,10 @@ public partial class CareerStage(Career career) : SeaStage
                 hud!.Tell(career.Scene is Repel ? "They grapple your ship" :
                     career.Scene is Boarding ? "Your party goes across" : "The prize is secured", 3);
                 break;
+            case WorldEvent.ShipsTouched touch when (touch.One == Player || touch.Other == Player) && World.Tick >= nextHullNotice:
+                nextHullNotice = World.Tick + World.TicksPerSecond * 3;
+                hud!.Tell(career.State.GrappleRest > 0 ? "Grapples cut · shear away from her" : "Hulls brush past · no grapples", 2);
+                break;
             case WorldEvent.GoalChanged change when World.Engagement?.Opponents.Contains(change.Captain.Ship) == true && change.Goal != Goal.Surrender:
                 hud!.Tell($"The {career.NameOf(change.Captain.Ship)} {change.Goal switch { Goal.Flee => "turns to run", Goal.Board => "means to board you", _ => "turns to fight" }}", 2);
                 break;
@@ -619,12 +626,17 @@ public partial class CareerStage(Career career) : SeaStage
         }
     }
 
+    internal void HeardNegotiatedPrize() => heardNegotiatedPrize = career.Log.LastOrDefault(IsPrizeAnnouncement);
+
+    private static bool IsPrizeAnnouncement(LogLine entry) => entry.Kind == LogKind.Battle &&
+        entry.Text.StartsWith("You have taken the", StringComparison.Ordinal);
+
     /// <summary>Tells the player each new line of the log, and gives some of them a sound.</summary>
     private void ReadLog()
     {
-        var food = (int)(career.MonthsOfFood * 30.4);
-        if (heardOpeningState && food <= 0 && lastFoodDays > 0) Sound.Play("encounter_loss", .79f, .72f);
-        lastFoodDays = food;
+        var hungry = career.Company.Hungry > 0;
+        if (heardOpeningState && hungry && !crewWasHungry) Sound.Play("encounter_loss", .79f, .72f);
+        crewWasHungry = hungry;
         if ((int)career.EarnedFame > fameMark)
         {
             fameMark = (int)career.EarnedFame;
@@ -647,7 +659,7 @@ public partial class CareerStage(Career career) : SeaStage
         for (var i = from; i < log.Count; i++)
         {
             hud!.Note(log[i]);
-            if (log[i].Text.StartsWith("You have taken the")) Sound.Play("sting_victory");
+            if (IsPrizeAnnouncement(log[i]) && log[i] != heardNegotiatedPrize) Sound.Play("sting_victory");
             else if (log[i].Text.Contains("has seen through your colours")) hud!.Tell(log[i].Text, 3);
         }
 
@@ -738,8 +750,8 @@ public partial class CareerStage(Career career) : SeaStage
             Sound.At("passing_shot", ball.Position.ToScene(8), .48f,
                 ball.Shot switch { Shot.Chain => .72f, Shot.Grape => 1.42f, _ => 1 });
         }
-        if (Player.Ready && !wasReady && fight is not null) Sound.Play("guns_ready", 0.9f);
-        else if ((int)Player.Loaded > gunsLoaded && fight is not null) Sound.Play("gun_loaded", 0.8f);
+        if (Player.Ready && !wasReady && fight is not null) Sound.Play("guns_ready");
+        else if ((int)Player.Loaded > gunsLoaded && fight is not null) Sound.Play("gun_loaded");
         (wasReady, gunsLoaded) = (Player.Ready, (int)Player.Loaded);
 
         if (Angles.Between(World.Wind.From, toldWind) > 22)

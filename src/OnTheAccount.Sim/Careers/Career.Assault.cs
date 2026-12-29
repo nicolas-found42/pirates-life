@@ -135,12 +135,13 @@ public sealed partial class Career
             : supporters.Length == 0 ? "No crown willing to deal with you is at war with this town's ruler." : null;
         var silver = PlunderFrom(town, recovery);
         var ransom = RansomFrom(town, result);
+        var ransomWord = WordAfter(Rules.Data.Renown.TermsKept) - State.Renown.Word;
         List<SceneChoice> choices =
         [
             new("plunder", $"Plunder the town · {silver:N0} pesos",
                 $"Load up to {Math.Min(Room, Goods.Sum(good => Math.Floor(town.Stores[good] * recovery * .15))):0.#} tons of stores. Wealth falls by another 18% after payment, prices are disrupted for at least 25 days, and {Of(nation)} standing falls. Fear rises."),
             new("ransom", $"Take a ransom · {ransom:N0} pesos",
-                $"Leave the stores and trade intact and keep the current ruler. Lose less {Adjective(nation)} standing than in a sack and gain {Rules.Data.Renown.TermsKept:0.#} Word."),
+                $"Leave the stores and trade intact and keep the current ruler. Lose less {Adjective(nation)} standing than in a sack. Word +{ransomWord:0.#}."),
         ];
         if (supporters.Length == 0)
             choices.Add(new("new-ruler", "Name a new ruler", "Hand over the town without looting it.", Closed: closed));

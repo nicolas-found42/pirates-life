@@ -361,6 +361,12 @@ public sealed partial class Career
                 LetRivalSail(ship, vessel);
                 Note(LogKind.Battle, $"{name} slips back aboard and gets clear with their ship.");
                 break;
+            case FaceOffEnd.Release:
+                encounters.CanFaceAfter = Day + 7;
+                ReportRival(rival, ship.Position, "Spared without terms");
+                LetRivalSail(ship, vessel);
+                Note(LogKind.Battle, $"You let {name} and their ship sail without terms.");
+                break;
             case FaceOffEnd.Deal:
                 encounters.Dealt = true;
                 encounters.CanFaceAfter = Day + 30;

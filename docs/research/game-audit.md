@@ -6,10 +6,10 @@ The 99 child issues cover 303 distinct findings. Four bug reports cover seven fi
 
 ## Verifying this change
 
-- Run `dotnet test --project tests/OnTheAccount.Tests` and `dotnet build game/OnTheAccount.csproj`. The integrated Mac run passed 1,147 tests with no skips and built with no warnings.
+- Run `dotnet test --project tests/OnTheAccount.Tests` and `dotnet build game/OnTheAccount.csproj`. The integrated Mac run passed 1,279 tests with no skips and built with no warnings.
 - Run `python3 tools/check-scene-art.py` for all 15 distinct referenced illustrations. The [missing-picture exercise](illustration-audit.md) separately removes one image from a temporary copy.
 - Use the [capture recipes](controls-audit.md), [audio checks](../audio.md) and [Mac export verifier](../../README.md#standalone-mac-build) for the rendered game, tracks and installation. The recordings use private save folders and dummy audio.
-- Keep the original-game questions open where an observed branch, outcome or maximum is still missing. Captures on Apple silicon do not verify a physical controller, a second monitor, listening tests or warm Finder delivery.
+- The [controls report](controls-audit.md) distinguishes software DualSense input, native Linux window moves between virtual monitors, offline audio measurements and Mac Launch Services tests. The individual investigations separate observed PC results from branch analysis and unknown outcomes.
 
 ## Reproduced defects
 
@@ -19,7 +19,7 @@ The 99 child issues cover 303 distinct findings. Four bug reports cover seven fi
 | --- | --- | --- |
 | [#57](https://github.com/nicolas-found42/pirates-life/issues/57) · [controls](controls-audit.md) | RUN-04 | Fixed the pad overlap. Tested all four scales and clicked Quests at 150%. |
 | [#58](https://github.com/nicolas-found42/pirates-life/issues/58) · [illustration](illustration-audit.md) · [adventure](adventure-audit.md) | RUN-01, RUN-02, RUN-03, RUN-06 | Supplied the missing expedition scene, protected the text fallback and added a CI guard. Visited all four cities and checked their saved results. |
-| [#59](https://github.com/nicolas-found42/pirates-life/issues/59) · [controls](controls-audit.md) | RUN-05 | Separated camera and figures. The simulated press passed. Physical controller acceptance remains open. |
+| [#59](https://github.com/nicolas-found42/pirates-life/issues/59) · [controls](controls-audit.md) | RUN-05 | Separated R3 figures from R1 chase. Held inputs, menu transitions, remapping, resetting and restarting passed with a simulated DualSense. |
 | [#60](https://github.com/nicolas-found42/pirates-life/issues/60) · [equipment](equipment-audit.md) | KIT-37 | Corrected all 27 nominal speeds and verified the War canoe at 24.2 m/s. |
 
 ## Boarding, courtship, cover and landing
@@ -33,7 +33,7 @@ The 99 child issues cover 303 distinct findings. Four bug reports cover seven fi
 | [#63](https://github.com/nicolas-found42/pirates-life/issues/63) · [actions](actions-audit.md) | ACT-09, ACT-10, ACT-11, ACT-12 | Added the quay and back lane, a cover-specific errand and an optional wait before a single escape attempt. |
 | [#64](https://github.com/nicolas-found42/pirates-life/issues/64) · [actions](actions-audit.md) | ACT-13, ACT-14, ACT-05 | Added a controllable shore party with bearings, a local map and a route to landward assault. |
 | [#65](https://github.com/nicolas-found42/pirates-life/issues/65) · [actions](actions-audit.md) | ACT-17, ACT-18, ACT-19, ACT-20, ACT-21, ACT-22, ACT-23, ACT-24 | Added a tactical drill. At Baracoa the gate took four orders and three simulated casualties. Keep the normal assault available. |
-| [#66](https://github.com/nicolas-found42/pirates-life/issues/66) · [actions](actions-audit.md) | ACT-25, ACT-31 | Made aftermath terms and eligible services accessible directly after a town falls. |
+| [#66](https://github.com/nicolas-found42/pirates-life/issues/66) · [actions](actions-audit.md) | ACT-25, ACT-31 | The settlement and offer show the same payment and adjusted Word gain. A refused arrival explains the closure and possible cover. |
 | [#67](https://github.com/nicolas-found42/pirates-life/issues/67) · [actions](actions-audit.md) | ACT-28 | **PC investigation.** The original has a re-sack condition. Repeat the same harbour visit after player and autonomous sacks to measure its duration. |
 | [#68](https://github.com/nicolas-found42/pirates-life/issues/68) · [actions](actions-audit.md) | ACT-29 | **PC investigation.** Found a conditional prison branch. A near-total siege loss still needs a controlled PC observation. |
 
@@ -43,9 +43,9 @@ The 99 child issues cover 303 distinct findings. Four bug reports cover seven fi
 
 | Issue | Finding IDs | Decision and evidence |
 | --- | --- | --- |
-| [#69](https://github.com/nicolas-found42/pirates-life/issues/69) · [adventure](adventure-audit.md) | ADV-01, ADV-02, ADV-03, ADV-04, ADV-05, ADV-06 | Added witness choices and a final approach to the Good Intent. An uninterrupted rendered witness route remains to check. |
+| [#69](https://github.com/nicolas-found42/pirates-life/issues/69) · [adventure](adventure-audit.md) | ADV-01, ADV-02, ADV-03, ADV-04, ADV-05, ADV-06 | Followed both witness choices into the Good Intent route. The record preserves each unfinished branch at retirement. |
 | [#70](https://github.com/nicolas-found42/pirates-life/issues/70) · [adventure](adventure-audit.md) | ADV-08, ADV-09, ADV-10, ADV-11, ADV-12, ADV-15, ADV-38 | Added invitation, gift and dispute consequences. Clothing can open a conversation without erasing trust requirements. |
-| [#71](https://github.com/nicolas-found42/pirates-life/issues/71) · [adventure](adventure-audit.md) | ADV-16, ADV-17 | Added a timed shore rescue and reunion after interception fails. A complete on-screen journey remains to check. |
+| [#71](https://github.com/nicolas-found42/pirates-life/issues/71) · [adventure](adventure-audit.md) | ADV-16, ADV-17 | Followed the named shore rescue through the home-port reunion. Boarding instead prevents a second rescue or reward. |
 | [#72](https://github.com/nicolas-found42/pirates-life/issues/72) · [adventure](adventure-audit.md) | ADV-18 | Composed a dedicated wedding scene from saved partners, port and officiant. Replaying uses the recorded day. |
 | [#73](https://github.com/nicolas-found42/pirates-life/issues/73) · [adventure](adventure-audit.md) | ADV-19, ADV-20, ADV-22 | Varied warrants and surfaced the stakes of apprehension and failure. |
 | [#74](https://github.com/nicolas-found42/pirates-life/issues/74) · [adventure](adventure-audit.md) | ADV-23, ADV-24, ADV-25, ADV-26, ADV-27, ADV-28 | Added partial-map deduction and directed searches with persistent cache progress. |
@@ -97,8 +97,8 @@ The 99 child issues cover 303 distinct findings. Four bug reports cover seven fi
 | [#99](https://github.com/nicolas-found42/pirates-life/issues/99) · [equipment](equipment-audit.md) | KIT-11, KIT-12, KIT-13, KIT-14, KIT-16 | Made navigational, weather and voyage benefits measurable under controlled conditions. |
 | [#100](https://github.com/nicolas-found42/pirates-life/issues/100) · [equipment](equipment-audit.md) | KIT-19, KIT-20, KIT-21 | Clarified personal property loss and escape options following capture. |
 | [#101](https://github.com/nicolas-found42/pirates-life/issues/101) · [equipment](equipment-audit.md) | KIT-22 | Connected the sea chest to the captain’s papers and individual equipment entries. |
-| [#102](https://github.com/nicolas-found42/pirates-life/issues/102) · [equipment](equipment-audit.md) | KIT-23, KIT-24, KIT-25, KIT-26, KIT-27, KIT-28, KIT-29, KIT-30, KIT-36 | Expanded the manual to 195 connected entries with hull polar diagrams. |
-| [#103](https://github.com/nicolas-found42/pirates-life/issues/103) · [equipment](equipment-audit.md) | KIT-32 | **PC investigation.** Confirmed the original book can be opened. Bonus-topic visibility and unlock conditions still need live evidence. |
+| [#102](https://github.com/nicolas-found42/pirates-life/issues/102) · [equipment](equipment-audit.md) | KIT-23, KIT-24, KIT-25, KIT-26, KIT-27, KIT-28, KIT-29, KIT-30, KIT-36 | Linked 207 articles, including twelve outcome pages, live port and rank reports, current offers and measured hull performance. |
+| [#103](https://github.com/nicolas-found42/pirates-life/issues/103) · [equipment](equipment-audit.md) | KIT-32 | **PC investigation.** Identified five archived bonuses. The fresh and post-retirement encyclopedia tests both opened the normal index. A playable shortcut or unlock predicate remains unknown. |
 | [#104](https://github.com/nicolas-found42/pirates-life/issues/104) · [equipment](equipment-audit.md) | KIT-33, KIT-34, KIT-35 | Made ship and boarding trials repeatable without career changes. The exact PC practice menu routes remain unverified. |
 
 ## Harbours and shipping
@@ -114,9 +114,9 @@ The 99 child issues cover 303 distinct findings. Four bug reports cover seven fi
 | [#109](https://github.com/nicolas-found42/pirates-life/issues/109) · [world](world-audit.md) | MAP-16, MAP-17 | Opened local taverns at eligible minor landings with news, recruitment and trading. |
 | [#110](https://github.com/nicolas-found42/pirates-life/issues/110) · [world](world-audit.md) | MAP-18, MAP-19 | Added minor repairs, prize sales and stocked-haven hammock fitting. Major fittings stay with major yards. |
 | [#111](https://github.com/nicolas-found42/pirates-life/issues/111) · [world](world-audit.md) | MAP-20, MAP-27, MAP-28, MAP-29 | Sent raids and colonial parties through the world so outcomes depend on reaching their targets. |
-| [#112](https://github.com/nicolas-found42/pirates-life/issues/112) · [world](world-audit.md) | MAP-21, MAP-22, MAP-23, MAP-24, MAP-25, MAP-26, MAP-30, MAP-39 | Connected aid missions to their origin, route, destination and escort opportunity. |
+| [#112](https://github.com/nicolas-found42/pirates-life/issues/112) · [world](world-audit.md) | MAP-21, MAP-22, MAP-23, MAP-24, MAP-25, MAP-26, MAP-30, MAP-39 | Civic escorts use the launch berth and the same departure date as the offer. Verified arrival, loss and refusal branches including a shared harbour. |
 | [#113](https://github.com/nicolas-found42/pirates-life/issues/113) · [world](world-audit.md) | MAP-31, MAP-32, MAP-34 | Distinguished assembly, old sightings and blockades. Convoy ships can divert after a port changes hands. |
-| [#114](https://github.com/nicolas-found42/pirates-life/issues/114) · [world](world-audit.md) | MAP-33 | **PC investigation.** Found gold growth and an itinerary without Veracruz. PC city wealth, Cartagena dwell and paired payouts still need measurement. |
+| [#114](https://github.com/nicolas-found42/pirates-life/issues/114) · [world](world-audit.md) | MAP-33 | **PC investigation.** Followed one Spanish Treasure Fleet hull from 859 to 2,476 gold. Cartagena dwell was 7.4–15 days. Matched port and control wealth held steady across the measured stops. Prize proceeds after combat remain unobserved. |
 
 ## Crowns and rival captains
 
@@ -174,11 +174,11 @@ The 99 child issues cover 303 distinct findings. Four bug reports cover seven fi
 
 | Issue | Finding IDs | Decision and evidence |
 | --- | --- | --- |
-| [#144](https://github.com/nicolas-found42/pirates-life/issues/144) · [controls](controls-audit.md) | SND-01, SND-02, SND-06 | Built five synchronized port arrangements plus separate movement, adjustment and transaction effects. Listening checks remain. |
-| [#145](https://github.com/nicolas-found42/pirates-life/issues/145) · [activity sound](activity-sound-audit.md) | SND-03, SND-04, SND-05, SND-07 | Added reaction cues for characters and event results. Traces cover representative paths, with broader listening still open. |
-| [#146](https://github.com/nicolas-found42/pirates-life/issues/146) · [controls](controls-audit.md) | SND-08, SND-11 | Positioned incoming shots and impact materials and distinguished opponent cues. Check direction and reload audibility by ear. |
-| [#147](https://github.com/nicolas-found42/pirates-life/issues/147) · [controls](controls-audit.md) | SND-09, SND-10 | Separated harbour, wildlife, rig, coastal and bow sources. Paired crossings and storm listening still need verification. |
-| [#148](https://github.com/nicolas-found42/pirates-life/issues/148) · [activity sound](activity-sound-audit.md) | SND-12, SND-13, SND-14, SND-15, SND-16 | Added action and outcome cues and traced cancellation and replay. Check every activity and mixer combination by ear. |
+| [#144](https://github.com/nicolas-found42/pirates-life/issues/144) · [controls](controls-audit.md) | SND-01, SND-02, SND-06 | Measured all five arrangements, three input routes for the same sale, service changes and master mute in the game mix. |
+| [#145](https://github.com/nicolas-found42/pirates-life/issues/145) · [activity sound](activity-sound-audit.md) | SND-03, SND-04, SND-05, SND-07 | Tavern visits produced rank-specific greetings. Native traces verified audience, leaders, ceremonies, captivity, famine, signing and coda behavior. |
+| [#146](https://github.com/nicolas-found42/pirates-life/issues/146) · [controls](controls-audit.md) | SND-08, SND-11 | Repaired clipping in a four-ship volley. Peak was −1.5 dBFS. Shot direction matched all six load and camera cases. |
+| [#147](https://github.com/nicolas-found42/pirates-life/issues/147) · [controls](controls-audit.md) | SND-09, SND-10 | Repeated crossings retained distinct quay sources. Measured daylight, dusk, wake, storm, warning and surroundings mute. |
+| [#148](https://github.com/nicolas-found42/pirates-life/issues/148) · [activity sound](activity-sound-audit.md) | SND-12, SND-13, SND-14, SND-15, SND-16 | Traced activity entry, decisions, cancellation, replay and grade changes. Three Effects settings produced byte-identical response and result frames. |
 
 ## Menus, files, settings and release
 
@@ -191,8 +191,8 @@ The 99 child issues cover 303 distinct findings. Four bug reports cover seven fi
 | [#151](https://github.com/nicolas-found42/pirates-life/issues/151) · [controls](controls-audit.md) | SYS-04, SYS-05, SYS-06 | Added separate target, pursue and fire orders plus full and compact keyboard previews. Verified click paths and stored bindings. |
 | [#152](https://github.com/nicolas-found42/pirates-life/issues/152) · [controls](controls-audit.md) | SYS-09 | Protected same-day entries, described recovery points and added before and after battle policy. Keep single-save restrictions. |
 | [#153](https://github.com/nicolas-found42/pirates-life/issues/153) · [controls](controls-audit.md) | SYS-12 | Added combined hull preview, cancel, validation and reversible reset. Rendered all five file types and checked persistence. |
-| [#154](https://github.com/nicolas-found42/pirates-life/issues/154) · [controls](controls-audit.md) | SYS-13, SYS-14, SYS-15 | Preserved custom choices underneath the low-cost preset. Real monitor switching and matched performance timing remain open. |
-| [#155](https://github.com/nicolas-found42/pirates-life/issues/155) · [controls](controls-audit.md) · [career](career-audit.md) | SYS-17, SYS-11 | Exported and verified a standalone Mac app with isolated document imports. Finder delivery to a running window still needs verification. |
+| [#154](https://github.com/nicolas-found42/pirates-life/issues/154) · [controls](controls-audit.md) | SYS-13, SYS-14, SYS-15 | Restored custom settings from a low-cost override. Checked both window extremes, identical reloaded rendering and live moves between two virtual Xorg displays. |
+| [#155](https://github.com/nicolas-found42/pirates-life/issues/155) · [controls](controls-audit.md) · [career](career-audit.md) | SYS-17, SYS-11 | Verified the signed Mac package, isolated saves, restart, cold opening and the warm document prompt. A background Launch Services rehearsal covered both file choices and a retired captain. |
 
 ## Existing behavior retained under #56
 

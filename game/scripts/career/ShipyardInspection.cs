@@ -98,11 +98,14 @@ public partial class PrizeDisposalSheet(CareerStage stage, Prize prize, bool sal
 
 public partial class RenameShipSheet(CareerStage stage, Prize? prize) : CareerSheet(stage)
 {
+    private LineEdit? nameField;
+    public override bool Typing => nameField?.HasFocus() == true;
     protected override string Title => $"Rename the {prize?.Name ?? Career.State.Flagship}";
 
     protected override void Fill()
     {
         var name = new LineEdit { Text = prize?.Name ?? Career.State.Flagship, MaxLength = 32 };
+        nameField = name;
         Ui.StyleInput(name);
         Body.AddChild(name);
         void SaveName()

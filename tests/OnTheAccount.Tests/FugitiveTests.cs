@@ -139,6 +139,28 @@ public sealed class FugitiveTests
         Assert.False(career.OpenFugitiveCase(f.Id).Done);
     }
 
+    [Fact]
+    public void The_same_issuing_port_offers_distinct_places_offenses_and_bounties_across_seeds()
+    {
+        var seen = new HashSet<(string Hiding, string Charge, int Price)>();
+        for (ulong seed = 1; seed <= 12; seed++)
+        {
+            var career = NationTests.Start(seed);
+            var lead = Assert.Single(career.FugitiveLeads);
+            Assert.Equal("tortuga", lead.Port);
+            Assert.True(career.OpenFugitiveCase(lead.Id).Done);
+            var opened = Assert.Single(career.FugitiveCasesKnown);
+            var location = career.FugitiveHidingPort(opened);
+            seen.Add((location, career.FugitiveCharge(opened), career.FugitiveBounty(opened)));
+            Assert.Contains(career.Log, line => line.Text.Contains(career.PlaceName(location), StringComparison.Ordinal));
+            Assert.True(NationTests.Call(career, location).Done);
+            Assert.True(career.CanInvestigate(opened));
+        }
+        Assert.True(seen.Select(entry => entry.Hiding).Distinct().Count() > 1);
+        Assert.Equal(2, seen.Select(entry => entry.Charge).Distinct().Count());
+        Assert.Equal(2, seen.Select(entry => entry.Price).Distinct().Count());
+    }
+
     private static (Career Career, Fugitive Fugitive) Investigate(ulong seed = 7)
     {
         var career = NationTests.Start(seed);

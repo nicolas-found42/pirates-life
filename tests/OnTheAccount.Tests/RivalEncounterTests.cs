@@ -56,6 +56,52 @@ public class RivalEncounterTests
     }
 
     [Fact]
+    public void An_unconditional_release_preserves_ship_cargo_and_standing_without_striking_a_deal()
+    {
+        var (career, rival, vessel, ship) = WinFaceOff();
+        vessel.Cargo[Good.Sugar] = 11;
+        var chest = career.Company.Chest;
+        var word = career.State.Renown.Word;
+
+        career.Choose("release");
+
+        Assert.Equal(rival, career.RivalOf(vessel));
+        Assert.Equal(RivalStatus.Active, rival.Status);
+        Assert.False(rival.Encounters.Allied);
+        Assert.False(rival.Encounters.Dealt);
+        Assert.False(rival.Encounters.Captive);
+        Assert.Equal(career.Day + 7, rival.Encounters.CanFaceAfter);
+        Assert.Equal(Fate.Afloat, ship.Fate);
+        Assert.Equal(word, career.State.Renown.Word);
+        Assert.Equal(11, vessel.Cargo[Good.Sugar]);
+        Assert.Null(career.Spoils);
+        career.Take(ship);
+        Assert.Null(career.Scene);
+        Assert.Null(career.Spoils);
+        Assert.Equal(chest, career.Company.Chest);
+        Assert.Equal(120, vessel.Gold);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Two_distinct_witnesses_expose_approach_odds_on_the_same_rivals_deck(bool briefed)
+    {
+        var (career, rival, vessel) = HarbourCaptain();
+        if (briefed)
+        {
+            Assert.True(career.AskAboutRival(rival, RivalClueSource.Tavern).Done);
+            Assert.True(career.AskAboutRival(rival, RivalClueSource.Contacts).Done);
+        }
+        Assert.True(career.LeavePort().Done);
+        TrafficTests.Lay(career, vessel, new Vec2(-900, 0), new Vec2(120, 0), "tortuga");
+        career.Take(career.World.Find(vessel.Ship)!);
+        var choices = Assert.IsType<FaceOff>(career.Scene).Now!.Choices;
+        Assert.All(choices, x => Assert.Equal(briefed, x.Chance.HasValue));
+        Assert.Equal(briefed, choices.Any(x => x.Detail.Contains("accounts you heard point to this opening")));
+    }
+
+    [Fact]
     public void Asking_two_local_sources_reveals_temperament_and_records_only_heard_stories()
     {
         var (career, rival, _) = HarbourCaptain();

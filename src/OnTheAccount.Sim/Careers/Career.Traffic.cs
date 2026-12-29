@@ -109,7 +109,7 @@ public sealed partial class Career
         if (!first && trade == Trade.Pirate) FillRivalBerths(opening: false);
     }
 
-    private string NewShipName(Nation nation, Trade trade)
+    internal string NewShipName(Nation nation, Trade trade)
     {
         var names = Rules.Data.ShipNames[nation][trade];
         var taken = State.Vessels.Select(v => v.Name)
@@ -284,6 +284,7 @@ public sealed partial class Career
 
         var traffic = Rules.Data.Traffic;
         var seen = AtSea && (vessel.Position - Player.Position).Length < Sight;
+        var launchPort = vessel.From;
         (vessel.From, vessel.Lying, vessel.Way, vessel.Along) = (vessel.To, true, [], 0);
         (vessel.Harried, vessel.Spared) = (false, false);
         if (vessel.MinorHavenCall is { } minorMark)
@@ -345,21 +346,22 @@ public sealed partial class Career
         }
 
         // Hostile raiders, repelled invaders, and foreign expeditions sail straight home rather than lying in an enemy harbour.
-        if (specialHostile && IsPort(vessel.To) && !Welcome(vessel.Nation, vessel.To))
+        if (specialHostile && IsPort(vessel.To) &&
+            (vessel.Dispatch?.Purpose == Consignment.PirateRaid || !Welcome(vessel.Nation, vessel.To)))
         {
             vessel.Dispatch = null;
             vessel.Cargo.Clear();
-            var homes = Homes(vessel.Nation);
-            if (homes.Length > 0)
+            var refuge = IsActivePort(launchPort) && !Blockaded(launchPort) && launchPort != vessel.From
+                ? launchPort
+                : Homes(vessel.Nation).Where(h => h != vessel.From && !Blockaded(h))
+                    .Concat(Rules.Chart.Map.Passages.Keys)
+                    .MinBy(h => (Rules.Chart.Places[h] - vessel.Position).Length);
+            if (refuge is not null)
             {
-                var refuge = homes.MinBy(h => (Rules.Chart.Places[h] - vessel.Position).Length)!;
-                if (refuge != vessel.From)
-                {
-                    vessel.To = refuge;
-                    vessel.SailsOn = Day;
-                    BeginVoyage(vessel);
-                    return;
-                }
+                vessel.To = refuge;
+                vessel.SailsOn = Day;
+                BeginVoyage(vessel);
+                return;
             }
         }
 

@@ -118,18 +118,58 @@ public sealed partial class EncyclopediaBook
             ["Round shot is the longest-range option. Chain shot is most useful against sails and rigging, and grape against people at close range.",
              "Shot selection needs the appropriate fitting and enough time for the next load. Check the gun indicator and bring the target into the broadside arc."], "fitting:chainshot", "fitting:grapeshot", "guide:boarding");
         Add("guide:boarding", "Field Guides", "Boarding and surrender", "Get alongside and decide how to commit the party",
-            ["Select a ship at sea, close the gap and come alongside. The boarding choices show the stakes of sending more hands, keeping a reserve, negotiating or breaking away.",
+            ["Use Target and then Pursue within the displayed range. Steer alongside to grapple. The boarding choices show the stakes of sending more hands, keeping a reserve, negotiating or breaking away.",
              "A victory leads to the prize and any remaining face-off. A failed exchange can wound the captain or cost crew. Breaking off preserves the ship if the situation still allows it."],
+            "guide:boarding-success", "guide:boarding-withdrawal", "guide:boarding-failure",
             "sea:shot", "gear:sword:1", "gear:pistol:1", "gear:armor:1", "gear:jacket:1");
+        Add("guide:boarding-success", "Field Guides", "Boarding success", "Take the prize or accept a surrender",
+            ["Read a surrender offer before deciding whether to send more hands. On capture, inspect the prize, its condition and the crew she needs. If a rival remains aboard, the face-off determines what happens to that captain."],
+            "guide:boarding", "sea:ship-damage");
+        Add("guide:boarding-withdrawal", "Field Guides", "Boarding withdrawal", "Leave a reserve to cover the retreat",
+            ["Sheer off before committing when the option is available. After men are across, Withdraw is an attempt with stated odds. Sending the last reserve can leave nobody to cover the return."],
+            "guide:boarding");
+        Add("guide:boarding-failure", "Field Guides", "Boarding failure", "Account for what the company lost",
+            ["A lost exchange can cost hands and leave the captain wounded. Read the result before committing survivors. Review the crew and wound recovery from the ship’s papers after getting clear."],
+            "guide:boarding", "gear:medicine:1");
         Add("guide:cover", "Field Guides", "Entering under cover", "Choose a credible story and read exposure before committing",
-            ["At a closed port, pick a disguise, timing and bribe. The result determines whether limited services will open, the captain must retreat, or the guards make an arrest.",
-             "Merchant cover buys a limited amount of provisions at a marked-up price. If jailed, read the wait and lockpick choices before choosing a way out."], "gear:disguise:1", "gear:lockpicks:1", "term:prison-marooning");
+            ["Use Land within the marked approach to a closed port to open the cover choices. Pick a disguise, timing and bribe. The result determines whether limited services will open, the captain must retreat, or the guards make an arrest.",
+             "Merchant cover buys a limited amount of provisions at a marked-up price. If jailed, read the wait and lockpick choices before choosing a way out."],
+            "guide:cover-success", "guide:cover-withdrawal", "guide:cover-failure", "gear:disguise:1", "gear:lockpicks:1", "term:prison-marooning");
+        Add("guide:cover-success", "Field Guides", "Cover accepted", "Use the services your story can reach",
+            ["The accepted disguise determines which contacts and services will see you. If passing as a merchant, read both the provisions cap and surcharge before buying supplies."],
+            "guide:cover", "gear:disguise:1");
+        Add("guide:cover-withdrawal", "Field Guides", "Cover withdrawal", "Return to the ship before taking another risk",
+            ["Leave when a retreat is offered. A closed harbour still bars an ordinary call, so consider a different approach or seek a pardon from the crown."],
+            "guide:cover", "rank:services");
+        Add("guide:cover-failure", "Field Guides", "Cover blown", "Compare escape options after arrest",
+            ["An exposed approach can end in an arrest. The arrest decision shows when each route can be attempted, what it costs and how retained lockpicks or a key help."],
+            "guide:cover", "gear:lockpicks:1", "term:prison-marooning");
         Add("guide:assault", "Field Guides", "Assaulting a town", "Silence the battery before committing a landing party",
-            ["Approach within range without leaving a broadside in the battery’s arc. Select round shot to damage the works. After the guns fall quiet, assign men to the landing party.",
-             "Review the garrison and force outline. Advance to settle the siege, or withdraw before the commitment when the scene offers it. An unsuccessful assault can cost hands and time."], "sea:shot", "sea:ship-damage");
+            ["Use Harbour defences near a crown harbour to inspect the battery and its arc. Close to the indicated range, choose Engage the harbour battery and confirm. Use Fire with round shot and a bearing that brings your guns to bear.",
+             "After the works fall silent, return to Harbour defences at the anchorage and send the landing party. Review the garrison and keep enough men to cover a retreat. An unsuccessful assault can cost hands and time."],
+            "guide:assault-success", "guide:assault-withdrawal", "guide:assault-failure", "sea:shot", "sea:ship-damage");
+        Add("guide:assault-success", "Field Guides", "Assault victory", "Read the town’s surrender terms",
+            ["Silencing the battery opens the landing choice. After taking the town, review the offered settlement action and its consequences before choosing what to do ashore."],
+            "guide:assault", "rank:services");
+        Add("guide:assault-withdrawal", "Field Guides", "Assault withdrawal", "Keep enough hands to disengage",
+            ["Check the landing force against the garrison before committing. Withdraw if the force is too small or the ship needs repair. At sea, steer out of the battery’s range before stopping to assess damage."],
+            "guide:assault", "sea:ship-damage");
+        Add("guide:assault-failure", "Field Guides", "Assault defeat", "Regroup after a repulsed landing",
+            ["A repulse can cost men and time. Read the recorded losses, review the remaining crew and repair the damage before another serious engagement."],
+            "guide:assault", "sea:ship-damage");
         Add("guide:shore", "Field Guides", "Shore expeditions", "Follow map clues from the correct anchorage",
-            ["Use the chart or treasure journal to identify the approach. Anchor there, then look for the expedition option and enough hands to leave the ship safely.",
-             "Compare each landmark to the next route choice. A wrong trail can cost time and supplies. At a lost city, complete the clue set and follow its discovery instructions."], "term:lost-cities", "gear:rutter:1");
+            ["Use the chart or treasure journal to identify the approach. Sail to the mark and use Land. Choose the expedition when more than one landing is available, and leave enough hands to keep the ship safe.",
+             "Compare each landmark to the next route choice. A wrong trail can cost time and supplies. Two city fragments support a survey. A complete clue set identifies the exact landing."],
+            "guide:shore-success", "guide:shore-withdrawal", "guide:shore-failure", "term:lost-cities", "gear:rutter:1");
+        Add("guide:shore-success", "Field Guides", "Expedition success", "Claim the find from the expedition report",
+            ["Follow the printed landmarks from the proper anchorage. When the route reaches its goal, read the result and return to the ship’s papers to see the discovery or recovered treasure."],
+            "guide:shore", "term:lost-cities");
+        Add("guide:shore-withdrawal", "Field Guides", "Expedition withdrawal", "Turn back while the route is still uncertain",
+            ["Use the return choice when the trail stops matching the landmarks. Check the chart and supplies before starting again."],
+            "guide:shore");
+        Add("guide:shore-failure", "Field Guides", "Expedition setback", "Read the landmark and the cost of a wrong turn",
+            ["Wrong trails can use time and provisions. Compare the new landmark with your clues and return to the coast if you cannot tell which path is correct."],
+            "guide:shore", "term:lost-cities");
         Add("guide:courtship", "Field Guides", "A first visit ashore", "Make an introduction and let a relationship grow at its own pace",
             ["Meet a contact at their home port after an introduction through local standing, work, a return visit or suitable dress.",
              "Listen before advising. Choose a favor that advances their own work and check whether they want a personal gift or will accept jewelry.",

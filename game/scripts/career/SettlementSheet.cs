@@ -100,7 +100,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             if (settlement.HasHolyRelic)
                 Write(settlement.RelicInTransit ? "This mission’s holy relic is currently at sea in transit." : "This mission safeguards a holy relic.", 17, Ui.Green);
             Choice("Ask the brothers to tend your crew\nLifts morale and halves remaining wound recovery",
-                () => Say(Career.TendAtSettlement(), "page"));
+                () => Say(Career.TendAtSettlement(), LeaderCue));
             AddCivicEscorts();
             foreach (var nation in Career.Crowns)
             {
@@ -167,7 +167,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         {
             Write($"The Chief · {settlement.Leader}", 22);
             Choice("Seek herbalists for your crew\nLifts morale and halves remaining wound recovery",
-                () => Say(Career.TendAtSettlement(), "page"));
+                () => Say(Career.TendAtSettlement(), LeaderCue));
             foreach (var sick in Career.MalariaPorts.Take(2))
                 Choice($"Send a healer and medicines to {Career.PlaceName(sick)} · 120 pesos",
                     () => Say(Career.DispatchMedicine(sick), "stamp"), Career.CannotDispatchMedicine(sick));
@@ -198,7 +198,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                     });
             if (settlement.Recruits > 0)
                 Choice($"Sign on up to {Math.Min(settlement.Recruits, Career.Berths)} hands",
-                    () => Say(Career.RecruitAtSettlement(settlement.Recruits), "stamp"),
+                    () => Say(Career.RecruitAtSettlement(settlement.Recruits), LeaderCue),
                     Career.Berths == 0 ? "Your ship has all the men she can hold." : null);
             var origin = Career.Rules.Chart.Marks[settlement.Mark].Spot();
             foreach (var target in Career.HavenRaidTargets(origin).Take(2))

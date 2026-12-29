@@ -8,12 +8,12 @@ public sealed partial class Career
         var chart = Rules.Chart;
         var reference = chart.Marks[cache.Hunt.Reference].Spot();
         return chart.Marks.Where(point => !point.Value.Offshore() && point.Key != cache.Hunt.Reference && !cache.Hunt.Options.Contains(point.Key))
-            .OrderBy(point => (point.Value.Spot() - reference).Length).Take(9).Select(point => point.Key);
+            .OrderBy(point => (point.Value.Spot() - reference).Length).Select(point => point.Key);
     }
 
     public bool NearCacheSearchSite(RivalCache cache, string mark) => AtSea && CanSave && !Retired && OwnsCache(cache) &&
         !cache.Hunt.Solved && !cache.Hunt.Matched && HasChart(cache.Hunt) &&
-        (cache.Hunt.Options.Contains(mark) || OtherCacheSearchSites(cache).Contains(mark)) &&
+        mark != cache.Hunt.Reference && Rules.Chart.Marks.TryGetValue(mark, out var landmark) && !landmark.Offshore() &&
         (Rules.Chart.Aim(mark) - Player.Position).Length <= 90;
 
     public Reply InvestigateCacheShore(RivalCache cache, string key)

@@ -49,7 +49,18 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
                 var key = article.Id[5..];
                 Section("Known in this career");
                 if (career.State.InPort == key)
-                    Write($"{Career.Of(career.RulerOf(key))} · {port.Governor} · {port.Population:N0} people. See the merchant for live quotes.", 17);
+                {
+                    var ruler = career.RulerOf(key);
+                    Write($"{Career.Of(ruler)} · {port.Governor} · {port.Population:N0} people.", 17);
+                    Write(career.HarbourTerms(key), 17);
+                    if (career.MerchantRefusal(key) is null)
+                    {
+                        var quote = career.Ask(Good.Provisions);
+                        Write($"The merchant asks {quote.Buy:N2} pesos per ton of provisions and has {quote.Store:N1} tons in stock.", 17);
+                    }
+                    if (ruler != career.Rules.Data.Towns[key].Nation)
+                        Choice($"Look up {Career.Of(ruler)}", () => OpenArticle($"nation:{ruler.ToString().ToLowerInvariant()}"));
+                }
                 else if (career.Knows(key) is { } report)
                 {
                     Write($"{career.ReportDate(report):d MMM yyyy} · {report.Source}{(career.Stale(report) ? " · old report" : "")}", 17, Ui.Faded);
@@ -60,6 +71,18 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
                 else
                     Write("Call at the port or read the dated news for its latest governor, population and prices. The entry below describes the starting port.", 17);
                 Section("Starting port");
+            }
+            if (career is not null && article.Id.StartsWith("nation:", StringComparison.Ordinal)
+                && Enum.TryParse<Nation>(article.Id[7..], ignoreCase: true, out var nation)
+                && Career.Crowns.Contains(nation))
+            {
+                Section("Latest reports in this career");
+                var (foes, allies) = career.ReportedRelations(nation);
+                Write(foes.Length == 0 ? "No war reported with another crown." : $"War reported with {string.Join(", ", foes.Select(Career.Of))}.", 17);
+                if (allies.Length > 0) Write($"Reported allies · {string.Join(", ", allies.Select(Career.Of))}.", 17);
+                if (career.RankOf(nation) is { } rank)
+                    Choice($"Your rank · {rank.Title}", () => OpenArticle($"rank:{career.With(nation).Rank}"));
+                Section("Background");
             }
             if (article.Id == "sea:points" || article.Id.StartsWith("ship:", StringComparison.Ordinal))
             {

@@ -1,6 +1,7 @@
 namespace OnTheAccount.Sim;
 
-public sealed record SilverConvoyLead(string From, string To, DateOnly Observed, int Ships, string Source);
+public sealed record SilverConvoyLead(string From, string To, DateOnly Observed, int Ships, string Source,
+    Vec2? SeenAt = null, string? Vessel = null, bool Changed = false, string? RedirectedTo = null);
 
 public enum SilverConvoyLeg { Gathering, Coasting, Outbound }
 
@@ -39,7 +40,7 @@ public sealed partial class Career
 
     public SilverConvoyLead? SilverConvoyLead => State.SilverConvoyLead;
 
-    public bool SilverLeadStale(SilverConvoyLead lead) => Date.DayNumber - lead.Observed.DayNumber > 7 ||
+    public bool SilverLeadStale(SilverConvoyLead lead) => lead.Changed || Date.DayNumber - lead.Observed.DayNumber > 7 ||
         State.SilverConvoy is not { } convoy || SilverDestination(convoy) != lead.To ||
         convoy.Transports.Count + (convoy.Escort is null ? 0 : 1) < lead.Ships;
 
@@ -57,8 +58,11 @@ public sealed partial class Career
         if (Blockaded(SpanishDeparture)) return "The convoy assembly is deferred by the blockade of Havana.";
         if (Date.Month >= 4 + GatheringMonths) return "No fleet assembled in this year's sailing window.";
         if (Date.Month < 4 && !special) return "The Spanish silver convoy ordinarily assembles during April and May.";
-        return special ? "The 1715 fleet will gather at Havana before hurricane season, when transports and escort are available." :
-            "Assembly is possible now. One to three available merchants and a warship are required.";
+        var ready = SilverShipsReady();
+        if (!ready.Any(ship => ship.Trade == Trade.Merchant) || !ready.Any(ship => ship.Trade == Trade.Warship))
+            return "Assembly is waiting for ships. At least one ready merchant and a warship must be available.";
+        return special ? "The 1715 fleet will gather at Havana before hurricane season." :
+            "Assembly is possible now. Spain can reserve up to three ready merchants and one warship.";
     }
 
 
@@ -105,10 +109,11 @@ public sealed partial class Career
         if (ships.Length == 0) return null;
         var closest = ships.Min(vessel => (vessel.Position - at).Length);
         if (closest > NewsTravel) return null;
-        return MakeSilverLead(convoy, ships.Length, $"Shipping news at {PlaceName(port)}");
+        var witness = ships.MinBy(vessel => (vessel.Position - at).Length)!;
+        return MakeSilverLead(convoy, ships.Length, $"Shipping news at {PlaceName(port)}", witness);
     }
 
-    private SilverConvoyLead MakeSilverLead(SilverConvoy convoy, int ships, string source)
+    private SilverConvoyLead MakeSilverLead(SilverConvoy convoy, int ships, string source, Vessel witness)
     {
         var stops = ConvoyStops(convoy);
         var idx = ConvoyStopIndex(convoy, stops);
@@ -118,13 +123,16 @@ public sealed partial class Career
             SilverConvoyLeg.Coasting => (stops[Math.Max(0, idx - 1)], stops[idx]),
             _ => (stops[^1], FloridaChannel),
         };
-        return new SilverConvoyLead(from, to, Date, ships, source);
+        return new SilverConvoyLead(from, to, Date, ships, source, witness.Position, witness.Name);
     }
 
     private void RememberSilverConvoy(SilverConvoyLead lead)
     {
         if (lead == State.SilverConvoyLead) return;
+        var previous = State.SilverConvoyLead;
         State.SilverConvoyLead = lead;
+        if (previous is not null && previous.Observed == lead.Observed && previous.Source == lead.Source &&
+            previous.To == lead.To && previous.Ships == lead.Ships && !previous.Changed) return;
         var report = lead.From == lead.To ? $"gathering at {PlaceName(lead.To)}" : $"bound for {PlaceName(lead.To)}";
         Note(LogKind.Sea, $"{lead.Source} reports the silver convoy {report}.");
     }
@@ -139,8 +147,9 @@ public sealed partial class Career
         var ships = near.Values.Count(v => convoy.Includes(v.Id) && (v.Position - Player.Position).Length <= sight);
         const string source = "Your lookout";
         if (State.SilverConvoyLead is { } known && known.Source == source && known.Observed == Date && known.Ships == ships &&
-            known.To == SilverDestination(convoy)) return;
-        RememberSilverConvoy(MakeSilverLead(convoy, ships, source));
+            known.To == SilverDestination(convoy) && !known.Changed &&
+            known.SeenAt is { } at && (vessel.Position - at).Length < 150) return;
+        RememberSilverConvoy(MakeSilverLead(convoy, ships, source, vessel));
     }
 
     private string SilverDestination(SilverConvoy convoy)
@@ -182,8 +191,11 @@ public sealed partial class Career
                     ship.Along = 0;
                     if (FindCaptain(ship.Ship) is { } captain) captain.Bound = refuge;
                 }
-                if (State.SilverConvoyLead is { To: var known } && known == skipped)
+                if (State.SilverConvoyLead is { } lead && (lead.RedirectedTo ?? lead.To) == skipped)
+                {
+                    State.SilverConvoyLead = lead with { Changed = true, RedirectedTo = refuge };
                     Note(LogKind.Sea, $"Reports naming {PlaceName(skipped)} as a convoy stop are now unreliable. Spain no longer holds the harbour.");
+                }
             }
             if (convoy.Leg == SilverConvoyLeg.Gathering && !FriendlySilverPort(stops[0]))
             {
@@ -242,14 +254,16 @@ public sealed partial class Career
 
     private bool FriendlySilverPort(string port) => IsActivePort(port) && RulerOf(port) == Nation.Spain;
 
+    private Vessel[] SilverShipsReady() => State.Vessels.Where(v => v.Nation == Nation.Spain && v.Ship < 0 && Idle(v) &&
+        FriendlySilverPort(v.From) && !Blockaded(v.From) && v.SailsOn <= Day + 4).ToArray();
+
     private void StartSilverConvoy(int year)
     {
         if (!Rules.Chart.Map.Passages.ContainsKey(FloridaChannel) || !FriendlySilverPort(SpanishDeparture) || Blockaded(SpanishDeparture)) return;
         var eligible = TreasureRoute.Where(port => FriendlySilverPort(port) && !Blockaded(port)).ToList();
         if (!eligible.Contains(SpanishDeparture)) return;
 
-        var readyAll = State.Vessels.Where(v => v.Nation == Nation.Spain && v.Ship < 0 && Idle(v) &&
-            FriendlySilverPort(v.From) && !Blockaded(v.From) && v.SailsOn <= Day + 4).ToArray();
+        var readyAll = SilverShipsReady();
 
         List<string> stops;
         if (year == FleetLost.Year)
@@ -335,10 +349,14 @@ public sealed partial class Career
 
     private void SilverShipLost(Vessel vessel)
     {
-        if (State.SilverConvoy is not { } convoy) return;
+        if (State.SilverConvoy is not { } convoy || !convoy.Includes(vessel.Id)) return;
         if (convoy.Escort == vessel.Id) convoy.Escort = null;
-        if (vessel.Ship >= 0 && State.SilverConvoyLead is not null)
-            Note(LogKind.Sea, $"The convoy lost {vessel.Name}. Follow surviving ships or seek a fresh report.");
+        if (State.SilverConvoyLead is { } lead)
+        {
+            State.SilverConvoyLead = lead with { Changed = true };
+            if (vessel.Ship >= 0)
+                Note(LogKind.Sea, $"The convoy lost {vessel.Name}. Follow surviving ships or seek a fresh report.");
+        }
         if (!convoy.Transports.Remove(vessel.Id)) return;
         if (convoy.Transports.Count == 0) EndSilverConvoy();
     }
@@ -367,7 +385,9 @@ public sealed partial class Career
         if (State.LastSilverConvoyYear < 0 || State.LastSilverConvoyYear > Date.Year) return false;
         if (State.SilverConvoyLead is { } lead &&
             (!Rules.Chart.Places.ContainsKey(lead.From) || !Rules.Chart.Places.ContainsKey(lead.To) ||
-             lead.Observed > Date || lead.Ships is < 1 or > 4 || string.IsNullOrWhiteSpace(lead.Source))) return false;
+             lead.RedirectedTo is { } reroute && !Rules.Chart.Places.ContainsKey(reroute) ||
+             lead.Observed > Date || lead.Ships is < 1 or > 4 || string.IsNullOrWhiteSpace(lead.Source) ||
+             lead.SeenAt is { } at && (!double.IsFinite(at.X) || !double.IsFinite(at.Z)))) return false;
         if (State.FleetSilverAvailable is { } silver && (Date < FleetLost || silver is < 0 or > SilverPerTransport * 2)) return false;
         if (State.FleetSilverLoaded is null || State.FleetSilverLoaded.Count > 2 ||
             State.FleetSilverLoaded.Count > 0 && (Date < FleetLost.AddDays(-7) || State.FleetSilverLoaded.Any(id => id < 1 || id >= State.NextVessel))) return false;

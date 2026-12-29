@@ -90,17 +90,20 @@ public sealed partial class Career
                     Purse >= PartnerGiftCost(contact) ? null : "You do not have enough money."));
                 var jewelry = Tier(Gear.Jewelry);
                 if (jewelry > 0)
+                {
+                    var word = jewelry == 2 ? $" · Word {State.Renown.Word:0.#} → {WordAfter(2):0.#}" : "";
                     actions.Add(new("jewelry",
-                        $"Offer your {GearName(Gear.Jewelry, jewelry).ToLowerInvariant()} · leaves your chest{(jewelry == 2 ? " · +2 Word" : "")}",
+                        $"Offer your {GearName(Gear.Jewelry, jewelry).ToLowerInvariant()} · leaves your chest · gift fulfilled{word}",
                         contact.Preference == Confidence.Shared && jewelry == 1
                             ? "This contact asks for very fine jewelry or their own gift listed above." : null));
+                }
             }
             if (here && record.Memory != contact.Preference)
                 actions.Add(new("reconcile", "Listen and agree to handle the matter on their terms"));
             if (here && record.Memory == contact.Preference && record.Favour && record.Gift)
                 actions.Add(new("court", "Ask if they would like to court", CourtInvitationRefusal(contact, record)));
             if (here && NeedsWorkInvitation(contact) && record.Memory == contact.Preference && record.Favour &&
-                RankOf(RulerOf(contact.Port)) is null && !record.WorkInvitation)
+                !HasInvitationRank(contact) && !record.WorkInvitation)
                 actions.Add(new("invitation", "Arrange a private meeting through a work contact · 1 day"));
         }
         if (status == Relationship.Courtship && State.InPort == contact.Correspondent && record.LetterPort is null)

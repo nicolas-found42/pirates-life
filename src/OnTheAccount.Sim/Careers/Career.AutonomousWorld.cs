@@ -112,9 +112,33 @@ public sealed partial class Career
         var dispatch = new Dispatch(destination, purpose, WriteReport(ship.From, ship.Name),
             Recipient: recipient ?? RulerOf(destination), SourceMark: sourceMark, TargetMark: targetMark,
             LocalApproach: targetMark is not null);
-        ship.SailsOn = Day;
-        SetOut(ship, destination, dispatch);
+        AssignDispatch(ship, dispatch, sourceMark is not null && VisitingSettlement?.Mark == sourceMark);
         return ship;
+    }
+
+    private double DepartureWindow(string origin) => Math.Ceiling(Day + PassageDays(origin)) + 2;
+
+    private void AssignDispatch(Vessel ship, Dispatch dispatch, bool collectAtHarbour)
+    {
+        if (collectAtHarbour)
+        {
+            ship.SailsOn = DepartureWindow(ship.From);
+            ship.To = dispatch.Destination;
+            ship.Dispatch = dispatch;
+        }
+        else
+        {
+            ship.SailsOn = Day;
+            SetOut(ship, dispatch.Destination, dispatch);
+        }
+    }
+
+    private string DispatchOrders(Vessel ship, string destination)
+    {
+        var posting = ship.Lying
+            ? $"Meet the {ship.Name} at {PlaceName(ship.From)} by {ReportDay(ship.SailsOn):d MMM}."
+            : $"The {ship.Name} sailed from {PlaceName(ship.From)}.";
+        return $"{posting} Bound for {destination} with {Purpose(ship)}.";
     }
 
     private Vessel? TryDispatchAutonomousMedicine(string sickPort)
@@ -272,7 +296,7 @@ public sealed partial class Career
             }}" : null;
             var office = $"{nominee} from {PlaceName(vessel.From)}";
             var summary = kind == Consignment.Governor ? office : $"{Adjective(s.Nation)} settlers from {PlaceName(vessel.From)}";
-            var due = ReportDay(Day + Math.Max(2, Math.Ceiling(PassageDays(vessel.From))));
+            var due = ReportDay(DepartureWindow(vessel.From));
             offers.Add(new CivicEscortOffer(kind, s.Nation, vessel.From, to, pay,
                 $"{vessel.Name} · {summary} to {PlaceName(to)} ({Adjective(RulerOf(to))}) · Meet by {due:d MMM}", vessel.Id, due, nominee));
         }
@@ -292,8 +316,7 @@ public sealed partial class Career
         if (CannotAcceptCivicEscort(s, target) is { } why) return Reply.No(why);
         var offer = CivicEscortOffers(s).First(o => target is null || o.ToPort == target);
         var ship = State.Vessels.Single(v => v.Id == offer.Vessel);
-        var wait = Math.Max(2, Math.Ceiling(PassageDays(ship.From)));
-        ship.SailsOn = Day + wait;
+        ship.SailsOn = DepartureWindow(ship.From);
         ship.To = offer.ToPort;
         ship.Dispatch = new Dispatch(offer.ToPort, offer.Kind, WriteReport(ship.From, ship.Name),
             Recipient: RulerOf(offer.ToPort), SourceMark: s.Mark, GovernorNominee: offer.Nominee);
@@ -316,7 +339,7 @@ public sealed partial class Career
             Pay = offer.Pay,
             Standing = Work.Errands[Errand.Escort].Standing + 1,
             Days = DaysFor(metres),
-            Until = Day + wait + DaysFor(metres),
+            Until = ship.SailsOn + DaysFor(metres),
             State = Progress.Taken,
         };
         State.Missions.Add(mission);
@@ -354,8 +377,9 @@ public sealed partial class Career
         if (ship is null) return Reply.No("No suitable merchant vessel is ready right now.");
         Spend(80);
         Raise(s.Nation, 3, $"Sponsored sugar seedlings for {PlaceName(targetPort)}");
-        Note(LogKind.Trade, $"The {ship.Name} sails from {PlaceName(ship.From)} carrying sugar seedlings to {PlaceName(targetPort)}.");
-        return Reply.Yes($"The {ship.Name} is bound for {PlaceName(targetPort)} with sugar seedlings.");
+        var orders = DispatchOrders(ship, PlaceName(targetPort));
+        Note(LogKind.Trade, orders);
+        return Reply.Yes(orders);
     }
 
     // WORLD-03: Dispatch vital medicines to a port suffering malaria.
@@ -383,8 +407,9 @@ public sealed partial class Career
         if (ship is null) return Reply.No("No merchant ship is ready to sail with medicines.");
         Spend(120);
         if (IsCrown(nation)) Raise(nation, 5, $"Dispatched vital medicines to {PlaceName(sickPort)}");
-        Note(LogKind.Port, $"The {ship.Name} sails from {PlaceName(ship.From)} carrying vital medicines to {PlaceName(sickPort)}.");
-        return Reply.Yes($"The {ship.Name} sails for {PlaceName(sickPort)} with vital medicines.");
+        var orders = DispatchOrders(ship, PlaceName(sickPort));
+        Note(LogKind.Port, orders);
+        return Reply.Yes(orders);
     }
 
     // WORLD-04: Church-sponsored amnesty voyage dispatched by a Jesuit mission abbot.
@@ -416,7 +441,7 @@ public sealed partial class Career
         var cost = AmnestyVoyageCost;
         if (cost > 0) Spend(cost);
         Note(LogKind.Nation, $"{s.Leader} dispatched a priest aboard the {ship.Name} toward {PlaceName(target)} to secure church amnesty with {The(nation)}.");
-        return Reply.Yes($"A priest sails aboard the {ship.Name} for {PlaceName(target)}. Follow her in — amnesty takes effect when she arrives.");
+        return Reply.Yes($"{DispatchOrders(ship, PlaceName(target))} Amnesty takes effect on arrival.");
     }
 
     // WORLD-05: Holy relic transport between settlements/missions.
@@ -445,7 +470,7 @@ public sealed partial class Career
         var ship = LaunchHolyRelicVoyage(source, destination);
         if (ship is null) return Reply.No("No vessel is available to carry the holy relic right now.");
         Note(LogKind.Port, $"The {ship.Name} carries the holy relic from {source.Name} toward {destination.Name} ({PlaceName(ship.To)}).");
-        return Reply.Yes($"The {ship.Name} sails from {PlaceName(ship.From)} carrying the holy relic to the landing at {destination.Name}.");
+        return Reply.Yes(DispatchOrders(ship, $"{destination.Name}’s landing"));
     }
 
     internal Vessel? LaunchHolyRelicVoyage(Settlement source, Settlement destination)
@@ -478,12 +503,14 @@ public sealed partial class Career
 
     public string? CannotCommissionHavenRaid(string targetPort)
     {
-        var atMinorHaven = VisitingSettlement is { Kind: SettlementKind.Haven } minor;
+        var minor = VisitingSettlement is { Kind: SettlementKind.Haven } h ? h : null;
+        var atMinorHaven = minor is not null;
         var atMajorHaven = State.InPort is { } portKey && Town(portKey).Haven;
         if (!atMinorHaven && !atMajorHaven) return "Speak to a pirate haven captain to commission a raid.";
-        if (!IsActivePort(targetPort) || !IsCrown(RulerOf(targetPort))) return "Choose a crown city for the raiders to strike.";
-        if (VisitingSettlement is { Kind: SettlementKind.Haven } h && Day < h.RaidCooldownUntil)
-            return $"The haven’s raiders need {Math.Ceiling(h.RaidCooldownUntil - Day):0} days before another sortie.";
+        var at = atMinorHaven ? Rules.Chart.Aim(minor!.Mark) : Rules.Chart.Aim(State.InPort!);
+        if (!HavenRaidTargets(at).Contains(targetPort)) return "Choose one of the nearby crown cities the raiders can reach.";
+        if (minor is not null && Day < minor.RaidCooldownUntil)
+            return $"The haven’s raiders need {Math.Ceiling(minor.RaidCooldownUntil - Day):0} days before another sortie.";
         if (HasActiveDispatch(Consignment.PirateRaid, destination: targetPort))
             return $"Pirate raiders are already sailing for {PlaceName(targetPort)}.";
         if (State.Vessels.Count(v => v.Dispatch?.Purpose == Consignment.PirateRaid) >= RaidSortieLimit)
@@ -499,20 +526,22 @@ public sealed partial class Career
         var origin = State.InPort is { } here && Town(here).Haven ? here
             : Homes(Nation.Pirates).OrderBy(h => (Rules.Chart.Places[h] - Rules.Chart.Places[targetPort]).Length).FirstOrDefault();
         if (origin is null) return Reply.No("No pirate anchorage can launch raiders right now.");
-        var ship = State.Vessels.FirstOrDefault(v => v.Trade == Trade.Pirate && v.Ship < 0 && Idle(v) && RivalOf(v) is null && v.From == origin)
-            ?? State.Vessels.FirstOrDefault(v => v.Trade == Trade.Pirate && v.Ship < 0 && Idle(v) && RivalOf(v) is null && IsPort(v.From) && v.From != targetPort)
-            ?? State.Vessels.FirstOrDefault(v => v.Trade == Trade.Pirate && v.Ship < 0 && Idle(v) && v.From == origin)
-            ?? State.Vessels.FirstOrDefault(v => v.Trade == Trade.Pirate && v.Ship < 0 && Idle(v) && IsPort(v.From) && v.From != targetPort);
+        var ship = State.Vessels.FirstOrDefault(v => v.Trade == Trade.Pirate && v.Ship < 0 && Idle(v) && RivalOf(v) is null && v.From == origin && !Blockaded(origin))
+            ?? State.Vessels.FirstOrDefault(v => v.Trade == Trade.Pirate && v.Ship < 0 && Idle(v) && RivalOf(v) is null && IsActivePort(v.From) && !Blockaded(v.From) && v.From != targetPort)
+            ?? State.Vessels.FirstOrDefault(v => v.Trade == Trade.Pirate && v.Ship < 0 && Idle(v) && v.From == origin && !Blockaded(origin))
+            ?? State.Vessels.FirstOrDefault(v => v.Trade == Trade.Pirate && v.Ship < 0 && Idle(v) && IsActivePort(v.From) && !Blockaded(v.From) && v.From != targetPort);
         if (ship is null) return Reply.No("Every pirate captain is already out at sea.");
 
         var cost = HavenRaidCost(targetPort);
         Spend(cost);
         if (VisitingSettlement is { Kind: SettlementKind.Haven } h) h.RaidCooldownUntil = Day + 45;
-        ship.SailsOn = Day;
-        SetOut(ship, targetPort, new Dispatch(targetPort, Consignment.PirateRaid, WriteReport(ship.From, ship.Name), Recipient: RulerOf(targetPort)));
+        var patron = VisitingSettlement;
+        AssignDispatch(ship, new Dispatch(targetPort, Consignment.PirateRaid, WriteReport(ship.From, ship.Name),
+            Recipient: RulerOf(targetPort), SourceMark: patron?.Mark), patron is not null);
         SpreadFear(4, $"Commissioned a pirate raid on {PlaceName(targetPort)}");
-        Note(LogKind.Sea, $"The pirate {ship.Name} sails from {PlaceName(ship.From)} to raid {PlaceName(targetPort)}.");
-        return Reply.Yes($"The {ship.Name} puts to sea to raid {PlaceName(targetPort)} ({cost} pesos paid).");
+        var orders = DispatchOrders(ship, PlaceName(targetPort));
+        Note(LogKind.Sea, orders);
+        return Reply.Yes($"{orders} {cost} pesos paid.");
     }
 
     // WORLD-08 & WORLD-09: Autonomous crown invasion & colonial expedition launchers.

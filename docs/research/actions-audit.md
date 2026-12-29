@@ -5,7 +5,7 @@ Build under audit `6235bed`. The acceptance checks below cover changes on the au
 ## #61 · Boarding and face-offs
 
 - **ACT-01, ACT-02 and ACT-03.** Open Fleet before grappling. The boarding preparation cycles between Standard, Quick and Guarded. Quick strengthens a correctly read rush through the gap. Guarded strengthens a correctly read brace and blunts the defenders' following effort. Commit hands as usual. After the rush, read their line, pick Brace or Rush, and check the explanation and next round. You can back out of that exchange without using it. A wrong read gives the opposing crew an opening.
-- **ACT-04.** Compare the same rival before and after obtaining two independent accounts. Strong and weak responses are marked in their button explanations when the temperament is known, including with figures turned off. Capture, death, escape and terms still use the original face-off settlements.
+- **ACT-04.** Compare the same rival before and after obtaining two independent accounts. Strong and weak responses are marked in their button explanations when the temperament is known, including with figures turned off. The matched rival test checks hidden odds when facing the captain cold and a strong tell after two independent reports. The captain can be taken prisoner, bargained with or deliberately let sail without terms. Unconditional release retains the captain, ship and cargo, grants no prize or pact and prevents another face-off for seven days.
 - **ACT-30.** The title bar puts the two crews, reserve and round score together. Each choice reports the change and a completed encounter calls out casualties. The trial leaves Repel's cut-free, defend and yield options in place.
 - **Decision.** Keep crew command as the basis of taking a ship, with the personal exchange as a voluntary extra order. It rewards reading a cue and preparing beforehand, so it has a useful job even without a separate fencing activity.
 
@@ -41,7 +41,7 @@ Build under audit `6235bed`. The acceptance checks below cover changes on the au
 
 - **ACT-25.** At Set terms, read the quoted payment, maximum cargo, trade disruption and changes to standing, Fear or Word for each eligible outcome. A ruler transfer gives no cash and has its existing survivor, foreign relations and last-harbour restrictions.
 - **ACT-31.** The aftermath gives casualties, the chosen settlement and a direct entry action if the flagship is in the offing. A closed harbour displays its reason and offers cover. An overland landing from outside the offing directs the player back to the buoys.
-- **Ransom.** Only plunder takes stocked goods. Choosing ransom pays the quoted amount from the town and gives Word even if the current ruler later refuses service.
+- **Ransom.** Only plunder takes stocked goods. Choosing ransom pays the quoted amount from the town and previews the actual Word increase at the captain’s current reputation, even if the current ruler later refuses service. The Baracoa replay pays 630 pesos and improves Word by 4. The receipt keeps the hostile entry reason and opens a cover route.
 
 ## #67 · ACT-28 · Repeat-sack investigation
 
@@ -51,11 +51,11 @@ Checked 29 December 2026. The Steam and offline GOG editions have the same archi
 | --- | --- | --- |
 | Untouched control | Cooldown starts at zero. Other assault restrictions still apply. | The town caller can reach the assault without a recent-attack timer when its flag and attitude checks allow it. No runtime day checked. |
 | Autonomous raid succeeds | The raid reduces wealth and readiness. The player cooldown remains zero. | Two autonomous capture branches clear the gate bit used in the town caller. The pirate raid branch weakens wealth or soldiers and adds hostility. No runtime day checked. |
-| Player takes payment and leaves the ruler | Cooldown starts on the day terms settle and rejects another attack for 90 days. | The successful sack state publishes a sack event and reduces the treasury. The optional ruler appointment is the branch setting the attack-blocking flag. A fixed cooldown for ordinary plunder is unproved. No runtime day checked. |
+| Player takes payment and leaves the ruler | Cooldown starts on the day terms settle. The deterministic test shows the attack stays blocked at day 89.99 and can proceed on day 90. | The successful sack state publishes a sack event and reduces the treasury. The optional ruler appointment is the branch setting the attack-blocking flag. A fixed cooldown for ordinary plunder is unproved. No runtime day checked. |
 | Player installs a new ruler | The same cooldown applies and the new government may be reached if entry is legal. | Ruler appointment sets bits including `0x80000`, which skips the approach-to-assault path. The evidence supports a different gate from a flat timer. No runtime day checked. |
 | Player withdraws | Same cooldown, actual crew losses and no award. An active truce can reject an assault independently. | The wrapper applies its defeat handling, with the disputed very-low-survivor prison tail below. No runtime day checked. |
 
-To reproduce the PC code distinction, inspect `resources/decomp/all.c:623–701` for player settlement, `247232–247251` for the caller, `170146–170190` and `331499–331514` for independent ships. For live comparison use separate saves for payment, transfer and autonomous raid. Keep the same town, crew, difficulty and hostilities, and record the displayed arrival options before, immediately after and on the first subsequent date that permits an attack. No original save at one of these target states was present in the sampled recordings. The shared offline game session was left paused. First-day runtime results remain open.
+To reproduce the PC code distinction, inspect `resources/decomp/all.c:623–701` for player settlement, `247232–247251` for the caller, `170146–170190` and `331499–331514` for independent ships. For live comparison use separate saves for payment, transfer and autonomous raid. Keep the same town, crew, difficulty and hostilities, and record the displayed arrival options before, immediately after and on the first subsequent date that permits an attack. The isolated offline GOG run displayed version 1.0.2.0 (30927), loaded the January 1660 Nevis checkpoint and reached lawful entry at untouched Nevis. Town entry is an approach control. An eligible hostile assault and the first day after a matched sack remain to be measured.
 
 ## #68 · ACT-29 · Near-total defeat investigation
 
@@ -65,7 +65,7 @@ The shipping readme at line 294 says an unsuccessful land battle costs crew with
 | --- | --- | --- |
 | Full land battle, ordinary loss | The return procedure in `168737–168749` sums surviving unit counts multiplied by a scale clamped to 3–20 in `250749–250764`. Any remaining complete unit count gives at least three pirates, and the wrapper skips prison. | Shipping readme supports ordinary crew loss without prison. No new live loss played. |
 | Full land battle, all formations destroyed | The prison branch requires zero total surviving counts under the formation scale. This proves the condition, not that the battle engine lets the player arrive there. | Unverified. Need a repeatable battle with all counts at zero and a recorded post-battle UI. |
-| Weak-garrison encounter | The wrapper uses the fencing outcome's returned headcount directly and applies the same less-than-two condition. | Unverified. Need a known weak-garrison save and a defeat with zero or one survivor, plus a control with more than one. |
+| Weak-garrison encounter | The wrapper uses the fencing outcome's returned headcount directly and applies the same less-than-two condition. The rampart routine initializes its live crew at `0x41e6a1`, subtracts crew casualties and clamps to one at `0x41f1a3–0x41f1ef`. The duel resolution tests a one-person crew at `0x421a65`. The result copies the live count at `0x42490c–0x424918` and returns it at `0x424c36`. | The one-survivor condition is present in the live counter path. A player-driven loss with that final count and the resulting prison screen remain unobserved. |
 | On the Account withdrawal | The landing resolves casualties below the party size, returns the remainder to the ship and never calls a prison scene. | Verified by the deterministic withdrawal case in `ActionAuditTests`. This exercises the shared loss settlement in the current code. |
 
 Do not use the broad wording of the encyclopedia to claim routine capture. The readme, the rare conditional branch and evidence from an actual result answer three different questions.
@@ -82,5 +82,7 @@ tools/capture /tmp/shore-landing --scene=career --call=baracoa --sail=1 --movie 
 ```
 
 The focused xUnit run passed 44 tests across ActionAuditTests, AssaultTests, CoverTests and RivalEncounterTests. It covered the two shore paths, the prepared boarding exchange, the rehearsal outcomes, the landward attack, both drill victory routes, the assault comparison and the separate player and autonomous cooldown cases.
+
+The follow-through also used a disposable seeded rail fixture. It presents the same rival after a completed exchange and feeds the same fourth-choice key in the older and updated builds. Only the updated sheet accepts that choice and returns the game to sea. The fixture bypasses travel to the rival; the career tests separately verify release, bargaining and capture settlement.
 
 A second native capture opened the tactical rehearsal from the Baracoa survey with synthetic controller input, then added the guide party by pressing Cross. The two inspected board states showed the guide counter appear. Tactical movement and both victory conditions were exercised in the simulation tests.

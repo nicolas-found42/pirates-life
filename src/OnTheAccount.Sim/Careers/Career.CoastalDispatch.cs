@@ -62,7 +62,7 @@ public sealed partial class Career
         var ship = TryLaunchCivicVessel(settlement.Nation, Trade.Warship, from, destination, Consignment.Reinforcement, sourceMark: settlement.Mark);
         if (ship is null) return Reply.No("There is no idle warship ready to sail.");
         Spend(cost);
-        var text = $"{ship.Name}, a {Rules.Ships[ship.Kind].Name}, sailed from {PlaceName(ship.From)} to reinforce {PlaceName(destination)}.";
+        var text = $"{Rules.Ships[ship.Kind].Name} reinforcement. {DispatchOrders(ship, PlaceName(destination))}";
         Note(LogKind.Nation, text);
         return Reply.Yes(text);
     }

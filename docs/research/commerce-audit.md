@@ -48,3 +48,27 @@ The comparison begins at audit revision `6235bed`. The checks below use the curr
 The Mac rehearsals used the embedded display with dummy audio. `CommerceAuditTests` covers quote purity, purchases and payouts, transferring the flag at sea, controlled recruitment, watch outcomes, dated trade advice, 30-day field repairs and access boundaries. The complete suite passed after the integration fixes to the captivity timer and the minor harbour route.
 
 The 6.5-second yard recording shows a 46% hull and 67% rig on Good Intent, a 350-peso quote for 14 days, and the return from canceling with condition and the 1,250-peso purse unchanged. The merchant captures at 150% text show the arrival grid, Provisions, and Sugar after choosing the next commodity. The Sugar entry displayed 5 t aboard, 59.17 t at the merchant and 348.41 pesos for ten tons at marginal prices.
+
+## Follow-up acceptance checks
+
+The shared commerce tests are `CommerceAuditTests` and `CommerceAcceptanceTests`. The latter isolates the same desertion draw at starting morale 15 before any arrival events can advance the random stream. A skill-one quartermaster raises the target six points. The subsequent change in morale is checked separately. The mutiny cases use 50 flagship hands, chests of 2,000 and 10 pesos, and a warned quartermaster, with and without an uncommanded prize. Every resolved branch is saved and reloaded. The ration probe holds crew at 40 and compares 3 t with 30 t to separate the cooper's 0.18 t/month savings from any proportional loss of stock.
+
+At six officer slots, a specific example is a surgeon and navigator in command and a quartermaster, carpenter, sailmaker and master gunner aboard. Four skills are then active. Eight slots would allow a cooper and cook to work aboard the same fleet, leaving only the boatswain uncovered. The current decision makes 30-day patches, rations and active assignments visible and retains the six-slot trade-off. Returning a commanded cooper restores exactly one benefit.
+
+The route comparison below uses authored production minus use as a representative normal-day flow, in tons. Import candidates use the existing cargo planner, which chooses shortfall-driven itineraries from its overseas trade passages. The towns are examples of sources and markets, not a promise of fixed best prices on every date.
+
+| Good | Example source | Example route or destination demand |
+| --- | --- | --- |
+| Provisions | Veracruz makes 6.29 and uses 2.414 | Tortuga makes 0.4 and uses 1.5 |
+| Sugar | San Juan makes 3.995 and uses 0.442 | Campeche consumes 0.442 without production |
+| Tobacco | Panama makes 3.995 and uses 0.442 | Port Royal makes 0.04 and uses 0.9 |
+| Cloth and tools | Overseas import at 0.70 × base cost | Santiago's store normally uses 1 t per day |
+| Luxuries | Overseas import at 0.75 × base cost | Barbados consumes 0.561 t per day |
+| Hides | Santo Domingo makes 3.995 and uses 0.51 | Barbados consumes 0.51 t per day |
+| Logwood | Campeche makes 7.99 and uses 0.281 | Barbados consumes 0.281 t per day |
+| Cocoa | Caracas makes 3.995 and uses 0.357 | Barbados consumes 0.357 t per day |
+| Munitions | Overseas import at 0.72 × base cost | Barbados normally consumes 0.391 t per day, with wartime scarcity raising bids |
+
+Spices would require a specific supply and demand profile. An overseas spice shipment rewarding new buyers would differ from the generic luxury import only if missions, markets or travel costs make the choice material. Broader manufactured goods cover the same movement as cloth and tools into small ports unless dedicated uses are authored. Those route additions remain proposals.
+
+The follow-up merchant capture shows the previous commodity alongside the active quote. The 150% controller replay buys one ton of munitions for 80.35 pesos. It raises the ship's stock from zero to one, spends 80.35 pesos, lowers merchant stock by one, reduces free hold from 94.1 t to 93.1 t and leaves the buy button focused. The next unit costs 81.00 pesos. The enlarged yard replay uses the shoulder control to choose Dryad before reviewing labor, cannon and days. Leaving the preview returns to Dryad unchanged. The capture folder contains timed commands, silent video and stills. The 150% port sequence opens and closes the audiences at Curaçao, Martinique and Havana and shows focus restored to Governor.

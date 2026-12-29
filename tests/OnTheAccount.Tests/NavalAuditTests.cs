@@ -2,14 +2,17 @@ using OnTheAccount.Sim;
 
 namespace OnTheAccount.Tests;
 
-public sealed class NavalAuditTests(ITestOutputHelper output)
+public sealed partial class NavalAuditTests(ITestOutputHelper output)
 {
+    private ITestOutputHelper Report { get; } = output;
     private static readonly GunneryTuning Guns = GameData.Tuning.Gunnery;
     private static readonly SailingTuning Sailing = GameData.Tuning.Sailing;
 
-    private static (Career Career, Ship[] Enemies) AtSea(params Vec2[] offsets)
+    private static (Career Career, Ship[] Enemies) AtSea(params Vec2[] offsets) => AtSeaWithSeed(7, offsets);
+
+    private static (Career Career, Ship[] Enemies) AtSeaWithSeed(ulong seed, params Vec2[] offsets)
     {
-        var career = NationTests.Start();
+        var career = NationTests.Start(seed);
         Assert.True(career.LeavePort().Done);
         var at = new Vec2(4300, 1230);
         career.Player.MoveTo(at, 0, 0);
@@ -35,6 +38,15 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
         Assert.Equal(Fate.Afloat, near.Fate);
         Assert.NotNull(career.World.Engagement);
         Assert.False(career.CanSave);
+
+        far.MoveTo(career.Player.Position + new Vec2(-1350, 0), 0, 0);
+        for (var tick = 0; career.World.Engagement is not null && tick < 12 * World.TicksPerSecond; tick++)
+            career.Step();
+
+        Assert.Null(career.World.Engagement);
+        Assert.Null(career.Spoils);
+        Assert.Equal(Fate.Afloat, near.Fate);
+        Assert.True(career.CanSave);
     }
 
     [Fact]
@@ -74,12 +86,14 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
         career.Step(new Command.HoldWind(0, 0), new Command.CutClock(true), new Command.Engage(her.Id, false));
         her.Fit(hull: 0, crew: 24);
         var crew = career.Player.Crew;
+        var cargo = career.Laden;
         career.Step();
         Assert.Equal("Boats from the wreck", career.Scene?.Title);
         Assert.False(career.CanSave);
         career.Choose(decision);
         Assert.Null(career.Scene);
         Assert.Equal(crew + recruits, career.Player.Crew);
+        Assert.Equal(cargo, career.Laden);
         career.Step();
         Assert.Null(career.Scene);
     }
@@ -129,7 +143,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
             }
             Assert.True(extra.Hull < 1);
             Assert.Equal(1, target.Hull);
-            output.WriteLine($"{(ally ? "ally" : "neutral")}, damage {1-extra.Hull:F4}, target {target.Hull:F2}, at tick {world.Tick}");
+            Report.WriteLine($"{(ally ? "ally" : "neutral")}, damage {1-extra.Hull:F4}, target {target.Hull:F2}, at tick {world.Tick}");
         }
     }
 
@@ -157,8 +171,8 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
         var copper = fittings.Types[Fitting.CopperPlating].Factor;
         var speeds = new[] { .7, 1, 1.3 }.Select(b => Speed(b, ordinary)).ToArray();
         Assert.True(speeds[0] < speeds[1] && speeds[1] < speeds[2]);
-        output.WriteLine($"{kind} .7, 1, 1.3 wind speed m/s {string.Join(", ", speeds.Select(s => s.ToString("F3")))}");
-        output.WriteLine($"Cotton {Speed(1, ordinary with { Sailing = cotton }):F3}, stacked {Speed(1, ordinary with { Sailing = cotton * clean * (1 + 2 * fittings.Navigator) }):F3}");
+        Report.WriteLine($"{kind} .7, 1, 1.3 wind speed m/s {string.Join(", ", speeds.Select(s => s.ToString("F3")))}");
+        Report.WriteLine($"Cotton {Speed(1, ordinary with { Sailing = cotton }):F3}, stacked {Speed(1, ordinary with { Sailing = cotton * clean * (1 + 2 * fittings.Navigator) }):F3}");
 
         double Turn(Ship ship, double factor, double rig)
         {
@@ -174,7 +188,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
         var dismasted = Turn(At(), 1, 0);
         Assert.True(plated > plain);
         Assert.Equal(plain, dismasted, 8);
-        output.WriteLine($"Heading after first turn tick, standard {plain:F4}, copper {plated:F4}, dismasted {dismasted:F4}");
+        Report.WriteLine($"Heading after first turn tick, standard {plain:F4}, copper {plated:F4}, dismasted {dismasted:F4}");
         var reefing = At();
         reefing.Sail = Sail.Reduced;
         while (reefing.SailSet > .5) Step(reefing);
@@ -196,7 +210,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
         reefing.Sail = Sail.Reduced;
         Step(reefing);
         Assert.True(reefing.SailSet < hoist);
-        output.WriteLine($"Reef reversed at {canvas:P1}, hoist at {hoist:P1}, loading stayed stopped during work");
+        Report.WriteLine($"Reef reversed at {canvas:P1}, hoist at {hoist:P1}, loading stayed stopped during work");
     }
 
     [Fact]
@@ -212,7 +226,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
             world.Step(new Command.HoldWind(90, 1), new Command.CutClock(true), new Command.Engage(opponent.Id, false));
             for (var i = 0; i < 60 * World.TicksPerSecond && flagship.Position.Z > opponent.Position.Z; i++) world.Step();
             Assert.True(flagship.Position.Z <= opponent.Position.Z);
-            output.WriteLine($"{name} overtake at {world.Tick * World.TickSeconds:F3}s, aim {Guns.AimHelp:F0}°, hurt chance {Guns.EnemyLuck * factor:P1}");
+            Report.WriteLine($"{name} overtake at {world.Tick * World.TickSeconds:F3}s, aim {Guns.AimHelp:F0}°, hurt chance {Guns.EnemyLuck * factor:P1}");
         }
     }
 
@@ -242,7 +256,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
                 Assert.Equal(.07, ship.Hull, 8);
             }
             Assert.Equal(me.Hull, npc.Hull);
-            output.WriteLine($"{type} ({hull.Draught}), shoal coefficient {expected}, shared floor 12%");
+            Report.WriteLine($"{type} ({hull.Draught}), shoal coefficient {expected}, shared floor 12%");
         }
     }
 
@@ -269,7 +283,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
             for (var i = 0; i < 12 * World.TicksPerSecond && world.Engagement is not null; i++) world.Step();
             Assert.Null(world.Engagement);
             Assert.Equal(start.From, world.Wind.From);
-            output.WriteLine($"{hull} {heading}° storm={storm} wind {start.From:F1}° strength {start.Item2:F3} → {battleStrength:F3} → {world.WindAt(player.Position):F3}");
+            Report.WriteLine($"{hull} {heading}° storm={storm} wind {start.From:F1}° strength {start.Item2:F3} → {battleStrength:F3} → {world.WindAt(player.Position):F3}");
         }
     }
 
@@ -292,7 +306,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
         {
             Assert.NotEmpty(pool);
             Assert.Equal(pool.Length, pool.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-            output.WriteLine($"{nation} {trade} has {pool.Length} names");
+            Report.WriteLine($"{nation} {trade} has {pool.Length} names");
         }
         foreach (var k in new[] { "sloop", "merchantman", "war_galleon" })
         {
@@ -301,7 +315,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
             var merchantTop = Career.ServiceGuns(Trade.Merchant, ship, 1);
             var armed = Career.ServiceGuns(Trade.Warship, ship, .5);
             Assert.True(merchantTop <= armed);
-            output.WriteLine($"{k}, merchant guns {merchant}–{merchantTop}, armed guns {armed}–{ship.Guns}");
+            Report.WriteLine($"{k}, merchant guns {merchant}–{merchantTop}, armed guns {armed}–{ship.Guns}");
         }
     }
 
@@ -328,7 +342,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
         Assert.Equal(expected, fired.Count);
         Assert.All(fired, shot => Assert.Equal(Shot.Round, shot.Shot));
         Assert.Equal(Shot.Chain, player.Shot);
-        output.WriteLine($"{interruption}, {fired.Count} guns, first-to-last {(last - start) * World.TickSeconds:F3}s");
+        Report.WriteLine($"{interruption}, {fired.Count} guns, first-to-last {(last - start) * World.TickSeconds:F3}s");
     }
 
     [Fact]
@@ -381,7 +395,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
                     gunnery.Step([flagship, shooter], tuning, random, events, World.TickSeconds, null);
                 if (events.OfType<WorldEvent.BallHit>().Any()) hits++;
             }
-            output.WriteLine($"{name}, 10° traversal, 30% aimed, {hits}/{trials} collided and dealt damage");
+            Report.WriteLine($"{name}, 10° traversal, 30% aimed, {hits}/{trials} collided and dealt damage");
             Assert.InRange(hits, 1, trials);
         }
     }
@@ -436,8 +450,8 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
             var yard = career.QuoteYardWork(affordable: false);
             Assert.Equal(career.Flagship.Guns, yard.Guns);
             Assert.True(yard.Total > 0);
-            output.WriteLine($"Yard {port}: {yard.Guns} mounts at {yard.GunPrice} in {yard.Days} days");
-            output.WriteLine($"{port} stocked {stocked.Stock} × {stocked.Buy}, depleted quote {dry.Buy}, three days {career.QuoteCannon().Stock}; chain {career.FittingCost(Fitting.ChainShot)} in {career.FittingDays(Fitting.ChainShot)} days");
+            Report.WriteLine($"Yard {port}: {yard.Guns} mounts at {yard.GunPrice} in {yard.Days} days");
+            Report.WriteLine($"{port} stocked {stocked.Stock} × {stocked.Buy}, depleted quote {dry.Buy}, three days {career.QuoteCannon().Stock}; chain {career.FittingCost(Fitting.ChainShot)} in {career.FittingDays(Fitting.ChainShot)} days");
         }
 
         var ship = new Ship(0, GameData.Ships["sloop"], default, 0);
@@ -447,7 +461,7 @@ public sealed class NavalAuditTests(ITestOutputHelper output)
         {
             ship.Fit(crew: crew);
             var seconds = Guns.SecondsToLoad / ship.Hands(Guns);
-            output.WriteLine($"{crew} hands, player {seconds:F3}s, Gunner skill 2 {seconds / gunner:F3}s, opposing {string.Join(", ", multipliers.Select(v => (seconds / v).ToString("F3")))}s");
+            Report.WriteLine($"{crew} hands, player {seconds:F3}s, Gunner skill 2 {seconds / gunner:F3}s, opposing {string.Join(", ", multipliers.Select(v => (seconds / v).ToString("F3")))}s");
         }
     }
 }

@@ -90,7 +90,12 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             if (status == Relationship.Confidant)
             {
                 if (!state.Favour) Write(contact.Favour, 18);
-                if (!state.Gift) Write($"A useful gift · {contact.Gift} ({contact.GiftPrice} pesos)", 17);
+                if (!state.Gift)
+                {
+                    Write($"A useful gift · {contact.Gift} ({contact.GiftPrice} pesos)", 17);
+                    if (contact.Preference == Confidence.Shared)
+                        Write("They would also accept very fine jewelry. Ask travelling merchants in taverns about their next offer.", 16, Ui.Faded);
+                }
                 if (state.Favour && state.Gift && !here)
                     Write($"Return to {Career.PlaceName(contact.Port)} to speak about courtship.", 17, Ui.Green);
             }

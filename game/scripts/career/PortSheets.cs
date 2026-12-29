@@ -160,6 +160,13 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         if (Town.Yard <= 0) Write("There is no working yard here.", 16, Ui.Faded);
         else if (Career.InlandJourneyDays(key) > 0) Write("Arrange yard service at the coastal landing.", 16, Ui.Faded);
         if (Career.CannotDivide(Career.Forecast()) is { } division) Write(division, 16, Ui.Faded);
+        if (Career.DesertionWarning)
+        {
+            var warning = Career.Aboard(Job.Quartermaster) is { } quartermaster
+                ? $"{quartermaster.Name} helps morale recover. Men already set on leaving may still desert."
+                : "Men may desert while morale stays low. Check the crew ledger before sailing.";
+            Write(warning, 16, Ui.Red);
+        }
         if (Honour() is { } honour) Write($"The governor will see you{honour}", 17, Ui.Green);
         if (Career.CargoBuyer() is { Port: { } destination } buyer)
             Choice($"Chart a buyer at {Career.PlaceName(destination)}\n{buyer.Text}",
@@ -209,6 +216,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
 public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
 {
     private Good selected = Good.Provisions;
+    private Good? compare;
 
     protected override string Picture => "scenes/merchant.jpg";
     protected override string Portrait => "merchant";
@@ -225,7 +233,11 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
 
     private void Select(Good good)
     {
-        if (selected != good) Sound.Play("ui_adjust", .7f);
+        if (selected != good)
+        {
+            compare = selected;
+            Sound.Play("ui_adjust", .7f);
+        }
         selected = good;
         Hush();
         RefreshPage();
@@ -247,6 +259,11 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         switcher.Button("Next good", () => Turn(1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         Write($"In your hold {held:0.##} t · At the merchant {quote.Store:0.##} t", 19);
         Write($"Next full ton · Buy {quote.Buy:0.00} · Sell {quote.Sell:0.00} pesos", 17);
+        if (compare is { } previous && previous != selected)
+        {
+            var other = Career.Ask(previous);
+            Write($"{Career.Rules.Data.Goods[previous].Name} · aboard {Career.Company.Cargo[previous]:0.##} t, ashore {other.Store:0.##} t · buy {other.Buy:0.00}, sell {other.Sell:0.00}", 16, Ui.Faded);
+        }
         Write(quote.Why, 16, Ui.Faded);
         Lot("Buy one ton", selected, 1, true);
         Lot("Buy up to ten tons", selected, 10, true);
@@ -367,6 +384,20 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Title => "The shipwright";
     protected override string Subtitle => $"Available for the yard · {Career.Purse:N0} pesos";
 
+    public override void Turn(int by)
+    {
+        Prize?[] ships = [null, .. Career.State.Prizes];
+        var current = Array.IndexOf(ships, selected);
+        Select(ships[(Math.Max(0, current) + by % ships.Length + ships.Length) % ships.Length]);
+    }
+
+    private void Select(Prize? prize)
+    {
+        selected = prize;
+        Hush();
+        RefreshPage();
+    }
+
     protected override void Fill()
     {
         if (selected is not null && !Career.State.Prizes.Contains(selected)) selected = null;
@@ -377,6 +408,12 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
         var fittings = prize?.Fittings ?? Career.State.Fittings;
 
         Section($"{name} · {ship.Name}");
+        if (Career.State.Prizes.Count > 0)
+        {
+            var row = Row(8);
+            row.Button("Previous hull", () => Turn(-1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.Button("Next hull", () => Turn(1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        }
         Body.AddChild(ShipyardInspection.Picture(kind, ship.Length));
         Write($"Hull {prize?.Hull ?? Career.Player.Hull:P0} · Rig {prize?.Sails ?? Career.Player.Sails:P0} · {prize?.Guns ?? Career.Player.Guns}/{ship.Guns} mounted cannon", 18);
         Write($"Base hold {ship.Hold:0.##} t · {Career.Capacity(kind, fittings)} fighting berths · {Career.CarryingCrewLimit(kind, fittings)} with reserves", 16);
@@ -405,16 +442,11 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
         Inspect(Career.State.Flagship, null);
         foreach (var other in Career.State.Prizes) Inspect(other.Name, other);
         Choice("Done", Back);
-        Foot.Say("Esc  back", "{B}  back");
+        Foot.Say("[tab_left] [tab_right]  hulls     Esc  back", "[tab_left] [tab_right]  hulls     {B}  back");
     }
 
     private void Inspect(string name, Prize? prize) =>
-        Choice($"{(selected == prize ? "▶ " : "")}{name}", () =>
-        {
-            selected = prize;
-            Hush();
-            RefreshPage();
-        });
+        Choice($"{(selected == prize ? "▶ " : "")}{name}", () => Select(prize));
 }
 
 public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
@@ -576,7 +608,7 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
     private void Amends(Nation nation)
     {
         if (Career.Fine(nation) is > 0 and var fine)
-            Choice($"Settle with {Career.The(nation)} for {fine:N0} pesos\nThey will let bygones be bygones", () => Say(Career.PayFine(nation), "stamp"), fine > Career.Purse ? $"You have only {Career.Purse:N0} pesos, chest and all." : null);
+            Choice($"Settle with {Career.The(nation)} for {fine:N0} pesos\nStanding becomes {Career.Rules.Data.Standing.AfterFine:0}. Heat in its ports drops to at most {Career.Rules.Data.Hunters.Shut * .5:0}. Prior fines: {Career.With(nation).Fines}.", () => Say(Career.PayFine(nation), "stamp"), fine > Career.Purse ? $"You have only {Career.Purse:N0} pesos, chest and all." : null);
         if (Career.Hostile(nation) && (Town.Nation == nation || Town.Haven))
             Choice($"Take a pardon from {Career.The(nation)}\nIt costs nothing but your promise to leave its ships alone for a year. Nobody forgives breaking one", () => Say(Career.AcceptPardon(nation), "audience_peace"), Career.NoPardon(nation));
         if (Career.State.Standing[nation] < -10 && Town.Nation != nation && !Town.Haven)
@@ -615,12 +647,13 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
             Section("The signed accounts");
             if (paid is { } settlement)
             {
-                Write($"Captain · {settlement.Yours:N0} pesos", 22, Ui.Green);
+                Write($"Captain {Career.State.Captain} · {settlement.Yours:N0} pesos", 22, Ui.Green);
                 Write($"Company and families · {shareCount:0} shares at {settlement.Each:N0} pesos each", 19);
                 Write($"Amount set aside for the company · {settlement.Chest + settlement.Extra - settlement.Yours:N0} pesos", 17, Ui.Faded);
             }
             if (!string.IsNullOrEmpty(equipmentResult)) Write(equipmentResult, 17);
             Section("The next voyage");
+            Write("Crown standings and harbour restrictions have carried through the time ashore.", 17, Ui.Faded);
             Write($"{Career.Date:d MMMM yyyy}. The {Career.State.Flagship} is refitted, {Career.Player.Crew:0} men have stayed, and {Career.Company.Fortune:N0} pesos are your own ({Career.ProtectedSavings:N0} protected for retirement, {Career.SpendableFortune:N0} spendable).", 20);
             Rule();
             Choice($"Begin another voyage on {DifficultySheet.NameOf(Career.State.Difficulty)}", Back);
@@ -660,6 +693,7 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
             Write($"{line.Name} · {line.Disposition}{(line.Proceeds > 0 ? $" · {line.Proceeds:N0} pesos" : "")}", 17);
         Section("Time ashore");
         var refitDays = Career.Rules.Data.Crew.DivideDays;
+        Write("Crown standings and harbour heat continue to change at their usual rates during the refit.", 17, Ui.Faded);
         var reachesDeadline = Career.RefitReachesDeadline;
         Write(reachesDeadline
             ? $"A {refitDays:0}-day refit reaches your career deadline on {Career.NextVoyageDate:d MMMM yyyy}."

@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
+import uuid
 
 
 def run(app, folder, *arguments):
@@ -31,6 +33,66 @@ def run(app, folder, *arguments):
     return saves[0], identity
 
 
+def warm_open(app, root, source):
+    """Use the real process relay and choice sheet with silence, a random inbox, and scratch saves."""
+    binary = app / "Contents/MacOS/On the Account"
+    token = uuid.uuid4().hex
+    command = [str(binary), "--headless", "--audio-driver", "Dummy", "--max-fps", "60"]
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("DOTNET_")}, "PATH": "/usr/bin:/bin"}
+    saves = root / "Warm receiver"
+    saves.mkdir()
+    starting = source.read_bytes()
+
+    def launch_receiver(log):
+        return subprocess.Popen(command + ["--quit-after", "1680", "--", "--scene=career", "--call=tortuga",
+            f"--verify-document-inbox={token}", f"--saves={saves}", f"--capture={root}/warm",
+            "--movie-fps=60", "--shots=60", "--verify-document-actions=keep,save"],
+            cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT)
+
+    def forward_attempt():
+        transient = root / f"Transient {uuid.uuid4().hex[:8]}"
+        transient.mkdir()
+        result = subprocess.run(command + ["--quit-after", "120", "--", f"--open-file={source}",
+            f"--verify-document-inbox={token}", f"--saves={transient}", f"--capture={root}/transient", "--shots=30"],
+            cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=8)
+        if result.returncode or "Verification document forwarded." not in result.stdout or list(transient.glob("*.career")):
+            sys.exit(result.stdout or "Warm document did not forward without opening a second career.")
+
+    logfile = root / "warm.log"
+    with logfile.open("w") as log, launch_receiver(log) as receiver:
+        try:
+            deadline = time.monotonic() + 20
+            while not list(saves.glob("*.career")):
+                if receiver.poll() is not None or time.monotonic() > deadline:
+                    sys.exit(logfile.read_text() or "Warm document receiver did not reach a live career.")
+                time.sleep(.05)
+            forward_attempt()
+            deadline = time.monotonic() + 20
+            while "Verification kept the active career." not in logfile.read_text():
+                if receiver.poll() is not None or time.monotonic() > deadline:
+                    sys.exit(logfile.read_text() or "Keep playing did not close the warm document prompt.")
+                time.sleep(.05)
+            if len(list(saves.glob("*.career"))) != 1:
+                sys.exit("Cancel created or replaced a save.")
+            forward_attempt()
+            receiver.wait(timeout=40)
+        finally:
+            if receiver.poll() is None:
+                receiver.terminate()
+    output = logfile.read_text()
+    if receiver.returncode or "ERROR:" in output or "Exception" in output:
+        sys.exit(output)
+    if output.count("Verification document prompt opened.") != 2 or "Verification saved and switched careers." not in output:
+        sys.exit(output or "The two warm opens did not present the live decision sheet.")
+    slots = list(saves.glob("*.career"))
+    if len(slots) != 2 or len([slot for slot in slots if " - Imported " in slot.name]) != 1 or source.read_bytes() != starting:
+        sys.exit("Warm switch did not preserve separate old and imported slots and the unchanged source.")
+    imported = next(slot for slot in slots if " - Imported " in slot.name)
+    if json.loads(imported.read_text())["career"]["inPort"] != "tortuga":
+        sys.exit("The warm switch did not open the expected career at Tortuga.")
+    print("Warm document opened from a second process with a spaced, accented path. Kept playing once, then saved and switched, preserving both slots and the unchanged input.", flush=True)
+
+
 if len(sys.argv) != 2:
     sys.exit('Usage: tools/mac/verify "/path/to/On the Account.app"')
 app = Path(sys.argv[1]).expanduser().resolve()
@@ -45,3 +107,4 @@ with tempfile.TemporaryDirectory(prefix="account-check-") as scratch:
     if original != reopened or original[2] != "tortuga" or second.name == first.name or source.read_bytes() != first.read_bytes():
         sys.exit("A different captain, date, port, reused save name or changed input was detected.")
     print("Imported into a separate slot. The supplied document is byte-for-byte unchanged.")
+    warm_open(app, root, source)
