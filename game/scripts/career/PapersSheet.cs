@@ -102,7 +102,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             Write(Career.Standing(mission), 18, mission.State == Progress.Done ? Ui.Green : Ui.Ink);
             if (mission.State == Progress.Taken)
             {
-                var left = Math.Max(0, mission.Until - Career.Day);
+                var left = Math.Max(0, Career.Deadline(mission) - Career.Day);
                 Write($"{left:0} days left, and {mission.Pay:N0} pesos for doing it.", 17, left < 20 ? Ui.Red : Ui.Faded);
             }
 

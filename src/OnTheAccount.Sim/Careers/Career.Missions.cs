@@ -6,9 +6,22 @@ public sealed partial class Career
     private MissionTuning Work => Rules.Data.Missions;
 
     /// <summary>What is being offered in this port, and what you have taken on.</summary>
-    public IEnumerable<Mission> Offers => State.InPort is { } here ? State.Missions.Where(m => m.State == Progress.Offered && m.From == here
-        && (m.Kind != Errand.Intercept || ShipOf(m) is { Lying: false } ship && ship.To == m.To)) : [];
+    public IEnumerable<Mission> Offers => State.InPort is { } here ? State.Missions.Where(m => m.State == Progress.Offered && m.From == here && StillOffered(m)) : [];
     public IEnumerable<Mission> Orders => State.Missions.Where(m => m.State is Progress.Taken or Progress.Done);
+
+    private bool StillOffered(Mission mission) => mission.Kind switch
+    {
+        Errand.Intercept => ShipOf(mission) is { Lying: false } ship && ship.To == mission.To,
+        Errand.Rescue => Day < Deadline(mission) && Ashore(mission) is not null,
+        _ => true,
+    };
+
+    /// <summary>The boat must reach the beach before the survivors are gone. Once aboard, the original return date applies.</summary>
+    public double Deadline(Mission mission)
+    {
+        var due = mission.State == Progress.Offered ? Day + mission.Days : mission.Until;
+        return mission is { Kind: Errand.Rescue, Along: 0 } ? Math.Min(due, mission.SpotDay + Work.CastawayDays) : due;
+    }
 
     public Vessel? ShipOf(Mission mission) => mission.Vessel is { } id ? State.Vessels.Find(v => v.Id == id) : null;
 
@@ -30,7 +43,7 @@ public sealed partial class Career
     private void FindWork(string port)
     {
         State.Missions.RemoveAll(m => m.State == Progress.Offered || m.State == Progress.Failed);
-        State.Castaways.RemoveAll(c => Day - c.Day > Work.CastawayDays);
+        State.Castaways.RemoveAll(c => Day >= c.Day + Work.CastawayDays);
         var town = Town(port);
         if (town.Haven)
         {
@@ -257,17 +270,23 @@ public sealed partial class Career
         };
     }
 
+    private static bool SameWreck(Mission mission, Castaways group) => mission.Ship == group.Ship && mission.For == group.Nation
+        && mission.To == group.Place && mission.SpotDay == group.Day && mission.Tons == group.People;
+
+    private Castaways? Ashore(Mission mission) => State.Castaways.Find(c => SameWreck(mission, c));
+
     private Mission? Rescue(string port, Nation nation)
     {
         var here = Rules.Chart.Places[port];
-        var lost = State.Castaways.Where(c => c.Nation == nation && (Rules.Chart.Aim(c.Place) - here).Length < Work.Reach && !State.Missions.Any(m => m.Kind == Errand.Rescue && m.Ship == c.Ship)).MinBy(c => (Rules.Chart.Aim(c.Place) - here).Length);
+        var lost = State.Castaways.Where(c => c.Nation == nation && (Rules.Chart.Aim(c.Place) - here).Length < Work.Reach
+            && !State.Missions.Any(m => m.Kind == Errand.Rescue && SameWreck(m, c))).MinBy(c => (Rules.Chart.Aim(c.Place) - here).Length);
         if (lost is null) return null;
         var metres = Sailing(here, lost.Place) * 2;
         return new Mission
         {
             Id = State.NextMission++, Kind = Errand.Rescue, Giver = nation == Nation.Pirates ? Giver.Tavern : Giver.Governor, For = nation, From = port, To = lost.Place, Ship = lost.Ship, Spot = Rules.Chart.Aim(lost.Place), SpotDay = lost.Day,
             Title = $"Find the people of the {lost.Ship}",
-            Story = $"The {lost.Ship} was lost {Day - lost.Day:0} days ago, and {lost.People} of them got ashore at {PlaceName(lost.Place)}, near {Nearest(Rules.Chart.Aim(lost.Place))}. Take them off and bring them to any {(nation == Nation.Pirates ? "haven" : $"{Adjective(nation)} port")}.",
+            Story = $"The {lost.Ship} was lost on {ReportDay(lost.Day):d MMMM yyyy}. {lost.People} got ashore at {PlaceName(lost.Place)}, near {Nearest(Rules.Chart.Aim(lost.Place))}. Take them off and bring them to any {(nation == Nation.Pirates ? "haven" : $"{Adjective(nation)} port")}.",
             Tons = lost.People, Pay = PayFor(Errand.Rescue, nation, metres), Standing = Work.Errands[Errand.Rescue].Standing, Days = Math.Max(20, Math.Min(DaysFor(metres), lost.Day + Work.CastawayDays - Day)),
         };
     }
@@ -294,8 +313,9 @@ public sealed partial class Career
 
         if (mission.Against is not null) mission.Spot ??= Rules.Chart.Aim(mission.To);
         var whom = mission.Giver switch { Giver.Governor => LowerThe(HerePort.Governor), Giver.Merchant => $"the merchant of {PlaceName(mission.From)}", _ => $"a contact in {PlaceName(mission.From)}" };
-        Note(LogKind.Nation, $"You promise {whom} to {LowerFirst(mission.Title)} by {ReportDay(mission.Until):d MMMM yyyy}.");
-        return Reply.Yes($"{mission.Title}, by {ReportDay(mission.Until):d MMMM yyyy}.");
+        var by = ReportDay(Deadline(mission));
+        Note(LogKind.Nation, $"You promise {whom} to {LowerFirst(mission.Title)} by {by:d MMMM yyyy}.");
+        return Reply.Yes($"{mission.Title}, by {by:d MMMM yyyy}.");
     }
 
     private static string LowerFirst(string text) => char.ToLowerInvariant(text[0]) + text[1..];
@@ -508,7 +528,19 @@ public sealed partial class Career
     {
         if (vessel.Nation is Nation.Kalinago or Nation.Miskitu) return;
         State.Castaways.Add(new Castaways(vessel.Name, vessel.Nation, Rules.Chart.Marks.MinBy(m => (m.Value.Spot() - vessel.Position).Length).Key, Day, (int)luck.Range(4, 18)));
-        if (State.Castaways.Count > 30) State.Castaways.RemoveAt(0);
+        // A new wreck must not evict the people you promised to find.
+        if (State.Castaways.Count <= 30) return;
+        var oldest = State.Castaways.FindIndex(c => !State.Missions.Any(m => m is { Kind: Errand.Rescue, State: Progress.Taken, Along: 0 } && SameWreck(m, c)));
+        if (oldest >= 0) State.Castaways.RemoveAt(oldest);
+    }
+
+    /// <summary>A boat can reach a beach between daily updates, including just after the deadline.</summary>
+    private Castaways? CheckRescue(Mission mission)
+    {
+        if (Day >= Deadline(mission)) Fail(mission, "Time has run out", 0.5);
+        else if (Ashore(mission) is { } group) return group;
+        else Fail(mission, "They are no longer on the beach", 0);
+        return null;
     }
 
     private void TendMissions()
@@ -517,11 +549,16 @@ public sealed partial class Career
         foreach (var good in Goods) Gone(good, 0);
         foreach (var mission in State.Missions.Where(m => m.State == Progress.Taken).ToArray())
         {
+            if (mission is { Kind: Errand.Rescue, Along: 0 })
+            {
+                CheckRescue(mission);
+                continue;
+            }
             if (Day > mission.Until)
             {
                 // Keeping somebody's cargo is stealing it.
                 if (mission.Kind == Errand.Freight) Fail(mission, "You kept the cargo", 2);
-                else Fail(mission, "Time has run out", mission is { Kind: Errand.Rescue, Along: 0 } ? 0.5 : 1);
+                else Fail(mission, "Time has run out");
                 continue;
             }
 
@@ -569,8 +606,9 @@ public sealed partial class Career
         foreach (var mission in State.Missions)
         {
             if (mission is not { Kind: Errand.Rescue, State: Progress.Taken, Along: 0, Spot: { } spot } || (Player.Position - spot).Length > Work.Boat) continue;
+            if (CheckRescue(mission) is not { } group) continue;
             mission.Along = 1;
-            State.Castaways.RemoveAll(c => c.Ship == mission.Ship);
+            State.Castaways.Remove(group);
             Note(LogKind.Sea, $"The boat comes back with {mission.Tons:0} people from the {mission.Ship}. They want to go home.");
         }
     }

@@ -319,6 +319,93 @@ public class MissionTests
         Paid(career, mission, () => Assert.True(NationTests.Call(career, mission.From).Done));
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public void Rescue_offers_need_the_original_survivors_to_still_be_ashore(bool expired)
+    {
+        var (career, offer) = Find(Errand.Rescue);
+        if (expired) career.Pass(offer.SpotDay + career.Rules.Data.Missions.CastawayDays - career.Day);
+        else career.State.Castaways.RemoveAll(c => c.Ship == offer.Ship);
+
+        Assert.DoesNotContain(offer, career.Offers);
+        Assert.False(career.Accept(offer).Done);
+        var loaded = Career.Load(GameData.Rules, career.Save(), "Waiting in port");
+        Assert.DoesNotContain(loaded.Offers, m => m.Id == offer.Id);
+        Assert.Empty(loaded.Orders);
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public void A_late_promise_cannot_extend_survival_but_those_aboard_can_still_get_home(bool inTime)
+    {
+        var (career, offer) = Find(Errand.Rescue);
+        var expiry = offer.SpotDay + career.Rules.Data.Missions.CastawayDays;
+        career.Pass(expiry - career.Day - 6);
+        Assert.True(career.Accept(offer).Done);
+        career = Career.Load(GameData.Rules, career.Save(), "Six days left");
+        var mission = Assert.Single(career.Orders);
+        career.Pass(inTime ? 5 : 7);
+        career.LeavePort();
+        career.Player.MoveTo(mission.Spot!.Value, 0, 0);
+        career.State.UntilLooked = 0;
+        career.Step();
+        if (inTime)
+        {
+            Assert.Equal(1, mission.Along);
+            Paid(career, mission, () => Assert.True(NationTests.Call(career, mission.From).Done));
+            Assert.True(career.Day > expiry);
+        }
+        else
+        {
+            Assert.Equal(0, mission.Along);
+            Assert.Equal(Progress.Failed, mission.State);
+            Assert.True(NationTests.Call(career, mission.From).Done);
+            Assert.Equal(0, career.State.Deeds.Missions);
+        }
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public void The_boat_checks_the_wreck_and_the_time_even_between_daily_updates(bool expired)
+    {
+        var (career, mission) = Take(Errand.Rescue);
+        var groups = career.State.Castaways;
+        var lost = groups.Single(c => c.Ship == mission.Ship);
+        // Another wreck with the same name cannot supply the people we promised to find.
+        groups.Remove(lost);
+        groups.Add(lost with { Day = career.Day });
+        if (expired)
+        {
+            mission.SpotDay = career.Day + .25 - career.Rules.Data.Missions.CastawayDays;
+            groups.Add(lost with { Day = mission.SpotDay });
+            career.Pass(.5);
+        }
+        career.LeavePort();
+        career.Player.MoveTo(mission.Spot!.Value, 0, 0);
+        career.State.UntilLooked = 0;
+        career.Step();
+        Assert.Equal(0, mission.Along);
+        Assert.Equal(Progress.Failed, mission.State);
+        Assert.Contains(groups, c => c.Ship == mission.Ship && c.Day != mission.SpotDay);
+    }
+
+    [Fact]
+    public void Another_wreck_cannot_push_an_accepted_rescue_off_the_list()
+    {
+        var (career, mission) = Take(Errand.Rescue);
+        var groups = career.State.Castaways;
+        groups.RemoveAll(c => c.Ship != mission.Ship);
+        var promised = Assert.Single(groups);
+        while (groups.Count < 30) groups.Add(promised with { Ship = $"Other {groups.Count}", Day = career.Day });
+
+        var ship = career.State.Vessels.First(v => v.Nation == Nation.Spain && v.Trade == Trade.Merchant);
+        career.LeavePort();
+        TrafficTests.Lay(career, ship, new Vec2(-900, 0), new Vec2(120, 0));
+        career.World.Find(ship.Ship)!.Fit(hull: 0);
+        career.Step(new Command.CutClock(true), new Command.Engage(ship.Ship, false));
+
+        Assert.Equal(30, groups.Count);
+        Assert.Contains(groups, c => c.Ship == ship.Name);
+        Assert.Contains(promised, groups);
+    }
+
     [Fact]
     public void Promises_run_out_can_be_given_up_and_have_a_limit()
     {

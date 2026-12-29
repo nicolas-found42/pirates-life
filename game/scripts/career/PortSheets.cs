@@ -43,7 +43,13 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
         foreach (var offer in offers)
         {
             var thanks = offer.For == Nation.Pirates ? "" : $", and {Career.The(offer.For)} will thank you";
-            Choice($"{offer.Title}\n{offer.Story}\n{offer.Pay:N0} pesos{thanks}. You would have {offer.Days:0} days.", () => Say(Career.Accept(offer), "stamp"), Career.CannotTake(offer));
+            var time = $"You would have {offer.Days:0} days.";
+            if (offer.Kind == Errand.Rescue)
+            {
+                var left = Career.Deadline(offer) - Career.Day;
+                time = left < 1 ? "Less than a day to reach them." : left < 2 ? "Reach them within a day." : $"Reach them within {Math.Floor(left):0} days.";
+            }
+            Choice($"{offer.Title}\n{offer.Story}\n{offer.Pay:N0} pesos{thanks}. {time}", () => Say(Career.Accept(offer), "stamp"), Career.CannotTake(offer));
         }
 
         Rule();

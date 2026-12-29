@@ -43,7 +43,7 @@ A ★ marks work: on a door in port, on a ship, and on the chart. A ▲ marks a 
 | **Hunt** | Take or sink one named ship |
 | **Intercept** | Stop a ship before she arrives. If you let her go, she keeps her orders and the job stays open. |
 | **Blockade** | Keep station off an enemy port for 20 days |
-| **Rescue** | Take castaways off a beach |
+| **Rescue** | Reach the beach before time runs out. Once the survivors are aboard, the countdown shows how long you have to bring them home. |
 
 Call at any port of the nation you did it for to be paid. Work for the brethren is paid at any haven. You can hold three pieces of work at once. The Orders page sets a course for any of them, or gives one up. Giving up costs some of your Word.
 

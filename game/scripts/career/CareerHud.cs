@@ -233,11 +233,11 @@ public partial class CareerHud(CareerStage stage) : Control
     /// <summary>The promise that runs out first, or one that is ready to be paid for.</summary>
     private void ShowOrders()
     {
-        var next = World.Engagement is not null ? null : Career.Orders.OrderBy(m => m.State == Progress.Done ? 0 : 1).ThenBy(m => m.Until).FirstOrDefault();
+        var next = World.Engagement is not null ? null : Career.Orders.OrderBy(m => m.State == Progress.Done ? 0 : 1).ThenBy(Career.Deadline).FirstOrDefault();
         orders.Visible = next is not null;
         if (next is null) return;
         var more = Career.Orders.Count() - 1;
-        orders.Text = $"★ {next.Title}{(next.State == Progress.Taken ? $", {Math.Max(0, next.Until - Career.Day):0} days left" : "")}{(more > 0 ? $" (+{more})" : "")}{(Ui.Scale > 1.15f ? "" : $"\n{Career.Standing(next)}")}";
+        orders.Text = $"★ {next.Title}{(next.State == Progress.Taken ? $", {Math.Max(0, Career.Deadline(next) - Career.Day):0} days left" : "")}{(more > 0 ? $" (+{more})" : "")}{(Ui.Scale > 1.15f ? "" : $"\n{Career.Standing(next)}")}";
     }
 
     /// <summary>What the chosen ship thinks you are, and what she would do about it.</summary>

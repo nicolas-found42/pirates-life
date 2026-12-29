@@ -65,7 +65,7 @@ public sealed class Mission
     public required double Pay { get; init; }
     public required double Standing { get; init; }
 
-    /// <summary>Days allowed once it is taken on, and the day that runs out.</summary>
+    /// <summary>Time for the whole job, including the return trip. Castaways may need picking up sooner.</summary>
     public required double Days { get; init; }
     public double Until { get; set; }
     public Progress State { get; set; }
