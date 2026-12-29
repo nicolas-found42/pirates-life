@@ -20,9 +20,9 @@ public static class Flags
     /// <summary>The flag a ship is showing.</summary>
     public static Texture2D Of(Ensign flag) => flag.Kind switch { Colours.Own => Yours, Colours.Nation => Of(flag.Nation), Colours.Black => Of(Nation.Pirates), _ => Red };
 
-    // The red flag has an arm with a cutlass, so it differs from the black one in more than colour.
+    // A plain dagger, so the red flag differs from the black one in more than colour.
     private static Texture2D Red => Make("red", (x, y) =>
-        Math.Abs(y + 0.3f * x - 0.02f - 0.5f * x * x) < 0.05f && x is > -0.3f and < 0.52f || Math.Abs(x + 0.3f) < 0.035f && y is > -0.08f and < 0.3f || y is > 0.05f and < 0.17f && x is > -0.55f and < -0.3f
+        x is > -0.25f and < 0.6f && Math.Abs(y) < 0.085f * Math.Min(1, (0.6f - x) * 3.5f) || Math.Abs(x + 0.27f) < 0.045f && Math.Abs(y) < 0.24f || x is > -0.58f and < -0.25f && Math.Abs(y) < 0.05f
             ? Paper : new Color("a3221c"));
 
     public static Texture2D Of(Nation nation)

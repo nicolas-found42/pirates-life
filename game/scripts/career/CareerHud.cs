@@ -250,7 +250,7 @@ public partial class CareerHud(CareerStage stage) : Control
             if (Career.Concerning(vessel) is { } mission) lines.Add(mission.Kind == Errand.Escort ? "★ She is in your care" : "★ The one you were sent for");
             else if (Career.State.Consort?.Vessel == vessel.Id) lines.Add("She is at your orders");
             else if (vessel.Hunting) lines.Add("▲ She was sent to find you");
-            if (World.Engagement is null && Career.State.Consort?.Vessel != vessel.Id && stage.Gap(her) < 450)
+            if (World.Engagement is null && Career.State.Consort?.Vessel != vessel.Id && Career.Concerning(vessel) is not { Kind: Errand.Escort } && stage.Gap(her) < 450)
             {
                 var chance = Career.WouldStrike(her);
                 lines.Add($"{chance switch { <= 0 => "She would not strike to you unhurt", < 0.2 => "She might just strike to you unhurt", < 0.5 => "She may well strike to you", _ => "She would probably strike to you" }}{(Options.Now.Figures && chance > 0 ? $" ({chance:P0})" : "")}");
@@ -364,7 +364,7 @@ public partial class CareerHud(CareerStage stage) : Control
         else if (World.Engagement is null && stage.Target is { } her && Career.VesselOf(her) is { } vessel)
         {
             var reach = World.Tuning.Engagement.CommitRange * World.Clearness;
-            text = stage.Gap(her) < reach ? $"[attack]  Go after the {vessel.Name}" : "";
+            text = stage.Gap(her) < reach ? $"[attack]  {(Career.Concerning(vessel) is { Kind: Errand.Escort } ? "Turn on" : "Go after")} the {vessel.Name}" : "";
         }
 
         if (stage.Halted && text == "") text = "[halt]  Resume sailing";

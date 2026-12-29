@@ -287,7 +287,7 @@ public sealed partial class Career
             Company.Cargo[good] += mission.Tons;
         }
 
-        if (mission.Against is { } against) mission.Spot ??= Rules.Chart.Aim(mission.To);
+        if (mission.Against is not null) mission.Spot ??= Rules.Chart.Aim(mission.To);
         var whom = mission.Giver switch { Giver.Governor => LowerThe(HerePort.Governor), Giver.Merchant => $"the merchant of {PlaceName(mission.From)}", _ => $"a contact in {PlaceName(mission.From)}" };
         Note(LogKind.Nation, $"You promise {whom} to {LowerFirst(mission.Title)} by {ReportDay(mission.Until):d MMMM yyyy}.");
         return Reply.Yes($"{mission.Title}, by {ReportDay(mission.Until):d MMMM yyyy}.");

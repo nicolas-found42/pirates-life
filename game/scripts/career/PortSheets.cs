@@ -103,7 +103,7 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Picture => "scenes/merchant.jpg";
     protected override string Portrait => "merchant";
     protected override string Title => "The merchant";
-    protected override string Subtitle => $"His purse holds {Career.State.Ports[Career.State.InPort!].Purse:N0} pesos.";
+    protected override string Subtitle => $"His purse holds {Career.State.Ports[Career.State.InPort!].Purse:N0} pesos.{(Wants(Giver.Merchant) == "" ? "" : "   ★ He has work for you, below the goods.")}";
     protected override (float Left, float Right) Place => (0.36f, 0.975f);
 
     protected override void Fill()

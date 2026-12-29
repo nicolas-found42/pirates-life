@@ -497,7 +497,7 @@ public partial class CareerStage(Career career) : SeaStage
 
             var name = vessel is null ? career.NameOf(ship) : (hunting ? "▲ " : ship == Target ? "◆ " : career.Concerning(vessel) is not null ? "★ " : "") + vessel.Name;
             var detail = vessel is null ? "your prize" : crowded && !hunting && ship != Target && ship.Fate == Fate.Afloat ? ""
-                : $"{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? ", after you" : World.Captains.Any(c => c.Ship == ship && c.Quarry is not null) ? ", after your convoy" : "")}";
+                : $"{(vessel.Trade == Trade.Pirate ? "Pirate" : $"{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}")}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? World.Captains.Any(c => c.Ship == ship && c.Goal == Goal.Flee) ? ", running from you" : ", after you" : World.Captains.Any(c => c.Ship == ship && c.Quarry is not null) ? ", after your convoy" : "")}";
             var size = new Vector2(24 + 11 * Math.Max(name.Length, detail.Length), detail.Length == 0 ? 32 : 59) * scale;
             var box = new Rect2(Rig.OnScreen(view.TagPosition) - size / 2, size);
             if (labels.Exists(other => other.Intersects(box)))
