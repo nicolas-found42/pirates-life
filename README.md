@@ -3,6 +3,7 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Interface art direction, sources and field guide](docs/design/ui/README.md)
 - [Stage 9 guide to the sea chest, gifts and equipment](docs/playtests/stage-9.md)
 - [Stage 8 guide to captains, historical events, fame and retirement](docs/playtests/stage-8.md)
 - [Stage 7 guide to treasure, wrecks, legends and hideouts](docs/playtests/stage-7.md)

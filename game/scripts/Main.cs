@@ -17,6 +17,7 @@ public partial class Main : Control
     private readonly List<Button> menu = [];
     private Label problem = null!;
     private bool covered;
+    private Action? fitPlacard;
 
     public override void _Ready()
     {
@@ -36,29 +37,102 @@ public partial class Main : Control
         var painting = new TextureRect { Texture = Art.Picture("scenes/title.jpg"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered };
         AddChild(painting);
         painting.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var shade = new TextureRect { Texture = Art.Picture("ui/vignette.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.65f) };
+        AddChild(shade);
+        shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(sheets);
 
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 12);
-        this.Panel(LayoutPreset.CenterLeft, 70).AddChild(column);
-        column.Text("On the Account", 58);
-        column.Text("The Caribbean, 1690 to 1722", 20, Ui.Faded);
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         var latest = Session.Saves.All.FirstOrDefault();
-        if (latest is not null) menu.Add(column.Button($"Continue\n{latest.Name}", () => Continue(latest.Name)));
-        menu.Add(column.Button("New career", () => sheets.Open(new NewCareerSheet())));
-        if (latest is not null) menu.Add(column.Button("Saved careers", () => sheets.Open(new SavesSheet())));
-        menu.Add(column.Button("Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials())));
-        menu.Add(column.Button("Options", () => sheets.Open(new OptionsSheet())));
-        menu.Add(column.Button("Stage 0 prototypes", () => sheets.Open(new PrototypesSheet())));
-        menu.Add(column.Button("Retirement roll", () => sheets.Open(new CareerRollSheet())));
-        menu.Add(column.Button("Quit", () => Sound.Finish(GetTree())));
+        var roomy = latest is null && Ui.Scale <= 1.16f;
+        var placard = new TitlePlacard();
+        placard.AddThemeStyleboxOverride("panel", Ui.Sheet(16));
+        placard.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterLeft, LayoutPresetMode.Minsize, 64);
+        placard.GrowHorizontal = GrowDirection.End;
+        placard.GrowVertical = GrowDirection.Both;
+        AddChild(placard);
+        var column = new VBoxContainer { CustomMinimumSize = new Vector2(445 * Ui.Scale, 0) };
+        column.AddThemeConstantOverride("separation", 4);
+        placard.AddChild(column);
+
+        // The crest and fleuron step aside when a save fills the menu or the type is enlarged.
+        var crest = new TextureRect
+        {
+            Texture = Art.Picture("ui/crest.png"), CustomMinimumSize = new Vector2(214, 132), Visible = roomy,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore,
+        };
+        column.AddChild(crest);
+        var titleSize = Ui.Scale > 1.3f ? 56 : 62;
+        var title = column.Text("On the Account", titleSize);
+        title.AddThemeFontOverride("font", Ui.Heading);
+        title.AddThemeFontSizeOverride("font_size", Ui.Points(titleSize));
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var subtitle = column.Aside("The Caribbean · 1690 to 1722", 22, Ui.Soft);
+        subtitle.AddThemeFontSizeOverride("font_size", Ui.Points(22));
+        subtitle.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(new TextureRect
+        {
+            Texture = Art.Picture("ui/divider.png"), CustomMinimumSize = new Vector2(0, 32), Visible = Ui.Scale <= 1.3f,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = MouseFilterEnum.Ignore,
+        });
+
+        // The menu scrolls only when a save or enlarged type would push the page past the screen.
+        var menuScroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        Ui.StyleScroll(menuScroll);
+        column.AddChild(menuScroll);
+        var menuBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        menuBox.AddThemeConstantOverride("separation", 0);
+        menuScroll.AddChild(menuBox);
+
+        if (latest is not null) AddEntry(menuBox, $"Continue\n{latest.Name}", () => Continue(latest.Name));
+        AddEntry(menuBox, "New career", () => sheets.Open(new NewCareerSheet()));
+        if (latest is not null) AddEntry(menuBox, "Saved careers", () => sheets.Open(new SavesSheet()));
+        AddEntry(menuBox, "Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials()));
+        AddEntry(menuBox, "Options", () => sheets.Open(new OptionsSheet()));
+        AddEntry(menuBox, "Stage 0 prototypes", () => sheets.Open(new PrototypesSheet()));
+        AddEntry(menuBox, "Retirement roll", () => sheets.Open(new CareerRollSheet()));
+        AddEntry(menuBox, "Quit", () => Sound.Finish(GetTree()));
+
         problem = column.Text(size: 17, colour: Ui.Red);
+        problem.AddThemeFontOverride("font", Ui.Italic);
         problem.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        problem.CustomMinimumSize = new Vector2(440, 0);
         problem.Visible = false;
-        column.Hint("Arrows and Enter, or the mouse", "D-pad  move      {A}  choose", colour: Ui.Faded);
-        column.Text($"Version {ProjectSettings.GetSetting("application/config/version")}", 14, Ui.Faded);
+        column.AddChild(new OrnamentRule { Modulate = new Color(1, 1, 1, 0.7f) });
+        var hint = column.Hint("Arrows or mouse to choose   ·   Enter to confirm", "D-pad to choose   ·   {A} to confirm", 16, Ui.Faded);
+        hint.AddThemeFontOverride("font", Ui.Italic);
+        hint.HorizontalAlignment = HorizontalAlignment.Center;
+        var version = column.Text($"Version {ProjectSettings.GetSetting("application/config/version")}", 12, Ui.Faded);
+        version.AddThemeFontOverride("font", Ui.SmallCaps);
+        version.AddThemeFontSizeOverride("font_size", Ui.Points(12));
+        version.HorizontalAlignment = HorizontalAlignment.Center;
+
+        void FitPlacard()
+        {
+            var screen = GetViewportRect().Size.Y;
+            if (screen <= 0) return;
+            menuScroll.CustomMinimumSize = new Vector2(0, 0);
+            var overhead = 0f;
+            var shown = 0;
+            foreach (var child in column.GetChildren())
+            {
+                if (child is not Control { Visible: true } control || control == menuScroll) continue;
+                overhead += control.GetCombinedMinimumSize().Y;
+                shown++;
+            }
+            var sep = column.GetThemeConstant("separation");
+            var box = placard.GetThemeStylebox("panel");
+            var margins = box.GetMargin(Side.Top) + box.GetMargin(Side.Bottom);
+            var natural = menuBox.GetCombinedMinimumSize().Y;
+            var fixedPart = overhead + shown * sep + margins;
+            var room = Math.Max(120f, screen - 36f - fixedPart);
+            menuScroll.CustomMinimumSize = new Vector2(0, Math.Min(natural, room));
+        }
+        fitPlacard = FitPlacard;
+        Callable.From(FitPlacard).CallDeferred();
+        GetViewport().SizeChanged += fitPlacard;
+
         Ui.Loop([.. menu]);
         menu[0].GrabFocus();
         Sound.Quiet();
@@ -77,11 +151,24 @@ public partial class Main : Control
         else if (Prototypes.All.TryGetValue(wanted, out var match)) Callable.From(() => Prototypes.Show(GetTree(), match.Make())).CallDeferred();
     }
 
+    public override void _ExitTree()
+    {
+        if (fitPlacard is not null) GetViewport().SizeChanged -= fitPlacard;
+        fitPlacard = null;
+    }
+
     public override void _Process(double delta)
     {
         // Coming back from a sheet, the menu takes the focus again.
         if (covered && !sheets.Any) menu[0].GrabFocus();
         covered = sheets.Any;
+    }
+
+    private void AddEntry(Node parent, string text, Action pressed)
+    {
+        var entry = parent.Button(text, pressed, 27);
+        entry.CustomMinimumSize = new Vector2(0, 49);
+        menu.Add(entry);
     }
 
     private void Continue(string name)
@@ -96,5 +183,22 @@ public partial class Main : Control
             (problem.Text, problem.Visible) = ($"{name} can't be opened, because the file is damaged. Look under Saved careers for an earlier one.", true);
             Sound.Play("ui_refuse");
         }
+    }
+}
+
+/// <summary>The title page: a sheet of paper sealed with red wax at its top corner.</summary>
+public partial class TitlePlacard : PanelContainer
+{
+    public override void _Ready()
+    {
+        base._Ready();
+        Resized += QueueRedraw;
+    }
+
+    public override void _Draw()
+    {
+        var seal = Art.Picture("ui/seal.png");
+        var top = Mathf.Max(-30f, 5f - (float)GlobalPosition.Y);
+        DrawTextureRect(seal, new Rect2(Size.X - 46, top, 82, 82), false);
     }
 }

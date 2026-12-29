@@ -18,7 +18,7 @@ public partial class TuningPanel : PanelContainer
     public TuningPanel()
     {
         Visible = false;
-        AddThemeStyleboxOverride("panel", Ui.Sheet());
+        AddThemeStyleboxOverride("panel", Ui.Card(8));
         AddChild(column);
         column.Text("Tuning", 20);
         column.Hint("Drag to change      T  close", "D-pad  choose and change      {View}  close", colour: Ui.Faded);
