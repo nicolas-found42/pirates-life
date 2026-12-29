@@ -4,7 +4,12 @@ public sealed partial class Career
 {
     private RivalTuning RivalRules => Rules.Data.Rivals;
 
-    public Rival? RivalOf(Vessel vessel) => State.Rivals.Find(r => r.Status == RivalStatus.Active && r.Vessel == vessel.Id);
+    public Rival? RivalOf(Vessel vessel)
+    {
+        foreach (var rival in State.Rivals)
+            if (rival.Status == RivalStatus.Active && rival.Vessel == vessel.Id) return rival;
+        return null;
+    }
     public Vessel? RivalShip(Rival rival) => rival.Status == RivalStatus.Active && rival.Vessel is { } id ? State.Vessels.Find(v => v.Id == id) : null;
     public RivalProfile Profile(Rival rival)
     {

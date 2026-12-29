@@ -270,6 +270,7 @@ public sealed partial class Career
                     var enemy = Crowns.MinBy(nation => State.Standing[nation]);
                     Alarm(enemy, Player.Position);
                     Lower(enemy, 8, $"{officer.Name} sold the navy your plans");
+                    ExposeHideout(45, $"{officer.Name} sold the navy the location of the cove.");
                     LoseOfficer(officer, $"they sold your plans to {The(enemy)} at {where}");
                     break;
                 default:

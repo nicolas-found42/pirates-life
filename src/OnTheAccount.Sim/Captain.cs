@@ -289,12 +289,14 @@ public static partial class Seamanship
         var best = ship.Heading;
         var bestScore = double.MinValue;
         var chart = world.Sea.Chart;
+        var coast = new TurningArc(world, chart, ship, reach, 0, stackalloc TurnPoint[TurningArc.Points]);
         for (var heading = 0; heading < 360; heading += chart is null ? 5 : 8)
         {
             var share = ship.Class.WindShare(Angles.Between(heading, world.Wind.From));
             var score = share * (Math.Cos(Angles.Between(heading, wanted) * Math.PI / 180) + haste) / (1 + haste)
-                - Angles.Between(heading, ship.Heading) / 180 * 0.22
-                - (chart is null ? LandAhead(world.Sea, ship, heading) : CoastAhead(world, chart, ship, heading, reach));
+                - Angles.Between(heading, ship.Heading) / 180 * 0.22;
+            if (score <= bestScore) continue; // danger can only reduce the score
+            score -= chart is null ? LandAhead(world.Sea, ship, heading) : coast.Trace(heading, out _);
             if (score > bestScore) (best, bestScore) = (heading, score);
         }
 
@@ -313,13 +315,15 @@ public static partial class Seamanship
         if (ship.Class.WindShare(ShipClass.CurveAngles[1]) < 0) return Beat(world, chart, ship, bound, nerve);
 
         var (best, bestScore) = (ship.Heading, double.MinValue);
-        var here = chart.StillToSail(bound, ship.Position);
+        var distances = chart.DistancesTo(bound);
+        var here = chart.StillToSail(distances, ship.Position);
         var reach = (chart.Aim(bound) - ship.Position).Length;
         var run = Math.Clamp(reach, 30, 140);
+        var coast = new TurningArc(world, chart, ship, reach, run, stackalloc TurnPoint[TurningArc.Points]);
         for (var heading = 0; heading < 360; heading += 6)
         {
-            var danger = CoastAhead(world, chart, ship, heading, reach, run, out var there);
-            var gained = Math.Max(-1.5, (here - chart.StillToSail(bound, there)) / run);
+            var danger = coast.Trace(heading, out var there);
+            var gained = Math.Max(-1.5, (here - chart.StillToSail(distances, there)) / run);
             var share = ship.Class.WindShare(Angles.Between(heading, world.Wind.From));
             var score = (gained > 0 ? share * gained : gained * 0.3) - (share <= 0 ? 0.5 : 0) - Angles.Between(heading, ship.Heading) / 180 * 0.2 - danger * (1 - nerve);
             if (score > bestScore) (best, bestScore) = (heading, score);
@@ -327,6 +331,8 @@ public static partial class Seamanship
 
         return best;
     }
+
+    private readonly record struct TackPoint(Vec2 Position, double Heading, double Speed, double Rate, double Danger);
 
     // Broad square rigs lose way in a tack. Estimate the next few seconds of the
     // turn, including the time the bow will spend across the wind.
@@ -351,6 +357,11 @@ public static partial class Seamanship
         var answer = 1 - Math.Exp(-quick * 2 / type.HelmSeconds);
         var gather = 1 - Math.Exp(-quick * 2 / type.SpeedSeconds);
         var to = chart.Aim(bound);
+        var distances = chart.DistancesTo(bound);
+        // Until the helm eases, every candidate on one side has identical motion.
+        // Keep the two full-helm paths local to this decision, including their accumulated danger.
+        Span<TackPoint> turns = stackalloc TackPoint[2 * steps];
+        int port = 0, starboard = 0;
         for (var offset = -180; offset < 180; offset += 12)
         {
             // When a long tack has stalled, bear away and gather way before trying again.
@@ -361,9 +372,20 @@ public static partial class Seamanship
             var speed = ship.Speed;
             var rate = ship.TurnSpeed;
             var danger = 0.0;
+            var full = Angles.Wrap180(aim - way) < 0 ? -1 : 1;
+            var path = full < 0 ? turns[..steps] : turns[steps..];
+            ref var length = ref (full < 0 ? ref port : ref starboard);
+            var shared = true;
             for (var i = 0; i < steps; i++)
             {
                 var helm = Math.Clamp(Angles.Wrap180(aim - way) / 20, -1, 1);
+                shared &= helm == full;
+                if (shared && i < length)
+                {
+                    (at, way, speed, rate, danger) = path[i];
+                    if ((at - to).Length < 48) break;
+                    continue;
+                }
                 var share = type.WindShare(Angles.Between(way, wind));
                 var rateWanted = speed < 0 ? tuning.FallOff * (Angles.Wrap180(way - wind) < 0 ? -1 : 1)
                     : helm * turn * (speed + tuning.Steerage);
@@ -373,11 +395,12 @@ public static partial class Seamanship
                 at += Vec2.FromBearing(speed < 0 ? wind + 180 : way, Math.Abs(speed) * scale * step);
                 var clear = shallow ? chart.FromShore(at) - type.Length * 0.5 : chart.FromShoal(at);
                 if (chart.Outside(at) || clear < 8) danger += (steps - i) * 5;
+                if (shared) path[length++] = new(at, way, speed, rate, danger);
                 if ((at - to).Length < 48) break;
             }
 
             // Prefer a long tack with speed in hand to a series of small, costly reversals.
-            var left = chart.StillToSail(bound, at);
+            var left = chart.StillToSail(distances, at);
             var score = ((at - to).Length < 48 ? 1000 : -left) - danger - Angles.Between(ship.Heading, aim) * 0.12
                 - Angles.Between(way, aim) * 0.08 + speed * 1.5;
             if (score > bestScore) (best, bestScore) = (aim, score);
@@ -386,37 +409,92 @@ public static partial class Seamanship
         return best;
     }
 
-    /// <summary>
-    /// How bad it would be to turn to a heading, because of what lies along the curve she would sail. Big ships need
-    /// room to turn, so looking along a straight line would find the coast too late.
-    /// </summary>
-    internal static double CoastAhead(World world, Chart chart, Ship ship, double heading, double reach = double.MaxValue) =>
-        CoastAhead(world, chart, ship, heading, reach, 0, out _);
+    private readonly record struct TurnPoint(Vec2 Position, double Heading, double Danger);
 
-    /// <param name="there">Where she would be after sailing the length of the run.</param>
-    private static double CoastAhead(World world, Chart chart, Ship ship, double heading, double reach, double run, out Vec2 there)
+    // Every heading to the same side starts along the same full-lock arc.
+    // Sample the two arcs once, then branch where each proposed course straightens.
+    private readonly ref struct TurningArc
     {
-        const double step = 20, look = 220;
+        private const int Step = 20, Steps = 11;
+        // The final bearing after a turn can lie on either side of north. Preserve
+        // the original angle (including its revolution) when looking up a stride.
+        private static readonly Vec2[] Strides = Enumerable.Range(-180, 721).Select(a => Vec2.FromBearing(a, Step)).ToArray();
+        public const int Points = 2 * (Steps + 1);
+        private readonly Span<TurnPoint> turns;
+        private readonly Chart? chart;
+        private readonly bool shallow;
+        private readonly double clearance, bend;
+        private readonly int run, look;
 
-        // Shallow ships only mind the shore. The rest keep out of the shallows as well.
-        var shallow = ship.Class.Draught == Draught.Shallow;
-        var agility = world.Tuning.Sailing.TravelAgility + (1 - world.Tuning.Sailing.TravelAgility) * world.BattlePace;
-        var speed = Math.Max(4, ship.Speed);
-        var bend = step * ship.Class.Turning * 0.5 * agility / (speed * world.SpeedScale); // degrees she can turn in one step
-        var (at, way, left, danger) = (ship.Position, ship.Heading, Angles.Wrap180(heading - ship.Heading), 0.0);
-        there = at;
-        for (var ahead = step; ahead <= look && ahead <= Math.Max(run, reach + 10); ahead += step)
+        public TurningArc(World world, Chart? chart, Ship ship, double reach, double run, Span<TurnPoint> turns)
         {
-            var turn = Math.Clamp(left, -bend, bend);
-            left -= turn;
-            way += turn;
-            at += Vec2.FromBearing(way, step);
-            if (ahead <= run) there = at;
-            if (ahead > reach + 10) continue;
-            if (chart.Outside(at) || (shallow ? chart.FromShore(at) < ship.Class.Length * 0.5 + 9 : chart.FromShoal(at) < 12)) danger += 1.1 * (1 - ahead / (look + step));
+            this.turns = turns;
+            this.chart = chart;
+            if (chart is null) return;
+            shallow = ship.Class.Draught == Draught.Shallow;
+            clearance = shallow ? ship.Class.Length * 0.5 + 9 : 12;
+            var agility = world.Tuning.Sailing.TravelAgility + (1 - world.Tuning.Sailing.TravelAgility) * world.BattlePace;
+            bend = Step * ship.Class.Turning * 0.5 * agility / (Math.Max(4, ship.Speed) * world.SpeedScale);
+            this.run = (int)(run / Step);
+            look = (int)Math.Clamp((reach + 10) / Step, 0, Steps);
+
+            // Signed coast distance can fall by at most the length sailed, plus one
+            // grid diagonal at either endpoint for the interpolated chart readings.
+            var range = look * Step;
+            var at = ship.Position;
+            if (Distance(at) > range + clearance + 3 * Chart.Cell &&
+                at.X - range > chart.Map.West && at.X + range < chart.Map.East &&
+                at.Z - range > chart.Map.North && at.Z + range < chart.Map.South)
+                look = 0;
+
+            turns[0] = turns[Steps + 1] = new(at, ship.Heading, 0);
+            for (int i = 1; i <= Math.Max(this.run, look) && i * bend <= 180 + bend; i++)
+            {
+                turns[i] = Next(turns[i - 1], bend, i);
+                turns[Steps + 1 + i] = Next(turns[Steps + i], -bend, i);
+            }
         }
 
-        return danger;
+        private double Distance(Vec2 at) => shallow ? chart!.FromShore(at) : chart!.FromShoal(at);
+
+        private double Risk(Vec2 at, int i) => i <= look && (chart!.Outside(at) || Distance(at) < clearance)
+            ? 1.1 * (1 - (double)i / (Steps + 1)) : 0;
+
+        private TurnPoint Next(TurnPoint previous, double angle, int i)
+        {
+            var way = previous.Heading + angle;
+            var at = previous.Position + Vec2.FromBearing(way, Step);
+            return new(at, way, previous.Danger + Risk(at, i));
+        }
+
+        public double Trace(double heading, out Vec2 there)
+        {
+            var left = Angles.Wrap180(heading - turns[0].Heading);
+            var start = left < 0 ? Steps + 1 : 0;
+            var turn = left < 0 ? -bend : bend;
+            var end = Math.Max(run, look);
+            var i = 0;
+            // Repeated subtraction and addition retain the rounding of the sailing model.
+            while (i < end && Math.Abs(left) >= bend)
+            {
+                left -= turn;
+                i++;
+            }
+
+            there = turns[start + Math.Min(run, i)].Position;
+            var (at, way, danger) = turns[start + i];
+            if (i == end) return danger;
+            var course = way + left;
+            var degree = (int)course;
+            var stride = degree == course && degree is >= -180 and <= 540 ? Strides[degree + 180] : Vec2.FromBearing(course, Step);
+            for (i++; i <= end; i++)
+            {
+                at += stride;
+                if (i == run) there = at;
+                danger += Risk(at, i);
+            }
+            return danger;
+        }
     }
 
     internal static double LandAhead(SeaData sea, Ship ship, double heading)

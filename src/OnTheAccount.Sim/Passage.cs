@@ -3,6 +3,11 @@ namespace OnTheAccount.Sim;
 /// <summary>Seasonal pilot information. Bearings are wind FROM, current TOWARDS. Distances are chart metres.</summary>
 public static class Passage
 {
+    private const int TackStep = 10;
+    private static readonly double[] TackProjection = Enumerable.Range(0, 7)
+        .Select(step => Math.Cos(step * TackStep * Math.PI / 180))
+        .ToArray();
+
     public static bool HurricaneSeason(DateOnly date) => date.Month is >= 6 and <= 11;
 
     // A front every few weeks, taking a day at either end to build and fall away.
@@ -38,16 +43,65 @@ public static class Passage
     {
         var north = held ? 0 : Norther(date, at);
         var off = Angles.Between(bearing, from + Angles.Wrap180(0 - from) * north);
+        return Speed(chart, tuning, kind, at, sails, strength, north, TackShare(kind, off), Vec2.FromBearing(bearing));
+    }
+
+    private static double TackShare(ShipClass kind, double off)
+    {
         var best = 0.0;
-        for (var tack = 0; tack <= 60; tack += 10)
+        for (var step = 0; step < TackProjection.Length; step++)
         {
-            var share = kind.WindShare(Math.Min(180, off + tack)) * Math.Cos(tack * Math.PI / 180);
+            var angle = off + step * TackStep;
+            var share = kind.WindShare(Math.Min(180, angle)) * TackProjection[step];
             best = Math.Max(best, share);
+            // Beyond this angle the wind share is fixed and the projection only shrinks.
+            if (angle >= 180) break;
         }
-        var drive = kind.Speed * Math.Max(0.15, best) * 0.85 * (0.25 + 0.75 * sails) * (1 + (strength + 0.45 * north - 1) * kind.WindResponse);
+        return Math.Max(0.15, best);
+    }
+
+    private static double Speed(Chart chart, Tuning tuning, ShipClass kind, Vec2 at, double sails,
+        double strength, double north, double share, Vec2 direction)
+    {
+        var drive = kind.Speed * share * 0.85 * (0.25 + 0.75 * sails) * (1 + (strength + 0.45 * north - 1) * kind.WindResponse);
         var flow = Current(chart, at);
-        var direction = Vec2.FromBearing(bearing);
         var set = flow.X * direction.X + flow.Z * direction.Z;
         return Math.Max(1.5, drive + set) * tuning.Sailing.TravelSpeed * tuning.Clock.TravelSecondsPerDay;
+    }
+
+    /// <summary>Reuses the last leg's direction and tack without caching the changing current or sail condition.</summary>
+    internal struct LegSailing
+    {
+        private Vec2? leg;
+        private double bearing;
+        private Vec2 direction;
+        private ShipClass? previousClass;
+        private double previousAngle, share;
+
+        internal double MetresPerDay(Chart chart, Tuning tuning, ShipClass kind, Vec2 at, Vec2? along,
+            double sails, DateOnly date, double from, double strength, bool held)
+        {
+            if (previousClass is null || !SameVector(leg, along))
+            {
+                leg = along;
+                bearing = along?.Bearing ?? 0;
+                direction = Vec2.FromBearing(bearing);
+            }
+            var north = held ? 0 : Norther(date, at);
+            var off = Angles.Between(bearing, from + Angles.Wrap180(0 - from) * north);
+            if (!ReferenceEquals(previousClass, kind) || previousAngle != off)
+            {
+                previousClass = kind;
+                previousAngle = off;
+                share = TackShare(kind, off);
+            }
+            return Speed(chart, tuning, kind, at, sails, strength, north, share, direction);
+        }
+
+        // Atan2 distinguishes signed zeros, even when the vectors compare equal.
+        private static bool SameVector(Vec2? a, Vec2? b) => a is { } first && b is { } second
+            ? BitConverter.DoubleToInt64Bits(first.X) == BitConverter.DoubleToInt64Bits(second.X)
+              && BitConverter.DoubleToInt64Bits(first.Z) == BitConverter.DoubleToInt64Bits(second.Z)
+            : a is null && b is null;
     }
 }

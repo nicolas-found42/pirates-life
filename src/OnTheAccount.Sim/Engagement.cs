@@ -64,12 +64,22 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
     /// <returns>True when the engagement is over.</returns>
     internal bool Step(Ship player, EngagementTuning tuning, double clearness, double seconds)
     {
-        var left = opponents.Where(o => o.Fate == Fate.Afloat
-            || o.Fate == Fate.Struck && (o.Position - player.Position).Length > tuning.TakeRange).ToArray();
-        if (left.Length == 0 || player.Fate != Fate.Afloat) return true;
-        var apart = left.All(o => (o.Position - player.Position).Length > Math.Max(tuning.EscapeRange * clearness, o.Battery?.Range + 45 ?? 0));
-        ApartFor = apart ? ApartFor + seconds : 0;
-        return apart && ApartFor >= tuning.EscapeSeconds;
+        if (player.Fate != Fate.Afloat) return true;
+        var escape = tuning.EscapeRange * clearness;
+        var anyLeft = false;
+        foreach (var opponent in opponents)
+        {
+            if (opponent.Fate is not (Fate.Afloat or Fate.Struck)) continue;
+            var distance = (opponent.Position - player.Position).Length;
+            if (opponent.Fate == Fate.Struck && !(distance > tuning.TakeRange)) continue;
+            anyLeft = true;
+            if (distance > Math.Max(escape, opponent.Battery?.Range + 45 ?? 0)) continue;
+            ApartFor = 0;
+            return false;
+        }
+        if (!anyLeft) return true;
+        ApartFor += seconds;
+        return ApartFor >= tuning.EscapeSeconds;
     }
 }
 

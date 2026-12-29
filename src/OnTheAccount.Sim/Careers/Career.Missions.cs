@@ -27,7 +27,12 @@ public sealed partial class Career
     public Vessel? ShipOf(Mission mission) => mission.Vessel is { } id ? State.Vessels.Find(v => v.Id == id) : null;
 
     /// <summary>What you have promised to do about this ship.</summary>
-    public Mission? Concerning(Vessel vessel) => State.Missions.Find(m => m.Vessel == vessel.Id && m.State == Progress.Taken);
+    public Mission? Concerning(Vessel vessel)
+    {
+        foreach (var mission in State.Missions)
+            if (mission.Vessel == vessel.Id && mission.State == Progress.Taken) return mission;
+        return null;
+    }
 
     /// <summary>The mission that makes this ship fair game.</summary>
     private bool Wanted(Vessel vessel) => IsFugitiveShip(vessel) || vessel.Prey is { } prey && State.Missions.Any(m => m.State == Progress.Taken && m.Vessel == prey)
@@ -305,7 +310,7 @@ public sealed partial class Career
         var lost = State.Castaways.Where(c => c.Nation == nation && (Rules.Chart.Aim(c.Place) - here).Length < Work.Reach
             && !State.Missions.Any(m => m.Kind == Errand.Rescue && SameWreck(m, c))).MinBy(c => (Rules.Chart.Aim(c.Place) - here).Length);
         if (lost is null) return null;
-        var metres = Sailing(here, lost.Place) * 2;
+        var metres = Math.Max((Rules.Chart.Aim(lost.Place) - here).Length, Rules.Chart.StillFromPort(port, lost.Place)) * 2;
         return new Mission
         {
             Id = State.NextMission++, Kind = Errand.Rescue, Giver = nation == Nation.Pirates ? Giver.Tavern : Giver.Governor, For = nation, From = port, To = lost.Place, Ship = lost.Ship, Spot = Rules.Chart.Aim(lost.Place), SpotDay = lost.Day,
@@ -363,7 +368,13 @@ public sealed partial class Career
     }
 
     /// <summary>A convoy waits for you while you are in port with her.</summary>
-    private bool Waiting(Vessel vessel) => State.InPort == vessel.From && State.Missions.Any(m => m.Vessel == vessel.Id && m.Kind == Errand.Escort && m.State is Progress.Offered or Progress.Taken);
+    private bool Waiting(Vessel vessel)
+    {
+        if (State.InPort != vessel.From) return false;
+        foreach (var mission in State.Missions)
+            if (mission.Vessel == vessel.Id && mission.Kind == Errand.Escort && mission.State is Progress.Offered or Progress.Taken) return true;
+        return false;
+    }
 
     /// <summary>Convoys sail when you do.</summary>
     private void SailInCompany(string port)
@@ -509,7 +520,12 @@ public sealed partial class Career
     }
 
     /// <summary>A white flag opens the port an envoy is sent to.</summary>
-    private bool UnderTruce(string port) => State.Missions.Any(m => m is { Kind: Errand.Envoy, State: Progress.Taken } && m.To == port);
+    private bool UnderTruce(string port)
+    {
+        foreach (var mission in State.Missions)
+            if (mission is { Kind: Errand.Envoy, State: Progress.Taken } && mission.To == port) return true;
+        return false;
+    }
 
     /// <summary>The offer was for this voyage. The same ship may sail again.</summary>
     private void ExpireInterceptionOffer(Vessel vessel) =>
@@ -658,8 +674,14 @@ public sealed partial class Career
     private bool Relieving(Nation nation) => State.Missions.Any(m => m is { Kind: Errand.Blockade, State: Progress.Taken, Along: > 0 } && m.Against == nation);
 
     /// <summary>Whether a port is closed by your blockade.</summary>
-    private bool Blockaded(string port) => State.Missions.Any(m => m is { Kind: Errand.Blockade, State: Progress.Taken, Along: > 0 } && m.To == port)
-        && AtSea && (Player.Position - Rules.Chart.Places[port]).Length <= Work.Station;
+    private bool Blockaded(string port)
+    {
+        if (!AtSea) return false;
+        foreach (var mission in State.Missions)
+            if (mission is { Kind: Errand.Blockade, State: Progress.Taken, Along: > 0 } && mission.To == port)
+                return (Player.Position - Rules.Chart.Places[port]).Length <= Work.Station;
+        return false;
+    }
 
     /// <summary>Sends the boat for castaways when you are near enough.</summary>
     private void PickUpCastaways()

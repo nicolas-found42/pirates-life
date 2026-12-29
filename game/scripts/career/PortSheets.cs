@@ -107,7 +107,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
         Choice("Fleet · Officers, prizes and orders", () => Pile.Open(new FleetSheet(Stage)));
-        Choice("Contacts and leads · The Good Intent", () => Pile.Open(new ContactsSheet(Stage)));
+        Choice("Contacts and leads · Story, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
         var sail = Choice("Make sail", () =>
         {
             var reply = Career.LeavePort();
@@ -375,14 +375,15 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         }
 
         var share = Career.Forecast();
-        Write($"In the chest: {share.Chest:N0} pesos.{(share.Extra >= 1 ? $" Uncommanded prizes and cargo would fetch {share.Extra:N0} more." : "")}", 19);
+        var stored = Career.State.Hideout.Gold;
+        Write($"Undivided gold: {share.Chest:N0} pesos.{(stored > 0 ? $" Includes {stored:N0} from the hideout." : "")}{(share.Extra >= 1 ? $" Uncommanded prizes and cargo would fetch {share.Extra:N0} more." : "")}", 19);
         Write($"Your quarter: {share.Yours:N0} pesos.", 19);
         Write($"Each man's share: {share.Each:N0} pesos. They hope for {share.Expected:N0}.", 19, share.Each >= share.Expected ? Ui.Green : Ui.Red);
         Write($"About {share.Staying:0} of {Career.Men:0} men would stay with you.", 19);
         Write(share.Repute switch { < 0.75 => "Men will think twice before they sign with you again.", < 1.05 => "It is what men expect. Nobody will talk about it.", _ => "Word will get round that you pay. Recruiting will be easier." }, 19);
         if (Figures) Write($"{Career.Company.Shares:0} shares, one for the most men there have been this voyage. Recruiting ×{share.Repute:0.0#}.", 16, Ui.Faded);
         Rule();
-        Write($"It takes {Career.Rules.Data.Crew.DivideDays:0} days. Uncommanded prizes and cargo are sold, the crew scatters, and the flagship is refitted. Officers and their ships stay.", 17);
+        Write($"It takes {Career.Rules.Data.Crew.DivideDays:0} days. Uncommanded prizes and cargo are sold, the crew scatters, and the flagship is refitted. Officers, their ships and prizes berthed at the hideout stay.", 17);
         Choice(sure ? "Yes, divide it\nThere is no going back" : "Divide the plunder", () =>
         {
             if (!sure)

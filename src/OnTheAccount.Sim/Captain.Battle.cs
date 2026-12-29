@@ -194,6 +194,7 @@ public static partial class Seamanship
             return BestHeading(world, ship, (abeam - ship.Position).Bearing);
         }
 
+        var coast = new TurningArc(world, world.Sea.Chart, ship, double.MaxValue, 0, stackalloc TurnPoint[TurningArc.Points]);
         const double ahead = 3;
         var arc = world.Tuning.Gunnery.AimHelp;
         var there = target.Position + Vec2.FromBearing(target.Heading, target.Speed * ahead);
@@ -216,7 +217,7 @@ public static partial class Seamanship
                 - Math.Abs(gap.Length - range) / 45
                 + share * 0.6
                 - turn / 180 * 0.5
-                - (world.Sea.Chart is { } chart ? CoastAhead(world, chart, ship, heading) : LandAhead(world.Sea, ship, heading));
+                - (world.Sea.Chart is not null ? coast.Trace(heading, out _) : LandAhead(world.Sea, ship, heading));
 
             // From the target's point of view: 0 is dead ahead or astern, and 90 is on its beam.
             var exposed = Angles.Between((here - there).Bearing, target.Heading);

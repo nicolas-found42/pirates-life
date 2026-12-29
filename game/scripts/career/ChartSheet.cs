@@ -52,6 +52,12 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         }
         if (destination is not null && chart.Map.Harbours.TryGetValue(destination, out var requested))
             openingChoice = AddHarbour(destination, requested.Name);
+        if (destination is not null && chart.Marks.ContainsKey(destination))
+            openingChoice = AddSite(destination, Career.PlaceName(destination));
+        if (Career.HomeCove is { } home && home.Mark != destination)
+            AddSite(home.Mark, Career.Raid is null ? home.Name : $"{home.Name} · Raid approaching");
+        foreach (var hunt in Career.TreasureCourses.Where(h => h.Mark != destination))
+            AddSite(hunt.Mark, hunt.Title);
         foreach (var lead in PursuitLead.Reports(Career))
         {
             var here = Career.State.InPort == lead.Harbour;
@@ -114,6 +120,17 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         if (Stage.Course is not null) Choice("No course", () => Steer(null));
         Choice("Close", Back);
         Foot.Say("I  landmarks     Enter  course     [ ]  page", "{R3}  landmarks   {A}  course   {L1} {R1}  page");
+    }
+
+    private Button AddSite(string key, string name)
+    {
+        var mark = Career.Rules.Chart.Marks[key];
+        var near = Career.Rules.Chart.Map.Harbours.MinBy(h => (h.Value.Town() - mark.Spot()).Length).Key;
+        var entry = Choice($"{(Stage.Course == key ? "◆ " : "")}{name}\nNear {Career.PlaceName(near)} · Set course", () => Steer(key));
+        entry.FocusEntered += () => view.Point(mark, near, key);
+        entry.MouseEntered += () => view.Point(mark, near, key);
+        ports.Add(entry);
+        return entry;
     }
 
     private Button AddHarbour(string key, string name)
@@ -336,6 +353,25 @@ public partial class ChartView(CareerStage stage) : Control
             }
             reserved.Add(new Rect2(marker - Vector2.One * 12, Vector2.One * 24));
             return marker;
+        }
+
+        foreach (var key in Career.TreasureCourses.Select(h => h.Mark).Append(Career.HomeCove?.Mark).OfType<string>().Distinct())
+        {
+            var at = On(Chart.Aim(key));
+            var marker = FreeMarker(at);
+            DrawLine(at, marker, Ui.Ink, 1.5f);
+            DrawCircle(marker, 9, Ui.Paper);
+            var home = key == Career.HomeCove?.Mark;
+            if (home)
+            {
+                DrawCircle(marker, 8, Ui.Green, false, 2);
+                DrawCircle(marker, 4, Career.Raid is null ? Ui.Green : Ui.Red);
+            }
+            else
+            {
+                DrawLine(marker - new Vector2(6, 6), marker + new Vector2(6, 6), Ui.Red, 3, true);
+                DrawLine(marker - new Vector2(6, -6), marker + new Vector2(6, -6), Ui.Red, 3, true);
+            }
         }
 
         var reportMarkers = new List<(RivalChartReport Lead, Vector2 Spot, Vector2 Marker)>();

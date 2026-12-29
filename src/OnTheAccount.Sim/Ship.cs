@@ -120,6 +120,9 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     /// <summary>The wind drives a ship back this many times faster when nobody is steering.</summary>
     private const double DrivenBackUnsteered = 3;
 
+    private ShipClass? easedClass;
+    private double easedSeconds, speedEase, helmEase;
+
     public int Id { get; } = id;
 
     /// <summary>Key of her class in the data.</summary>
@@ -190,8 +193,15 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
                 _ => 1,
             };
 
-        Speed += (target - Speed) * (1 - Math.Exp(-quick * 2 / Class.SpeedSeconds));
-        TurnSpeed += (turning - TurnSpeed) * (1 - Math.Exp(-quick * 2 / Class.HelmSeconds));
+        if (!ReferenceEquals(easedClass, Class) || easedSeconds != quick)
+        {
+            easedClass = Class;
+            easedSeconds = quick;
+            speedEase = 1 - Math.Exp(-quick * 2 / Class.SpeedSeconds);
+            helmEase = 1 - Math.Exp(-quick * 2 / Class.HelmSeconds);
+        }
+        Speed += (target - Speed) * speedEase;
+        TurnSpeed += (turning - TurnSpeed) * helmEase;
         Heading = Angles.Wrap360(Heading + TurnSpeed * quick * (InIrons && Helm != 0 ? tuning.TurningInIrons : 1));
         Position += current * (speedScale * seconds);
         Position += Vec2.FromBearing(Speed < 0 ? windFrom + 180 : Heading, Math.Abs(Speed) * speedScale * seconds);

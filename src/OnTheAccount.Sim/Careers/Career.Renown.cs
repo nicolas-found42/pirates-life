@@ -111,8 +111,10 @@ public sealed partial class Career
     private double Outmatched(Ship ship) => Player.Crew * Player.Morale / Math.Max(1, ship.Crew * ship.Morale);
 
     /// <summary>Under the red flag a crew with any hope expects no quarter, and gives none.</summary>
-    private bool Defiant(Ship ship) => State.Flag.Kind == Colours.Red && Outmatched(ship) < Repute.RedNeeds ||
+    private bool Defiant(Ship ship) => RedDefiant(ship) ||
         VesselOf(ship) is { } vessel && RivalNeverStrikes(vessel);
+
+    private bool RedDefiant(Ship ship) => State.Flag.Kind == Colours.Red && Outmatched(ship) < Repute.RedNeeds;
 
     private double Menace(Ship ship) => Dread * (Defiant(ship) ? 1 : Flying.Menace);
 
@@ -122,8 +124,9 @@ public sealed partial class Career
         if (VesselOf(captain.Ship) is not { } vessel || captain.Foe is not null) return;
         // A hunter was sent because of who you are, so your name doesn't put her off.
         captain.RefusesQuarter = RivalNeverStrikes(vessel);
-        captain.Menace = vessel.Hunting ? 1 : Menace(captain.Ship);
-        captain.Yields = Defiant(captain.Ship) ? 0 : Math.Min(1, Flying.Caught + Flying.CaughtWord * State.Renown.Word / 100);
+        var defiant = captain.RefusesQuarter || RedDefiant(captain.Ship);
+        captain.Menace = vessel.Hunting ? 1 : Dread * (defiant ? 1 : Flying.Menace);
+        captain.Yields = defiant ? 0 : Math.Min(1, Flying.Caught + Flying.CaughtWord * State.Renown.Word / 100);
     }
 
     /// <summary>Chance that a ship gives up when you call on her, before anybody fires. 0 for one with real hope.</summary>
@@ -138,8 +141,10 @@ public sealed partial class Career
     private void Hail()
     {
         if (World.Engagement is not { } fight) return;
-        foreach (var ship in fight.Opponents.ToArray())
+        // Striking changes the ship's fate but leaves it in the engagement.
+        for (var i = 0; i < fight.Opponents.Count; i++)
         {
+            var ship = fight.Opponents[i];
             if (ship.Fate != Fate.Afloat || (ship.Position - Player.Position).Length > Repute.HailRange * World.Clearness || !hailed.Add(ship.Id)) continue;
             var chance = WouldStrike(ship);
             if (chance > 0 && luck.Chance(chance)) World.Strike(ship);

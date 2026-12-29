@@ -1,8 +1,13 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
+
 namespace OnTheAccount.Sim;
 
 /// <summary>Merchants, warships and pirates going about their business, and the stores they fill and empty.</summary>
 public sealed partial class Career
 {
+    private readonly Dictionary<(string Port, Good Good), double> incomingCargo = [];
+
     public Nation RulerOf(string key) => State.Ports[key].Ruler ?? Rules.Data.Towns[key].Nation;
 
     public TownData Town(string key)
@@ -22,7 +27,8 @@ public sealed partial class Career
         foreach (var (key, port) in State.Ports)
         {
             TendSettlement(key, port);
-            foreach (var (good, store) in Town(key).Stores)
+            var town = Rules.Data.Towns[key];
+            foreach (var (good, store) in town.Stores)
             {
                 var full = port.Stores[good] / store.Usual;
 
@@ -30,26 +36,39 @@ public sealed partial class Career
                 var made = store.Makes * Math.Clamp(2.2 - full, 0, 1.3);
                 // When stores run out households ration what is left.
                 var used = store.Uses * Math.Min(full, 1.4)
-                    * (good is Good.Cocoa or Good.Luxuries ? port.Wealth / Town(key).Purse : (double)port.Population / Town(key).Population);
+                    * (good is Good.Cocoa or Good.Luxuries ? port.Wealth / town.Purse : (double)port.Population / town.Population);
                 port.Stores[good] = Math.Max(0, port.Stores[good] + made - used);
             }
 
             port.Purse += (port.Wealth - port.Purse) / trade.PurseDays;
-            port.Men += (Town(key).Men - port.Men) / trade.MenDays;
+            port.Men += (town.Men - port.Men) / trade.MenDays;
         }
     }
 
-    private bool AtWar(string key) => State.Pacts.Any(p => p.War && (p.A == Town(key).Nation || p.B == Town(key).Nation));
+    private bool AtWar(string key) => AtWar(RulerOf(key));
+
+    private bool AtWar(Nation ruler)
+    {
+        foreach (var pact in State.Pacts)
+            if (pact.War && (pact.A == ruler || pact.B == ruler)) return true;
+        return false;
+    }
 
     /// <summary>What a ton costs with this much in store.</summary>
     public double PriceAt(string port, Good good, double stock)
     {
-        var trade = Rules.Data.Trade;
-        var share = Math.Pow(Town(port).Stores[good].Usual / Math.Max(0.5, stock), trade.Steepness);
+        var town = Rules.Data.Towns[port];
         var market = State.Ports[port];
+        return PriceAt(market, market.Ruler ?? town.Nation, good, town.Stores[good].Usual, stock);
+    }
+
+    private double PriceAt(Port market, Nation ruler, Good good, double usual, double stock)
+    {
+        var trade = Rules.Data.Trade;
+        var share = Math.Pow(usual / Math.Max(0.5, stock), trade.Steepness);
         if (market.RaidUntil.GetValueOrDefault(good) > Day) share *= trade.RaidPrice;
         if (market.StormUntil > Day && good == Good.Provisions) share *= trade.StormPrice;
-        if (good == Good.Munitions && AtWar(port)) share *= trade.WarPrice;
+        if (good == Good.Munitions && AtWar(ruler)) share *= trade.WarPrice;
         var duty = market.TreatyUntil > Day ? .96 : 1;
         return Rules.Data.Goods[good].Price * Math.Clamp(share, trade.Lowest, trade.Highest) * duty;
     }
@@ -150,17 +169,20 @@ public sealed partial class Career
     // Voyages
 
     /// <summary>The bearing a distant ship is sailing on.</summary>
-    private static double Heading(Vessel vessel)
+    private static double Heading(Vessel vessel) => CurrentLeg(vessel)?.Bearing ?? 0;
+
+    private static Vec2? CurrentLeg(Vessel vessel)
     {
         var left = vessel.Along;
         for (var i = 1; i < vessel.Way.Length; i++)
         {
             var leg = vessel.Way[i] - vessel.Way[i - 1];
-            if (left <= leg.Length || i == vessel.Way.Length - 1) return leg.Bearing;
-            left -= leg.Length;
+            var length = leg.Length;
+            if (left <= length || i == vessel.Way.Length - 1) return leg;
+            left -= length;
         }
 
-        return 0;
+        return null;
     }
 
     private static Vec2 Reached(Vessel vessel, out bool there)
@@ -170,8 +192,9 @@ public sealed partial class Career
         for (var i = 1; i < vessel.Way.Length; i++)
         {
             var leg = vessel.Way[i] - vessel.Way[i - 1];
-            if (left <= leg.Length) return vessel.Way[i - 1] + leg * (left / Math.Max(1e-9, leg.Length));
-            left -= leg.Length;
+            var length = leg.Length;
+            if (left <= length) return vessel.Way[i - 1] + leg * (left / Math.Max(1e-9, length));
+            left -= length;
         }
 
         there = true;
@@ -181,17 +204,30 @@ public sealed partial class Career
     private void SailTraffic(double days)
     {
         var date = Date;
-        var trades = Rules.Tuning.Wind.UsualFrom + Passage.TradeShift(date);
-        foreach (var vessel in State.Vessels.ToArray())
+        var held = World.Wind.Held;
+        var from = held ? World.Wind.From : Rules.Tuning.Wind.UsualFrom + Passage.TradeShift(date);
+        var strength = held ? World.Wind.Strength : 1;
+        var count = State.Vessels.Count;
+        // Arrival can retire a vessel. Keep the starting order and membership for this pass.
+        var vessels = ArrayPool<Vessel>.Shared.Rent(count);
+        try
         {
-            if (vessel.Lying || vessel.Ship >= 0 || vessel.Id == State.Consort?.Vessel) continue;
-            // An ambush waits off the port, and a port under blockade takes nobody in.
-            if ((vessel.Prey is not null || Blockaded(vessel.To)) && (vessel.Position - Rules.Chart.Places[vessel.To]).Length < Work.Lurk) continue;
-            vessel.Along += Passage.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[vessel.Kind],
-                vessel.Position, Heading(vessel), vessel.Sails, date, World.Wind.Held ? World.Wind.From : trades,
-                World.Wind.Held ? World.Wind.Strength : 1, World.Wind.Held) * days;
-            MoveVessel(vessel, Reached(vessel, out var there));
-            if (there) Arrive(vessel);
+            State.Vessels.CopyTo(vessels);
+            foreach (var vessel in vessels.AsSpan(0, count))
+            {
+                if (vessel.Lying || vessel.Ship >= 0 || vessel.Id == State.Consort?.Vessel) continue;
+                // An ambush waits off the port, and a port under blockade takes nobody in.
+                if ((vessel.Prey is not null || Blockaded(vessel.To)) && (vessel.Position - Rules.Chart.Places[vessel.To]).Length < Work.Lurk) continue;
+                vessel.Along += vessel.Sailing.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[vessel.Kind],
+                    vessel.Position, CurrentLeg(vessel), vessel.Sails, date, from, strength, held) * days;
+                MoveVessel(vessel, Reached(vessel, out var there));
+                if (there) Arrive(vessel);
+            }
+        }
+        finally
+        {
+            vessels.AsSpan(0, count).Clear();
+            ArrayPool<Vessel>.Shared.Return(vessels);
         }
     }
 
@@ -226,7 +262,7 @@ public sealed partial class Career
             {
                 if (reliefInTransit && good is Good.Provisions or Good.Munitions) continue;
                 if (tons < 0.5) continue;
-                var before = PriceAt(vessel.To, good, port.Stores[good]);
+                var before = seen ? PriceAt(vessel.To, good, port.Stores[good]) : 0;
                 port.Stores[good] += tons;
                 port.Landings[good] = new Landing(Day, vessel.Name, Math.Round(tons));
                 if (seen) landed.Add($"{tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
@@ -291,13 +327,15 @@ public sealed partial class Career
 
     // Freight already promised to a destination matters: otherwise every merchant
     // chases the same shortage, and the next ship arrives to find a glutted market.
-    private Dictionary<(string, Good), double> Incoming()
+    private void CountIncomingCargo()
     {
-        Dictionary<(string, Good), double> incoming = [];
-        foreach (var vessel in State.Vessels.Where(v => !v.Lying && v.Id != State.Consort?.Vessel))
+        incomingCargo.Clear();
+        foreach (var vessel in State.Vessels)
+        {
+            if (vessel.Lying || vessel.Id == State.Consort?.Vessel) continue;
             foreach (var (good, tons) in vessel.Cargo)
-                incoming[(vessel.To, good)] = incoming.GetValueOrDefault((vessel.To, good)) + tons;
-        return incoming;
+                CollectionsMarshal.GetValueRefOrAddDefault(incomingCargo, (vessel.To, good), out _) += tons;
+        }
     }
 
     private void ChooseCargo(Vessel vessel, string? ordered = null)
@@ -307,47 +345,53 @@ public sealed partial class Career
         var origin = Rules.Chart.Places[from];
         var best = double.NegativeInfinity;
         var local = IsPort(from);
-        var incoming = Incoming();
+        CountIncomingCargo();
         Span<double> spare = stackalloc double[Goods.Length];
         Span<double> costs = stackalloc double[Goods.Length];
         foreach (var good in Goods)
         {
             var info = Rules.Data.Goods[good];
             var stock = local ? State.Ports[from].Stores[good] : 0;
-            spare[(int)good] = local ? Math.Max(0, stock - Town(from).Stores[good].Usual * Rules.Data.Traffic.Reserve)
+            spare[(int)good] = local ? Math.Max(0, stock - Rules.Data.Towns[from].Stores[good].Usual * Rules.Data.Traffic.Reserve)
                 : info.AbroadCosts > 0 ? hold * .6 : 0;
             costs[(int)good] = local ? PriceAt(from, good, stock) : info.Price * info.AbroadCosts;
         }
 
         // A quartermaster pays a premium to fill empty warehouses. Price the cargo
         // against the stock expected after the voyage, including other ships under way.
-        double Pays(string to, Good good, double more)
+        double Pays(string to, TownData? town, Port? port, Good good, double more)
         {
-            if (!IsPort(to)) return Rules.Data.Goods[good].Price * Rules.Data.Goods[good].AbroadPays;
-            var store = Town(to).Stores[good];
-            var expected = State.Ports[to].Stores[good] + incoming.GetValueOrDefault((to, good)) + more;
+            if (town is null || port is null) return Rules.Data.Goods[good].Price * Rules.Data.Goods[good].AbroadPays;
+            var store = town.Stores[good];
+            var expected = port.Stores[good] + incomingCargo.GetValueOrDefault((to, good)) + more;
             var daily = Math.Max(0, store.Uses - store.Makes);
             var need = Math.Max(0, 1 - expected / (store.Usual * .62));
-            return PriceAt(to, good, Math.Max(store.Usual * .1, expected - daily * 60)) + 440 * need * need;
+            return PriceAt(port, port.Ruler ?? town.Nation, good, store.Usual,
+                Math.Max(store.Usual * .1, expected - daily * 60)) + 440 * need * need;
         }
 
         if (ordered is not null) vessel.To = ordered;
         else foreach (var (to, position) in Rules.Chart.Places)
         {
-            if (to == from || (IsPort(to) ? !Welcome(vessel.Nation, to) : !local)) continue;
+            if (to == from) continue;
+            var town = Rules.Data.Towns.GetValueOrDefault(to);
+            var port = town is null ? null : State.Ports[to];
+            if (port is null ? !local : !Welcome(vessel.Nation, town!, port)) continue;
             var gain = 0.0;
             foreach (var good in Goods)
             {
                 var tons = Math.Min(hold, spare[(int)good]);
                 if (tons < 1) continue;
-                var margin = Pays(to, good, Math.Min(tons, 8)) - costs[(int)good] * 1.1;
+                var margin = Pays(to, town, port, good, Math.Min(tons, 8)) - costs[(int)good] * 1.1;
                 if (margin > 0) gain += margin * Math.Min(tons, hold * .35);
             }
             // A distance estimate shortlists the route. Only the winner needs a full manifest.
-            var score = (gain + (IsPort(to) ? 120 : 2850)) / (4000 + (position - origin).Length) * luck.Range(.65, 1.35);
+            var score = (gain + (port is not null ? 120 : 2850)) / (4000 + (position - origin).Length) * luck.Range(.65, 1.35);
             if (score > best) (best, vessel.To) = (score, to);
         }
 
+        var destination = Rules.Data.Towns.GetValueOrDefault(vessel.To);
+        var market = destination is null ? null : State.Ports[vessel.To];
         var part = Math.Max(1, Math.Round(hold / 14.0));
         for (var room = (double)hold; room >= 1;)
         {
@@ -357,7 +401,7 @@ public sealed partial class Career
                 var loaded = vessel.Cargo.GetValueOrDefault(good);
                 var tons = Math.Floor(Math.Min(Math.Min(room, part), spare[(int)good] - loaded));
                 if (tons < 1) continue;
-                var margin = Pays(vessel.To, good, loaded + tons) - costs[(int)good] * 1.1;
+                var margin = Pays(vessel.To, destination, market, good, loaded + tons) - costs[(int)good] * 1.1;
                 if (margin > profit) (choice, profit, take) = (good, margin, tons);
             }
 
@@ -368,7 +412,10 @@ public sealed partial class Career
         }
     }
 
-    private bool Welcome(Nation nation, string port) => Town(port).Haven || !AtWar(Town(port).Nation, nation) || State.Ports[port].TreatyUntil > Day;
+    private bool Welcome(Nation nation, string port) => Welcome(nation, Rules.Data.Towns[port], State.Ports[port]);
+
+    private bool Welcome(Nation nation, TownData town, Port port) =>
+        town.Haven || !AtWar(port.Ruler ?? town.Nation, nation) || port.TreatyUntil > Day;
 
     // Meetings far from the player
 
@@ -391,8 +438,15 @@ public sealed partial class Career
                 continue;
             }
 
-            var prey = State.Vessels.Where(v => v != hunter && v is { Lying: false, Ship: < 0 } && (v.Position - hunter.Position).Length < traffic.MeetRange && RivalMayAttack(hunter, v) && v.Id != State.Consort?.Vessel)
-                .MinBy(v => RivalPrizePriority(hunter, v));
+            Vessel? prey = null;
+            var best = double.PositiveInfinity;
+            foreach (var vessel in State.Vessels)
+            {
+                if (vessel == hunter || vessel.Lying || vessel.Ship >= 0 || (vessel.Position - hunter.Position).Length >= traffic.MeetRange
+                    || !RivalMayAttack(hunter, vessel) || vessel.Id == State.Consort?.Vessel) continue;
+                var priority = RivalPrizePriority(hunter, vessel);
+                if (prey is null || priority.CompareTo(best) < 0) (prey, best) = (vessel, priority);
+            }
             if (prey is null || !luck.Chance(traffic.MeetChance) || RouteGuarded(prey, hunter)) continue;
 
             double Might(Vessel v) => (v.Crew * 0.5 + v.Guns * 3) * v.Hull * (v.Trade == Trade.Merchant ? 0.55 : 1) * RivalBattleFactor(v);

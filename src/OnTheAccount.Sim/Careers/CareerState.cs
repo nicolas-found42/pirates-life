@@ -5,6 +5,8 @@ public enum Trade { Merchant, Warship, Pirate }
 /// <summary>A ship somewhere on the map, sailing from one place to another for a reason.</summary>
 public sealed class Vessel
 {
+    internal Passage.LegSailing Sailing;
+
     public required int Id { get; init; }
     public required string Name { get; set; }
     public required string Kind { get; set; }
