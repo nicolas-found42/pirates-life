@@ -181,7 +181,7 @@ public sealed partial class Career
 
     private void RememberFlagship(Rival rival, Vessel vessel)
     {
-        if (!AtSea || vessel.Ship < 0 || (Player.Position - vessel.Position).Length > Rules.Weather.Sight * World.Clearness) return;
+        if (!AtSea || vessel.Ship < 0 || (Player.Position - vessel.Position).Length > Sight) return;
         rival.PlayerOff = NearestHarbour(Player.Position);
         rival.LastSeenPlayer = Day;
     }

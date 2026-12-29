@@ -247,7 +247,7 @@ public sealed partial class Career
         }
 
         var traffic = Rules.Data.Traffic;
-        var seen = AtSea && (vessel.Position - Player.Position).Length < Rules.Weather.Sight * World.Clearness;
+        var seen = AtSea && (vessel.Position - Player.Position).Length < Sight;
         (vessel.From, vessel.Lying, vessel.Way, vessel.Along) = (vessel.To, true, [], 0);
         (vessel.Harried, vessel.Spared) = (false, false);
         vessel.Position = Rules.Chart.Places[vessel.To];

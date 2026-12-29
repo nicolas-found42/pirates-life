@@ -1,0 +1,109 @@
+namespace OnTheAccount.Sim;
+
+/// <summary>Personal belongings travel with the captain, even when changing flagship.</summary>
+public enum Gear { Spyglass, Rutter, Barometer, Instrument, Disguise, Medicine, Artifact, Relic, Jewelry, Lockpicks, Signal }
+
+public sealed record GearOffer(Gear Kind, int Tier, int Price, string Port, int Month);
+
+public sealed partial class CareerState
+{
+    // Captains saved before the first traveller arrived have an empty chest.
+    public Dictionary<Gear, int> Equipment { get; init; } = [];
+}
+
+public sealed partial class Career
+{
+    public int Tier(Gear kind) => State.Equipment.GetValueOrDefault(kind);
+
+    private sealed record Item(string Basic, string Improved, int Price);
+    private static Item Article(Gear kind) => kind switch
+    {
+        Gear.Spyglass => new("Quality spyglass", "Fine telescope", 240),
+        Gear.Rutter => new("Dutch rutter", "Spanish rutter", 180),
+        Gear.Barometer => new("Weather glass", "Precision barometer", 210),
+        Gear.Instrument => new("Three-stringed fiddle", "Concertina", 190),
+        Gear.Disguise => new("False moustache", "Theatrical disguise", 150),
+        Gear.Medicine => new("Medicinal herbs", "Healing salve", 200),
+        Gear.Artifact => new("Carved pendant", "Ceremonial staff", 160),
+        Gear.Relic => new("Gold cross", "Silver reliquary", 180),
+        Gear.Jewelry => new("Ruby ring", "Diamond necklace", 280),
+        Gear.Lockpicks => new("Lockpicking kit", "Skeleton key", 170),
+        Gear.Signal => new("Signalling mirror", "Signal flare", 140),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    public static string GearName(Gear kind, int tier) => tier switch
+    {
+        1 => Article(kind).Basic,
+        2 => Article(kind).Improved,
+        _ => throw new ArgumentOutOfRangeException(nameof(tier)),
+    };
+
+    // Reading the menu must never roll the simulation's dice. Rotate four lines
+    // per calendar month, with a different starting point in each harbour.
+    public IEnumerable<GearOffer> GearOffers()
+    {
+        if (Retired || State.InPort is not { } port) yield break;
+        var types = Enum.GetValues<Gear>();
+        var month = Date.Year * 12 + Date.Month - 1;
+        var start = (port.Sum(c => (int)c) + month * 4) % types.Length;
+        for (var i = 0; i < 4; i++)
+        {
+            var kind = types[(start + i) % types.Length];
+            var tier = Tier(kind) + 1;
+            if (tier <= 2) yield return new GearOffer(kind, tier, Article(kind).Price * (tier == 1 ? 1 : 3), port, month);
+        }
+    }
+
+    public Reply BuyGear(GearOffer offer)
+    {
+        if (!GearOffers().Contains(offer)) return Reply.No("That offer has passed.");
+        if (Purse < offer.Price) return Reply.No("You cannot afford it.");
+        Spend(offer.Price);
+        var message = GrantGear(offer.Kind);
+        Note(LogKind.Trade, message, $"−{offer.Price} pesos");
+        return Reply.Yes(message);
+    }
+
+    private string GrantGear(Gear kind)
+    {
+        var held = Tier(kind);
+        if (held == 2) return "";
+        State.Equipment[kind] = held + 1;
+        return held == 0 ? $"Added to your sea chest — {GearName(kind, 1)}."
+            : $"Your {GearName(kind, 2).ToLowerInvariant()} replaces the {GearName(kind, 1).ToLowerInvariant()}.";
+    }
+
+    // The order must survive a save, even when the captain gave away a ring
+    // and subsequently bought a new one in the same dictionary slot.
+    private string[] LoseGear(bool divided)
+    {
+        var risk = GearLossChance(divided);
+        if (risk == 0 || State.Equipment.Count == 0) return [];
+        List<string> lost = [];
+        foreach (var kind in State.Equipment.Keys.Order().ToArray())
+        {
+            if (!luck.Chance(risk)) continue;
+            lost.Add(GearName(kind, Tier(kind)));
+            State.Equipment.Remove(kind);
+        }
+        if (lost.Count > 0) Note(LogKind.Crew, $"Lost from your sea chest — {string.Join(", ", lost)}.");
+        return lost.ToArray();
+    }
+
+    public double GearLossChance(bool divided) => (int)State.Difficulty * (divided ? .05 : .10);
+
+    // A letter of introduction from the mission and the speakers' welcome
+    // improve bids, always within the merchant's existing margin.
+    private double Welcome(TownData town) => town.Independent ? Tier(Gear.Artifact) * .20
+        : town.Mission ? Tier(Gear.Relic) * .20 : 0;
+
+    public string? WelcomeHere => Here switch
+    {
+        { Independent: true } when Tier(Gear.Artifact) > 0 =>
+            $"The speaker recognises your {GearName(Gear.Artifact, Tier(Gear.Artifact)).ToLowerInvariant()}. The community will pay more for your cargo.",
+        { Mission: true } when Tier(Gear.Relic) > 0 =>
+            $"The brothers at the mission recognise your {GearName(Gear.Relic, Tier(Gear.Relic)).ToLowerInvariant()}. With their introduction the merchant offers better terms.",
+        _ => null,
+    };
+}

@@ -83,10 +83,10 @@ public sealed partial class Career
     private void ConvoyWitnessed(Vessel vessel)
     {
         if (State.SilverConvoy is not { } convoy || !convoy.Includes(vessel.Id)) return;
-        if ((vessel.Position - Player.Position).Length > Rules.Weather.Sight * World.Clearness) return;
+        if ((vessel.Position - Player.Position).Length > Sight) return;
 
         // A sighting counts the ships actually seen. Orders learned in harbour can name more.
-        var sight = Rules.Weather.Sight * World.Clearness;
+        var sight = Sight;
         var ships = near.Values.Count(v => convoy.Includes(v.Id) && (v.Position - Player.Position).Length <= sight);
         const string source = "Your lookout";
         if (State.SilverConvoyLead is { } known && known.Source == source && known.Observed == Date && known.Ships == ships &&

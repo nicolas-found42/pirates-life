@@ -88,6 +88,7 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             Write(key switch
             {
                 "marry" => "You may marry only once in this career.",
+                "jewelry" => "They will keep the jewelry. This takes the place of a purchased gift.",
                 "betray" => "They will hear what you did, leave you and put their contacts on your trail.",
                 _ => "This ends the relationship.",
             }, 19, Ui.Red);
@@ -99,7 +100,7 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
         foreach (var source in choices)
             Choice(source.Text, () =>
             {
-                if (source.Key is "marry" or "leave" or "betray")
+                if (source.Key is "marry" or "leave" or "betray" or "jewelry")
                 {
                     confirm = source.Key;
                     Hush();

@@ -4,7 +4,7 @@ public sealed partial class Career
 {
     /// <summary>Remaining days at the current rate of recovery. A surgeon can be posted elsewhere mid-treatment.</summary>
     public int WoundDays => (int)Math.Ceiling(State.Wound / RecoveryRate);
-    private double RecoveryRate => (Has(Job.Surgeon) ? 1.5 : 1) * SpecialtyBonus(Specialty.Medicine, 1.33);
+    private double RecoveryRate => (Has(Job.Surgeon) ? 1.5 : 1) * SpecialtyBonus(Specialty.Medicine, 1.33) * (1 + .25 * Tier(Gear.Medicine));
     private Officer? BoardingLeader => State.Officers.Where(IsAboard).MaxBy(o => o.Skill);
     internal double BoardingStrength => BoardingFactor * (WoundDays == 0 ? 1 : .65 + .07 * (BoardingLeader?.Skill ?? 0));
 
@@ -30,7 +30,7 @@ public sealed partial class Career
             if (Aboard(Job.Navigator) is not { } navigator || World.Weather?.Storm is not { } storm) return null;
             var offset = storm.Position - Player.Position;
             var edge = offset.Length - storm.Radius;
-            if (edge > Rules.Weather.Sight * (1 + navigator.Skill * .25)) return null;
+            if (edge > LookoutRange * (1 + navigator.Skill * .25)) return null;
             return edge > 0 ? $"{navigator.Name} sees a storm bearing {Angles.Wrap360(offset.Bearing):000}°, {edge:0} m to its edge."
                 : $"{navigator.Name} calls for less sail in the storm.";
         }
@@ -41,7 +41,9 @@ public sealed partial class Career
         if (State.Wound > 0)
         {
             State.Wound = Math.Max(0, State.Wound - RecoveryRate);
-            if (State.Wound == 0) Note(LogKind.Crew, "Your wound has healed. You can lead the boarding party again.");
+            if (State.Wound == 0)
+                Note(LogKind.Crew, Tier(Gear.Medicine) > 0 ? "Your medicines helped the wound heal. You can lead the boarding party again."
+                    : "Your wound has healed. You can lead the boarding party again.");
         }
 
         if (!AtSea || World.Engagement is not null || Aboard(Job.Carpenter) is not { } carpenter || Player.Fate != Fate.Afloat) return;

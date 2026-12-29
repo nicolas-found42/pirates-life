@@ -253,6 +253,7 @@ public sealed record TownData
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Independent => Nation is Nation.Kalinago or Nation.Miskitu;
     public required bool Haven { get; init; }
+    public bool Mission { get; init; }
 
     /// <summary>One line on what sort of place it is.</summary>
     public required string Story { get; init; }

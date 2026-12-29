@@ -220,7 +220,7 @@ public sealed partial class Career
         var pays = Rules.Data.Trade.Pays;
         if (port.TreatyUntil > Day) pays += (1 - pays) * .6;
         if (!town.Haven && RankOf(ruler) is { } rank) pays += (1 - pays) * rank.Trade;
-        return pays;
+        return pays + (1 - pays) * Welcome(town);
     }
 
     public Reply Sell(Good good, double tons)
@@ -420,6 +420,7 @@ public sealed partial class Career
         if (share.Chest + share.Extra < 1) return Reply.No("There is nothing to divide.");
         var (men, months) = (Men, MonthsOut);
         PayCompany(share.Yours, ashore: true);
+        var lostGear = LoseGear(divided: true);
         Company.Repute = share.Repute;
         Player.Fit(1, 1, share.Staying - State.Prizes.Sum(PrizeCrew), Flagship.Guns);
         OfficersDivided(share.Each / Math.Max(20, share.Expected));
@@ -430,6 +431,7 @@ public sealed partial class Career
         if (FinishIfDue()) return Reply.Yes(Epilogue!.Title);
         Company.Cargo[Good.Provisions] = Math.Max(Company.Cargo[Good.Provisions], 3);
         NewVoyage(Rules.Data.Crew.Content + 20);
-        return Reply.Yes($"{share.Yours:0} pesos are yours, and the {State.Flagship} is refitted at {name}.");
+        var lost = lostGear.Length == 0 ? "" : $" Lost from your chest — {string.Join(", ", lostGear)}.";
+        return Reply.Yes($"{share.Yours:0} pesos are yours, and the {State.Flagship} is refitted at {name}.{lost}");
     }
 }

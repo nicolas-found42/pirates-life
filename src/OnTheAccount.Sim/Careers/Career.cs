@@ -117,6 +117,7 @@ public sealed partial class Career
     {
         if (FinishIfDue() || !AtSea) return;
         EquipFleet();
+        World.StormEdgeAllowance = 0.05 * Tier(Gear.Barometer);
         World.Step(commands);
         if (World.Clock == ClockSpeed.Paused) return;
         FollowUp();
@@ -214,11 +215,15 @@ public sealed partial class Career
         if (State.UntilLooked > 0) return;
         State.UntilLooked = 0.25;
         var traffic = Rules.Data.Traffic;
+        // A sail seen only through an upgraded spyglass still needs a ship on the nearby sea.
+        var extraLookout = Tier(Gear.Spyglass) > 0 ? Math.Max(0, Sight * 1.1 - traffic.Near) : 0;
+        var nearDistance = traffic.Near + extraLookout;
+        var farDistance = traffic.Far + extraLookout;
         KeepCompany();
         PickUpCastaways();
         foreach (var vessel in State.Vessels)
         {
-            if (vessel.Ship < 0 && !vessel.Lying && (vessel.Position - Player.Position).Length < traffic.Near) Appear(vessel);
+            if (vessel.Ship < 0 && !vessel.Lying && (vessel.Position - Player.Position).Length < nearDistance) Appear(vessel);
         }
 
         // Arrivals and captures can remove ships from near during this pass.
@@ -248,7 +253,7 @@ public sealed partial class Career
                 Taken(vessel, victim);
             }
             else if (captain.Finished && !Blockaded(vessel.To)) Arrive(vessel);
-            else if ((ship.Position - Player.Position).Length > traffic.Far) Vanish(vessel);
+            else if ((ship.Position - Player.Position).Length > farDistance) Vanish(vessel);
             else if (vessel.Prey is not null && !Hunts(vessel, ship)) LieInWait(vessel, ship, captain);
             else captain.Behaviour = Hunts(vessel, ship) ? Behaviour.Raider : Behaviour.Trader;
 
@@ -454,6 +459,8 @@ public sealed partial class Career
         Rules = rules;
         State = file.Career;
         LoadedWithEnding = Retired;
+        if (State.Equipment is null || State.Equipment.Any(e => !Enum.IsDefined(e.Key) || e.Value is < 1 or > 2))
+            throw new InvalidDataException("The captain’s equipment is invalid.");
         if (!ValidCaptain(State.Profile, State.Difficulty)) throw new InvalidDataException("The captain or difficulty is invalid.");
         luck = new SimRandom(State.Luck);
         World = new World(rules.Tuning, rules.Sea, 0, rules.Weather, rules.Data.Start.Year) { DayLimit = LastInstant(rules) };

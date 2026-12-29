@@ -44,6 +44,11 @@ public sealed partial class Career
                 (-Company.Grief, "They mourn lost shipmates"),
                 (-Math.Min(crew.MostHunger, Company.Hungry * crew.Hunger), "They are hungry"),
             ];
+            var instrument = Tier(Gear.Instrument);
+            if (instrument > 0 && gold < 0)
+                causes.Add((-gold * instrument * 0.15, instrument == 1
+                    ? "The fiddle keeps spirits up between prizes"
+                    : "The concertina keeps spirits up between prizes"));
             if (Aboard(Job.Quartermaster) is { } officer)
                 causes.Add((4 + 2 * officer.Skill, $"{officer.Name} keeps an honest tally of the shares"));
             return [.. causes.Where(c => Math.Abs(c.Item1) >= 0.5).OrderByDescending(c => Math.Abs(c.Item1))];

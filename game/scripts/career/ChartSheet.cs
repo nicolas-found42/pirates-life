@@ -38,7 +38,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         var chart = Career.Rules.Chart;
         if (landmarks)
         {
-            foreach (var (key, mark) in chart.Marks.OrderBy(m => (m.Value.Spot() - Career.Player.Position).Length))
+            foreach (var (key, mark) in chart.Marks.Where(m => Career.HasLandmarkOnChart(m.Value)).OrderBy(m => (m.Value.Spot() - Career.Player.Position).Length))
             {
                 var near = chart.Map.Harbours.MinBy(h => (h.Value.Town() - mark.Spot()).Length).Key;
                 var direction = CareerStage.Compass((mark.Spot() - chart.Map.Harbours[near].Town()).Bearing);
@@ -47,6 +47,8 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
                 entry.MouseEntered += () => view.Point(mark, near, key);
                 ports.Add(entry);
             }
+            if (Career.Tier(Gear.Rutter) > 0)
+                Write("Your rutter charts settlements beyond the lookout.", 15, Ui.Faded);
             Foot.Say("I  ports     Enter  course     [ ]  page", "{R3}  ports    {A}  course    {L1} {R1}  page");
             return;
         }
@@ -288,7 +290,7 @@ public partial class ChartView(CareerStage stage) : Control
         DrawRect(frame.Grow(6), new Color(Ui.Ink, 0.4f), false, 1);
 
         var world = Career.World;
-        if (world.Weather?.Storm is { } storm && (storm.Position - Career.Player.Position).Length - storm.Radius < Career.Rules.Weather.Sight)
+        if (world.Weather?.Storm is { } storm && (storm.Position - Career.Player.Position).Length - storm.Radius < Career.LookoutRange)
         {
             DrawCircle(On(storm.Position), (float)storm.Radius * scale, new Color(0.2f, 0.27f, 0.32f, 0.3f));
             DrawArc(On(storm.Position), (float)storm.Radius * scale, 0, Mathf.Tau, 48, new Color("47545c"), 2, true);
@@ -631,7 +633,7 @@ public partial class ChartView(CareerStage stage) : Control
             }
             LabelPoint(at, h.Name, true);
         }
-        foreach (var m in Chart.Map.Landmarks) LabelPoint(Local(m.Spot()), m.Name, false);
+        foreach (var m in Chart.Map.Landmarks.Where(Career.HasLandmarkOnChart)) LabelPoint(Local(m.Spot()), m.Name, false);
         DrawRect(inset, new Color("eedfbe"));
         DrawTextureRect(drawn!, inset, false);
         DrawRect(inset, Ui.Ink, false, 1.7f);
