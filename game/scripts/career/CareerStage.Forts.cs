@@ -48,6 +48,8 @@ public partial class CareerStage
         if (Career.BatteryShip is { } battery) Target = battery;
     }
 
+    internal void TellShoreOutcome(string message) => hud?.Tell(message, 4);
+
     private void ShowFort()
     {
         var port = Career.Scene?.Title == "Taking the town" ? fortDrawn : FortHere;

@@ -5,6 +5,8 @@ public sealed record RivalCache(string Rival, TreasureHunt Hunt, string[] Source
 {
     public List<int> Fragments { get; init; } = [];
     public HashSet<string> Rejected { get; init; } = [];
+    public HashSet<string> Dug { get; init; } = [];
+    public int? Payout { get; set; }
 }
 
 public sealed record CacheFragment(int Index, string Title, string? Clue, string Source, int Price);
@@ -31,7 +33,7 @@ public sealed partial class Career
         var used = State.Treasures.Select(h => h.Mark).Concat(State.RivalCaches.Select(c => c.Hunt.Mark)).ToHashSet();
         var unused = chart.Marks.Where(pair => !pair.Value.Offshore() && !used.Contains(pair.Key)).Select(pair => pair.Key).ToList();
         var start = departure ?? Rules.Data.Start.Port;
-        var ports = chart.Map.Harbours.Keys.Where(Rules.Data.Towns.ContainsKey).ToArray();
+        var ports = chart.Map.Harbours.Keys.Where(IsActivePort).ToArray();
         if (ports.Length < FragmentCount) return;
 
         var existing = State.RivalCaches.Select(c => c.Rival).ToHashSet();
@@ -43,7 +45,7 @@ public sealed partial class Career
             if (unused.Count == 0) return;
             while (usedIds.Contains(nextId)) nextId--;
             var index = State.RivalCaches.Count;
-            var home = index == 0 ? start : owner.Home;
+            var home = index == 0 ? start : IsActivePort(owner.Home) ? owner.Home : NearestHarbour(chart.Aim(owner.Home));
             var grounds = unused.OrderBy(mark => (chart.Aim(mark) - chart.Places[home]).Length).Take(5).ToArray();
             var target = grounds[(int)(random.NextULong() % (ulong)grounds.Length)];
             unused.Remove(target);
@@ -79,15 +81,26 @@ public sealed partial class Career
         var clues = new[]
         {
             $"The shore is nearest {Nearest(target.Spot())}.",
-            $"The shore is about {distance:N0}–{distance + 100:N0} metres from {PlaceName(cache.Hunt.Reference)}.",
+            $"The shore is about {distance:N0}–{distance + 100:N0} metres from {CacheLandmarkName(cache, cache.Hunt.Reference)}.",
             $"Look for a landmark charted as {target.Kind.ToLowerInvariant()}.",
-            $"From {PlaceName(cache.Hunt.Reference)}, the line runs {cache.Hunt.ShownBearing:000}°.",
+            $"From {CacheLandmarkName(cache, cache.Hunt.Reference)}, the line runs {cache.Hunt.ShownBearing:000}°.",
         };
         return Enumerable.Range(0, FragmentCount).Select(i => new CacheFragment(i, FragmentNames[i],
-            cache.Fragments.Contains(i) ? clues[i] : null, cache.Sources[i], FragmentPrice(i))).ToArray();
+            cache.Fragments.Contains(i) ? clues[i] : null, cache.Sources[i], FragmentPrice(cache, i))).ToArray();
     }
 
-    private static int FragmentPrice(int index) => 90 + 35 * index;
+    private int FragmentPrice(RivalCache cache, int index) =>
+        Math.Max(50, 75 + 35 * index + CacheStakes(cache) / 30 - 10 * cache.Fragments.Count);
+
+    public int CacheStakes(RivalCache cache) => (int)Math.Clamp(Math.Round(Rules.Data.Rivals.Cast[cache.Rival].Fortune / 200) * 100, 0, 900);
+
+    public string CacheLandmarkName(RivalCache cache, string mark)
+    {
+        string[] names = ["Lantern bluff", "Nightjar rock", "Crown ledge", "Spar ridge", "Rope point", "Copperhead bank"];
+        return mark != cache.Hunt.Reference
+            ? PlaceName(mark)
+            : $"{names[(int)(cache.Hunt.Seed % (ulong)names.Length)]} ({PlaceName(mark)} on the harbour chart)";
+    }
 
     public bool CacheKnown(RivalCache cache) => OwnsCache(cache) &&
         (cache.Fragments.Count > 0 || Date.Year >= RivalArrivalYear(Rules.Data.Rivals.Cast[cache.Rival]));
@@ -100,15 +113,17 @@ public sealed partial class Career
         if (cache.Hunt.Solved) return "The cache has already been recovered.";
         if (cache.Fragments.Contains(index)) return "That piece is already in your book.";
         if (State.InPort != cache.Sources[index] &&
+            !(VisitingSettlement is { Kind: SettlementKind.European or SettlementKind.Haven } nearby &&
+                cache.Sources[index] == NearestHarbourTo(nearby.Mark)) &&
             !(index == FragmentCount - 1 && VisitingHideout && HideoutLevel(HideoutBuilding.Tavern) > 0))
             return $"Ask in the tavern at {PlaceName(cache.Sources[index])}.";
-        return Purse < FragmentPrice(index) ? $"The informant asks for {FragmentPrice(index)} pesos." : null;
+        return Purse < FragmentPrice(cache, index) ? $"The informant asks for {FragmentPrice(cache, index)} pesos." : null;
     }
 
     public Reply ReadCacheFragment(RivalCache cache, int index)
     {
         if (CannotReadCacheFragment(cache, index) is { } why) return Reply.No(why);
-        Spend(FragmentPrice(index));
+        Spend(FragmentPrice(cache, index));
         cache.Fragments.Add(index);
         var text = $"{FragmentNames[index]} is now in your book for {cache.Hunt.Title}.";
         Note(LogKind.Name, text);
@@ -178,6 +193,8 @@ public sealed partial class Career
                 hunt.Bought || hunt.Corrected || hunt.SalvagedPesos is not null || (hunt.Solved && !hunt.Matched) ||
                 cache.Fragments.Distinct().Count() != cache.Fragments.Count || cache.Fragments.Any(p => p is < 0 or >= FragmentCount) ||
                 (!cache.Fragments.Any() && (hunt.Matched || cache.Rejected.Count != 0)) ||
+                cache.Dug.Any(k => k == hunt.Mark || k == hunt.Reference || !marks.TryGetValue(k, out var dug) || dug.Offshore()) ||
+                cache.Payout is { } payout && (!hunt.Solved || payout is < 1 or > 10_000) ||
                 cache.Rejected.Any(k => k == hunt.Mark || !hunt.Options.Contains(k)))
                 throw new InvalidDataException("A rival's cache has invalid chart fragments or a missing shore.");
 

@@ -38,8 +38,9 @@ public sealed class FugitiveTests
         Assert.False(loaded.SearchForFugitive(warrant, FugitiveWitness.WharfClerk, a, b).Done);
 
         var chest = loaded.Company.Chest;
+        Assert.True(NationTests.Call(loaded, loaded.FugitivePort(warrant)).Done);
         Assert.True(loaded.ResolveFugitive(warrant, "hand-in").Done);
-        Assert.Equal(chest + 240, loaded.Company.Chest);
+        Assert.Equal(chest + loaded.FugitiveBounty(warrant), loaded.Company.Chest);
         Assert.False(loaded.ResolveFugitive(warrant, "hand-in").Done);
         Assert.False(loaded.OpenFugitiveCase(warrant.Id).Done);
     }
@@ -111,11 +112,12 @@ public sealed class FugitiveTests
         Assert.True(career.ResolveFugitive(f, "release").Done);
 
         var hold = career.Company.Cargo[Good.Provisions];
-        var merchant = career.State.Ports["tortuga"].Stores[Good.Provisions];
+        var market = career.State.InPort!;
+        var merchant = career.State.Ports[market].Stores[Good.Provisions];
         Assert.True(career.ResolveFugitive(f, "favour").Done);
         Assert.True(career.Company.Cargo[Good.Provisions] > hold);
         Assert.Equal(career.Company.Cargo[Good.Provisions] - hold,
-            merchant - career.State.Ports["tortuga"].Stores[Good.Provisions], 6);
+            merchant - career.State.Ports[market].Stores[Good.Provisions], 6);
         Assert.False(career.ResolveFugitive(f, "favour").Done);
         var loaded = Career.Load(career.Rules, career.Save(), "redeemed favour");
         Assert.Empty(loaded.FugitiveChoices(Assert.Single(loaded.FugitiveCasesKnown)));
@@ -143,6 +145,7 @@ public sealed class FugitiveTests
         var lead = Assert.Single(career.FugitiveLeads);
         Assert.True(career.OpenFugitiveCase(lead.Id).Done);
         var record = Assert.Single(career.FugitiveCasesKnown);
+        Assert.True(NationTests.Call(career, career.FugitiveHidingPort(record)).Done);
         Assert.False(career.SearchForFugitive(record, FugitiveWitness.WharfClerk, FugitiveExit.FishSteps, FugitiveExit.MarketArch).Done);
         foreach (var witness in Enum.GetValues<FugitiveWitness>())
             Assert.True(career.QuestionFugitiveWitness(record, witness).Done);

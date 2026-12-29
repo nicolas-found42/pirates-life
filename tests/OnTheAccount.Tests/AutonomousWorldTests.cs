@@ -57,6 +57,7 @@ public sealed class AutonomousWorldTests
         Assert.True(c.LeaveSettlement().Done);
         var reloaded = Career.Load(GameData.Rules, c.Save(), "civic-escort");
         var reloadedShip = reloaded.State.Vessels.Single(v => v.Id == ship.Id);
+        reloaded.Pass(Math.Max(0, reloadedShip.SailsOn - reloaded.Day) + 1);
         ForceArrival(reloaded, reloadedShip);
 
         var destAfter = reloaded.State.Ports[offer.ToPort];
@@ -226,6 +227,8 @@ public sealed class AutonomousWorldTests
 
         var target = c.HavenRaidTargets(c.Rules.Chart.Marks[haven.Mark].Spot()).First();
         var port = c.State.Ports[target];
+        port.Garrison = 30;
+        port.Fort = 10;
         var wealthBefore = port.Wealth;
         var garrisonBefore = port.Garrison;
 

@@ -19,19 +19,27 @@ public sealed partial class Career
     {
         get
         {
+            string? closest = null;
+            var distance = Rules.Data.Meeting.HarbourRange;
             foreach (var (key, harbour) in Rules.Chart.Map.Harbours)
-                if ((harbour.Anchorage() - Player.Position).Length < Rules.Data.Meeting.HarbourRange) return key;
-            return null;
+            {
+                if (!IsActivePort(key)) continue;
+                var range = (harbour.Anchorage() - Player.Position).Length;
+                if (range >= distance) continue;
+                (closest, distance) = (key, range);
+            }
+            return closest;
         }
     }
 
-    private enum EntryRefusal { None, Hostile, Shut }
+    private enum EntryRefusal { None, Hostile, Shut, Inactive }
 
     private EntryRefusal PortRefusal(string key, out Nation ruler)
     {
         var town = Rules.Data.Towns[key];
         var port = State.Ports[key];
         ruler = port.Ruler ?? town.Nation;
+        if (!IsActivePort(key) && State.InPort != key) return EntryRefusal.Inactive;
         if (town.Haven || !IsCrown(ruler)) return EntryRefusal.None;
         var refusal = Hostile(ruler) ? EntryRefusal.Hostile : Shut(port, ruler) ? EntryRefusal.Shut : EntryRefusal.None;
         return refusal != EntryRefusal.None && UnderTruce(key) ? EntryRefusal.None : refusal;
@@ -43,6 +51,7 @@ public sealed partial class Career
     /// <summary>Why a port won't have you. Null when it will.</summary>
     public string? Refusal(string port) => PortRefusal(port, out var ruler) switch
     {
+        EntryRefusal.Inactive => $"There is no operating harbour at {PlaceName(port)} in this era.",
         EntryRefusal.Hostile => $"The guns of {PlaceName(port)} are run out. {Of(ruler)} wants you hanged.",
         EntryRefusal.Shut => $"{PlaceName(port)} has shut its gates to you, over the ships you took off this coast. Give it a few months.",
         _ => null,
@@ -87,7 +96,7 @@ public sealed partial class Career
         Player.MoveTo(harbour.Anchorage(), harbour.Seaward, 0);
         Player.Helm = 0;
         Note(LogKind.Port, $"You anchor at {harbour.Name}.");
-        Pass(Rules.Data.Trade.VisitDays);
+        Pass(Rules.Data.Trade.VisitDays + InlandJourneyDays(port));
         CallOnContacts(port);
         HearPartnerWarnings(port);
         HearOfWars(port);
@@ -105,6 +114,8 @@ public sealed partial class Career
         if (Retired) return Reply.No("Your career has ended.");
         if (State.InPort is not { } port) return Reply.No("You are at sea.");
         if (Laden > Hold + 0.01) return Reply.No($"You have {Laden - Hold:0} tons more than your ships can carry. Sell some first.");
+        if (InlandJourneyDays(port) is > 0 and var walk) Pass(walk);
+        if (Retired) return Reply.No("Your career ended on the way to the landing.");
         Keep(State.Notebook, WriteReport(port, "Your own visit"));
         State.InPort = null;
         var harbour = Rules.Chart.Map.Harbours[port];
@@ -198,27 +209,17 @@ public sealed partial class Career
             }
             return Reply.No(refused);
         }
-        var (bought, paid) = (0.0, 0.0);
-
-        // A ton at a time, because each one makes the next dearer.
-        while (bought < tons && Room >= 1 && port.Stores[good] >= 1)
+        var lot = QuoteCargo(good, tons, buying: true);
+        if (lot.Tons > 0)
         {
-            var price = BuyPrice(key, good);
-            if (price > Purse) break;
-            Spend(price);
-            port.Purse += price;
-            port.Stores[good]--;
-            Company.Cargo[good]++;
-            (bought, paid) = (bought + 1, paid + price);
-        }
-
-        if (bought > 0)
-        {
+            Spend(lot.Pesos);
+            port.Purse += lot.Pesos;
+            port.Stores[good] -= lot.Tons;
+            Company.Cargo[good] += lot.Tons;
             port.Drawn[good] = Day;
-            foreach (var mission in Asked(good).Where(m => m.To == key)) mission.Drawn += bought;
+            foreach (var mission in Asked(good).Where(m => m.To == key)) mission.Drawn += lot.Tons;
+            return Reply.Yes($"{lot.Tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {lot.Pesos:0.00} pesos.");
         }
-
-        if (bought > 0) return Reply.Yes($"{bought:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {paid:0} pesos.");
         if (good == Good.Provisions && Purse < BuyPrice(key, good) && Company.Cargo[good] < 2 && !port.Charity)
         {
             port.Charity = true;
@@ -259,35 +260,19 @@ public sealed partial class Career
 
     public Reply Sell(Good good, double tons)
     {
-        if (State.InPort is not { } key) return Reply.No("You are at sea.");
-        if (MerchantRefusal(key) is { } refused) return Reply.No(refused);
-        var port = HerePort;
-        var (sold, got) = (0.0, 0.0);
-        while (sold < tons && Company.Cargo[good] >= 0.05)
-        {
-            var part = Math.Min(1, Math.Min(tons - sold, Company.Cargo[good]));
-            var price = Bid(key, good, port.Stores[good] + part) * part;
-            if (price > port.Purse) break;
-            port.Purse -= price;
-            port.Stores[good] += part;
-            Company.Cargo[good] = Company.Cargo[good] - part < 1e-6 ? 0 : Company.Cargo[good] - part;
-            Company.Chest += price;
-            (sold, got) = (sold + part, got + price);
-        }
-
-        Gone(good, sold);
-        if (sold > 0) return Reply.Yes($"{sold:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {got:0} pesos.");
-        return Reply.No(Company.Cargo[good] < 0.05 ? "You have none." : $"The merchant has only {port.Purse:0} pesos left. The purse fills slowly.");
+        var lot = QuoteCargo(good, tons, buying: false);
+        if (lot.Tons <= 0) return Reply.No(lot.Limit ?? "Choose something to sell.");
+        ApplySale(good, lot);
+        return Reply.Yes($"{lot.Tons:0.##} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {lot.Pesos:0.00} pesos.");
     }
 
     /// <summary>Puts cargo that no longer fits over the side, cheapest first.</summary>
     private void TrimCargo()
     {
-        foreach (var good in Goods.Where(g => g != Good.Provisions).OrderBy(g => Rules.Data.Goods[g].Price).Append(Good.Provisions))
+        foreach (var (good, tons) in CargoToShed(Laden - Hold))
         {
-            var over = Laden - Hold;
-            if (over <= 0) return;
-            Company.Cargo[good] -= Math.Min(over, Company.Cargo[good]);
+            Company.Cargo[good] -= tons;
+            Gone(good, tons);
         }
     }
 
@@ -304,9 +289,11 @@ public sealed partial class Career
             // Honest men like a captain who keeps his word, and the havens like one with a name.
             var (fear, word) = (State.Renown.Fear - 20, State.Renown.Word - 50);
             liked *= (RankHere?.Recruits ?? 1) * (Town(key).Haven ? 1 + fear / 160 + word / 400 : 1 + word / 200);
-            return (int)Math.Max(0, HerePort.Men * Company.Repute * liked * (0.6 + Company.Morale / 175) * SpecialtyBonus(Specialty.Charm, 1.2));
+            return (int)Math.Max(0, HerePort.Men * RecruitingAppeal * liked);
         }
     }
+
+    public double RecruitingAppeal => Company.Repute * (0.6 + Company.Morale / 175) * SpecialtyBonus(Specialty.Charm, 1.2);
 
     public Reply Recruit(int men)
     {
@@ -336,51 +323,27 @@ public sealed partial class Career
 
     // The shipwright
 
-    private double YardLabour(TownData town) => Math.Round(town.Yard * (RankHere?.Repairs ?? 1) * Flagship.Price *
-        (Rules.Data.Yard.Hull * (1 - Player.Hull) + Rules.Data.Yard.Sails * (1 - Player.Sails)));
-    private double RepairLabourDays => Rules.Data.Yard.Days * Math.Max(1 - Player.Hull, 0.6 * (1 - Player.Sails));
+    public double RepairCost => QuoteYardWork(affordable: false).Total;
+    public double RepairDays => Math.Ceiling(Rules.Data.Yard.Days * Math.Max(1 - Player.Hull, .6 * (1 - Player.Sails)) + MissingGuns * .2);
 
-    public double RepairCost => Here is not { Yard: > 0 } town ? 0 : YardLabour(town) + YardGunPrice(town.Yard) * MissingGuns;
-    public double RepairDays => Math.Ceiling(RepairLabourDays + MissingGuns * 0.2);
-
-    /// <summary>Puts the flagship right. With too little money it does what it can.</summary>
-    public Reply Repair()
-    {
-        if (Here is not { Yard: > 0 } town) return Reply.No("There is no shipwright here.");
-        if (RepairDays < 1) return Reply.No("She is sound from truck to keel.");
-        var labour = YardLabour(town);
-        var share = labour == 0 ? 1 : Math.Min(1, Purse / labour);
-        if (share < 0.02) return Reply.No("You can't pay for any of it.");
-        var gunPrice = YardGunPrice(town.Yard);
-        var guns = (int)Math.Min(MissingGuns, Math.Floor(Math.Max(0, Purse - labour * share) / gunPrice));
-        if (guns == 0 && RepairLabourDays == 0)
-            return Reply.No("You can't pay for a replacement cannon.");
-        var days = Math.Max(1, Math.Ceiling(RepairLabourDays * share + guns * .2));
-        var paid = labour * share + gunPrice * guns;
-        Spend(paid);
-        Player.Fit(Player.Hull + (1 - Player.Hull) * share, Player.Sails + (1 - Player.Sails) * share, guns: Player.Guns + guns);
-        Pass(days);
-        var work = share < 1 || MissingGuns > 0 ? "The shipwright does what he can" : "She is as good as new";
-        return Reply.Yes(paid < 1 ? $"{work}, at the crown's expense, in {days:0} days." : $"{work} for {paid:0} pesos, in {days:0} days.");
-    }
+    public Reply Repair() => RepairVessel(null, replaceGuns: true);
 
     public double Fetches(Prize prize) => Here is null && !VisitingHideout && VisitingSettlement is null ? 0
         : Math.Round(Rules.Ships[prize.Kind].Price * Rules.Data.Yard.Pays * (0.35 + 0.5 * prize.Hull + 0.15 * prize.Sails));
 
     /// <summary>What stops a prize being sold. Null when nothing does.</summary>
-    public string? CannotSell(Prize prize) => Here is not { Yard: > 0 } ? "There is no shipwright here."
-        : !State.Prizes.Contains(prize) ? "She isn't here to sell."
-        : prize.Captain is not null ? "Recall her captain to the flagship before you sell her."
-        : Laden > Hold - PrizeHold(prize) + 0.01 ? $"Without her you couldn't carry your cargo. Sell {Laden - Hold + PrizeHold(prize):0.##} tons first." : null;
+    public string? CannotSell(Prize prize) => QuotePrizeDisposal(prize, sale: true).Closed;
 
     public Reply SellPrize(Prize prize)
     {
-        if (CannotSell(prize) is { } why) return Reply.No(why);
-        var price = Fetches(prize);
+        var quote = QuotePrizeDisposal(prize, sale: true);
+        if (quote.Closed is { } why) return Reply.No(why);
+        var price = quote.Payout;
         State.Prizes.Remove(prize);
         Company.Chest += price;
         State.Deeds.Plunder += price;
-        MenBack((int)PrizeCrew(prize));
+        Player.Fit(crew: Player.Crew + quote.Returned);
+        CountShares();
         Note(LogKind.Port, $"You sold the {prize.Name} at {PlaceName(State.InPort!)} for {price:0} pesos.");
         return Reply.Yes($"{price:0} pesos for the {prize.Name}.");
     }
@@ -391,22 +354,22 @@ public sealed partial class Career
     /// <summary>Moves your flag to a prize. The old flagship follows in her place.</summary>
     public Reply ShiftFlag(Prize prize)
     {
-        if (State.InPort is null) return Reply.No("That has to wait for a harbour.");
-        if (!State.Prizes.Contains(prize)) return Reply.No("She must be here alongside you.");
+        if (CannotShiftFlag(prize) is { } why) return Reply.No(why);
         var old = Player;
         var next = Rules.Ships[prize.Kind];
-        // Leave a prize crew on the old flagship and join the men already aboard the new one.
         var crew = old.Crew - old.Class.MinCrew + PrizeCrew(prize);
-        if (old.Crew < old.Class.MinCrew) return Reply.No("There are too few men to leave on the old flagship.");
-        if (crew < next.MinCrew) return Reply.No("You don't have the men to sail them all.");
-        var capacity = CarryingCrewLimit(prize.Kind, prize.Fittings);
-        if (crew > capacity) return Reply.No($"The {prize.Name} can carry {capacity} men. You'd need room for {crew:0}.");
-        var extra = ReserveSpace(crew, Capacity(prize.Kind, prize.Fittings)) -
-            ReserveSpace(Player.Crew, BerthLimit) - (next.Hold - PrizeHold(prize));
-        if (extra > Room + 1e-9) return Reply.No("Free space in the hold before moving that many hands.");
-        var ship = World.AddShip(next, old.Position, old.Heading, prize.Kind);
+        var ship = World.Find(prize.Ship);
+        if (ship is null)
+        {
+            ship = World.AddShip(next, old.Position, old.Heading, prize.Kind);
+            ship.Fit(prize.Hull, prize.Sails, crew, prize.Guns);
+        }
+        else
+        {
+            ship.Fit(crew: crew);
+        }
         World.TakeCommand(ship, keepOld: false);
-        ship.Fit(prize.Hull, prize.Sails, crew, prize.Guns);
+        World.Remove(old); // Clear references to the hull before it rejoins as a follower.
         var place = State.Prizes.IndexOf(prize);
         var previous = new Prize { Name = State.Flagship, Kind = old.Kind, Hull = old.Hull, Sails = old.Sails, Guns = old.Guns,
             Ship = -1, Captain = prize.Captain, Crew = old.Class.MinCrew };
@@ -415,6 +378,8 @@ public sealed partial class Career
         State.Fittings.Clear();
         State.Fittings.AddRange(prize.Fittings);
         State.Flagship = prize.Name;
+        State.Wake.Clear();
+        CountShares();
         EquipFleet();
         SetSpirits();
         return Reply.Yes($"You move aboard the {prize.Name}.");
@@ -431,9 +396,7 @@ public sealed partial class Career
     public Division Forecast()
     {
         var crew = Rules.Data.Crew;
-        var extra = State.Prizes.Where(p => p.Captain is null).Sum(Fetches)
-            + Math.Round(0.6 * Worth(Company.Cargo.Where(c => c.Key != Good.Provisions).ToDictionary()));
-        if (Aboard(Job.Quartermaster) is { } broker) extra += Math.Round(extra * (.04 + .02 * broker.Skill));
+        var extra = DivisionSaleValue();
         var all = UndividedGold + extra;
         var each = all * (1 - crew.CaptainShare) / Math.Max(1, Company.Shares);
         var pleased = each / Math.Max(20, EachExpects);
@@ -462,14 +425,10 @@ public sealed partial class Career
 
     public Reply Divide()
     {
-        if (Retired) return Reply.No("Your career has ended.");
-        var name = State.InPort is { } key ? PlaceName(key)
-            : VisitingHideout ? HomeCove?.Name
-            : VisitingSettlement is { Kind: SettlementKind.European or SettlementKind.Haven } settlement ? settlement.Name
-            : null;
-        if (name is null) return Reply.No("The crew wants to be ashore with its money.");
         var share = Forecast();
-        if (share.Chest + share.Extra < 1) return Reply.No("There is nothing to divide.");
+        if (CannotDivide(share) is { } why) return Reply.No(why);
+        var name = DivisionPlace!;
+        var equipment = EquipmentManifest();
         var (men, months) = (Men, MonthsOut);
         PayCompany(share.Yours, ashore: true);
         var lostGear = LoseGear(divided: true);
@@ -479,11 +438,13 @@ public sealed partial class Career
         TrimCargo();
         Note(LogKind.Crew, $"You divided {share.Chest + share.Extra:0} pesos after {months:0} months. Each of {Company.Shares:0} shares came to {share.Each:0}, against {share.Expected:0} hoped for. "
             + $"{share.Staying:0} of {men:0} men stay with you.", $"your share {share.Yours:0}; recruiting ×{share.Repute:0.0#}");
+        var gear = ReportEquipment(equipment, lostGear);
+        if (gear.Length != 0) Note(LogKind.Crew, gear);
         Pass(Rules.Data.Crew.DivideDays);
         if (FinishIfDue()) return Reply.Yes(Epilogue!.Title);
         Company.Cargo[Good.Provisions] = Math.Max(Company.Cargo[Good.Provisions], 3);
         NewVoyage(Rules.Data.Crew.Content + 20);
-        var lost = lostGear.Length == 0 ? "" : $" Lost from your chest — {string.Join(", ", lostGear)}.";
-        return Reply.Yes($"{share.Yours:0} pesos are yours, and the {State.Flagship} is refitted at {name}.{lost}");
+        var lossNote = lostGear.Length == 0 ? "" : $" Lost from your chest — {string.Join(", ", lostGear)}.";
+        return Reply.Yes($"{share.Yours:0} pesos are yours, and the {State.Flagship} is refitted at {name}.{lossNote}");
     }
 }

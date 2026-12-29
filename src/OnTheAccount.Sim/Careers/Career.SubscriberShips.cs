@@ -95,7 +95,7 @@ public sealed partial class Career
             .MinBy(v => (v.Position - Player.Position).Length);
         if (ship is null) return;
 
-        var to = State.Ports.Keys.Where(h => h != ship.From && !Blockaded(h))
+        var to = ActivePorts.Where(h => h != ship.From && !Blockaded(h))
             .MinBy(h => (Rules.Chart.Places[h] - Player.Position).Length)
             ?? Lair(ship.Nation, Player.Position, ship.From);
         ship.SailsOn = Day;

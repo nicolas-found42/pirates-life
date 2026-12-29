@@ -213,6 +213,8 @@ public sealed class AccountVoyageTests(ITestOutputHelper output)
                 return;
         }
 
+        if (subject == Subscriber.Signature && Available(career, subject, "front"))
+            Accepted(career.Pursue(subject, "front"));
         Accepted(career.Pursue(subject, "confront"));
     }
 

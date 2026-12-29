@@ -18,6 +18,8 @@ public sealed class Pact
 
     /// <summary>What the captain believes.</summary>
     public bool Heard { get; set; }
+    public double? HeardOn { get; set; }
+    public double? HeardUntil { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore] public bool War => Local ?? Crown;
     public bool Between(Nation a, Nation b) => A == a && B == b || A == b && B == a;

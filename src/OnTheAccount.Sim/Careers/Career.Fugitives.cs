@@ -40,28 +40,40 @@ public sealed partial class Career
 
     public string FugitiveName(Fugitive f) => OfficerRules.Roster[f.Id].Name;
     public string FugitivePort(Fugitive f) => FugitiveRecords[f.Id].Port;
-    public string FugitiveCharge(Fugitive f) => FugitiveRecords[f.Id].Charge;
+    public string FugitiveCharge(Fugitive f) => f.Charge ?? FugitiveRecords[f.Id].Charge;
+    public string FugitiveHidingPort(Fugitive f) => f.HidingPort ?? FugitivePort(f);
+    public int FugitiveBounty(Fugitive f) => f.Bounty ?? FugitiveRecords[f.Id].Reward;
+    public int FugitiveSupplyCredit(Fugitive f) => f.HidingPort != null && FugitiveHidingPort(f) != FugitivePort(f) ? 12 : 8;
     public string FugitiveAccount(Fugitive f) => FugitiveRecords[f.Id].Account;
     public DateOnly FugitiveWarrantExpires(Fugitive f) => ReportDay(f.Opened + FugitiveWarrantDays);
-    private bool AtFugitivePort(FugitiveCase record) => State.InPort == record.Port && Scene is null && Spoils is null;
+    private bool AtFugitivePort(FugitiveCase record) => !Retired && State.InPort == record.Port && Scene is null && Spoils is null;
     private bool OwnsFugitive(Fugitive f) => State.Fugitives.GetValueOrDefault(f.Id) == f;
     public bool CanInvestigate(Fugitive f) =>
-        OwnsFugitive(f) && f.Status == FugitiveStatus.Investigating && AtFugitivePort(FugitiveRecords[f.Id]);
+        !Retired && OwnsFugitive(f) && f.Status == FugitiveStatus.Investigating && CanSave && State.InPort == FugitiveHidingPort(f);
     public Vessel? FugitiveShip(Fugitive f) =>
         f.Status == FugitiveStatus.Fled ? State.Vessels.Find(v => v.Id == f.Vessel) : null;
 
     public Reply OpenFugitiveCase(string id)
     {
         if (!FugitiveLeads.Any(lead => lead.Id == id)) return Reply.No("There is no warrant here that you can take.");
+        var docket = FugitiveRecords[id];
+        var harbours = Rules.Data.Towns.Keys.Where(k => k != docket.Port && k != docket.Refuge && IsActivePort(k) && PortAllowsEntry(k))
+            .OrderBy(k => (Rules.Chart.Aim(k) - Rules.Chart.Aim(docket.Port)).Length).Take(3).ToArray();
+        var moved = harbours.Length > 0 && luck.Chance(.55);
         var f = new Fugitive
         {
             Id = id, Opened = Day, HidingPlace = Pick(Enumerable.Range(0, FugitiveHideouts.Length).ToArray()),
             EscapeExit = Pick(Enum.GetValues<FugitiveExit>()),
             PaidWitness = luck.Chance(.55) ? Pick(Enum.GetValues<FugitiveWitness>()) : null,
+            HidingPort = moved ? Pick(harbours) : docket.Port,
+            Charge = moved ? $"{docket.Charge.TrimEnd('.')} and using stolen transit papers." : docket.Charge,
+            Bounty = docket.Reward + (moved ? 170 : 0),
         };
         State.Fugitives.Add(id, f);
         Note(LogKind.Name, $"You took up the warrant for {FugitiveName(f)} at {PlaceName(FugitivePort(f))}.");
-        return Reply.Yes($"Three witnesses are waiting to speak with you. The warrant runs for {FugitiveWarrantDays} days.");
+        var next = $"Three witnesses await at {PlaceName(FugitiveHidingPort(f))}. The warrant offers {FugitiveBounty(f)} pesos and runs for {FugitiveWarrantDays} days.";
+        Note(LogKind.Name, next);
+        return Reply.Yes(next);
     }
 
     public Reply QuestionFugitiveWitness(Fugitive f, FugitiveWitness witness)
@@ -100,7 +112,7 @@ public sealed partial class Career
 
     public Reply SearchForFugitive(Fugitive f, FugitiveWitness trust, FugitiveExit first, FugitiveExit second)
     {
-        if (!CanInvestigate(f)) return Reply.No("Return to the port named on the warrant.");
+        if (!CanInvestigate(f)) return Reply.No("Return to the latest hiding port named on the warrant.");
         if (f.Heard.Count != 3 || !f.Heard.Contains(trust)) return Reply.No("Hear from all three witnesses first.");
         if (!Enum.IsDefined(first) || !Enum.IsDefined(second) || first == second) return Reply.No("Post two crews at two different exits.");
         if (Player.Crew < Flagship.MinCrew + 4) return Reply.No("You need four hands beyond your sailing crew to watch both exits.");
@@ -114,13 +126,14 @@ public sealed partial class Career
         }
 
         var dossier = FugitiveRecords[f.Id];
-        var at = Rules.Chart.Map.Harbours[dossier.Port].Anchorage();
+        var hiding = FugitiveHidingPort(f);
+        var at = Rules.Chart.Map.Harbours[hiding].Anchorage();
         var kind = Rules.Ships["sloop"];
         var path = Rules.Chart.RouteFrom(at, dossier.Refuge);
         var getaway = new Vessel
         {
             Id = State.NextVessel++, Name = dossier.Ship, Kind = "sloop", Nation = Nation.Pirates, Trade = Trade.Merchant, Temper = "cautious",
-            From = dossier.Port, To = dossier.Refuge, Position = path[0], Way = path, Along = 70, Cargo = [], Gold = 0,
+            From = hiding, To = dossier.Refuge, Position = path[0], Way = path, Along = 70, Cargo = [], Gold = 0,
             Crew = kind.MinCrew + 5, Guns = 2, Hull = 1, Sails = .76, SailsOn = Day, Lying = false, Ship = -1,
         };
         getaway.Position = Reached(getaway, out _);
@@ -174,24 +187,24 @@ public sealed partial class Career
         if (f.Status == FugitiveStatus.Caught)
         {
             var profile = OfficerRules.Roster[f.Id];
-            yield return new("hand-in", $"Hand over the prisoner · {dossier.Reward} pesos",
+            yield return new("hand-in", $"Hand over the prisoner · {FugitiveBounty(f)} pesos",
                 State.InPort == dossier.Port ? null : $"Bring the prisoner to {PlaceName(dossier.Port)}.");
-            yield return new("release", "Free them for a letter of credit with victuallers");
+            yield return new("release", $"Free them for a letter of credit covering up to {FugitiveSupplyCredit(f)} tons of provisions");
             yield return new("recruit", $"Offer a place as {Duty(profile.Job)}", NoOfficerPlace(profile.Job));
         }
         else if (f.Status == FugitiveStatus.Released && !f.FavourUsed)
         {
-            yield return new("favour", "Call in the favour · take up to 8 tons of provisions",
+            yield return new("favour", $"Call in the favour · take up to {FugitiveSupplyCredit(f)} tons of provisions",
                 State.InPort is not { } here ? "You need to be at a merchant’s counter."
-                    : FavourTons(here) < 1 ? "You need room in the hold and provisions in this port." : null);
+                    : FavourTons(f, here) < 1 ? "You need room in the hold and provisions in this port." : null);
         }
     }
 
-    private double FavourTons(string port) => Math.Floor(Math.Min(8, Math.Min(Room, State.Ports[port].Stores[Good.Provisions])));
+    private double FavourTons(Fugitive fugitive, string port) => Math.Floor(Math.Min(FugitiveSupplyCredit(fugitive), Math.Min(Room, State.Ports[port].Stores[Good.Provisions])));
 
     public Reply ResolveFugitive(Fugitive f, string action)
     {
-        if (Scene is not null || Spoils is not null || World.Engagement is not null || Player.Fate != Fate.Afloat)
+        if (Retired || Scene is not null || Spoils is not null || World.Engagement is not null || Player.Fate != Fate.Afloat)
             return Reply.No("Finish what you are doing first.");
         if (FugitiveChoices(f).FirstOrDefault(c => c.Key == action) is not { } choice) return Reply.No("That offer is no longer open.");
         if (choice.Closed is { } closed) return Reply.No(closed);
@@ -201,13 +214,13 @@ public sealed partial class Career
         {
             case "hand-in":
                 f.Status = FugitiveStatus.HandedIn;
-                Company.Chest += FugitiveRecords[f.Id].Reward;
-                response = $"You handed over {name} at {PlaceName(FugitivePort(f))} and collected {FugitiveRecords[f.Id].Reward} pesos.";
+                Company.Chest += FugitiveBounty(f);
+                response = $"You handed over {name} at {PlaceName(FugitivePort(f))} and collected {FugitiveBounty(f)} pesos.";
                 break;
             case "release":
                 f.Status = FugitiveStatus.Released;
                 GiveWord(3, $"You let {name} go free");
-                response = $"{name} left a letter of credit you can use once to take provisions at any merchant.";
+                response = $"{name} left a letter of credit for {FugitiveSupplyCredit(f)} tons of provisions. You can use it once at any merchant.";
                 break;
             case "recruit":
                 var recruit = Candidate(f.Id, OfficerRules.Roster[f.Id]);
@@ -217,7 +230,7 @@ public sealed partial class Career
                 break;
             case "favour":
                 var here = State.InPort!;
-                var tons = FavourTons(here);
+                var tons = FavourTons(f, here);
                 f.FavourUsed = true;
                 State.Ports[here].Stores[Good.Provisions] -= tons;
                 Company.Cargo[Good.Provisions] += tons;
@@ -237,6 +250,9 @@ public sealed partial class Career
         foreach (var (id, f) in State.Fugitives)
         {
             if (id != f.Id || !FugitiveRecords.TryGetValue(id, out var dossier) || !OfficerRules.Roster.ContainsKey(id) ||
+                f.Bounty is { } bounty && (bounty < 1 || bounty > 10_000) ||
+                f.HidingPort is { } hiding && (!Rules.Data.Towns.ContainsKey(hiding) || hiding == dossier.Refuge) ||
+                f.Charge is { } charge && string.IsNullOrWhiteSpace(charge) ||
                 f.HidingPlace < 0 || f.HidingPlace >= FugitiveHideouts.Length ||
                 !Enum.IsDefined(f.EscapeExit) || !Enum.IsDefined(f.Status) ||
                 f.PaidWitness is { } paid && !Enum.IsDefined(paid) ||
@@ -245,7 +261,7 @@ public sealed partial class Career
                 f.FavourUsed && f.Status != FugitiveStatus.Released || (f.Status == FugitiveStatus.Fled) != f.Vessel.HasValue ||
                 f.Vessel is { } vessel && (!ships.Add(vessel) || State.Vessels.Find(v => v.Id == vessel) is not
                     { Lying: false, Nation: Nation.Pirates, Trade: Trade.Merchant, Kind: "sloop" } boat ||
-                    boat.Name != dossier.Ship || boat.From != dossier.Port || boat.To != dossier.Refuge) ||
+                    boat.Name != dossier.Ship || boat.From != FugitiveHidingPort(f) || boat.To != dossier.Refuge) ||
                 f.Status == FugitiveStatus.Recruited && !State.Officers.Any(o => o.Id == id) && !State.DepartedOfficers.Contains(id) ||
                 f.Status is not (FugitiveStatus.Recruited or FugitiveStatus.Escaped) && State.Officers.Any(o => o.Id == id))
                 throw new InvalidDataException("The fugitive records contain an invalid warrant or vessel.");

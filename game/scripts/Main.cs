@@ -96,8 +96,9 @@ public partial class Main : Control
         AddEntry(menuBox, "Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials()));
         AddEntry(menuBox, "Pirate-o-pedia", () => sheets.Open(new EncyclopediaSheet()));
         AddEntry(menuBox, "Options", () => sheets.Open(new OptionsSheet()));
-        AddEntry(menuBox, "Stage 0 prototypes", () => sheets.Open(new PrototypesSheet()));
+        AddEntry(menuBox, "Prototypes & development trials", () => sheets.Open(new PrototypesSheet()));
         AddEntry(menuBox, "Retirement roll", () => sheets.Open(new CareerRollSheet()));
+        AddEntry(menuBox, "Credits", () => sheets.Open(new CreditsSheet()));
         AddEntry(menuBox, "Quit", () => Sound.Finish(GetTree()));
 
         problem = column.Text(size: 17, colour: Ui.Red);
@@ -150,6 +151,19 @@ public partial class Main : Control
         DevCapture.AttachIfRequested(GetTree());
         var directFile = Sim.SaveFileLocator.FindCareerArg(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
         var wanted = DevCapture.Argument("scene") ?? "";
+        // A warm Finder open starts another copy of Godot with the document in argv.
+        // Keep captures, headless tests and developer-run instances out of the live inbox.
+        if (wanted.Length == 0 && !DevCapture.Rehearsing && OS.GetName() == "macOS"
+            && OS.HasFeature("template") && DisplayServer.GetName() != "headless")
+        {
+            var inbox = new Sim.CareerFileInbox("on-the-account-files-v1");
+            if (directFile is not null && inbox.ForwardAsync(directFile).GetAwaiter().GetResult())
+            {
+                Callable.From(() => Sound.Finish(GetTree())).CallDeferred();
+                return;
+            }
+            GetTree().Root.CallDeferred(Node.MethodName.AddChild, new CareerFileRequests(inbox));
+        }
         if (directFile is not null && wanted == "") Callable.From(() => OpenDirectFile(directFile)).CallDeferred();
         else if (wanted == "playtest") Callable.From(() => Playtest.Continue(GetTree())).CallDeferred();
         else if (wanted == "career") Callable.From(() => Prototypes.Show(GetTree(), new CareerStage(Rehearsal.Career()))).CallDeferred();
@@ -184,7 +198,7 @@ public partial class Main : Control
         menu.Add(entry);
     }
 
-    private void OpenDirectFile(string filePath)
+    internal void OpenDirectFile(string filePath)
     {
         try
         {
@@ -193,7 +207,7 @@ public partial class Main : Control
         catch (Sim.DataFileException e)
         {
             GD.PushWarning(e.Message);
-            (problem.Text, problem.Visible) = ($"{Path.GetFileName(filePath)} could not be opened: {e.Problem}.", true);
+            (problem.Text, problem.Visible) = ($"{Path.GetFileName(filePath)} could not be opened. {Session.DocumentProblem(e)}", true);
             Sound.Play("ui_refuse");
         }
     }

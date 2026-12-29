@@ -1,0 +1,72 @@
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+/// <summary>A short, untimed performance with a contact before their next reception.</summary>
+public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile contact) : CareerSheet(stage)
+{
+    private int beat, met;
+    public override void _EnterTree() => Sound.Play("tavern_offer", .46f, 1.16f);
+    private string? feedback, ending;
+
+    protected override string Title => "Practise the introduction";
+    protected override string Subtitle => contact.Name;
+    protected override string Picture => "scenes/tavern.jpg";
+
+    protected override void Fill()
+    {
+        if (ending is { } result)
+        {
+            Write(result, 20);
+            Choice("Return to the conversation", Back);
+            return;
+        }
+
+        Write($"You have offered to rehearse a reception with {contact.Name}. Listen for the handover. There is no time limit.", 18);
+        if (feedback is not null) Write(feedback, 18);
+        Rule();
+        if (beat == 0)
+        {
+            Write("“Let me finish introducing myself. When I set down the glass, tell them why you came.” The glass is still in their hand.", 20);
+            Choice("Wait for the glass to come down", () => Answer(true, "You leave room for the introduction, then take up the conversation."));
+            Choice("Step in with your story now", () => Answer(false, "Your first words land on top of theirs."));
+        }
+        else if (beat == 1)
+        {
+            Write($"They mention their work as {contact.Work.ToLowerInvariant()}, then turn to you. “Will you ask how that work is going?”", 20);
+            Choice("Ask what they are working toward", () => Answer(true, "They pick up the question and make the conversation their own."));
+            Choice("Raise your glass and change the subject", () => Answer(false, "The toast is pleasant, but the question goes unanswered."));
+        }
+        else
+        {
+            Write("They collect their papers. “I must leave when the next bell rings. Can you bring us to a close?”", 20);
+            Choice("Thank them for their time and close", () => Answer(true, ""));
+            Choice("Ask for one more long story", () => Answer(false, ""));
+        }
+
+        Choice("Leave the rehearsal", Back);
+        Foot.Say("Arrows and Enter  answer      Esc  leave", "D-pad and {A}  answer      {B}  leave");
+    }
+
+    private void Answer(bool readCue, string note)
+    {
+        if (readCue) met++;
+        if (++beat == 3)
+        {
+            var reply = Career.FinishSocialRehearsal(contact, met >= 2);
+            ending = $"{met} of 3 cues met. {reply.Text}";
+            if (reply.Done)
+            {
+                Sound.Play(met >= 2 ? "encounter_gain" : "encounter_loss", .57f);
+                Stage.SaveNow();
+            }
+            else Sound.Play("tavern_decline", .52f);
+        }
+        else
+        {
+            Sound.Play(readCue ? "tavern_whisper" : "tavern_decline", .58f, 1 + beat * .06f);
+            feedback = note;
+        }
+        RefreshPage();
+    }
+}

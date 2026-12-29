@@ -17,6 +17,8 @@ public sealed record CareerRollEntry(
     int Voyages, double Fortune, CaptainProfile Profile, FameLine[] Fame)
 {
     public string? Residence { get; init; }
+    public Difficulty? FinalDifficulty { get; init; }
+    public string? OccupationReason { get; init; }
     public string[]? Companions { get; init; }
     public int LandAcres { get; init; }
     public double ProtectedSavings { get; init; }
@@ -49,6 +51,8 @@ public sealed class CareerRoll(string path)
             career.State.Profile, career.Fame.ToArray())
         {
             Residence = ending.Residence,
+            FinalDifficulty = career.State.Difficulty,
+            OccupationReason = ending.OccupationReason,
             Companions = ending.Companions,
             LandAcres = ending.LandAcres,
             ProtectedSavings = ending.ProtectedSavings,
@@ -70,11 +74,23 @@ public sealed class CareerRoll(string path)
             entry.Profile,
             entry.Fame,
         };
+        // Preserve the original ending shape for the fallback key of older saves.
+        var originalEnding = new
+        {
+            ending.Title, ending.Lines, ending.Score, ending.Age, ending.Date, ending.Automatic,
+            ending.Occupation, ending.Residence, ending.Companions, ending.LandAcres, ending.ProtectedSavings,
+        };
         var key = career.State.RecordId?.ToString("N") ?? Convert.ToHexStringLower(SHA256.HashData(
-            Encoding.UTF8.GetBytes(DataFile.Write(new { entry = legacyEntry, ending, career.State.Luck, career.World.Tick }))));
+            Encoding.UTF8.GetBytes(DataFile.Write(new { entry = legacyEntry, ending = originalEnding, career.State.Luck, career.World.Tick }))));
         Directory.CreateDirectory(path);
         var record = Path.Combine(path, key + ".retired");
-        if (File.Exists(record)) return;
+        if (AlreadyRecorded(record)) return;
+        if (career.State.RecordId is null)
+        {
+            var includingNewFields = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+                DataFile.Write(new { entry = legacyEntry, ending, career.State.Luck, career.World.Tick }))));
+            if (AlreadyRecorded(Path.Combine(path, includingNewFields + ".retired"))) return;
+        }
 
         // Use a different temporary path for each writer. Publishing an existing
         // career a second time must leave its original record intact.
@@ -96,6 +112,20 @@ public sealed class CareerRoll(string path)
             File.Delete(temporary);
         }
     }
+
+    /// <summary>Clear the roll and retain empty identity markers to prevent old saves repopulating it.</summary>
+    public void Clear()
+    {
+        if (!Directory.Exists(path)) return;
+        foreach (var record in Directory.EnumerateFiles(path, "*.retired"))
+        {
+            using (File.Open(Path.ChangeExtension(record, ".cleared"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite)) { }
+            File.Delete(record);
+        }
+    }
+
+    private static bool AlreadyRecorded(string file) =>
+        File.Exists(file) || File.Exists(Path.ChangeExtension(file, ".cleared"));
 
     private static CareerRollEntry? Read(string file)
     {

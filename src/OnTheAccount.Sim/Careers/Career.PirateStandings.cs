@@ -15,7 +15,11 @@ public sealed record PirateStanding(
     int TreasuresFound,
     int Romances,
     RivalStatus? Status,
-    bool Defeated);
+    bool Defeated)
+{
+    public double? CareerPlunder { get; init; }
+    public int Showmanship { get; init; }
+}
 
 /// <summary>One of the nine named historical rival slots tracked in the pirate-defeat progress log.</summary>
 public sealed record RivalProgressSlot(
@@ -27,7 +31,11 @@ public sealed record RivalProgressSlot(
     string HistoricalEra,
     bool Defeated,
     string StatusText,
-    int? TopTenRank);
+    int? TopTenRank)
+{
+    public bool StillReachable { get; init; }
+    public bool EarnedFameCredit { get; init; }
+}
 
 /// <summary>
 /// Stage 14 pirate competition: Live Top Ten pirate standings (RIVAL-01), full classic nine historical
@@ -70,7 +78,7 @@ public sealed partial class Career
         var playerRomances = State.Partners.Count(p => Bond(p) >= 0.6);
         var playerNotoriety = PirateNotoriety(playerGold, State.Deeds.Prizes, State.Deeds.CitiesSacked, playerRanks, playerTreasures, playerRomances, 5);
         entries.Add(new PirateStanding(0, State.Captain, State.Flagship, true, null, playerNotoriety,
-            playerGold, State.Deeds.Prizes, State.Deeds.CitiesSacked, playerRanks, playerTreasures, playerRomances, null, false));
+            playerGold, State.Deeds.Prizes, State.Deeds.CitiesSacked, playerRanks, playerTreasures, playerRomances, null, false) { CareerPlunder = State.Deeds.Plunder, Showmanship = 5 });
 
         // Select nine competing captains: prioritize active living rivals, then classic nine historical captains.
         var rivalsById = State.Rivals.GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.First());
@@ -94,7 +102,8 @@ public sealed partial class Career
             var romances = profile.Showmanship >= 7 ? 1 : 0;
             var notoriety = PirateNotoriety(gold, rival.Prizes, rival.CitiesSacked, ranks, treasures, romances, profile.Showmanship);
             selected.Add(new PirateStanding(0, profile.Name, profile.Ship, false, rival.Id, notoriety,
-                gold, rival.Prizes, rival.CitiesSacked, ranks, treasures, romances, rival.Status, IsRivalDefeated(rival)));
+                gold, rival.Prizes, rival.CitiesSacked, ranks, treasures, romances, rival.Status, IsRivalDefeated(rival))
+                { Showmanship = profile.Showmanship });
             takenIds.Add(rival.Id);
         }
 
@@ -123,7 +132,7 @@ public sealed partial class Career
                 if (takenIds.Contains(id) || !RivalRules.Cast.TryGetValue(id, out var p)) continue;
                 var notoriety = PirateNotoriety(p.Fortune, 1, 0, p.Patron is not null ? 2 : 0, 1, p.Showmanship >= 7 ? 1 : 0, p.Showmanship);
                 selected.Add(new PirateStanding(0, p.Name, p.Ship, false, id, notoriety,
-                    p.Fortune, 1, 0, p.Patron is not null ? 2 : 0, 1, p.Showmanship >= 7 ? 1 : 0, null, false));
+                    p.Fortune, 1, 0, p.Patron is not null ? 2 : 0, 1, p.Showmanship >= 7 ? 1 : 0, null, false) { Showmanship = p.Showmanship });
                 takenIds.Add(id);
             }
         }
@@ -155,22 +164,22 @@ public sealed partial class Career
             var live = State.Rivals.FirstOrDefault(r => r.Id == id);
             var defeated = live is not null && IsRivalDefeated(live) || State.Fame.SettledCaptains.Contains(id);
             var status = defeated
-                ? live?.Encounters.Killed == true ? "Defeated at the rail"
-                    : live?.Encounters.Captive == true ? "Taken prisoner"
-                    : live?.Status == RivalStatus.Recruited ? "Recruited to your company"
-                    : live?.Encounters.Allied == true ? "Allied"
-                    : "Settled"
-                : live is null ? $"Expected from {RivalArrivalYear(profile)}"
+                ? State.Fame.RivalMilestones.GetValueOrDefault(id)?.Settlement ?? (live is null ? "Settled" : RivalSettlement(live))
+                : live is null ? Date.Year < RivalArrivalYear(profile) ? $"Expected from {RivalArrivalYear(profile)}" : "Due to arrive · awaiting a ship"
                 : live.Status switch
                 {
-                    RivalStatus.Active => "At sea",
+                    RivalStatus.Active => RivalIntel(live) is { ReportedStatus: RivalStatus.Active } ? "Active · see the dossier for the last report" : "Active · ask at a tavern or haven",
                     RivalStatus.Captured => "Captured by another captain",
                     RivalStatus.Lost => "Lost at sea",
                     RivalStatus.Retired => "Retired",
                     _ => live.Status.ToString(),
                 };
             slots.Add(new RivalProgressSlot(i + 1, id, profile.Name, profile.Ship, RivalArrivalYear(profile),
-                profile.HistoricalEra, defeated, status, standings.TryGetValue(id, out var rank) ? rank : null));
+                profile.HistoricalEra, defeated, status, standings.TryGetValue(id, out var rank) ? rank : null)
+            {
+                StillReachable = !Retired && !defeated && (live is { Status: RivalStatus.Active } || live is null && RivalArrivalYear(profile) <= LastDayFor(StartYear).Year),
+                EarnedFameCredit = State.Fame.SettledCaptains.Contains(id),
+            });
         }
         return slots;
     }

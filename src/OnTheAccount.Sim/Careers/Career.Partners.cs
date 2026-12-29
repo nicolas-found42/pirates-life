@@ -42,16 +42,33 @@ public sealed partial class Career
 
     public IReadOnlyList<PartnerAction> PartnerChoices(PartnerProfile contact)
     {
-        if (!Rules.Data.Partners.Contains(contact) || Scene is not null || Spoils is not null || World.Engagement is not null) return [];
+        if (Retired || !Rules.Data.Partners.Contains(contact) || Scene is not null || Spoils is not null || World.Engagement is not null) return [];
         var here = State.InPort == contact.Port;
         var record = PartnerRecord(contact);
         if (record is null)
         {
             if (!here) return [];
-            var introduced = Town(contact.Port).Haven || Town(contact.Port).Independent || RankOf(RulerOf(contact.Port)) is not null ||
-                State.Missions.Any(m => (m.From == contact.Port || m.To == contact.Port) && m.State == Progress.Done) ||
-                State.Ports[contact.Port].Visits >= 2;
-            return [new("meet", "Ask a local contact to introduce you", introduced ? null : "You can get an introduction on a return visit, after keeping a contract here, or by holding local rank.")];
+            var introductionPort = State.Ports[contact.Port];
+            var localReason = Town(contact.Port).Haven || Town(contact.Port).Independent ? "a local host"
+                : RankOf(RulerOf(contact.Port)) is not null ? "your crown rank"
+                : State.Missions.Any(m => (m.From == contact.Port || m.To == contact.Port) && m.State == Progress.Done) ? "a completed local contract"
+                : introductionPort.Visits >= 2 ? "a previous visit"
+                : null;
+            var formal = introductionPort.Garrison >= 150;
+            var hat = Tier(Gear.Hat);
+            var shoes = Tier(Gear.Shoes);
+            var courtesy = (formal ? 0 : 1) + shoes;
+            var welcomeReason = localReason ?? (hat >= (formal ? 2 : 1) ? GearName(Gear.Hat, hat)
+                : courtesy >= 2 ? GearName(Gear.Shoes, shoes) : null);
+            var normal = "Ask a local contact to introduce you";
+            var publicWelcome = $"Join the public welcome · {(formal ? "formal" : "ordinary")} dress · {courtesy} of 2 courtesy";
+            return
+            [
+                new("meet", localReason is null ? normal : $"{normal} · {localReason}",
+                    localReason is not null ? null : "Return, complete a local contract, or earn rank. You can also try the public welcome below."),
+                new("public-meet", welcomeReason is null ? publicWelcome : $"{publicWelcome} · admitted through {welcomeReason}",
+                    welcomeReason is not null ? null : "Wear suitable headwear or finer shoes, hold local rank, keep a contract here, or return on another visit."),
+            ];
         }
         if (record.Relationship == Relationship.Estranged) return [];
         if (IsPartnerKidnapped(contact)) return [];
@@ -73,12 +90,18 @@ public sealed partial class Career
                     Purse >= PartnerGiftCost(contact) ? null : "You do not have enough money."));
                 var jewelry = Tier(Gear.Jewelry);
                 if (jewelry > 0)
-                    actions.Add(new("jewelry", $"Offer your {GearName(Gear.Jewelry, jewelry).ToLowerInvariant()} as a keepsake"));
+                    actions.Add(new("jewelry",
+                        $"Offer your {GearName(Gear.Jewelry, jewelry).ToLowerInvariant()} · leaves your chest{(jewelry == 2 ? " · +2 Word" : "")}",
+                        contact.Preference == Confidence.Shared && jewelry == 1
+                            ? "This contact asks for very fine jewelry or their own gift listed above." : null));
             }
             if (here && record.Memory != contact.Preference)
                 actions.Add(new("reconcile", "Listen and agree to handle the matter on their terms"));
             if (here && record.Memory == contact.Preference && record.Favour && record.Gift)
-                actions.Add(new("court", "Ask if they would like to court"));
+                actions.Add(new("court", "Ask if they would like to court", CourtInvitationRefusal(contact, record)));
+            if (here && NeedsWorkInvitation(contact) && record.Memory == contact.Preference && record.Favour &&
+                RankOf(RulerOf(contact.Port)) is null && !record.WorkInvitation)
+                actions.Add(new("invitation", "Arrange a private meeting through a work contact · 1 day"));
         }
         if (status == Relationship.Courtship && State.InPort == contact.Correspondent && record.LetterPort is null)
             actions.Add(new("write", $"Post a letter to {contact.Name}"));
@@ -108,10 +131,20 @@ public sealed partial class Career
         {
             var waiting = Day < record.NextHelp ? $"Ask again in {Math.Ceiling(record.NextHelp - Day)} days." : null;
             actions.Add(new("news", $"Ask what has reached them from {PlaceName(contact.Correspondent)}", waiting));
+            if (record.LetterRead && !record.DisputeHeard && Day >= record.CrisisStarts)
+            {
+                actions.Add(new("dispute-face", "Challenge their rival in front of the harbour clerk"));
+                actions.Add(new("dispute-negotiate", "Negotiate compensation · 90 pesos", Purse < 90 ? "The clerk needs the full amount." : null));
+                actions.Add(new("dispute-leave", "Let them settle the dispute themselves"));
+            }
+            if (Committed(record) && !record.ExpeditionLeadGiven && NextLostCityForInformant($"contact:{contact.Id}") is not null)
+                actions.Add(new("expedition-lead", "Ask about a ruin chart in their correspondence"));
             if (Committed(record) && State.Ports[contact.Correspondent].Heat > 0)
                 actions.Add(new("mediation", $"Ask them to speak for you in {PlaceName(contact.Correspondent)}",
                     Hostile(RulerOf(contact.Correspondent)) ? "The crown's orders are stronger than a personal recommendation." : waiting));
         }
+        if (here && WasPartnerRescued(contact) && !State.PartnerReunions.Contains(contact.Id))
+            actions.Add(new("reunion", $"Meet {contact.Name} and hear what they learned during the rescue"));
         if (here && Committed(record))
         {
             actions.Add(new("leave", "Tell them you are leaving for good"));
@@ -129,10 +162,12 @@ public sealed partial class Career
         if (choice is null) return Reply.No("That choice is unavailable here.");
         if (choice.Closed is { } why) return Reply.No(why);
 
-        if (key == "meet")
+        if (key is "meet" or "public-meet")
         {
-            State.Partners.Add(new Partner { Id = contact.Id, Relationship = Relationship.Acquaintance });
-            return RememberPartner(contact, contact.Goal);
+            State.Partners.Add(new Partner { Id = contact.Id, Relationship = Relationship.Acquaintance, LastGovernor = State.Ports[contact.Port].Governor });
+            return RememberPartner(contact, key == "public-meet"
+                ? $"The steward makes the introduction at the public welcome. {contact.Goal}"
+                : contact.Goal);
         }
 
         var record = PartnerRecord(contact)!;
@@ -165,6 +200,17 @@ public sealed partial class Career
                 record.Gift = true;
                 if (jewelry == 2) GiveWord(2, $"You gave {contact.Name} a fine keepsake");
                 return RememberPartner(contact, $"They accept your {keepsake.ToLowerInvariant()} and promise to keep it safe.");
+            case "invitation":
+                record.WorkInvitation = true;
+                Pass(1);
+                return RememberPartner(contact, "Their correspondent arranges a private meeting. They decide what to do with it.");
+            case "dispute-face":
+            case "dispute-negotiate":
+            case "dispute-leave":
+                return ResolvePartnerDispute(contact, record, key);
+            case "expedition-lead":
+                record.ExpeditionLeadGiven = true;
+                return GrantLostCityPiece($"contact:{contact.Id}", $"{contact.Name}’s correspondence", mission: true, gift: true);
             case "court":
                 record.Relationship = Relationship.Courtship;
                 var reward = contact.RewardGear is { } gear ? GrantGear(gear) : "";
@@ -204,6 +250,8 @@ public sealed partial class Career
                 record.NextHelp = Day + 21;
                 Keep(State.Notebook, WriteReport(contact.Correspondent, contact.Name));
                 return RememberPartner(contact, $"You enter their news of {PlaceName(contact.Correspondent)} in the chart.");
+            case "reunion":
+                return ReuniteAfterRescue(contact, record);
             case "mediation":
                 record.NextHelp = Day + 50;
                 var port = State.Ports[contact.Correspondent];
@@ -235,7 +283,12 @@ public sealed partial class Career
         foreach (var contact in KnownPartners)
         {
             var record = PartnerRecord(contact)!;
-            if (contact.Port != port || !Trusted(contact, record)) continue;
+            if (contact.Port != port) continue;
+            var governor = State.Ports[port].Governor;
+            if (record.LastGovernor is { } previous && previous != governor)
+                Note(LogKind.Name, $"{governor} replaced {previous} at {PlaceName(port)}. {contact.Name} still works here as {contact.Work.ToLowerInvariant()} and remembers your dealings.");
+            record.LastGovernor = governor;
+            if (!Trusted(contact, record)) continue;
             var news = Refusal(contact.Correspondent);
             if (news is null && !Blockaded(contact.Correspondent)) continue;
             Note(LogKind.Port, $"{contact.Name} warns you about {PlaceName(contact.Correspondent)}. {news ?? "The harbour is under blockade."}");

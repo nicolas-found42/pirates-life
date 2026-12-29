@@ -305,6 +305,10 @@ public class MissionTests
         var share = guards && meets ? 1 : GameData.Rules.Data.Missions.WithoutYou;
         Assert.Equal(Math.Round(mission.Pay * share), settled.Pay);
         Assert.Equal(mission.Standing * share, settled.Standing);
+        Assert.True(settled.Sailed > 0);
+        Assert.Equal(mission.Guarded, settled.Guarded);
+        Assert.Contains($"{settled.Pay:0} pesos", settled.EscortOutcome);
+        if (share < 1) Assert.Contains($"{share:P0} credit", settled.EscortOutcome);
         Assert.Contains(career.Log, l => l.Text.EndsWith($"will pay you {settled.Pay:0} pesos."));
         Paid(career, settled, () => Assert.True(NationTests.Call(career, mission.From).Done));
     }

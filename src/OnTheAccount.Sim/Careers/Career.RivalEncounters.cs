@@ -3,7 +3,7 @@ namespace OnTheAccount.Sim;
 public enum RivalClueSource { Tavern, Contacts, Prisoners, Officers, Sighted }
 
 public sealed record RivalIntel(Vec2 At, double Day, string Source, FaceOffTemperament? Temperament, string Hint, RivalStatus ReportedStatus,
-    int? EstimatedGold = null, string? ReportedDestination = null);
+    int? EstimatedGold = null, string? ReportedDestination = null, bool HasSighting = true);
 public sealed record RivalAction(string Key, string Title, string? Closed = null);
 
 public sealed class RivalEncounters
@@ -89,7 +89,9 @@ public sealed partial class Career
             var prisoner = State.Rivals.FirstOrDefault(r => r.Encounters.Captive && (r == rival || r.Home == rival.Home));
             return prisoner is not null ? Profile(prisoner).Name + ", under guard" : null;
         }
-        if (port is null) return null;
+        if (port is null)
+            return VisitingSettlement is { Kind: SettlementKind.Haven } haven &&
+                source == RivalClueSource.Tavern && MajorHavenFor(haven) == rival.Home ? haven.Leader : null;
         var near = ship is not null && (ship.Position - Rules.Chart.Places[port]).Length < NewsDistance;
         var wordAtHome = rival.Home == port && rival.Encounters.Intel is not null;
         return source switch
@@ -111,10 +113,13 @@ public sealed partial class Career
         string? destination = null;
         int? gold = null;
         bool hearsReports = source is RivalClueSource.Tavern or RivalClueSource.Contacts;
-        if (hearsReports && State.InPort is { } here)
+        if (hearsReports && (State.InPort ?? (VisitingSettlement is { Kind: SettlementKind.Haven } haven ? MajorHavenFor(haven) : null)) is { } here)
         {
             rival.Encounters.StoriesThrough = Day;
-            if (RivalShip(rival) is { } ship && (ship.Position - Rules.Chart.Places[here]).Length < NewsDistance)
+            var from = VisitingSettlement is { Kind: SettlementKind.Haven } anchorage
+                ? Rules.Chart.Aim(anchorage.Mark)
+                : Rules.Chart.Places[here];
+            if (RivalShip(rival) is { } ship && (ship.Position - from).Length < NewsDistance)
             {
                 report = ship.Lying ? ship.Position : new Vec2(Math.Round(ship.Position.X / 100) * 100, Math.Round(ship.Position.Z / 100) * 100);
                 destination = !ship.Lying && Rules.Chart.Places.ContainsKey(ship.To) ? ship.To : null;
@@ -123,6 +128,12 @@ public sealed partial class Career
         }
         LearnRivalClue(rival, source, witness, report, hearsReports ? rival.Status : null, gold, destination);
         var notes = ClueOf(rival, source);
+        if (hearsReports && RivalIntel(rival) is { } intel)
+        {
+            var route = intel.ReportedDestination is { } dest ? $" Bound for {PlaceName(dest)}." : "";
+            var aboard = intel.ReportedStatus == RivalStatus.Active && intel.EstimatedGold is { } g ? $" About {g:N0} pesos aboard, excluding shore wealth." : "";
+            notes += $" Report dated {ReportDay(intel.Day):d MMM yyyy}.{route}{aboard}";
+        }
         return Reply.Yes(notes);
     }
 
@@ -133,7 +144,7 @@ public sealed partial class Career
         var fresh = report.HasValue || status is { } latest && latest != known?.ReportedStatus;
         var learned = rival.Encounters.Clues.Add(source);
         var notes = ClueOf(rival, source);
-        var gold = estimatedGold ?? (fresh && rival.Status == RivalStatus.Active ? EstimateRivalGold(rival) : known?.EstimatedGold);
+        var gold = estimatedGold ?? (fresh ? null : known?.EstimatedGold);
         var bound = report.HasValue ? destination : known?.ReportedDestination;
         rival.Encounters.Intel = new RivalIntel(
             report ?? known?.At ?? Player.Position,
@@ -143,7 +154,7 @@ public sealed partial class Career
             notes,
             status ?? known?.ReportedStatus ?? rival.Status,
             gold,
-            bound);
+            bound, report.HasValue || known?.HasSighting == true);
         if (learned) Note(LogKind.Name, $"{witness} on {Profile(rival).Name}: {notes}");
     }
 
@@ -177,6 +188,7 @@ public sealed partial class Career
         if (!State.Rivals.Contains(rival) || rival.Status != RivalStatus.Active || RivalShip(rival) is not { } ship) return "The captain is no longer at liberty.";
         if (Scene is not null || Spoils is not null || World.Engagement is not null) return "You cannot speak freely in a fight.";
         if (State.InPort is { } here) return ship.Lying && ship.From == here ? null : "The captain is not in this harbour.";
+        if (!AtSea) return "Follow the report after setting sail.";
         return ship.Ship >= 0 && (ship.Position - Player.Position).Length < ParleyDistance * World.Clearness ? null : "You are too far away to speak.";
     }
 
@@ -317,7 +329,8 @@ public sealed partial class Career
         facingRival = (rival, ship, share);
         Scene = new FaceOff(new FaceOffSituation(Profile(rival).Name, temper, encounters.Intel?.Temperament is not null,
             advantage, encounters.LastApproach, encounters.Repetitions, noDeal,
-            BluffBonus: HasSpecialty(Specialty.Cunning) ? .10 : 0, DifficultyPressure: DifficultyPressure), luck.NextULong());
+            BluffBonus: HasSpecialty(Specialty.Cunning) ? .10 : 0, DifficultyPressure: DifficultyPressure,
+            SwordTier: Tier(Gear.Sword), PistolTier: Tier(Gear.Pistol), ArmorTier: Tier(Gear.Armor), JacketTier: Tier(Gear.Jacket)), luck.NextULong());
         return true;
     }
 
@@ -368,7 +381,7 @@ public sealed partial class Career
                     SpreadFear(9, $"You killed {name}");
                     GiveWord(-5, $"You gave {name} no quarter");
                 }
-                OpenSpoils(ship, share);
+                OpenSpoils(ship, share, rivalPrize: true);
                 break;
         }
 

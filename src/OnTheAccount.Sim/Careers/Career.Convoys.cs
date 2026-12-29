@@ -39,6 +39,29 @@ public sealed partial class Career
 
     public SilverConvoyLead? SilverConvoyLead => State.SilverConvoyLead;
 
+    public bool SilverLeadStale(SilverConvoyLead lead) => Date.DayNumber - lead.Observed.DayNumber > 7 ||
+        State.SilverConvoy is not { } convoy || SilverDestination(convoy) != lead.To ||
+        convoy.Transports.Count + (convoy.Escort is null ? 0 : 1) < lead.Ships;
+
+    public string SilverSeasonReport()
+    {
+        var special = Date.Year == FleetLost.Year;
+        if (State.SilverConvoy is { } convoy)
+        {
+            if (Blockaded(SilverDestination(convoy)))
+                return "Reports put the convoy on hold at a blocked approach. Its next port is uncertain.";
+            return "The convoy has assembled. Ask at a nearby harbour or watch the sea lanes for a dated report.";
+        }
+        if (State.LastSilverConvoyYear == Date.Year) return "That year's convoy no longer sails together.";
+        if (!FriendlySilverPort(SpanishDeparture)) return "No convoy can sail while Havana is outside Spanish hands.";
+        if (Blockaded(SpanishDeparture)) return "The convoy assembly is deferred by the blockade of Havana.";
+        if (Date.Month >= 4 + GatheringMonths) return "No fleet assembled in this year's sailing window.";
+        if (Date.Month < 4 && !special) return "The Spanish silver convoy ordinarily assembles during April and May.";
+        return special ? "The 1715 fleet will gather at Havana before hurricane season, when transports and escort are available." :
+            "Assembly is possible now. One to three available merchants and a warship are required.";
+    }
+
+
     private string[] ConvoyStops(SilverConvoy convoy) => convoy.Stops.Count > 0
         ? [.. convoy.Stops]
         : convoy.GatheringPort == convoy.DeparturePort ? [convoy.DeparturePort] : [convoy.GatheringPort, convoy.DeparturePort];
@@ -148,7 +171,20 @@ public sealed partial class Career
 
             // Skip any intermediate stop that fell out of Spanish hands.
             while (convoy.Leg == SilverConvoyLeg.Coasting && convoy.StopIndex < stops.Length - 1 && !FriendlySilverPort(stops[convoy.StopIndex]))
-                convoy.StopIndex++;
+            {
+                var skipped = stops[convoy.StopIndex++];
+                var refuge = stops[convoy.StopIndex];
+                foreach (var ship in ships.Where(v => !v.Lying && v.To == skipped))
+                {
+                    ship.To = refuge;
+                    ship.Dispatch = new Dispatch(refuge, Consignment.None, ship.Dispatch?.Letter);
+                    ship.Way = Rules.Chart.RouteFrom(ship.Position, refuge);
+                    ship.Along = 0;
+                    if (FindCaptain(ship.Ship) is { } captain) captain.Bound = refuge;
+                }
+                if (State.SilverConvoyLead is { To: var known } && known == skipped)
+                    Note(LogKind.Sea, $"Reports naming {PlaceName(skipped)} as a convoy stop are now unreliable. Spain no longer holds the harbour.");
+            }
             if (convoy.Leg == SilverConvoyLeg.Gathering && !FriendlySilverPort(stops[0]))
             {
                 EndSilverConvoy();
@@ -204,7 +240,7 @@ public sealed partial class Career
         StartSilverConvoy(today.Year);
     }
 
-    private bool FriendlySilverPort(string port) => IsPort(port) && RulerOf(port) == Nation.Spain;
+    private bool FriendlySilverPort(string port) => IsActivePort(port) && RulerOf(port) == Nation.Spain;
 
     private void StartSilverConvoy(int year)
     {
@@ -301,6 +337,8 @@ public sealed partial class Career
     {
         if (State.SilverConvoy is not { } convoy) return;
         if (convoy.Escort == vessel.Id) convoy.Escort = null;
+        if (vessel.Ship >= 0 && State.SilverConvoyLead is not null)
+            Note(LogKind.Sea, $"The convoy lost {vessel.Name}. Follow surviving ships or seek a fresh report.");
         if (!convoy.Transports.Remove(vessel.Id)) return;
         if (convoy.Transports.Count == 0) EndSilverConvoy();
     }

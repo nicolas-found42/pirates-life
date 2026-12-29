@@ -22,13 +22,20 @@ internal readonly record struct LandingReaction(string Key, string Label, string
 /// <summary>Chooses where the hands go, then makes one decision after coming ashore.</summary>
 internal sealed class TownLanding(
     string town, int garrison, double readiness, int hands, double strength, bool plans, SimRandom random, Action landed,
-    Func<LandingResult, double, SceneStep> terms, Func<string, TownTerms> pickTerms, Action<LandingResult, TownTerms, string, double> finish)
+    Func<LandingResult, double, SceneStep> terms, Func<string, TownTerms> pickTerms, Action<LandingResult, TownTerms, string, double> finish, bool byLand = false)
 {
     private LandingParty party;
     private LandingEvent eventAtShore;
     private const string Leave = "leave";
 
-    internal Decision Open() => new("Taking the town", AssignWalls(), Choose);
+    internal Decision Open() => new("Taking the town", byLand && garrison <= 12 ? WeakWatch() : AssignWalls(), Choose);
+
+    private SceneStep WeakWatch() => new("The keeper at the gate",
+        $"Only {garrison} watch the landward gate. You can demand terms here without deploying the whole party.",
+        [
+            new("demand-watch", "Demand the keys", "Put your party in sight and offer safe conduct to the watch."),
+            new(Leave, "Leave the keeper and return to the ship", "The garrison keeps its post.")
+        ]);
     private SceneStep current = null!;
 
     private SceneStep AssignWalls()
@@ -37,7 +44,7 @@ internal sealed class TownLanding(
             new SceneChoice($"walls-{walls}", $"{walls} to the walls", $"{hands - walls} left to secure the treasury and the way back.",
                 Chance(walls, 1), Workings(walls, 1))).ToList();
         options.Add(new(Leave, "Stay aboard", "The men keep to the ships."));
-        return current = new("Take the walls", $"The harbour guns are silent. {hands} hands can land at {town}. The garrison numbers {garrison} and is at {readiness:P0} readiness. How many go to the walls?", options);
+        return current = new("Take the walls", $"{(byLand ? "You have reached the town on foot." : "The harbour guns are silent.")} {hands} hands can land at {town}. The garrison numbers {garrison} and is at {readiness:P0} readiness. How many go to the walls?", options);
     }
 
     private SceneStep AssignTreasury(int walls)
@@ -77,6 +84,15 @@ internal sealed class TownLanding(
     private (SceneStep? Next, Action? End) Choose(string key)
     {
         if (key == Leave) return (null, null);
+        if (key == "demand-watch")
+        {
+            landed();
+            var walls = hands * 2 / 3;
+            var stores = (hands - walls) / 2;
+            party = new(walls, stores, hands - walls - stores);
+            Settle(Resolve(party, random.Chance(Chance(walls, 1.3)), .58, false), .72);
+            return (current, null);
+        }
         if (key.StartsWith("walls-", StringComparison.Ordinal))
         {
             party = new(int.Parse(key.AsSpan(6), System.Globalization.CultureInfo.InvariantCulture), 0, 0);

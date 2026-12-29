@@ -7,6 +7,7 @@ namespace OnTheAccount.Game;
 /// `-- --scene=handling --keys=D@1-3,S@4 --shots=2,5 --capture=/path/shot` holds D from 1 to 3 seconds,
 /// taps S at 4, saves /path/shot-1.png and /path/shot-2.png, prints the frame rate and quits.
 /// `pad.A` and `pad.LeftX-` press a controller button or push a stick instead, and `unplug` drops the controller.
+/// `click.720.600` clicks a viewport position. `focus.Custom%20flag` moves focus to a visible menu item by prefix.
 /// Add `--speed=5` to run the game five times faster.
 /// </summary>
 public static class DevCapture
@@ -23,7 +24,10 @@ public static class DevCapture
     // Movie Maker encodes faster or slower than real time. Time the controls and
     // stills against the recorded frames so they agree on a fast and a slow Mac.
     private static readonly int MovieFps = Argument("movie-fps")?.ToInt() ?? 0;
-    private static double Now => MovieFps > 0 ? Engine.GetFramesDrawn() * 1000.0 / MovieFps : Time.GetTicksMsec();
+    private static readonly bool Headless = DisplayServer.GetName() == "headless";
+    private static double Now => MovieFps > 0
+        ? (Headless ? Engine.GetProcessFrames() : Engine.GetFramesDrawn()) * 1000.0 / MovieFps
+        : Time.GetTicksMsec();
 
     public static async void AttachIfRequested(SceneTree tree)
     {
@@ -53,6 +57,15 @@ public static class DevCapture
         var began = Now;
         var (key, times) = (press.Split('@')[0], press.Split('@')[1].Split('-'));
         await Until(tree, began + times[0].ToFloat() * 1000);
+        if (key.StartsWith("focus."))
+        {
+            var label = Uri.UnescapeDataString(key[6..]);
+            var button = tree.Root.FindChildren("*", "Button", true, false).OfType<Button>()
+                .FirstOrDefault(b => b.IsVisibleInTree() && !b.Disabled && b.Text.StartsWith(label, StringComparison.OrdinalIgnoreCase));
+            if (button is null) GD.PushError($"Cannot focus {label}");
+            else button.GrabFocus();
+            return;
+        }
         if (key == "unplug")
         {
             Input.Singleton.EmitSignal(Input.SignalName.JoyConnectionChanged, 0, false);
@@ -66,6 +79,12 @@ public static class DevCapture
 
     private static InputEvent Event(string name, bool pressed)
     {
+        if (name.StartsWith("click."))
+        {
+            var parts = name.Split('.');
+            var point = new Vector2(parts[1].ToInt(), parts[2].ToInt());
+            return new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = point, GlobalPosition = point, Pressed = pressed };
+        }
         if (!name.StartsWith("pad."))
         {
             var code = OS.FindKeycodeFromString(name);

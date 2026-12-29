@@ -37,6 +37,7 @@ public sealed record OptionsFile
 
     /// <summary>Optional on-screen clickable command keypad under sail (UI-02).</summary>
     public bool CommandKeypad { get; set; }
+    public bool CompactKeyboard { get; set; }
 
     /// <summary>Preferred windowed resolution (0 = native/auto) (UI-08).</summary>
     public int ResolutionWidth { get; set; }
@@ -72,12 +73,16 @@ public static class Options
 
     private static Vector2I? initialWindowSize;
     private static bool explicitResolutionApplied;
+    private static (bool Full, int Width, int Height, int Screen)? appliedDisplay;
 
     public static void Apply()
     {
         Ui.Scale = (float)Now.TextSize;
-        if (!DevCapture.Rehearsing)
+        var screen = DisplayServer.WindowGetCurrentScreen();
+        var request = (Now.FullScreen, Now.ResolutionWidth, Now.ResolutionHeight, screen);
+        if (!DevCapture.Rehearsing && DisplayServer.GetName() != "headless" && appliedDisplay != request)
         {
+            appliedDisplay = request;
             initialWindowSize ??= DisplayServer.WindowGetSize();
             var wanted = Now.FullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
             if (DisplayServer.WindowGetMode() != wanted && (Now.FullScreen || DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen)) DisplayServer.WindowSetMode(wanted);
@@ -85,14 +90,17 @@ public static class Options
             {
                 if (Now.ResolutionWidth >= 800 && Now.ResolutionHeight >= 600)
                 {
+                    var usable = DisplayServer.ScreenGetUsableRect(screen).Size;
                     var target = new Vector2I(Now.ResolutionWidth, Now.ResolutionHeight);
+                    if (usable.X > 0 && usable.Y > 0) target = target.Min(usable);
                     if (DisplayServer.WindowGetSize() != target) DisplayServer.WindowSetSize(target);
                     explicitResolutionApplied = true;
                 }
                 else if (Now.ResolutionWidth == 0 && Now.ResolutionHeight == 0 && explicitResolutionApplied)
                 {
-                    var usable = DisplayServer.ScreenGetUsableRect().Size;
-                    var automatic = usable.X >= 800 && usable.Y >= 600 ? usable : initialWindowSize ?? new Vector2I(1440, 900);
+                    var usable = DisplayServer.ScreenGetUsableRect(screen).Size;
+                    var automatic = initialWindowSize ?? new Vector2I(1440, 900);
+                    if (usable.X > 0 && usable.Y > 0) automatic = automatic.Min(usable);
                     if (DisplayServer.WindowGetSize() != automatic) DisplayServer.WindowSetSize(automatic);
                     explicitResolutionApplied = false;
                 }

@@ -3,7 +3,7 @@ namespace OnTheAccount.Sim;
 public enum Consignment
 {
     None, Governor, Settlers, Soldiers, Treaty, Supplies, War, Peace, Envoy, Payroll,
-    Seedlings, Medicine, Amnesty, Relic, PirateRaid, Invasion, ColonialExpedition,
+    Seedlings, Medicine, Amnesty, Relic, PirateRaid, Invasion, ColonialExpedition, Reinforcement, VillageRaid,
 }
 
 /// <summary>A letter is written at departure. No reference into the living market may escape with it.</summary>
@@ -12,7 +12,7 @@ public sealed record Report(string Origin, string Source, int Day, int Populatio
 public sealed record Overdue(double Day, string Ship, string Purpose, Good[] Goods, Consignment Defence = Consignment.None,
     Nation? Recipient = null, Consignment LostKind = Consignment.None, string? SourceMark = null, string? TargetMark = null);
 public sealed record Dispatch(string Destination, Consignment Purpose, Report? Letter, Decree? Decree = null, Leaning Leaning = Leaning.None,
-    Nation? Recipient = null, double Payroll = 0, string? SourceMark = null, string? TargetMark = null);
+    Nation? Recipient = null, double Payroll = 0, string? SourceMark = null, string? TargetMark = null, bool LocalApproach = false, string? GovernorNominee = null);
 
 public sealed partial class Career
 {
@@ -78,6 +78,8 @@ public sealed partial class Career
         Consignment.PirateRaid => "pirate raiders",
         Consignment.Invasion => "invasion force",
         Consignment.ColonialExpedition => "colonial expedition",
+        Consignment.Reinforcement => $"reinforcement warship for {PlaceName(ship.To)}",
+        Consignment.VillageRaid => "village war party",
         _ when IsSilverConvoyShip(ship) => ship.Trade == Trade.Warship ? "silver convoy escort"
             : ship.Gold >= SilverPerTransport ? "carrying silver bullion" : "silver convoy transport",
         _ => ship.Hunting ? "hunting" : ship.Trade == Trade.Pirate ? "raiding" : ship.Trade == Trade.Warship ? "patrol" : "merchant",
@@ -127,7 +129,7 @@ public sealed partial class Career
         }
         var town = Town(vessel.To);
         // Hostile and cross-settlement voyages resolve against live world state before friendly-recipient checks.
-        if (mail.Purpose is Consignment.PirateRaid or Consignment.Invasion or Consignment.ColonialExpedition or Consignment.Relic)
+        if (mail.Purpose is Consignment.PirateRaid or Consignment.Invasion or Consignment.ColonialExpedition or Consignment.Relic or Consignment.VillageRaid)
         {
             DeliverSpecialVoyage(vessel, port, mail);
             return;
@@ -144,7 +146,7 @@ public sealed partial class Career
         switch (mail.Purpose)
         {
             case Consignment.Governor:
-                port.Governor = $"The new {LowerFirst(town.Office)} ({Date.Year})";
+                port.Governor = mail.GovernorNominee ?? $"Governor from {PlaceName(mail.Letter?.Origin ?? vessel.From)} ({Date.Year})";
                 port.Wealth = Math.Min(town.Purse * 2, port.Wealth + 250);
                 if (mail.Leaning == Leaning.None) break;
                 port.Leaning = mail.Leaning;
@@ -153,6 +155,13 @@ public sealed partial class Career
             case Consignment.Settlers:
                 port.Population = Math.Min(town.Population * 2, port.Population + 110);
                 port.Men += 5;
+                break;
+            case Consignment.Reinforcement:
+                port.Garrison = Math.Max(port.Garrison, Math.Min((int)town.Purse / 8, port.Garrison + Math.Max(10, (int)vessel.Crew / 3)));
+                RestoreDefence(port, .20);
+                vessel.PatrolHarbour = vessel.To;
+                vessel.PatrolUntil = Day + 180;
+                Note(LogKind.Nation, $"{vessel.Name} reported for six months of patrol duty at {PlaceName(vessel.To)}.");
                 break;
             case Consignment.Soldiers:
                 port.Garrison = Math.Min((int)town.Purse / 8, port.Garrison + 45);
@@ -267,7 +276,7 @@ public sealed partial class Career
             Note(LogKind.Sea, $"The holy relic aboard the {ship.Name} was lost at sea.");
         }
         if (!errand && lost.Length == 0) return;
-        var metres = Rules.Chart.StillToSail(destination, ship.Position);
+        var metres = Rules.Chart.StillToSail(VoyageEnd(ship), ship.Position);
         var speed = Passage.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[ship.Kind], ship.Position,
             Heading(ship), ship.Sails, Date, World.Wind.From, World.Wind.Strength, World.Wind.Held);
         var what = errand ? Purpose(ship) : "cargo";
@@ -304,6 +313,20 @@ public sealed partial class Career
                 else
                     Record(port, $"The {late.Ship} was overdue with vital medicines");
             }
+            else if (late.LostKind == Consignment.Governor)
+            {
+                port.Wealth = Math.Max(town.Purse * .25, port.Wealth * .9);
+                Record(port, $"The new governor was lost aboard {late.Ship}. The sitting officeholder remains.");
+            }
+            else if (late.LostKind == Consignment.Reinforcement)
+            {
+                MissDefence(port, Consignment.Soldiers);
+                Record(port, $"The naval reinforcement {late.Ship} never reported for duty");
+            }
+            else if (late.LostKind is Consignment.PirateRaid or Consignment.VillageRaid)
+                Record(port, $"The raider {late.Ship} was intercepted before reaching {PlaceName(key)}");
+            else if (late.LostKind == Consignment.ColonialExpedition)
+                Record(port, $"The expedition aboard {late.Ship} never reached {(late.TargetMark is { } mark ? PlaceName(mark) : PlaceName(key))}");
             else if (late.LostKind == Consignment.Relic)
                 Record(port, $"The {late.Ship} failed to arrive with the holy relic");
             else

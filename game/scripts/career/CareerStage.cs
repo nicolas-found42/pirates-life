@@ -20,9 +20,15 @@ public partial class CareerStage(Career career) : SeaStage
     private Vector3 ahead;
     private float dressedFor;
     private double sinceSaved, sinceShot = 100, toldWind, wait;
+    private Ship? lastHeard;
+    private int heardWars = ReportedWars(career);
+    private int fameMark = (int)career.EarnedFame, lastFoodDays = (int)(career.MonthsOfFood * 30.4);
+    private bool heardOpeningState;
+    private readonly HashSet<Ball> heardShots = [];
     private int gunsLoaded;
     private bool wasReady, stormTold, asked;
     private bool shownEnding;
+    private bool saveAfterBattle;
     private bool savedEnding = career.LoadedWithEnding;
     private readonly List<Rect2> labels = [];
 
@@ -52,7 +58,7 @@ public partial class CareerStage(Career career) : SeaStage
     {
         base._Ready();
         Open(career.World);
-        Raise(career.Rules.Chart, career.RulerOf);
+        Raise(career.Rules.Chart, career.RulerOf, career.IsActivePort);
         AddChild(smoke);
         AddChild(arcs);
         AddChild(shots);
@@ -137,11 +143,19 @@ public partial class CareerStage(Career career) : SeaStage
 
     // Opening a completed career is read-only. A second save on quit would
     // also replace the last playable backup with a duplicate ending.
+    internal string? SaveForDocumentSwitch() => !career.CanSave
+        ? "Finish the current encounter to save."
+        : Autosave();
+
     private string? Autosave()
     {
         if (!career.CanSave || savedEnding) return null;
         var error = Session.Save(career, Session.AutomaticName(career));
-        if (error is null) savedEnding = career.Retired;
+        if (error is null)
+        {
+            savedEnding = career.Retired;
+            saveAfterBattle = false;
+        }
         return error;
     }
 
@@ -166,7 +180,8 @@ public partial class CareerStage(Career career) : SeaStage
         Listen();
         if (Frozen || !career.CanSave) return;
         sinceSaved += delta;
-        if (sinceSaved < SaveSeconds) return;
+        if (!saveAfterBattle && sinceSaved < SaveSeconds) return;
+        saveAfterBattle = false;
         sinceSaved = 0;
         SaveNow();
     }
@@ -201,7 +216,6 @@ public partial class CareerStage(Career career) : SeaStage
         {
             career.AcknowledgeCeremony();
             SaveNow();
-            Sound.Play("sting_victory");
             Sheets.Open(ceremony.Kind switch
             {
                 CeremonyKind.Promotion => new PromotionCeremonySheet(this, ceremony),
@@ -244,7 +258,7 @@ public partial class CareerStage(Career career) : SeaStage
             Sheets.Open(new FleetSheet(this, DistressInSight is not null && World.Engagement is null ? 2 : 0));
         else if (Controls.JustPressed("papers")) Sheets.Open(new PapersSheet(this));
         else if (Controls.JustPressed("colours")) Sheets.Open(new ColoursSheet(this));
-        if (Controls.JustPressed("detail"))
+        else if (Controls.JustPressed("detail"))
         {
             Options.Change(o => o.Figures = !o.Figures);
             hud!.Tell(Options.Now.Figures ? "Figures shown" : "Figures hidden", 1);
@@ -345,6 +359,28 @@ public partial class CareerStage(Career career) : SeaStage
         hud?.Tell(Rig.ChaseMode ? "Chase camera" : "Overhead camera", 1.5f);
     }
 
+    internal void KeypadTarget()
+    {
+        if (!Sheets.TakesInput && wait <= 0) NextTarget();
+    }
+
+    internal void KeypadPursue()
+    {
+        if (Sheets.TakesInput || wait > 0 || World.Engagement is not null || Target is null) return;
+        pilot = null;
+        Attack();
+    }
+
+    internal void KeypadFleet()
+    {
+        if (!Sheets.TakesInput) Sheets.Open(new FleetSheet(this));
+    }
+
+    internal void KeypadMenu()
+    {
+        if (!Sheets.TakesInput) Sheets.Open(new PauseSheet(this));
+    }
+
     public void KeypadSetSail(Sail sail)
     {
         if (Sheets.TakesInput || wait > 0) return;
@@ -395,7 +431,8 @@ public partial class CareerStage(Career career) : SeaStage
 
     private void NextTarget()
     {
-        var seen = InSight.Where(s => career.PrizeOf(s) is null && career.AwayPrize(s) is null).ToList();
+        var seen = InSight.Where(s => career.PrizeOf(s) is null && career.AwayPrize(s) is null
+            && (World.Engagement is null || World.Engagement.Opponents.Contains(s))).ToList();
         if (seen.Count == 0)
         {
             hud!.Tell("Nobody in sight", 1);
@@ -425,6 +462,7 @@ public partial class CareerStage(Career career) : SeaStage
             return;
         }
 
+        if (Session.BeforeBattle(career) is { } problem) hud?.Tell(problem, 4);
         Send(new Command.Engage(her.Id, WithGunfire: false));
         asked = true;
         Learn("attack");
@@ -441,14 +479,16 @@ public partial class CareerStage(Career career) : SeaStage
         if (World.Engagement is null)
         {
             var reach = Math.Min(Player.OpeningRange(World.Tuning.Engagement), Player.ShotRange(World.Tuning.Gunnery, Player.Shot));
-            var her = Target is { } chosen && Gap(chosen) < reach ? chosen : InSight.FirstOrDefault(s => career.VesselOf(s) is not null && Gap(s) < reach);
-            if (her is null)
+            // A selected ship outside range is never permission to attack a passing neutral.
+            var her = Target ?? InSight.FirstOrDefault(s => career.VesselOf(s) is not null && Gap(s) < reach);
+            if (her is null || Gap(her) >= reach)
             {
                 hud!.Tell("Nothing in range", 1);
                 return;
             }
 
             Target = her;
+            if (Session.BeforeBattle(career) is { } problem) hud?.Tell(problem, 4);
             Send(new Command.Engage(her.Id, WithGunfire: true));
             asked = true;
         }
@@ -473,15 +513,25 @@ public partial class CareerStage(Career career) : SeaStage
             else Sheets.Open(FieldChartSheet.Activity(this, hunts[0]));
             return;
         }
+        if (career.Offing is null && career.ShoreNearby && career.CanSave)
+        {
+            Sheets.Open(new ShoreWalkSheet(this));
+            return;
+        }
         PutIntoPort();
     }
 
-    internal void PutIntoPort()
+    internal void PutIntoPort(bool inlandConfirmed = false)
     {
         var port = career.Offing;
         if (career.ClosedHarbour is not null)
         {
             Sheets.Open(new CoverSheet(this));
+            return;
+        }
+        if (!inlandConfirmed && port is not null && career.InlandJourneyDays(port) > 0)
+        {
+            Sheets.Open(new InlandApproachSheet(this, port));
             return;
         }
         var reply = career.EnterPort();
@@ -532,18 +582,19 @@ public partial class CareerStage(Career career) : SeaStage
                 break;
             case WorldEvent.BallHit hit:
                 smoke.Burst(hit.Ball.Position.ToScene(5), -hit.Ball.Velocity.ToScene().Normalized(), 2, "8a6140", 0.55f);
-                Sound.Play(hit.Ball.Shot switch { Shot.Chain => "hit_sail_*", Shot.Grape => "hit_crew", _ => GD.Randf() < 0.2f ? "hit_guns" : "hit_hull_*" }, Sound.From(Gap(hit.Ship)));
+                Sound.At(hit.Ball.Shot switch { Shot.Chain => "hit_sail_1", Shot.Grape => "hit_crew", _ => "hit_hull_1" }, hit.Ball.Position.ToScene(5), .8f);
                 if (hit.Ship == Player) Rig.Jolt(0.35f);
                 break;
             case WorldEvent.BallSplashed splash:
                 smoke.Burst(splash.Ball.Position.ToScene(1), Vector3.Up * 0.8f, 1, "eaf7f5", 0.6f);
-                Sound.Play("splash_*", 0.4f * Sound.From((splash.Ball.Position - Player.Position).Length));
+                Sound.At("splash_1", splash.Ball.Position.ToScene(1), .42f);
                 break;
             case WorldEvent.ShipsTouched when career.Scene is not null || career.Spoils is not null:
-                Sound.Play("grapple");
+                if (career.Scene is not (Boarding or Repel)) Sound.Play("grapple");
                 Rig.Jolt(0.7f);
                 wait = 0.9;
-                hud!.Tell("The hulls meet!", 3);
+                hud!.Tell(career.Scene is Repel ? "They grapple your ship" :
+                    career.Scene is Boarding ? "Your party goes across" : "The prize is secured", 3);
                 break;
             case WorldEvent.GoalChanged change when World.Engagement?.Opponents.Contains(change.Captain.Ship) == true && change.Goal != Goal.Surrender:
                 hud!.Tell($"The {career.NameOf(change.Captain.Ship)} {change.Goal switch { Goal.Flee => "turns to run", Goal.Board => "means to board you", _ => "turns to fight" }}", 2);
@@ -558,17 +609,12 @@ public partial class CareerStage(Career career) : SeaStage
                 if (sunk.Ship == Player) wait = 3;
                 break;
             case WorldEvent.EngagementStarted started:
+                saveAfterBattle = true;
                 sinceShot = 100;
                 Target = started.Engagement.Opponents.FirstOrDefault() ?? Target;
-                var leadVessel = Target is null ? null : career.VesselOf(Target);
-                var cueKind = leadVessel is not null && (career.RivalOf(leadVessel) is not null || career.IsMendozaShip(leadVessel))
-                    ? OpponentMusicKind.Rival
-                    : leadVessel is not null && (leadVessel.Hunting || ReferenceEquals(leadVessel, career.AccountHunter))
-                        ? OpponentMusicKind.Hunter
-                        : Target is not null && Target.Kind.Contains("galleon", StringComparison.OrdinalIgnoreCase)
-                            ? OpponentMusicKind.Galleon
-                            : OpponentMusicKind.Ordinary;
-                Sound.PlayOpponentCue(cueKind);
+                Sound.ChangingTarget();
+                lastHeard = Target;
+                if (Target is not null) SignalOpponent(Target);
                 break;
         }
     }
@@ -576,6 +622,24 @@ public partial class CareerStage(Career career) : SeaStage
     /// <summary>Tells the player each new line of the log, and gives some of them a sound.</summary>
     private void ReadLog()
     {
+        var food = (int)(career.MonthsOfFood * 30.4);
+        if (heardOpeningState && food <= 0 && lastFoodDays > 0) Sound.Play("encounter_loss", .79f, .72f);
+        lastFoodDays = food;
+        if ((int)career.EarnedFame > fameMark)
+        {
+            fameMark = (int)career.EarnedFame;
+            // The ceremony, prize or completed assault owns its own outcome sound.
+            if (heardOpeningState && career is { LatestCeremony: null, Spoils: null, LastTownVictory: null, Loss: null } &&
+                Sheets.Top is not (CeremonySheet or TownAftermathSheet))
+                Sound.Play("ship_bell", .46f);
+        }
+        var wars = ReportedWars(career);
+        if (wars != heardWars)
+        {
+            if (heardOpeningState) Sound.Play((wars & ~heardWars) != 0 ? "audience_war" : "audience_peace", .68f);
+            heardWars = wars;
+        }
+        heardOpeningState = true;
         var log = career.Log;
         if (log.Count == 0 || log[^1] == lastLine) return;
         var from = log.Count - 1;
@@ -590,7 +654,24 @@ public partial class CareerStage(Career career) : SeaStage
         lastLine = log[^1];
     }
 
+    private static int ReportedWars(Career from)
+    {
+        var mask = 0;
+        for (var i = 0; i < from.State.Pacts.Count; i++)
+            if (from.State.Pacts[i].Heard) mask |= 1 << i;
+        return mask;
+    }
+
     /// <summary>What the captain should hear, and the warnings that go with it.</summary>
+    private void SignalOpponent(Ship ship)
+    {
+        var vessel = career.VesselOf(ship);
+        if (vessel is null) return;
+        Sound.PlayOpponentCue(career.RivalOf(vessel) is not null || career.IsMendozaShip(vessel) ? OpponentMusicKind.Rival
+            : Hunting(ship) ? OpponentMusicKind.Hunter
+            : ship.Kind.Contains("galleon", StringComparison.OrdinalIgnoreCase) ? OpponentMusicKind.Galleon : OpponentMusicKind.Ordinary);
+    }
+
     private void Listen()
     {
         if (career.Retired)
@@ -604,7 +685,7 @@ public partial class CareerStage(Career career) : SeaStage
         var fury = (float)(World.Weather?.Fury(Player.Position) ?? 0);
         var strength = (float)World.WindAt(Player.Position);
         var chart = career.Rules.Chart;
-        var harbour = ashore ? 0.6f : (float)Math.Clamp(1 - (chart.Map.Harbours.Values.Min(h => (h.Anchorage() - Player.Position).Length) - 60) / 220, 0, 1) * 0.5f;
+        var harbour = ashore ? 0.6f : 0;
         var busy = Sheets.Any && !ashore ? 0.4f : 1;
         Sound.Loop("harbour", harbour);
         Sound.Loop("sea_calm", ashore ? 0 : (0.55f - 0.4f * fury) * busy);
@@ -619,26 +700,44 @@ public partial class CareerStage(Career career) : SeaStage
         var shorePos = (Player.Position - chart.Seaward(Player.Position) * Math.Max(5, shoreDist)).ToScene(6);
         Sound.LoopSpatial("coastal_surf", "shoal_surf", shorePos,
             !ashore && shoreDist < 240 ? (float)Math.Clamp(1 - shoreDist / 240, 0, 1) * 0.35f * busy : 0, 1.05f);
-        Sound.LoopSpatial("coastal_birds", "harbour", shorePos + Vector3.Up * 18,
+        Sound.LoopSpatial("coastal_birds", "coastal_birds", shorePos + Vector3.Up * 18,
             !ashore && Sky.Daylight && shoreDist < 180 ? (float)Math.Clamp(1 - shoreDist / 180, 0, 1) * 0.22f * busy : 0, 1.32f);
-        var nearestHarbour = chart.Map.Harbours.Values.MinBy(h => (h.Town() - Player.Position).Length)!;
-        var townDist = (nearestHarbour.Town() - Player.Position).Length;
-        Sound.LoopSpatial("town_bustle", "harbour", nearestHarbour.Town().ToScene(8),
-            !ashore && townDist < 550 ? (float)Math.Clamp(1 - townDist / 550, 0, 1) * 0.45f * busy : 0, 0.98f);
-
+        // Crossfade fixed quays, rather than teleporting one source between ports.
+        foreach (var (key, town) in chart.Map.Harbours)
+        {
+            var here = town.Town();
+            var distance = (here - Player.Position).Length;
+            var level = !ashore && distance < 520 ? (float)Math.Pow(1 - distance / 520, 2) : 0;
+            Sound.LoopSpatial(key, "harbour", here.ToScene(8), level * (Sky.Daylight ? .48f : .16f) * busy);
+        }
+        var beam = Vec2.FromBearing(Player.Heading + 90, Player.Class.Length * .48);
+        var way = ashore ? 0 : Mathf.Clamp((float)Math.Abs(Player.Speed / Player.Class.Speed), 0, 1);
+        var wash = busy * way * (.23f + .12f * fury);
+        Sound.LoopSpatial("port_wash", "bow_wash", (Player.Position - beam).ToScene(1), wash, .81f + way * .28f);
+        Sound.LoopSpatial("starboard_wash", "bow_wash", (Player.Position + beam).ToScene(1), wash, .87f + way * .26f);
         var fight = World.Engagement;
         var chased = InSight.Any(s => Hunting(s) && Gap(s) < 550);
-        var portMusic = Sheets.Top switch
-        {
-            TavernSheet or BartenderSheet or BarmaidSheet => Music.Tavern,
-            GovernorSheet or PromotionCeremonySheet => Music.Governor,
-            MerchantSheet or SmugglingSheet => Music.Merchant,
-            YardSheet or FittingsSheet => Music.Shipwright,
-            _ => Music.Port,
-        };
+        var portMusic = Sheets.PortMusic;
         Sound.Play(ashore ? portMusic : fight is not null && (sinceShot < 25 || fight.Opponents.Any(o => Gap(o) < 170)) ? Music.Battle : fight is not null || chased ? Music.Chase : Music.Calm);
 
         if (Frozen) return;
+        if (Target != lastHeard)
+        {
+            Sound.ChangingTarget();
+            if (Target is not null) SignalOpponent(Target);
+            lastHeard = Target;
+        }
+        // Only a closing shot can whistle past the listener. Each ball gets one chance.
+        heardShots.RemoveWhere(b => !World.Balls.Contains(b));
+        foreach (var ball in World.Balls)
+        {
+            if (ball.By == Player || heardShots.Contains(ball)) continue;
+            var gap = Player.Position - ball.Position;
+            if (gap.Length > 85 || gap.X * ball.Velocity.X + gap.Z * ball.Velocity.Z <= 0) continue;
+            heardShots.Add(ball);
+            Sound.At("passing_shot", ball.Position.ToScene(8), .48f,
+                ball.Shot switch { Shot.Chain => .72f, Shot.Grape => 1.42f, _ => 1 });
+        }
         if (Player.Ready && !wasReady && fight is not null) Sound.Play("guns_ready", 0.9f);
         else if ((int)Player.Loaded > gunsLoaded && fight is not null) Sound.Play("gun_loaded", 0.8f);
         (wasReady, gunsLoaded) = (Player.Ready, (int)Player.Loaded);

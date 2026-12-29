@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Exercise the signed export through two fresh processes, without an editor, SDK or player profile."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+def run(app, folder, *arguments):
+    folder.mkdir()
+    binary = app / "Contents/MacOS/On the Account"
+    # Count process frames so a cold initial load cannot consume the first input.
+    # Quit from the title before any screenshot is taken. A forced stop is a failure.
+    result = subprocess.run([
+        str(binary), "--headless", "--audio-driver", "Dummy", "--max-fps", "60", "--quit-after", "420",
+        "--", *arguments, f"--saves={folder}", f"--capture={folder}/check", "--shots=30", "--movie-fps=60",
+        "--keys=Escape@1,focus.Save%20and%20leave@1.4,Enter@1.7,focus.Quit@2.6,Enter@3.0",
+    ], cwd=folder, env={**{k: v for k, v in os.environ.items() if not k.startswith("DOTNET_")}, "PATH": "/usr/bin:/bin"},
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+    if result.returncode or any(marker in result.stdout for marker in ["ERROR:", "Exception", "leaked at exit"]):
+        sys.exit(result.stdout)
+    saves = list(folder.glob("*.career"))
+    if len(saves) != 1 or not Path(str(saves[0]) + ".previous").exists():
+        sys.exit("Expected an arrival autosave and a second write from Save and leave.")
+    data = json.loads(saves[0].read_text())
+    state = data["career"]
+    identity = state["captain"], data["world"]["day"], state["inPort"]
+    print(f"{folder.name}  {identity[0]}, day {identity[1]}, {identity[2]}. Saved and quit.", flush=True)
+    return saves[0], identity
+
+
+if len(sys.argv) != 2:
+    sys.exit('Usage: tools/mac/verify "/path/to/On the Account.app"')
+app = Path(sys.argv[1]).expanduser().resolve()
+subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+print("Bundle signature verified. Starting with disposable saves and dummy audio.", flush=True)
+with tempfile.TemporaryDirectory(prefix="account-check-") as scratch:
+    root = Path(scratch)
+    first, original = run(app, root / "Departure", "--scene=career", "--call=tortuga")
+    source = root / "Capitán à Tortuga.career"
+    source.write_bytes(first.read_bytes())
+    second, reopened = run(app, root / "Reopened", f"--open-file={source}")
+    if original != reopened or original[2] != "tortuga" or second.name == first.name or source.read_bytes() != first.read_bytes():
+        sys.exit("A different captain, date, port, reused save name or changed input was detected.")
+    print("Imported into a separate slot. The supplied document is byte-for-byte unchanged.")

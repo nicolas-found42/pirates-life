@@ -13,6 +13,23 @@ public partial class Sheets : CanvasLayer
 
     public bool Any => pile.Count > 0;
     public Sheet? Top => pile.TryPeek(out var top) ? top : null;
+    // A price detail or confirmation sheet belongs to the service beneath it.
+    internal Music PortMusic
+    {
+        get
+        {
+            foreach (var sheet in pile)
+                switch (sheet)
+                {
+                    case TavernSheet or MinorTavernSheet or BartenderSheet or BarmaidSheet: return Music.Tavern;
+                    case GovernorSheet or PromotionCeremonySheet: return Music.Governor;
+                    case MerchantSheet or SmugglingSheet: return Music.Merchant;
+                    case YardSheet or MinorYardSheet or FittingsSheet: return Music.Shipwright;
+                }
+            return Music.Port;
+        }
+    }
+
     internal bool ReadingHistory => pile.TryPeek(out var top) && top is HistorySheet;
 
     // The input that dismissed the last sheet must not fire, change shot or put straight back into port.
@@ -31,6 +48,7 @@ public partial class Sheets : CanvasLayer
     /// <summary>Takes this sheet off, and any on top of it.</summary>
     public void Close(Sheet sheet)
     {
+        Sound.LeavingSheet();
         while (pile.Count > 0)
         {
             var top = pile.Pop();
@@ -46,6 +64,7 @@ public partial class Sheets : CanvasLayer
 
     public void CloseAll()
     {
+        Sound.LeavingSheet();
         while (pile.TryPop(out var top)) top.QueueFree();
     }
 
@@ -110,12 +129,12 @@ public abstract partial class Sheet : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
-        if (Picture is { } picture)
+        if (Picture is { } picture && Art.Illustration(picture) is { } backdrop)
         {
             var ground = new ColorRect { Color = new Color("e7d6b4"), MouseFilter = MouseFilterEnum.Ignore };
             AddChild(ground);
             ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            var painting = new TextureRect { Texture = Art.Picture(picture), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore };
+            var painting = new TextureRect { Texture = backdrop, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore };
             AddChild(painting);
             painting.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             var shade = new TextureRect { Texture = Art.Picture("ui/vignette.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.72f) };
@@ -211,10 +230,12 @@ public abstract partial class Sheet : Control
     }
 
     /// <summary>Shows an answer at the foot of the sheet, with a sound to match, and builds the sheet again.</summary>
-    protected void Say(Reply answer, string sound = "coins")
+    protected void Say(Reply answer, string sound = "coins") => Say(answer, sound, "ui_refuse");
+
+    protected void Say(Reply answer, string sound, string failureSound)
     {
         (said, refused) = (answer.Text, !answer.Done);
-        Sound.Play(answer.Done ? sound : "ui_refuse", 0.8f);
+        Sound.Play(answer.Done ? sound : failureSound, 0.8f);
         Refresh();
     }
 

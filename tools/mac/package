@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Export a self-contained Apple silicon game using a matching Godot .NET macOS template."""
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+repo = Path(__file__).resolve().parents[2]
+if len(sys.argv) != 2:
+    sys.exit('Usage: tools/mac/package "/path/to/On the Account.app"')
+destination = Path(sys.argv[1]).expanduser().resolve()
+if destination.suffix != ".app" or destination.exists():
+    sys.exit("Choose an unused destination ending in .app")
+godot = os.environ.get("GODOT") or next((str(p) for root in [Path.home() / "Applications", Path("/Applications")]
+    if (p := root / "Godot_mono.app/Contents/MacOS/Godot").exists()), None)
+if not godot or not shutil.which("dotnet"):
+    sys.exit("Install Godot 4.8 .NET and the .NET 10 SDK first.")
+os.environ.setdefault("DOTNET_ROOT", str(Path(shutil.which("dotnet")).resolve().parent))
+template = Path(os.environ.get("GODOT_MAC_TEMPLATE", "~/Library/Application Support/Godot/export_templates/4.8.stable.mono/macos.zip")).expanduser()
+if not template.is_file():
+    sys.exit("Install the 4.8 stable mono export templates or set GODOT_MAC_TEMPLATE to their macos.zip.")
+
+# Keep import caches, generated UIDs, build products and plugin settings outside the checkout.
+with tempfile.TemporaryDirectory(prefix="account-export-") as work:
+    stage = Path(work)
+    for name in ["global.json", "OnTheAccount.sln", "Directory.Build.props"]:
+        shutil.copy2(repo / name, stage)
+    for name in ["game", "src"]:
+        shutil.copytree(repo / name, stage / name, ignore=shutil.ignore_patterns(".godot", "bin", "obj", ".DS_Store"))
+    game = stage / "game"
+    with (game / "export_presets.cfg").open("a") as file:
+        for build in ["debug", "release"]:
+            file.write(f'custom_template/{build}="{template.resolve()}"\n')
+    # The runtime decodes the original image, audio and font bytes. Godot normally omits .gdignore trees.
+    addon = game / "addons" / "shipyard"
+    shutil.copytree(repo / "tools/mac/shipyard", addon)
+    with (game / "project.godot").open("a") as file:
+        file.write('\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n\n[editor_plugins]\nenabled=PackedStringArray("res://addons/shipyard/plugin.cfg")\n')
+    command = [godot, "--headless", "--audio-driver", "Dummy", "--path", str(game)]
+    app = stage / "On the Account.app"
+    subprocess.run(command + ["--import"], check=True, cwd=stage)
+    subprocess.run(command + ["--export-release", "macOS", str(app)], check=True, cwd=stage)
+    # Use the captain’s wax seal at both standard and Retina icon scales.
+    icons = stage / "Seal.iconset"
+    icons.mkdir()
+    for side in (16, 32, 128, 256, 512):
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            target = icons / f"icon_{side}x{side}{suffix}.png"
+            subprocess.run(["sips", "-Z", str(side * scale), str(game / "art/ui/seal.png"), "--out", str(target)],
+                           check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["iconutil", "-c", "icns", str(icons), "-o", str(app / "Contents/Resources/icon.icns")], check=True)
+    info = app / "Contents/Info.plist"
+    settings = plistlib.loads(info.read_bytes())
+    settings["CFBundleDocumentTypes"] = [dict(CFBundleTypeName="On the Account career", CFBundleTypeRole="Viewer",
+        LSHandlerRank="Alternate", CFBundleTypeExtensions=["career"])]
+    info.write_bytes(plistlib.dumps(settings))
+    subprocess.run(["codesign", "--force", "--deep", "--sign", "-", str(app)], check=True)
+    subprocess.run(["codesign", "--verify", "--strict", "--deep", str(app)], check=True)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(app, destination, symlinks=True)
+print(destination)

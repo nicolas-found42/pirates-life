@@ -24,6 +24,13 @@ public partial class Sound : Node
     private readonly Dictionary<string, (AudioStreamPlayer Player, float Wanted, float Pitch)> loops = [];
     private readonly Dictionary<string, (AudioStreamPlayer3D Player, float Wanted, float Pitch)> spatialLoops = [];
     private readonly AudioStreamSynchronized tune = new() { StreamCount = 3 };
+    private static readonly Music[] Rooms = [Music.Port, Music.Tavern, Music.Governor, Music.Merchant, Music.Shipwright];
+    private readonly AudioStreamSynchronized rooms = new() { StreamCount = Rooms.Length };
+    private readonly float[] roomMix = new float[Rooms.Length];
+    private readonly AudioStreamPlayer3D[] volley = new AudioStreamPlayer3D[8];
+    private ulong lastPass;
+    private static readonly bool Trace = DevCapture.Rehearsing && DevCapture.Argument("trace-sound") == "1";
+    private int cueSession, sheetSession, pursuitSession;
     private readonly float[] parts = [0, 0, 0];
     private readonly AudioStreamPlayer atSea = new(), inPort = new(), epilogue = new();
     private readonly Dictionary<string, ulong> last = [];
@@ -55,7 +62,14 @@ public partial class Sound : Node
         }
 
         (atSea.Stream, atSea.Bus) = (tune, "Music");
-        (inPort.Stream, inPort.Bus) = (Stream("music_port", loop: true), "Music");
+        for (var i = 0; i < Rooms.Length; ++i)
+        {
+            rooms.SetSyncStream(i, Stream($"music_{Rooms[i].ToString().ToLowerInvariant()}", loop: true));
+            rooms.SetSyncStreamVolume(i, -60);
+        }
+        for (var i = 0; i < volley.Length; ++i)
+            AddChild(volley[i] = new AudioStreamPlayer3D { Bus = "Effects", UnitSize = 165, MaxDistance = 1150 });
+        (inPort.Stream, inPort.Bus) = (rooms, "Music");
         (epilogue.Stream, epilogue.Bus, epilogue.VolumeDb) = (Stream("coda_epilogue", loop: false), "Music", -60);
         AddChild(atSea);
         AddChild(inPort);
@@ -188,8 +202,40 @@ public partial class Sound : Node
     public static void Play(string name, float volume = 1, float pitch = 1, float after = 0)
     {
         if (heard is null || !heard.IsNodeReady() || volume < 0.01f) return;
-        if (after > 0) heard.GetTree().CreateTimer(after).Timeout += () => Play(name, volume, pitch);
-        else heard.Say(name, volume, pitch);
+        if (after <= 0) { heard.Say(name, volume, pitch); return; }
+        var mixer = heard;
+        var session = mixer.cueSession;
+        var sheet = mixer.sheetSession;
+        var pursuit = mixer.pursuitSession;
+        mixer.GetTree().CreateTimer(after).Timeout += () =>
+        {
+            if (heard != mixer || session != mixer.cueSession) return;
+            if (sheet != mixer.sheetSession && name is "cheer" or "ship_bell") return;
+            if (pursuit != mixer.pursuitSession && name is "clash" or "sighted" or "coins") return;
+            mixer.Say(name, volume, pitch);
+        };
+    }
+
+    // Use actual sea coordinates so the listener follows the turning camera.
+    public static void At(string name, Vector3 position, float volume, float pitch = 1)
+    {
+        if (heard is not { } mixer || !mixer.IsNodeReady()) return;
+        var now = Time.GetTicksMsec();
+        if (name == "passing_shot")
+        {
+            if (now - mixer.lastPass < 240) return;
+            mixer.lastPass = now;
+        }
+        if (mixer.last.TryGetValue(name, out var before) && now - before < 65) return;
+        if (mixer.volley.FirstOrDefault(p => !p.Playing) is not { } voice) return;
+        mixer.last[name] = now;
+        if (mixer.Stream(name, loop: false) is not { } stream) return;
+        if (Trace) GD.Print($"sound {Engine.GetProcessFrames()} {name} {position}");
+        voice.Stream = stream;
+        voice.GlobalPosition = position;
+        voice.VolumeDb = Mathf.LinearToDb(volume);
+        voice.PitchScale = pitch;
+        voice.Play();
     }
 
     private void Say(string name, float volume, float pitch)
@@ -206,6 +252,7 @@ public partial class Sound : Node
         if (last.TryGetValue(name, out var before) && now - before < 45) return;
         last[name] = now;
         if (Stream(name, loop: false) is not { } stream) return;
+        if (Trace) GD.Print($"sound {Engine.GetProcessFrames()} {name}");
         var voice = voices.FirstOrDefault(v => !v.Playing) ?? voices[next = (next + 1) % Voices];
         (voice.Stream, voice.VolumeDb, voice.PitchScale) = (stream, Mathf.LinearToDb(volume), pitch);
         voice.Play();
@@ -231,9 +278,22 @@ public partial class Sound : Node
         heard.loops[name] = (loop.Player, volume, pitch);
     }
 
+    internal static void LeavingSheet()
+    {
+        if (heard is { } mixer) mixer.sheetSession++;
+    }
+
+    internal static void ChangingTarget()
+    {
+        if (heard is { } mixer) mixer.pursuitSession++;
+    }
+
     public static void Quiet()
     {
         if (heard is null) return;
+        heard.cueSession++;
+        foreach (var player in heard.volley) player?.Stop();
+        foreach (var player in heard.voices) player?.Stop();
         foreach (var name in heard.loops.Keys.ToArray()) Loop(name, 0);
         foreach (var key in heard.spatialLoops.Keys.ToArray())
             heard.spatialLoops[key] = (heard.spatialLoops[key].Player, 0, 1);
@@ -273,16 +333,13 @@ public partial class Sound : Node
         var inTownService = wanted is Music.Port or Music.Tavern or Music.Governor or Music.Merchant or Music.Shipwright;
         seaLevel = Mathf.MoveToward(seaLevel, wanted is Music.Calm or Music.Chase or Music.Battle ? full : 0, step * 0.5f);
         portLevel = Mathf.MoveToward(portLevel, inTownService ? full : 0, step * 0.5f);
-        // Distinct tonal arrangement per town service (ART-05)
-        var targetPortPitch = wanted switch
+        // Synchronized recordings let us change instruments mid-bar without restarting the dance.
+        var blend = 1 - Mathf.Exp(-step * 4);
+        for (var i = 0; i < Rooms.Length; i++)
         {
-            Music.Tavern => 1.07f,
-            Music.Governor => 0.91f,
-            Music.Merchant => 1.03f,
-            Music.Shipwright => 0.95f,
-            _ => 1.0f,
-        };
-        inPort.PitchScale = Mathf.Lerp(inPort.PitchScale, targetPortPitch, 1 - Mathf.Exp(-step * 2.5f));
+            roomMix[i] = Mathf.Lerp(roomMix[i], Rooms[i] == wanted ? 1f : 0f, blend);
+            rooms.SetSyncStreamVolume(i, Mathf.LinearToDb(Math.Max(.001f, roomMix[i])));
+        }
         Level(atSea, seaLevel);
         Level(inPort, portLevel);
 
@@ -295,11 +352,11 @@ public partial class Sound : Node
                 workPulseTimer = (float)GD.RandRange(2.4, 4.6);
                 if (wanted == Music.Shipwright)
                 {
-                    Play(GD.Randf() < 0.55f ? "hit_hull_1" : "sail_reef", 0.22f, (float)GD.RandRange(1.15, 1.38));
+                    Play("sail_reef", 0.22f, (float)GD.RandRange(1.15, 1.38));
                 }
                 else
                 {
-                    Play(GD.Randf() < 0.5f ? "coins" : "page", 0.20f, (float)GD.RandRange(0.92, 1.10));
+                    Play("page", 0.15f, (float)GD.RandRange(0.92, 1.10));
                 }
             }
         }

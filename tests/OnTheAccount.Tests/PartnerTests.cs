@@ -25,6 +25,8 @@ public class PartnerTests
         Take(career, contact, "favour");
         Assert.Equal(0, career.Company.Cargo[contact.FavourGood]);
         Call(career, contact.Port);
+        if (career.PartnerChoices(contact).Any(choice => choice.Key == "invitation" && choice.Closed is null))
+            Take(career, contact, "invitation");
         Take(career, contact, "court");
         Assert.False(career.ChoosePartner(contact, "write").Done);
         Call(career, contact.Correspondent);
@@ -130,6 +132,8 @@ public class PartnerTests
         Call(career, p.Correspondent);
         Take(career, p, "favour");
         Call(career, p.Port);
+        if (career.PartnerChoices(p).Any(choice => choice.Key == "invitation" && choice.Closed is null))
+            Take(career, p, "invitation");
         Take(career, p, "court");
         Call(career, p.Correspondent);
         Take(career, p, "write");

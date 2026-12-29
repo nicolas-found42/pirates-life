@@ -7,11 +7,11 @@ public partial class NewCareerSheet : Sheet
 {
     private static readonly (Specialty Value, string Name, string Detail)[] Specialties =
     [
-        (Specialty.Gunnery, "Gunnery", "Aim more surely and reload more quickly."),
-        (Specialty.Navigation, "Navigation", "Make better time under sail and plot better routes."),
-        (Specialty.Medicine, "Medicine", "Save more crew after boardings and heal your wounds sooner."),
-        (Specialty.Charm, "Charm", "Recruit more hands, bargain for better prices and find favour ashore."),
-        (Specialty.Cunning, "Cunning", "Bluff more convincingly and read treasure clues more clearly."),
+        (Specialty.Gunnery, "Gunnery", "Flagship aim ×1.20 and reload ×1.18."),
+        (Specialty.Navigation, "Navigation", "Flagship sailing ×1.12, with detailed route surveys. Stacks with an appointed Navigator."),
+        (Specialty.Medicine, "Medicine", "Treat more boarding casualties and recover ×1.33 faster. A Surgeon and medicines can help at the same time."),
+        (Specialty.Charm, "Charm", "Recruit ×1.20 more hands, pay 20% less for courtship gifts and get better purchase quotes. Some reluctant merchants will hear you out."),
+        (Specialty.Cunning, "Cunning", "Gain 10 percentage points when bluffing, read treasure clues and draw less suspicion under cover."),
     ];
 
     private static readonly (Nation Value, string Name, string Detail)[] Nations =
@@ -29,15 +29,18 @@ public partial class NewCareerSheet : Sheet
     private int eraYear = Session.Rules.Data.Start.Year;
     private int names;
     private bool single, homePort;
-    private string Departure => homePort ? Career.HomePort(Session.Rules, profile.Nation, eraYear) : start.Port;
+    private string Departure => Career.EmbarkationPort(Session.Rules, profile.Nation, eraYear, homePort);
     private StartingKit Kit => Career.StartingKitFor(Session.Rules, profile.Nation, eraYear, difficulty, customSetup: true);
     private LineEdit? box;
+    private bool beginning;
 
     public override bool Typing => box?.HasFocus() == true;
     protected override string Title => "A new career";
     protected override string Subtitle =>
-        $"{Session.Rules.Chart.Map.Harbours[Departure].Name}, {eraYear} ({Career.EraFor(eraYear).Name}) · {Session.Rules.Ships[Kit.Ship].Name} ({Kit.Crew} hands, {Kit.Guns} guns, {Kit.Fortune:N0} pesos)";
+        $"{Session.Rules.Chart.Map.Harbours[Departure].Name}, {eraYear} · {profile.Specialty} · {DifficultySheet.NameOf(difficulty)}\n"
+        + $"{Session.Rules.Ships[Kit.Ship].Name} · {Kit.Crew} hands, {Kit.Guns} guns, {Kit.Fortune:N0} pesos";
     protected override string Portrait => CaptainPortrait.Key(profile);
+    protected override string Picture => "scenes/chart_paper.jpg";
     protected override (float Left, float Right) Place => (0.28f, 0.72f);
 
     protected override void Fill()
@@ -73,6 +76,7 @@ public partial class NewCareerSheet : Sheet
                 }, value => homePort = value));
         var kit = Kit;
         Write($"Opening kit · {Session.Rules.Ships[kit.Ship].Name} · {kit.Crew} hands · {kit.Guns} guns · {kit.Fortune:N0} pesos{(difficulty == Difficulty.Landsman ? " (+500 Landsman bonus)" : "")}", 16, Ui.Green);
+        Write($"{kit.Provisions:N0} tons of provisions · First day {Career.OpeningDate(eraYear):d MMMM yyyy} · Last day {Career.LastDayFor(eraYear):d MMMM yyyy}", 16, Ui.Faded);
         var specialty = Specialties.First(s => s.Value == profile.Specialty);
         Choice($"Specialty · {specialty.Name}\n{specialty.Detail}",
             () => Choose("Specialty", profile.Specialty, Specialties, skill => profile = profile with { Specialty = skill }));
@@ -94,6 +98,7 @@ public partial class NewCareerSheet : Sheet
             ink.Caption = "Begin career  →";
             ink.Alignment = HorizontalAlignment.Left;
         }
+        Footer.Button("Read embarkation papers", PreviewDeparture, 19);
         Foot.Say("Esc  back", "{B}  back");
     }
 
@@ -141,16 +146,27 @@ public partial class NewCareerSheet : Sheet
         Pile.Open(new CaptainChoiceSheet("Portrait", choices, profile.Portrait));
     }
 
+    private void PreviewDeparture()
+    {
+        var era = Career.EraFor(eraYear);
+        var nation = Nations.First(n => n.Value == profile.Nation);
+        var port = Session.Rules.Chart.Map.Harbours[Departure].Name;
+        Pile.Open(new EmbarkationSheet(profile, captain, port, nation.Name, era, Kit, difficulty, homePort, Begin));
+    }
+
     private void Begin()
     {
+        if (beginning) return;
         var name = string.Join(' ', captain.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         if (name == "") Say(Reply.No("A captain needs a name."));
         else if (Session.Taken(name)) Say(Reply.No($"There is already a saved career for {name}. Choose another name, or delete that one first."));
         else
         {
+            beginning = true;
             var seed = DevCapture.Argument("seed") is { } given ? ulong.Parse(given) : (ulong)Time.GetUnixTimeFromSystem();
             var career = new Career(Session.Rules, seed, single, name, profile, difficulty, homePort, eraYear);
             career.AssignCareerRecord();
+            Sound.Play("ship_bell", .65f);
             Prototypes.Show(GetTree(), new CareerStage(career));
         }
     }
@@ -210,5 +226,7 @@ internal static class CareerDifficultyInfo
     ];
 
     private static (Difficulty Value, string Name, string Detail) Preset(Difficulty value, string name, string detail) =>
-        (value, name, $"{detail} Fame ×{Career.MultiplierFor(value):0.##}.");
+        (value, name, $"{detail} Enemy aim and reload ×{Career.EnemyPerformanceFor(value):0.##}. "
+            + $"Boarding and shore pressure {Career.PressureFor(value) * 100:+0;-0;0} points. "
+            + $"Gear loss per item {(int)value * 5}% at refit, {(int)value * 10}% after capture or marooning. Fame ×{Career.MultiplierFor(value):0.##}.");
 }

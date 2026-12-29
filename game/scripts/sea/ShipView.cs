@@ -45,6 +45,7 @@ public partial class ShipView : Node3D
     private float swing, fill = 1, heel, sunk, set = 1;
     private bool surrendered;
     private bool dismasted;
+    private bool distant;
     private float fallUntil, fallSide = 1, lastShown = float.NegativeInfinity;
 
     public ShipView(Ship ship, string kind, Livery livery)
@@ -75,7 +76,7 @@ public partial class ShipView : Node3D
             foreach (var dressed in (Dressed[])[near, far])
             {
                 Art.Repaint(dressed.Root, "band", m => m.AlbedoColor = value.Stripe);
-                Fly(dressed, value.Flag);
+                Fly(dressed, surrendered ? Flags.White : value.Flag);
                 PaintSails(dressed, value.CustomSail);
             }
         }
@@ -136,7 +137,10 @@ public partial class ShipView : Node3D
         body.Rotation = new Vector3((bow - here) / ((float)ship.Class.Length * 0.4f), 0, Mathf.DegToRad(heel));
 
         var lodLimit = Options.Now.SlowMachine ? 220f : Options.Now.ObjectDetail switch { 0 => 240f, 1 => 380f, _ => 480f };
-        var dressed = distance > lodLimit ? far : near;
+        // A little overlap prevents a ship bobbing across the threshold from
+        // alternating between two silhouettes every frame.
+        distant = distant ? distance > lodLimit - 16 : distance > lodLimit + 16;
+        var dressed = distant ? far : near;
         (near.Root.Visible, far.Root.Visible) = (dressed == near, dressed == far);
 
         ShowRig(dressed, beam, clock, delta);

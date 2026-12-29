@@ -48,6 +48,11 @@ public partial class FortSheet(CareerStage stage, string port) : CareerSheet(sta
             Choice($"{title}\n{note}", () => Pile.Open(new FortCommitSheet(Stage, port)), brief.EntryBlocked);
         }
 
+        if (Career.AtSea && Career.ShoreNearby)
+            Choice("Sound the shore for a landward route", () => Pile.Open(new ShoreWalkSheet(Stage)));
+        if (brief.Fort == 0)
+            Choice("Rehearse the landing on the chart\nCompare formation tactics without committing men or stores.", () => Pile.Open(new TownDrillSheet(Stage, port, brief)),
+                brief.LandableCrew < 18 ? "Spare at least 18 hands to plan a landing." : null);
         Choice("Close the survey", Back);
         Foot.Say("Enter  choose      [detail]  figures      Esc  close", "D-pad  move      {A}  choose      [detail]  figures      {B}  close");
     }
@@ -77,7 +82,7 @@ public partial class FortCommitSheet(CareerStage stage, string port) : CareerShe
             }
             Stage.ProceedFromFort();
             Pile.CloseAll();
-            Sound.Play("stamp", .65f);
+            if (fighting) Sound.Play("stamp", .65f);
         }, brief.EntryBlocked);
         Choice("Back to the survey", Back);
         Foot.Say("Enter  choose      Esc  back", "D-pad  move      {A}  choose      {B}  back");

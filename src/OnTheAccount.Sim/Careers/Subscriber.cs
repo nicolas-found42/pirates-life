@@ -27,6 +27,8 @@ public sealed partial record CareerData
 public sealed class SubscriberHunt
 {
     public bool Witness { get; set; }
+    public bool WitnessSafeguarded { get; set; }
+    public bool WhereaboutsBought { get; set; }
     public bool Proof { get; set; }
     public bool Ready { get; set; }
     public int Attempts { get; set; }
@@ -39,6 +41,7 @@ public sealed class VoyageAccount
 {
     public Dictionary<Subscriber, SubscriberHunt> Hunts { get; init; } = [];
     public bool Identified { get; set; }
+    public string? FinalApproach { get; set; }
     public Subscriber? Fled { get; set; }
     public Subscriber? Offer { get; set; }
     public bool TookOffer { get; set; }

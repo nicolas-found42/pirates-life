@@ -319,6 +319,24 @@ def music_port():
     return p
 
 
+# Re-seat the players of the shipyard's original port jig without changing its
+# tempo, bar count or lead line. The five performances share a playback clock.
+ROOMS = {
+    "music_tavern": ({"reed": "fiddle", "reed_low": "fiddle_two"}, {"stomp", "jingle"}),
+    "music_governor": ({"reed": "fiddles", "fiddle": "fiddles", "cittern_low": "lute", "bass": "cello_low"}, set()),
+    "music_merchant": ({"reed": "cittern", "fiddle": "lute", "fiddle_two": "cittern_low"}, {"tek", "jingle"}),
+    "music_shipwright": ({"fiddle": "reed", "cittern": "lute", "bass": "low_strings"}, {"dum", "stomp", "tek"}),
+}
+
+
+def service(name):
+    players, drums = ROOMS[name]
+    p = music_port()
+    p.notes = [note._replace(voice=players.get(note.voice, note.voice)) for note in p.notes]
+    p.hits = [hit for hit in p.hits if hit.drum in drums]
+    return p
+
+
 def short(name, tune, harmony, build):
     p = Part(name, tune, harmony)
     build(p)
@@ -399,3 +417,4 @@ def coda_epilogue():
 CHORDS["Gmaj"] = (7, 11, 2)
 CHORDS["D5th"] = (2, 9)
 PIECES = {f.__name__: f for f in (music_calm, music_chase, music_battle, music_port, sting_victory, sting_defeat, sting_divide, coda_epilogue)}
+PIECES.update({name: lambda key=name: service(key) for name in ROOMS})

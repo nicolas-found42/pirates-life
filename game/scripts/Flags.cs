@@ -19,7 +19,9 @@ public static class Flags
     public static Texture2D Yours => LoadCustomTexture(Options.Now.CustomFlagPath) ?? DefaultYours;
     public static Texture2D? CustomSail => LoadCustomTexture(Options.Now.CustomSailPath);
 
-    public static string CustomArtDirectory => Path.Combine(OS.GetUserDataDir(), "custom");
+    public static string CustomArtDirectory => Path.Combine(DevCapture.Rehearsing
+        ? DevCapture.Argument("saves") ?? Path.Combine(Path.GetTempPath(), "on-the-account-capture")
+        : OS.GetUserDataDir(), "custom");
 
     private static readonly Dictionary<string, Texture2D?> CustomCache = [];
 
@@ -40,11 +42,20 @@ public static class Flags
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
         if (CustomCache.TryGetValue(path, out var cached)) return cached;
-        if (!File.Exists(path)) return CustomCache[path] = null;
-        var image = new Image();
-        if (image.Load(path) != Error.Ok || image.IsEmpty()) return CustomCache[path] = null;
-        image.GenerateMipmaps();
-        return CustomCache[path] = ImageTexture.CreateFromImage(image);
+        return CustomCache[path] = ReadTexture(path);
+    }
+
+    public static Texture2D? ReadTexture(string? path)
+    {
+        if (!File.Exists(path)) return null;
+        using var image = new Image();
+        // The generic image loader does not dispatch DDS files in the macOS template.
+        var status = Path.GetExtension(path).Equals(".dds", StringComparison.OrdinalIgnoreCase)
+            ? image.LoadDdsFromBuffer(Godot.FileAccess.GetFileAsBytes(path)) : image.Load(path);
+        if (status != Error.Ok || image.IsEmpty()) return null;
+        if (image.IsCompressed() && image.Decompress() != Error.Ok) return null;
+        if (!image.HasMipmaps()) image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
     }
 
     public static void ClearCustomCache() => CustomCache.Clear();
@@ -81,7 +92,6 @@ public static class Flags
                 }
             img.SavePng(sailPath);
         }
-        ClearCustomCache();
         return (flagPath, sailPath);
     }
 

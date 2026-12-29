@@ -9,13 +9,33 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
     private readonly IScene scene = stage.Career.Scene!;
     private ulong ready;
 
+    public override void _EnterTree()
+    {
+        switch (scene)
+        {
+            case FaceOff: Sound.Play("clash", .6f); break;
+            case Boarding or Repel: Sound.Play("grapple", .6f); break;
+            case { Title: "Taking the town" }: Sound.Play("sighted", .46f, .9f); break;
+            case { Title: "Marooned" }: Sound.Play("splash_2", .65f); break;
+            case { Title: "Taken prisoner" }: Sound.Play("stamp", .75f, .72f); break;
+        }
+    }
+
+    private int Edge => scene switch
+    {
+        Boarding b => b.RoundsWon - b.RoundsLost,
+        FaceOff f => f.Won - f.Lost,
+        Repel r => r.RoundsWon - r.RoundsLost,
+        _ => 0,
+    };
+
     private bool OnDeck => scene is Boarding or Repel;
     protected override string? Picture => scene.Title switch { "Marooned" => "scenes/marooned.jpg", "Taken prisoner" => "scenes/jail.jpg", "The crew comes aft" => "scenes/divide.jpg", _ => null };
     protected override string? Portrait => scene.Title switch { "Taken prisoner" => "jailer", "The crew comes aft" => "quartermaster", "Marooned" or "Taking the town" => null, _ => FoeCaptain() };
     protected override string Title => scene.Now?.Heading ?? scene.Title;
     protected override string Subtitle => scene switch
     {
-        Boarding b => $"{b.Title}.  Your men: {b.Reserve + b.Across}{(b.Across > 0 ? $", {b.Across} across" : "")}.  Theirs: {b.TheirMen}.",
+        Boarding b => $"{b.Title} · {b.Across} across · {b.Reserve} in reserve · {b.TheirMen} defending · Rounds {b.RoundsWon}–{b.RoundsLost}",
         Repel r => $"{r.Title}.  Your men: {r.YourMen}.  Theirs: {r.TheirMen}.",
         _ => scene.Title,
     };
@@ -42,6 +62,7 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
         // A press meant for the guns mustn't choose something.
         if (ready == 0) ready = Time.GetTicksMsec() + 600;
         Write(now.Story, 20);
+        if (OnDeck) Coach("boarding", "Compare your party with the defenders. Keep some hands in reserve to reinforce the boarding or recover if you break away.");
         for (var i = 0; i < now.Choices.Count; i++)
         {
             var choice = now.Choices[i];
@@ -66,20 +87,65 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
 
     private void Choose(string key)
     {
-        if (Time.GetTicksMsec() < ready || Career.Scene != scene) return;
-        if (OnDeck && key is not ("yield" or "sheer" or "withdraw" or "terms")) Sound.Play("clash", 0.8f);
+        if (Time.GetTicksMsec() < ready || Career.Scene != scene || scene.Now is not { } before ||
+            !before.Choices.Any(choice => choice.Key == key && choice.Closed is null)) return;
         var subscriber = Career.FacingSubscriber;
+        var edge = Edge;
         Career.Choose(key);
+        if (CueAfterChoice(key, before, edge) is { } cue) Sound.Play(cue, .62f);
         if (Career.Scene == scene)
         {
             Refresh();
             return;
         }
 
-        if (scene is Boarding { Result.Won: true } or Repel { Result.End: RepelEnd.TookHer or RepelEnd.ThrownBack }) Sound.Play("cheer");
+        if (scene is Boarding { Result: { } result })
+            Stage.TellShoreOutcome(string.Join(" ", result.Story.TakeLast(2)));
         Pile.Close(this);
-        if (subscriber is { } id && Career.Scene is null && Career.World.Engagement is null)
+        if (scene.Title == "Taking the town" && Stage.Career.LastTownVictory is { } town)
+        {
+            Stage.Career.DismissTownVictory();
+            Pile.Open(new TownAftermathSheet(Stage, town));
+        }
+        else if (subscriber is { } id && Career.Scene is null && Career.World.Engagement is null)
             Pile.Open(new AccountSheet(Stage, id));
+    }
+
+    private string? CueAfterChoice(string key, SceneStep before, int edge)
+    {
+        if (scene.Title == "Taking the town")
+        {
+            if (ReferenceEquals(before, scene.Now)) return null;
+            return scene.Now?.Heading switch
+            {
+                "Set terms" => "encounter_gain",
+                "Back to the ships" => "shore_retreat",
+                null => null,
+                _ when key == "land" => "assault_order",
+                _ => "page",
+            };
+        }
+
+        // The prize or succeeding captivity sheet owns its own one-shot.
+        if (Career.Spoils is not null) return null;
+        return scene switch
+        {
+            Boarding { Result.End: BoardingEnd.Withdrew } => "shore_retreat",
+            Boarding { Result.End: BoardingEnd.ThrownBack } => "encounter_loss",
+            Boarding { Result.End: BoardingEnd.ShipLost } => null,
+            Boarding { Result.End: BoardingEnd.Yielded or BoardingEnd.CapturedOnTerms } => "audience_peace",
+            Boarding { Result.Won: true } => "encounter_gain",
+            Repel { Result.End: RepelEnd.CutFree } => "shore_retreat",
+            Repel { Result.End: RepelEnd.GaveUp } => "sail_reef",
+            Repel { Result.End: RepelEnd.ShipLost } => null,
+            Repel { Result.End: RepelEnd.TookHer or RepelEnd.ThrownBack } => "encounter_gain",
+            FaceOff { Result.End: FaceOffEnd.Escape } => "shore_retreat",
+            FaceOff { Result.End: FaceOffEnd.Deal or FaceOffEnd.Settle } => "audience_peace",
+            FaceOff { Result: not null } => "encounter_gain",
+            Boarding or Repel or FaceOff when Edge != edge => Edge > edge ? "encounter_gain" : "encounter_loss",
+            Boarding or Repel or FaceOff when !ReferenceEquals(before, scene.Now) => "page",
+            _ => null,
+        };
     }
 }
 
@@ -97,6 +163,7 @@ public partial class LossSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
+        if (loss.Days > 0) Write($"{loss.Days} days passed · {Career.Date:d MMMM yyyy}", 17, Ui.Faded);
         Write("What you lost", 22);
         foreach (var gone in loss.Lost) Write($"•  {gone}", 19);
         if (loss.Next is { } next)
@@ -132,6 +199,12 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         if (Career.Spoils is null) return;
+        if (Spoils.RivalPrize)
+            Write("This share comes from money aboard the prize. The rival's fortune ashore stays ashore.", 16, Ui.Faded);
+        foreach (var nation in Career.Crowns.Where(n => Career.With(n).Rank == 0 && Career.AtWar(n, Spoils.Nation)))
+            if (Career.GovernorRecommendation(nation) is { } haven)
+                Choice($"Chart {Career.PlaceName(haven)} for a commission\n{Career.State.Ports[haven].Governor} can hear your petition after you settle the prize.",
+                    () => Pile.Open(new ChartSheet(Stage, destination: haven)));
         if (Career.PrizeSpecialist is { } specialist)
         {
             Write(Career.OfficerReport(specialist), 17);
@@ -153,7 +226,22 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
             Move(row, "Leave 10", yours >= 0.5, good, -10);
         }
 
-        if (Spoils.Volunteers > 0) Choice($"Take on her men: {Spoils.Volunteers} would join you", () => Say(Career.TakeMen(Spoils.Volunteers), "stamp"), Career.Berths == 0 ? "Your ship has no room for more men." : null);
+        if (Spoils.Fittings.Count > 0)
+            Write($"Fittings kept with the prize · {string.Join(", ", Spoils.Fittings.Select(Career.FittingName))}", 17);
+        if (Spoils.Ship.Guns > 0)
+        {
+            var transfer = Career.PrizeGunTransfer;
+            Write($"Mounted guns · yours {Career.Player.Guns}/{Career.Flagship.Guns} · prize {Spoils.Ship.Guns}", 17);
+            Choice(transfer > 0 ? $"Take {transfer} guns into open mounts\nLeaves {Spoils.Ship.Guns - transfer} aboard the prize" : "Take guns",
+                () => Say(Career.TakePrizeGuns(), "gun_loaded"), transfer == 0 ? "Your flagship has no open mounts." : null);
+        }
+        if (Spoils.Volunteers > 0)
+        {
+            var recruits = Math.Min(Career.Berths, Spoils.Volunteers);
+            var onDeck = Math.Min(recruits, Math.Max(0, Career.BerthLimit - (int)Career.Player.Crew));
+            Choice($"Take on {recruits} of {Spoils.Volunteers} willing hands\n{onDeck} on deck · {recruits - onDeck} in reserve",
+                () => Say(Career.TakeMen(recruits), "stamp"), recruits == 0 ? "Your ship has no room for more men." : null);
+        }
         if (Spoils.Held > 0)
         {
             Write($"You gave them terms, and {Spoils.Held:N0} pesos are theirs to keep.", 18);
@@ -162,6 +250,8 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
 
         Rule();
         var kind = Spoils.Ship.Class;
+        Write($"Fleet · {Career.FleetCount}/{OnTheAccount.Sim.Career.FleetCapacity} · 1 flagship, {Career.State.Prizes.Count} alongside, {Career.State.Cruises.Count} away, {Career.HideoutGuards.Count()} guarding home.", 17);
+        Write("Even a prize in tow needs her minimum crew. Take more volunteers first if you can.", 16, Ui.Faded);
         Choice($"Keep her\n{kind.MinCrew} of your men sail her in your wake, cargo and all, until you sell her or make her your flagship", () => Decide(PrizeFate.Keep), Career.CannotKeep);
         Choice("Sink her\nWhat you haven't taken goes down with her", () => Decide(PrizeFate.Sink));
         Choice($"Let her go\n{Career.Of(Spoils.Nation)} will think a little better of you, and her people will say you spared them", () => Decide(PrizeFate.LetGo));

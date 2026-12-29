@@ -25,10 +25,11 @@ public partial class CareerHud(CareerStage stage) : Control
     private readonly EngravedGauge load = new(420f, 11f, Ui.Red);
     private Label date = null!, purse = null!, food = null!, crew = null!, share = null!, orders = null!, herView = null!, herLead = null!, sailing = null!, loaded = null!, news = null!, herWhat = null!, warning = null!;
     private TextureRect moraleIcon = null!, ordersIcon = null!;
+    private Control helm = null!;
     private Control ordersRow = null!;
     private HintLabel prompt = null!, lesson = null!, fleet = null!;
     private Control guns = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!, keypadPanel = null!;
-    private Button helmPortBtn = null!, helmStarboardBtn = null!, roundBtn = null!, chainBtn = null!, grapeBtn = null!, chaseBtn = null!;
+    private Button pursueBtn = null!, fireBtn = null!, helmPortBtn = null!, helmStarboardBtn = null!, roundBtn = null!, chainBtn = null!, grapeBtn = null!, chaseBtn = null!;
     private VBoxContainer sights = null!, feed = null!;
 
     /// <summary>Continuous helm input while holding the on-screen command keypad buttons (UI-02).</summary>
@@ -86,16 +87,16 @@ public partial class CareerHud(CareerStage stage) : Control
         // Bottom-left: Navigator's brass binnacle & sailing readout
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 10);
-        var helm = this.Panel(LayoutPreset.BottomLeft, 18, PaperStyle.Slip, 6);
+        helm = this.Panel(LayoutPreset.BottomLeft, 18, PaperStyle.Slip, 6);
         helm.AddChild(row);
         row.AddChild(dial);
         var sailWrap = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
         row.AddChild(sailWrap);
         sailing = sailWrap.Text(size: 17);
         sailing.AddThemeConstantOverride("line_spacing", 2);
-        var dialSize = Ui.Scale > 1.25f ? 174f : 214f;
+        var dialSize = Ui.Scale > 1.25f ? 156f : 198f;
         dial.CustomMinimumSize = new Vector2(dialSize, dialSize);
-        Wrap(sailing, Ui.Scale > 1.25f ? 148f : Math.Min(196, 168 * Ui.Scale));
+        Wrap(sailing, Ui.Scale > 1.25f ? 186f : Math.Min(190, 168 * Ui.Scale));
 
         // Center-bottom: Dispatch prompts, gunnery slip & optional command keypad
         var middle = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
@@ -116,7 +117,7 @@ public partial class CareerHud(CareerStage stage) : Control
 
         guns = Boxed(middle, out var gunColumn, style: PaperStyle.Slip, padding: 7);
         var kinds = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        kinds.AddThemeConstantOverride("separation", 18);
+        kinds.AddThemeConstantOverride("separation", 12);
         gunColumn.AddChild(kinds);
         string[] shotGlyphs = ["shot_round", "shot_chain", "shot_grape"];
         foreach (var shot in Enum.GetValues<Shot>())
@@ -128,7 +129,7 @@ public partial class CareerHud(CareerStage stage) : Control
             shotIcons[idx] = cell.Glyph(shotGlyphs[idx], 19f);
             var item = cell.Hint("", "", 17);
             shotNames[idx] = item;
-            item.AutowrapMode = TextServer.AutowrapMode.Off;
+            Wrap(item, Math.Min(138, 102 * Ui.Scale));
             item.HorizontalAlignment = HorizontalAlignment.Center;
         }
 
@@ -145,7 +146,7 @@ public partial class CareerHud(CareerStage stage) : Control
         KeypadButton(row1, "Full", () => stage.KeypadSetSail(Sail.Full));
         KeypadButton(row1, "Reef", () => stage.KeypadSetSail(Sail.Reduced));
         helmStarboardBtn = KeypadButton(row1, "Stbd ›", () => { }, holdable: true);
-        KeypadButton(row1, "Fire", () => stage.KeypadFire());
+        chaseBtn = KeypadButton(row1, "Chase", stage.ToggleChaseCamera);
 
         var row2 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         row2.AddThemeConstantOverride("separation", 6);
@@ -153,10 +154,18 @@ public partial class CareerHud(CareerStage stage) : Control
         roundBtn = KeypadButton(row2, "Round", () => stage.KeypadLoadShot(Shot.Round));
         chainBtn = KeypadButton(row2, "Chain", () => stage.KeypadLoadShot(Shot.Chain));
         grapeBtn = KeypadButton(row2, "Grape", () => stage.KeypadLoadShot(Shot.Grape));
-        chaseBtn = KeypadButton(row2, "Chase", () => stage.ToggleChaseCamera());
-        KeypadButton(row2, "Port", () => stage.KeypadPort());
-        KeypadButton(row2, "Chart", () => stage.KeypadChart());
-        KeypadButton(row2, "Quests", () => stage.KeypadQuests());
+        KeypadButton(row2, "Target", stage.KeypadTarget);
+        pursueBtn = KeypadButton(row2, "Pursue", stage.KeypadPursue, needsTarget: true);
+        fireBtn = KeypadButton(row2, "Fire", stage.KeypadFire, needsTarget: true);
+
+        var row3 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row3.AddThemeConstantOverride("separation", 6);
+        keypadColumn.AddChild(row3);
+        KeypadButton(row3, "Land", stage.KeypadPort);
+        KeypadButton(row3, "Chart", stage.KeypadChart);
+        KeypadButton(row3, "Quests", stage.KeypadQuests);
+        KeypadButton(row3, "Fleet", stage.KeypadFleet);
+        KeypadButton(row3, "Menu", stage.KeypadMenu);
         keypadPanel.Visible = Options.Now.CommandKeypad;
 
         // Bottom-right: Flagship condition slip
@@ -246,12 +255,21 @@ public partial class CareerHud(CareerStage stage) : Control
         return column;
     }
 
-    private static Button KeypadButton(Node parent, string text, Action pressed, bool holdable = false)
+    private Button KeypadButton(Node parent, string text, Action pressed, bool holdable = false, bool needsTarget = false)
     {
-        var btn = parent.Button(text, pressed, 15);
+        // A release after a boarding, a lost target or a change of mode is not a fresh order.
+        var target = stage.Target;
+        var encounter = World.Engagement;
+        var btn = parent.Button(text, () =>
+        {
+            if (stage.Sheets.TakesInput || encounter != World.Engagement || !keypadPanel.IsVisibleInTree()) return;
+            if (needsTarget && target != stage.Target) return;
+            pressed();
+        }, 15);
+        btn.ButtonDown += () => (target, encounter) = (stage.Target, World.Engagement);
         btn.FocusMode = FocusModeEnum.None;
         btn.MouseFilter = MouseFilterEnum.Stop;
-        if (btn is InkButton ink) ink.SetCompact((holdable ? 76 : 66) * Ui.Scale);
+        if (btn is InkButton ink) ink.SetCompact((holdable ? 74 : 60) * Ui.Scale);
         return btn;
     }
 
@@ -318,7 +336,7 @@ public partial class CareerHud(CareerStage stage) : Control
         crew.AddThemeColorOverride("font_color", Career.Mood <= Mood.Unhappy ? Ui.Red : Ui.Ink);
         moraleIcon.Visible = heading > 4 || heading < -4;
         if (moraleIcon.Visible) moraleIcon.Texture = Art.Picture(heading > 4 ? "ui/icons/up.png" : "ui/icons/down.png");
-        share.Text = $"Share {Career.EachHas:N0}   ·   Expected {Career.EachExpects:N0}";
+        share.Text = $"Share {Career.EachHas:N0} / {Career.EachExpects:N0} due  ·  Fame {Career.EarnedFame:0.#}";
 
         myFlag.Texture = Flags.Of(Career.State.Flag);
         ShowOrders();
@@ -345,7 +363,14 @@ public partial class CareerHud(CareerStage stage) : Control
             if (line.Left <= 0) Drop(line);
         }
 
-        feedPanel.Visible = lines.Count > 0;
+        // Keep only as many complete reports as fit between the two instruments.
+        var room = helm.Position.Y - purse.GetParent().GetParent<Control>().Size.Y - 80;
+        for (var i = lines.Count - 1; i >= 0; --i)
+        {
+            room -= lines[i].Row.GetCombinedMinimumSize().Y + 5;
+            lines[i].Row.Visible = room >= 0;
+        }
+        feedPanel.Visible = lines.Any(line => line.Row.Visible);
         feedPanel.Position = new Vector2(18, purse.GetParent().GetParent<Control>().Size.Y + 26);
         feedPanel.Size = Vector2.Zero;
     }
@@ -415,7 +440,7 @@ public partial class CareerHud(CareerStage stage) : Control
         dial.Show(Player, World.Wind.From, World.WindAt(Player.Position), stage.Yaw, stage.Target is { } t ? (t.Position - Player.Position).Bearing : null);
         var wind = World.WindAt(Player.Position);
         var flow = Passage.Current(Career.Rules.Chart, Player.Position);
-        sailing.Text = $"{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}  ·  "
+        sailing.Text = $"{(Player.Dismasted ? "Rig down" : Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}  ·  "
             + $"{(Player.InIrons ? "In irons!" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely moving", < 0.55 => "Slow", < 0.85 => "Good speed", _ => "Flying" })}\n"
             + $"{(wind < 0.7 ? "Light airs" : wind < 1.2 ? "Fair breeze" : wind < 1.6 ? "Strong wind" : "Gale")} · {CareerStage.Compass(World.Wind.From)}"
             + (World.Weather?.FairSquall is { } cloud && cloud.Power * cloud.DepthAt(Player.Position) > 0.02 ? "\nWhite squall · extra speed" : "")
@@ -440,7 +465,16 @@ public partial class CareerHud(CareerStage stage) : Control
         roundBtn.Disabled = !Player.CanLoad(Shot.Round);
         chainBtn.Disabled = !Player.CanLoad(Shot.Chain);
         grapeBtn.Disabled = !Player.CanLoad(Shot.Grape);
+        chainBtn.TooltipText = chainBtn.Disabled ? "Fit chain shot at a shipwright first" : "Aim for the rigging";
+        grapeBtn.TooltipText = grapeBtn.Disabled ? "Fit grape shot at a shipwright first" : "Aim for the crew";
         chaseBtn.Text = stage.ChaseCamera ? "Orbit" : "Chase";
+        pursueBtn.Disabled = stage.Target is null || World.Engagement is not null;
+        pursueBtn.TooltipText = World.Engagement is not null ? "Already engaged" :
+            stage.Target is null ? "Select a target first" : "Engage the selected ship without firing";
+        fireBtn.Disabled = Player.Guns == 0 || World.Firing(Player) || Player.Broadside == 0
+            || (World.Engagement is null && stage.Target is null);
+        fireBtn.TooltipText = Player.Guns == 0 ? "No cannon aboard" : Player.Broadside == 0 ? "Still loading"
+            : stage.Target is null && World.Engagement is null ? "Choose a target first" : "Order a broadside";
     }
 
     private void ShowGuns()
@@ -456,7 +490,7 @@ public partial class CareerHud(CareerStage stage) : Control
             shotNames[idx].AddThemeColorOverride("font_color", active ? Ui.Red : fitted ? Ui.Ink : Ui.Faded);
             shotNames[idx].AddThemeFontOverride("font", active ? Ui.BodySemi : Ui.Body);
             shotIcons[idx].Modulate = active ? Colors.White : fitted ? new Color(1f, 1f, 1f, 0.88f) : new Color(0.68f, 0.62f, 0.56f, 0.42f);
-            var name = fitted ? $"[shot_{shot.ToString().ToLowerInvariant()}] {shot}" : $"{shot} · unfitted";
+            var name = fitted ? $"[shot_{shot.ToString().ToLowerInvariant()}] {shot}" : $"{shot} ×";
             shotNames[idx].Say(name, name);
         }
 
@@ -466,6 +500,13 @@ public partial class CareerHud(CareerStage stage) : Control
             : gap > reach ? $"  ·  {gap:0} m off (range {reach:0} m)" : Player.Ready ? "  ·  Ready" : "");
         if (fight is not null)
         {
+            var selected = stage.Target is { } target && fight.Opponents.Contains(target) ? target.Id : (int?)null;
+            if (World.FireTarget(selected) is { } aim && !World.Firing(Player))
+            {
+                var side = Angles.Wrap180((aim.Position - Player.Position).Bearing - Player.Heading) < 0 ? "port" : "starboard";
+                var arc = World.Bears(Player, aim) ? $"{side} guns bear" : $"{side} · outside aim";
+                loaded.Text += $"\n{Career.NameOf(aim)} · {arc}";
+            }
             var distance = fight.EscapeDistance(World.Tuning.Engagement, World.Clearness);
             foreach (var enemy in fight.Opponents)
                 if (enemy.Battery is { } fort) distance = Math.Max(distance, fort.Range + 45);
@@ -548,6 +589,14 @@ public partial class CareerHud(CareerStage stage) : Control
             var reach = World.Tuning.Engagement.CommitRange * World.Clearness;
             text = stage.Gap(her) < reach ? $"[attack]  {(Career.Concerning(vessel) is { Kind: Errand.Escort } ? "Turn on" : "Go after")} the {vessel.Name}" : "";
         }
+
+        if (text == "" && Player.Ashore) text = "Hull against the shore · steer into open water";
+        if (text == "" && Player.InShoals && Player.Class.Draught == Draught.Deep)
+            text = "Shoals · hull taking damage";
+        if (text == "" && Player.InShoals && Player.Class.Draught == Draught.Medium)
+            text = "Shoals · reduced speed";
+        if (text == "" && World.Engagement is { } fight && fight.Opponents.FirstOrDefault(ship => ship.Fate == Fate.Struck) is { } struck)
+            text = $"The {Career.NameOf(struck)} struck · close to {World.Tuning.Engagement.TakeRange:0} m to secure her";
 
         var fort = FortHint(stage);
         if (fort != "") text = text == "" ? fort : $"{text}     {fort}";

@@ -45,7 +45,7 @@ public partial class ConditionPanel : VBoxContainer
             label.AddThemeFontOverride("font", Ui.SmallCaps);
             label.CustomMinimumSize = new Vector2(46, 0) * Ui.Scale;
             label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            var bar = new EngravedGauge(164f, 14f, Ui.Green);
+            var bar = new EngravedGauge(Ui.Scale > 1.25f ? 127f : 164f, 14f, Ui.Green);
             row.AddChild(bar);
             var figure = row.Text(size: 15);
             figure.HorizontalAlignment = HorizontalAlignment.Right;

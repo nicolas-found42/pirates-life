@@ -15,9 +15,16 @@ public sealed partial class Career
         var tuning = Rules.Data.Hunters;
         With(nation).Seen = new Sighting(at, Day);
         var port = Homes(nation).MinBy(h => (Rules.Chart.Places[h] - at).Length)!;
-        if ((Rules.Chart.Places[port] - at).Length > tuning.Concern) return;
+        if ((Rules.Chart.Places[port] - at).Length > tuning.Concern)
+        {
+            Note(LogKind.Nation, $"{Of(nation)} took notice at sea. No nearby port added local heat.");
+            return;
+        }
         var before = Shut(port);
-        State.Ports[port].Heat += tuning.Heat * share;
+        var market = State.Ports[port];
+        var priorHeat = market.Heat;
+        market.Heat += tuning.Heat * share;
+        Note(LogKind.Nation, $"{PlaceName(port)} heard about your attack off its coast.", $"local heat {priorHeat:0.##} to {market.Heat:0.##}");
         if (!before && Shut(port) && !Hostile(nation))
             Note(LogKind.Nation, $"{PlaceName(port)} has had enough of you. It will shut its gates until things cool down, whatever the rest of {The(nation)} thinks.");
     }
@@ -55,7 +62,13 @@ public sealed partial class Career
             service.HunterAfter = Day + tuning.EveryDays;
             (ship.Hunting, ship.Told) = (true, false);
             ship.SailsOn = Day;
-            SetOut(ship, Lair(nation, service.Seen!.At, ship.From));
+            var dispatchedFrom = ship.From;
+            SetOut(ship, Lair(nation, service.Seen!.At, dispatchedFrom));
+            if (State.InPort == dispatchedFrom)
+            {
+                ship.Told = true;
+                Note(LogKind.Nation, $"{Of(nation)} sent the {ship.Name} from {PlaceName(dispatchedFrom)} to search near {PlaceName(ship.To)}.");
+            }
         }
 
         static double Match(double crew, double guns) => crew * 0.5 + guns * 3;

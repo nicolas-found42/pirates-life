@@ -33,6 +33,7 @@ public sealed record BoardingSituation
 
     /// <summary>True when the hulls only brushed and they have no wish to fight hand to hand, so you can still push off.</summary>
     public bool CanSheerOff { get; init; }
+    public BoardingPreparation Preparation { get; init; }
 }
 
 public sealed record ApproachTuning
@@ -113,6 +114,9 @@ public sealed class Boarding : IScene<BoardingResult>
     private Approach approach;
     private bool demanded, offered, suspected, reserveSent;
     private double theirResolve = 1;
+    private bool exchangeUsed;
+    private bool TheirLineHolds => RoundsLost >= RoundsWon;
+    private string Counts => $"{Across} across, {Reserve} held back, {TheirMen} defending.";
     private int lossesYours, lossesTheirs;
 
     public Boarding(BoardingSituation situation, BoardingTuning tuning, ulong seed)
@@ -151,6 +155,10 @@ public sealed class Boarding : IScene<BoardingResult>
             case "third": Rush(1 / 3.0); break;
             case "most": Rush(2 / 3.0); break;
             case "all": Rush(1); break;
+            case "exchange": ReadTheirLine(); break;
+            case "brace": MeetTheLine(brace: true); break;
+            case "rush-gap": MeetTheLine(brace: false); break;
+            case "back-rail": Now = Respond(); break;
             case "press": Fight(); break;
             case "reserve": SendReserve(); break;
             case "terms": OfferTerms(); break;
@@ -292,6 +300,37 @@ public sealed class Boarding : IScene<BoardingResult>
         Round(Ratio);
     }
 
+    private void ReadTheirLine()
+    {
+        var cue = TheirLineHolds ? "Their front rank lowers its shoulders and drives toward the rail."
+            : "Their lead hands fall away from the rail. A narrow gap opens before the rear can fill it.";
+        Now = new SceneStep("At the rail", $"{Counts} {cue}",
+        [
+            new("brace", "Brace at the rail", "Meet an oncoming rush while your hands keep their footing."),
+            new("rush-gap", "Rush the gap", "Cross the open space before they can reform."),
+            new("back-rail", "Keep to the company’s orders", "Return to the decision without committing.")
+        ]);
+    }
+
+    private void MeetTheLine(bool brace)
+    {
+        exchangeUsed = true;
+        var read = brace == TheirLineHolds;
+        var prepared = situation.Preparation == (brace ? BoardingPreparation.Guarded : BoardingPreparation.Quick);
+        var factor = read ? prepared ? 1.42 : 1.25 : .83;
+        story.Clear();
+        story.Add(read
+            ? brace ? "You meet the rush with feet planted." : "You take the gap before they can close it."
+            : brace ? "They use your hesitation to close the open gap." : "You run into a line that is already moving.");
+        if (read && prepared) story.Add("Your prepared boarding party is ready for the signal.");
+        if (brace && prepared && read)
+        {
+            // The guarding party absorbs the first push without exposing its rear rank.
+            theirResolve *= .9;
+        }
+        Round(Ratio * factor);
+    }
+
     private void SendReserve()
     {
         story.Clear();
@@ -332,9 +371,11 @@ public sealed class Boarding : IScene<BoardingResult>
         choices.Add(new("terms", "Offer terms", "Their lives and their purses, for the ship and most of the cargo.", TermsChance,
             $"{(RoundsWon > RoundsLost ? "They are losing" : "They are holding")}, and your word is {(situation.Trust > 0.65 ? "known to be good" : situation.Trust > 0.35 ? "little known" : "worth little")}.",
             offered ? "They have already refused." : null));
+        if (!exchangeUsed && situation.Preparation != BoardingPreparation.Standard)
+            choices.Add(new("exchange", "Read their line at the rail", "Take one chance to read their movement before the next round."));
         choices.Add(new("withdraw", "Withdraw", Covered ? "The men you held back cover the retreat." : "With so few left aboard, you may not get clear.", RetreatChance,
             Covered ? "Enough men were held back." : "It depends on breaking away from the fight."));
-        return new SceneStep(RoundsWon > RoundsLost ? "You have the upper hand" : RoundsWon == RoundsLost ? "It hangs in the balance" : "It is going badly", string.Join(" ", story), choices);
+        return new SceneStep(RoundsWon > RoundsLost ? "You have the upper hand" : RoundsWon == RoundsLost ? "It hangs in the balance" : "It is going badly", $"{Counts} {string.Join(" ", story)}", choices);
     }
 
     private double TermsChance => Odds.FromRatio(Ratio * (0.4 + 0.9 * situation.Trust) * (RoundsWon > RoundsLost ? 1.6 : RoundsWon == RoundsLost ? 1 : 0.6));
@@ -385,6 +426,7 @@ public sealed class Boarding : IScene<BoardingResult>
     private void Finish(BoardingEnd end, string line)
     {
         story.Add(line);
+        story.Add($"You lost {lossesYours} hands. They lost {lossesTheirs}.");
         Now = null;
         var prize = end switch
         {

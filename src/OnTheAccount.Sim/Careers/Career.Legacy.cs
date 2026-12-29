@@ -4,6 +4,7 @@ namespace OnTheAccount.Sim;
 public sealed record CareerEnding(string Title, string[] Lines, double Score, int Age, DateOnly Date, bool Automatic)
 {
     public string? Occupation { get; init; }
+    public string? OccupationReason { get; init; }
     public string? Residence { get; init; }
     public string[]? Companions { get; init; }
     public int LandAcres { get; init; }
@@ -25,21 +26,27 @@ public sealed class FameLedger
     public FameCredit Rank { get; init; } = new();
     public FameCredit Rivals { get; init; } = new();
     public HashSet<string> SettledCaptains { get; init; } = [];
+    public Dictionary<string, RivalCareerMilestone> RivalMilestones { get; init; } = [];
     public FameCredit Treasure { get; init; } = new();
     public FameCredit Companions { get; init; } = new();
     public FameCredit Hideout { get; init; } = new();
 }
+
+public sealed record RivalCareerMilestone(DateOnly Date, string Place, string? Settlement = null);
 
 public sealed class FameCredit
 {
     /// <summary>Greatest unweighted progress reached in this category.</summary>
     public double Progress { get; set; }
     public double Earned { get; set; }
+    public Dictionary<Difficulty, double> BaseByDifficulty { get; init; } = [];
 }
 
 public sealed partial class Career
 {
     public CareerEnding? Epilogue => State.Epilogue;
+    public double EarnedFame => State.Fame.Wealth.Earned + State.Fame.Story.Earned + State.Fame.Rank.Earned
+        + State.Fame.Rivals.Earned + State.Fame.Treasure.Earned + State.Fame.Companions.Earned + State.Fame.Hideout.Earned;
     public bool Retired => Epilogue is not null;
     /// <summary>An ending created during migration still needs its first autosave.</summary>
     public bool LoadedWithEnding { get; }
@@ -94,7 +101,13 @@ public sealed partial class Career
         {
             progress = Math.Clamp(progress, 0, 1);
             if (progress <= credit.Progress) return;
-            credit.Earned += (progress - credit.Progress) * weight * multiplier;
+            var gained = (progress - credit.Progress) * weight;
+            credit.Earned += gained * multiplier;
+            if (multiplier == FameMultiplier)
+            {
+                var tier = State.Difficulty;
+                credit.BaseByDifficulty[tier] = credit.BaseByDifficulty.GetValueOrDefault(tier) + gained;
+            }
             credit.Progress = progress;
         }
 
@@ -110,7 +123,11 @@ public sealed partial class Career
         }
         foreach (var rival in State.Rivals)
             if (SettledRival(rival) && Profile(rival).History)
-                fame.SettledCaptains.Add(rival.ProfileKey ?? rival.Id);
+            {
+                var key = rival.ProfileKey ?? rival.Id;
+                if (fame.SettledCaptains.Add(key))
+                    fame.RivalMilestones[key] = new(Date, State.InPort is { } port ? PlaceName(port) : Nearest(Player.Position), RivalSettlement(rival));
+            }
         if (fame.Rivals.Progress < 1)
             Credit(fame.Rivals, fame.SettledCaptains.Count / 5.0, 15);
         if (fame.Treasure.Progress < 1)
@@ -144,12 +161,19 @@ public sealed partial class Career
             if (credit is null || !double.IsFinite(credit.Progress) || credit.Progress is < 0 or > 1
                 || !double.IsFinite(credit.Earned) || credit.Earned < credit.Progress * weight * .75 - 1e-9
                 || credit.Earned > credit.Progress * weight * 1.5 + 1e-9) return false;
+            if (credit.BaseByDifficulty is not { } breakdown || breakdown.Any(entry =>
+                !Enum.IsDefined(entry.Key) || !double.IsFinite(entry.Value) || entry.Value <= 0)
+                || breakdown.Values.Sum() > credit.Progress * weight + 1e-9
+                || breakdown.Sum(entry => entry.Value * MultiplierFor(entry.Key)) > credit.Earned + 1e-9) return false;
             total += credit.Earned;
         }
 
         if (State.Fame.SettledCaptains is not { } settled ||
             settled.Any(id => !RivalRules.Cast.TryGetValue(id, out var profile) || !profile.History) ||
             State.Fame.Rivals.Progress != Math.Min(1, settled.Count / 5.0)) return false;
+        if (State.Fame.RivalMilestones is not { } milestones ||
+            milestones.Any(entry => !settled.Contains(entry.Key) || entry.Value is null
+                || entry.Value.Date > Date || string.IsNullOrWhiteSpace(entry.Value.Place))) return false;
         return Epilogue is not { } ending || (!string.IsNullOrWhiteSpace(ending.Title)
             && ending.Lines is { Length: > 0 } && ending.Lines.All(line => !string.IsNullOrWhiteSpace(line))
             && (ending.Occupation is null || !string.IsNullOrWhiteSpace(ending.Occupation))
@@ -183,15 +207,13 @@ public sealed partial class Career
         {
             if (!RivalRules.Cast.TryGetValue(id, out var profile)) continue;
             var live = State.Rivals.FirstOrDefault(r => (r.ProfileKey ?? r.Id) == id);
-            var how = live?.Encounters.Killed == true ? "defeated at the rail"
-                : live?.Encounters.Captive == true ? "taken prisoner"
-                : live?.Status == RivalStatus.Recruited ? "recruited into your company"
-                : live?.Encounters.Allied == true ? "brought to an alliance"
-                : "settled at sea";
+            var recorded = State.Fame.RivalMilestones.GetValueOrDefault(id);
+            var how = recorded?.Settlement ?? (live is null ? "Settled at sea" : RivalSettlement(live));
             items.Add(new AchievementRecap(
                 "Rivals",
                 $"{profile.Name} ({profile.Ship})",
-                $"Historical rival {profile.Name} was {how}."));
+                $"{profile.Name} · {how}{(recorded is null ? "" : $" near {recorded.Place}")}.",
+                recorded?.Date));
         }
 
         // 3. Discovered Lost Cities
@@ -222,7 +244,7 @@ public sealed partial class Career
             items.Add(new AchievementRecap(
                 "Romance",
                 $"Rescued {p.Name} from {MendozaName}",
-                $"Intercepted {MendozaName} aboard {MendozaShipName} and brought {p.Name} home to {PlaceName(p.Port)}.",
+                $"Found {MendozaName} and brought {p.Name} home to {PlaceName(p.Port)}.",
                 ceremony is not null ? ReportDay(ceremony.Day) : null,
                 ceremony?.Id));
         }
@@ -279,6 +301,7 @@ public sealed partial class Career
                 ? $"You left the Good Intent’s account unfinished. You had {AccountPages} of its {Signatories.Length} pages."
                 : AccountEpilogue,
         };
+        lines.AddRange(AccountWitnessOutcomes);
         if (proceeds >= 1)
             lines.Add(ashore ? $"Your final share came to {share:N0} pesos."
                 : $"Your share of the company’s gold came to {share:N0} pesos. At sea, cargo and ships went unsold.");
@@ -316,13 +339,15 @@ public sealed partial class Career
         {
             var rescued = State.RescuedPartners.Select(id => Rules.Data.Partners.FirstOrDefault(p => p.Id == id)?.Name).OfType<string>().ToArray();
             if (rescued.Length > 0)
-                lines.Add($"You hunted down {MendozaName} at sea and brought {string.Join(" and ", rescued)} safely home.");
+                lines.Add($"You caught up with {MendozaName} and brought {string.Join(" and ", rescued)} safely home.");
         }
         var residence = State.InPort is { } retirePort ? PlaceName(retirePort)
             : VisitingSettlement is { } retireSettlement ? retireSettlement.Name
             : VisitingHideout && HomeCove is { } retireCove ? retireCove.Name
             : Nearest(Player.Position);
-        var bond = State.Partners.MaxBy(Bond);
+        if (ActiveKidnapping is { } captive && Rules.Data.Partners.FirstOrDefault(p => p.Id == captive.PartnerId) is { } missing)
+            lines.Add($"{missing.Name} was still missing when you left the quarterdeck.");
+        var bond = State.Partners.Where(partner => partner.Id != ActiveKidnapping?.PartnerId).MaxBy(Bond);
         if (bond is not null && Bond(bond) >= .8 && Rules.Data.Partners.FirstOrDefault(p => p.Id == bond.Id) is { } companion)
             lines.Add(bond.Relationship == Relationship.Married ? $"You settled in {residence} with your spouse, {companion.Name}."
                 : $"You kept in touch with {companion.Name} in {PlaceName(companion.Port)}.");
@@ -333,7 +358,7 @@ public sealed partial class Career
         var voyages = State.Deeds.Voyages;
         var companions = new List<string>();
         if (bond is not null && Bond(bond) >= .8 && Rules.Data.Partners.FirstOrDefault(p => p.Id == bond.Id) is { } spouseOrPartner)
-            companions.Add($"{spouseOrPartner.Name} ({(bond.Relationship == Relationship.Married ? "spouse" : "partner")})");
+            companions.Add($"{spouseOrPartner.Name} ({(bond.Relationship == Relationship.Married ? "spouse" : bond.Relationship == Relationship.Friends ? "friend" : "partner")})");
         foreach (var officer in State.Officers.OrderByDescending(o => o.Quest == OfficerQuest.Fulfilled).ThenByDescending(o => o.Loyalty).Take(2))
             if (officer.Loyalty >= 50 || officer.Quest == OfficerQuest.Fulfilled)
                 companions.Add($"{officer.Name} ({Duty(officer.Job).ToLowerInvariant()})");
@@ -364,6 +389,8 @@ public sealed partial class Career
         State.Epilogue = new CareerEnding(heading, lines.ToArray(), score, Age, Date, automatic)
         {
             Occupation = life.Occupation,
+            OccupationReason = score < 10 ? "Under ten fame, you found steady work on the harbour ferry."
+                : $"{strongest} was your strongest source of fame ({sources.Max(line => line.Credit.Earned):0.##} points).",
             Residence = residence,
             Companions = companions.ToArray(),
             LandAcres = TotalLandAcres,

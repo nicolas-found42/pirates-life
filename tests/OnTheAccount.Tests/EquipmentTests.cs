@@ -6,12 +6,12 @@ namespace OnTheAccount.Tests;
 public class EquipmentTests
 {
     [Fact]
-    public void Three_months_of_trading_cover_both_tiers_of_all_eleven_families()
+    public void A_season_and_its_next_market_cycle_cover_both_tiers_of_all_families()
     {
         var c = NationTests.Start();
         c.Company.Fortune = 100_000;
         var bill = 0;
-        for (var month = 0; month < 3; month++)
+        for (var month = 0; month < 6; month++)
         {
             foreach (var offer in c.GearOffers().ToArray())
             {
@@ -28,7 +28,7 @@ public class EquipmentTests
         }
         Assert.Equal(100_000 - bill, c.Purse);
         var restored = Career.Load(c.Rules, c.Save(), "Full chest");
-        Assert.Equal(11, restored.State.Equipment.Count);
+        Assert.Equal(Enum.GetValues<Gear>().Length, restored.State.Equipment.Count);
         Assert.All(Enum.GetValues<Gear>(), kind => Assert.Equal(2, restored.Tier(kind)));
         Assert.Empty(restored.GearOffers());
     }
@@ -109,7 +109,7 @@ public class EquipmentTests
         var reply = c.Divide();
         Assert.True(reply.Done);
         Assert.Equal(reply, copy.Divide());
-        Assert.True(c.State.Equipment.Count < 11);
+        Assert.True(c.State.Equipment.Count < Enum.GetValues<Gear>().Length);
         foreach (var kind in Enum.GetValues<Gear>())
         {
             Assert.Equal(c.Tier(kind), copy.Tier(kind));
@@ -133,7 +133,7 @@ public class EquipmentTests
         c.Choose("wait");
 
         Assert.Equal(sunk, c.Loss!.Title == "Marooned");
-        Assert.Equal(difficulty == Difficulty.Landsman, c.State.Equipment.Count == 11);
+        Assert.Equal(difficulty == Difficulty.Landsman, c.State.Equipment.Count == Enum.GetValues<Gear>().Length);
         foreach (var kind in Enum.GetValues<Gear>())
             Assert.Equal(c.Tier(kind) == 0, c.Loss.Lost.Contains(Career.GearName(kind, 2)));
     }

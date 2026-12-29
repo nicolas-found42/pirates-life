@@ -119,7 +119,7 @@ public partial class FieldChartSheet(CareerStage stage, TreasureHunt hunt) : Car
                 Choice($"{letter}  ·  {Career.PlaceName(key)}\n{heading} from the reference",
                     () => Act(Career.MatchTreasure(hunt, key)));
             }
-            Foot.Say("I  toggle exact bearings", "{R3}  toggle exact bearings");
+            Foot.Say("[detail]  toggle exact bearings", "[detail]  toggle exact bearings");
         }
         Choice("Back to the journal", Back);
     }

@@ -181,7 +181,7 @@ public sealed partial class Career
     }
 
     public string? CannotUnberthPrize(Prize prize) => !VisitingHideout || !Hideaway.Berths.Contains(prize) ? "Visit her at your hideout."
-        : FleetCount >= 6 ? "You already command six ships."
+        : FleetCount >= FleetCapacity ? "You already command six ships."
         : Player.Crew - Rules.Ships[prize.Kind].MinCrew < Flagship.MinCrew ? "You need more hands to take her out." : null;
 
     public Reply UnberthPrize(Prize prize)

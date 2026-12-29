@@ -1,0 +1,138 @@
+namespace OnTheAccount.Sim;
+
+public sealed partial class EncyclopediaBook
+{
+    private static string ArticleKey<T>(T value) where T : Enum => value.ToString().ToLowerInvariant();
+
+    public static string ShipFamily(string key) => key switch
+    {
+        "war_canoe" or "pinnace" or "mail_runner" => "Pinnace family",
+        "sloop" or "sloop_of_war" or "royal_sloop" => "Sloop family",
+        "brigantine" or "brig" or "brig_of_war" => "Brig family",
+        "coastal_barque" or "barque" or "ocean_barque" => "Barque family",
+        "fluyt" or "large_fluyt" or "west_indiaman" => "Fluyt family",
+        "merchantman" or "large_merchantman" or "east_indiaman" => "Merchantman family",
+        "fast_galleon" or "war_galleon" or "flag_galleon" => "Armed galleon family",
+        "trade_galleon" or "royal_galleon" or "treasure_galleon" => "Trade galleon family",
+        "frigate" or "large_frigate" or "ship_of_the_line" => "Frigate family",
+        _ => "Independent class",
+    };
+
+    private static void AddGuides(List<EncyclopediaArticle> entries, CareerRules rules)
+    {
+        void Add(string id, string category, string title, string summary, string[] paragraphs, params string[] related)
+            => entries.Add(new(id, category, title, summary, paragraphs, related));
+        var fittingLinks = Enum.GetValues<Fitting>().Select(f => $"fitting:{ArticleKey(f)}").ToArray();
+        var officerLinks = Enum.GetValues<Job>().Select(j => $"officer:{ArticleKey(j)}").ToArray();
+        var gearLinks = Enum.GetValues<Gear>().Select(g => $"gear:{ArticleKey(g)}:1").ToArray();
+        Add("gear:guide", "Personal Gear", "Outfitting a captain", "Where to buy, how to upgrade and what can go missing",
+        [
+            "Travelling merchants sell personal belongings in major and minor taverns. Four categories rotate monthly by market. Major markets quote the same prices at all difficulties. A small settlement adds 10%. Charts and leads are separate offers.",
+            "A finer item replaces the basic one. No second copy fits in a slot. Captains can also receive some equipment as presents.",
+            "Division risks 0%, 5%, 10% or 15% per item from Landsman through Terror. Capture at sea and marooning roll first, at 0%, 10%, 20% or 30%. The scene uses only equipment you retained.",
+        ], gearLinks);
+        foreach (var kind in Enum.GetValues<Gear>())
+        for (var tier = 1; tier <= 2; tier++)
+        {
+            var key = ArticleKey(kind);
+            Add($"gear:{key}:{tier}", "Personal Gear", Career.GearName(kind, tier), tier == 1 ? "Basic equipment" : "Improved equipment",
+            [
+                Career.GearEffect(kind, tier),
+                $"Ask a travelling merchant when this category is in stock. The ordinary price is {Career.GearPrice(kind, tier)} pesos in town and {Career.GearPrice(kind, tier, true)} pesos in a small tavern.",
+                tier == 1 ? "An upgrade takes the place of this item." : $"Buy over the {Career.GearName(kind, 1)} to keep the improved item. Both tiers follow the same loss rules.",
+            ], $"gear:{key}:{3 - tier}", "gear:guide");
+        }
+
+        foreach (var job in Enum.GetValues<Job>())
+        {
+            var (name, effect, guide) = job switch
+            {
+                Job.Navigator => ("Navigator", "Improves sailing speed and route advice. An officer away in a prize no longer provides this bonus to the flagship.", "sea:points"),
+                Job.MasterGunner => ("Master gunner", "Improves gunnery and reload. An officer aboard can work the flagship's guns.", "sea:shot"),
+                Job.Boatswain => ("Boatswain", "Strengthens the boarding party and improves sail handling while aboard.", "guide:boarding"),
+                Job.Carpenter => ("Carpenter", "Makes limited repairs to the flagship's hull outside combat. Finish a full restoration at a yard.", "sea:ship-damage"),
+                Job.Surgeon => ("Surgeon", "Treats the captain's wounds and improves recovery, alongside any medicine carried.", "gear:medicine:1"),
+                Job.Cooper => ("Cooper", "Preserves the flagship's stores and helps stretch provisions.", "good:provisions"),
+                Job.Cook => ("Cook", "Improves the crew's spirits. Even good meals cannot replace missing provisions.", "good:provisions"),
+                Job.Sailmaker => ("Sailmaker", "Patches the flagship's rigging outside active combat. Finish a full restoration at a yard.", "sea:ship-damage"),
+                _ => ("Quartermaster", "Helps manage the crew's shares and the return from sale at division.", "term:divide-the-plunder"),
+            };
+            Add($"officer:{ArticleKey(job)}", "Specialists", name, effect,
+                [effect, $"Find candidates in ports and among captives. Officers in command elsewhere occupy one of {Career.OfficerCapacity} officer places and do not serve aboard the flagship."], guide);
+        }
+
+        foreach (var (fitting, data) in rules.Data.Fittings.Types.OrderBy(x => x.Key))
+        {
+            var name = fitting switch
+            {
+                Fitting.CleanHull => "Clean hull", Fitting.LightSails => "Light sails",
+                Fitting.StrongFrames => "Strong frames", Fitting.FinePowder => "Fine powder",
+                Fitting.Hammocks => "Extra hammocks", Fitting.SwivelGuns => "Swivel guns",
+                Fitting.ChainShot => "Chain shot", Fitting.GrapeShot => "Grape shot",
+                Fitting.CopperPlating => "Copper plating", Fitting.CottonSails => "Cotton sails",
+                _ => "Bronze cannon",
+            };
+            var effect = fitting switch
+            {
+                Fitting.CleanHull => "Raises speed with a fair wind.", Fitting.LightSails => "Shortens the time to set or reduce sail.",
+                Fitting.StrongFrames => "Reduces damage to the hull.", Fitting.FinePowder => "Improves range and damage to hulls and rigging.",
+                Fitting.Hammocks => "Allows more hands to serve on this hull.", Fitting.SwivelGuns => "Improves the boarding party’s strength.",
+                Fitting.ChainShot => "Unlocks rigging shot.", Fitting.GrapeShot => "Unlocks a close range load against crews.",
+                Fitting.CopperPlating => "Improves turning.", Fitting.CottonSails => "Improves sailing speed.",
+                _ => "Reduces shot spread.",
+            };
+            var yards = rules.Data.Towns.Where(x => x.Value.Yard > 0
+                && rules.Data.Fittings.Yards.GetValueOrDefault(x.Key, rules.Data.Fittings.Common).Contains(fitting)).Select(x => x.Key).Order().ToArray();
+            Add($"fitting:{ArticleKey(fitting)}", "Fittings", name, effect,
+            [
+                effect,
+                $"Nominal installation takes {data.Days} days. The hull, workshop and rank determine the quote. This fitting stays with the ship.",
+                $"Available from {string.Join(", ", yards.Select(key => rules.Chart.Map.Harbours[key].Name))}.",
+            ], [..yards.Select(key => $"port:{key}"), "sea:ship-damage", "term:ranks-and-land"]);
+        }
+
+        var ranks = rules.Data.Service.Ranks;
+        for (var i = 0; i < ranks.Length; i++)
+        {
+            var rank = ranks[i];
+            Add($"rank:{i+1}", "Rank & Society", rank.Title, rank.Benefit,
+                [$"Service step {i + 1}. Base standing threshold {rank.Standing:0}.", rank.Benefit,
+                 $"Recruiting ×{rank.Recruits:0.##}, repairs ×{rank.Repairs:0.##}, and mission pay ×{rank.Pay:0.##}."], "term:ranks-and-land");
+        }
+        Add("rank:services", "Rank & Society", "Settlements and services", "What to ask for when you call at a landing",
+        [
+            "At a crown harbour, the governor handles commissions, honours and official work. Taverns supply crew, rumours and travelling merchants. A place with a suitable yard can fit, repair or buy ships.",
+            "In a European minor settlement, ask the mayor about work and the trader about stock. At a pirate haven, look for a lookout or tavern keeper and a berth away from crown rule.",
+            "A mission's abbot can treat the crew, offer a shipping commission or intercede with a crown. A village chief can help with herbal remedies, trade and knowledge of lost cities.",
+            "Settlement sites are discovered through travel and charts. This directory lists services without revealing the position of any hidden settlement.",
+        ], [.. Enumerable.Range(1, ranks.Length).Select(i => $"rank:{i}"), "term:lost-cities", "term:letter-of-marque", "gear:rutter:1"]);
+        Add("sea:points", "Seamanship", "Points of sail", "Choose a heading that gives the canvas useful wind",
+            ["Port is the ship’s left side looking forward and starboard is the right. Windward is toward the source of the wind. Leeward is away from it.",
+             "The points of sail run from close to the wind through a beam reach to a run. Read the wind dial for the ship you command. The green part shows the best headings available now.",
+             "Full canvas gives speed in a fair wind. Reduce sail for difficult turns, storm margins and control in a fight."], "ship:pinnace", "ship:sloop", "ship:frigate", "weather:trade-winds");
+        Add("sea:ship-damage", "Seamanship", "Damage and recovery", "Read the ship’s hull, sails, crew and guns",
+            ["Hull damage can make a ship strike, founder or need a yard. Damage to sails reduces manoeuvring before the ship dismasts. Missing guns and hands reduce firepower.",
+             "Seek a shipwright for full repair. A carpenter or sailmaker aboard can patch the relevant damage at sea under limited conditions."],
+            [.. officerLinks, .. fittingLinks, "sea:shot"]);
+        Add("sea:shot", "Seamanship", "Choosing ammunition", "Use distance and angle to choose round, chain or grape",
+            ["Round shot is the longest-range option. Chain shot is most useful against sails and rigging, and grape against people at close range.",
+             "Shot selection needs the appropriate fitting and enough time for the next load. Check the gun indicator and bring the target into the broadside arc."], "fitting:chainshot", "fitting:grapeshot", "guide:boarding");
+        Add("guide:boarding", "Field Guides", "Boarding and surrender", "Get alongside and decide how to commit the party",
+            ["Select a ship at sea, close the gap and come alongside. The boarding choices show the stakes of sending more hands, keeping a reserve, negotiating or breaking away.",
+             "A victory leads to the prize and any remaining face-off. A failed exchange can wound the captain or cost crew. Breaking off preserves the ship if the situation still allows it."],
+            "sea:shot", "gear:sword:1", "gear:pistol:1", "gear:armor:1", "gear:jacket:1");
+        Add("guide:cover", "Field Guides", "Entering under cover", "Choose a credible story and read exposure before committing",
+            ["At a closed port, pick a disguise, timing and bribe. The result determines whether limited services will open, the captain must retreat, or the guards make an arrest.",
+             "Merchant cover buys a limited amount of provisions at a marked-up price. If jailed, read the wait and lockpick choices before choosing a way out."], "gear:disguise:1", "gear:lockpicks:1", "term:prison-marooning");
+        Add("guide:assault", "Field Guides", "Assaulting a town", "Silence the battery before committing a landing party",
+            ["Approach within range without leaving a broadside in the battery’s arc. Select round shot to damage the works. After the guns fall quiet, assign men to the landing party.",
+             "Review the garrison and force outline. Advance to settle the siege, or withdraw before the commitment when the scene offers it. An unsuccessful assault can cost hands and time."], "sea:shot", "sea:ship-damage");
+        Add("guide:shore", "Field Guides", "Shore expeditions", "Follow map clues from the correct anchorage",
+            ["Use the chart or treasure journal to identify the approach. Anchor there, then look for the expedition option and enough hands to leave the ship safely.",
+             "Compare each landmark to the next route choice. A wrong trail can cost time and supplies. At a lost city, complete the clue set and follow its discovery instructions."], "term:lost-cities", "gear:rutter:1");
+        Add("guide:courtship", "Field Guides", "A first visit ashore", "Make an introduction and let a relationship grow at its own pace",
+            ["Meet a contact at their home port after an introduction through local standing, work, a return visit or suitable dress.",
+             "Listen before advising. Choose a favor that advances their own work and check whether they want a personal gift or will accept jewelry.",
+             "Write from the correspondent’s port when both are ready. Read the reply and return when asked. Friendship remains available if circumstances change."], "term:hostage-rescue", "gear:jewelry:1", "gear:shoes:1", "gear:hat:1");
+    }
+}

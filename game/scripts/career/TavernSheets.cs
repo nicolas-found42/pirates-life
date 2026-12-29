@@ -5,6 +5,7 @@ namespace OnTheAccount.Game;
 public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
 {
     protected override string Picture => "scenes/tavern.jpg";
+    protected override string Portrait => "tavern_contact";
     protected override string Title => "The bartender";
     protected override string Subtitle => "Word from the quays and the shipyards";
     protected override (float Left, float Right) Place => (.34f, .96f);
@@ -13,7 +14,8 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
     {
         base._Ready();
         var topRank = Career.State.Service.Values.Select(s => s.Rank).DefaultIfEmpty(0).Max();
-        Sound.PlayPortReaction(PortReaction.BartenderGreeting, topRank);
+        Sound.Play("tavern_keeper", topRank switch { >= 5 => .76f, >= 3 => .65f, >= 1 => .57f, _ => .43f },
+            topRank switch { >= 5 => 1.12f, >= 3 => 1.06f, >= 1 => 1f, _ => .9f });
     }
 
     protected override void Fill()
@@ -28,6 +30,7 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
         }, 18, Ui.Soft);
         Rule();
         Advice("Local business", Career.BartenderService());
+        Advice("A buyer for your cargo", Career.CargoBuyer());
         Advice("Introductions", Career.BartenderCourtship());
         Advice("Wanted ashore", Career.BartenderWanted());
         Rule();
@@ -54,6 +57,7 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
 public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
 {
     protected override string Picture => "scenes/tavern.jpg";
+    protected override string Portrait => "career_woman_1";
     protected override string Title => "The barmaid";
     protected override string Subtitle => $"{Career.Date:d MMMM yyyy}  ·  News from passing crews";
     protected override (float Left, float Right) Place => (.34f, .96f);
@@ -69,7 +73,7 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
     public override void _Ready()
     {
         base._Ready();
-        Sound.PlayPortReaction(PortReaction.BarmaidWhisper);
+        Sound.Play("tavern_whisper", Career.BarmaidLeads().Count > 0 ? .62f : .36f);
     }
 
     protected override void Fill()
@@ -84,6 +88,16 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
         }
         if (leads.Any(lead => lead.Kind == BarmaidLeadKind.Specialist))
             Write("Take the ship intact to invite the specialist aboard. You have six officer places, each for a different trade.", 17, Ui.Faded);
+        foreach (var lead in Career.State.TavernReports.Where(lead => !Career.IsBarmaidLeadCurrent(lead)))
+            Write($"Out of date · {lead.Ship} · Last sighting {Career.ReportDay(lead.Day):d MMM yyyy}. Ask for a fresh report before giving chase.", 16, Ui.Faded);
+        if (Career.GuardInterceptsTavern)
+        {
+            Section("The quay watch interrupts");
+            Write("The officer has heard talk of your recent visits. He wants a guarantee from somebody who will answer for your crew.", 18);
+            Choice("Produce your crown papers", () => AnswerWatch("papers"));
+            Choice("Ask the room to vouch for your word", () => AnswerWatch("testimony"));
+            Choice("Make room for the watch and let them pass", () => AnswerWatch("leave"));
+        }
         if (!Career.UnderCover)
         {
             Rule();
@@ -99,8 +113,21 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
         Foot.Say("Enter  choose     Esc  back", "{A}  choose     {B}  back");
     }
 
+    private void AnswerWatch(string choice)
+    {
+        var answer = Career.SettleTavernGuard(choice);
+        Stage.SaveNow();
+        Say(answer, "stamp");
+    }
+
     private void Mark(BarmaidLead lead)
     {
+        if (!Career.IsBarmaidLeadCurrent(lead))
+        {
+            Say(Reply.No("That report is out of date. Ask for a fresh sighting."));
+            return;
+        }
+
         if (!Career.State.TavernReports.Contains(lead))
         {
             var reply = Career.RecordTavernLead(lead);
@@ -110,6 +137,7 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
                 return;
             }
             Stage.SaveNow();
+            Sound.Play("tavern_whisper", .76f, .94f);
         }
         Pile.Open(new ChartSheet(Stage, sighting: lead));
     }

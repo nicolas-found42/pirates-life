@@ -23,6 +23,10 @@ public sealed class Partner
     public bool Helped { get; set; }
     public bool Betrayed { get; set; }
     public double NextHelp { get; set; }
+    public string? LastGovernor { get; set; }
+    public bool WorkInvitation { get; set; }
+    public bool DisputeHeard { get; set; }
+    public bool ExpeditionLeadGiven { get; set; }
 }
 
 public sealed partial class CareerState

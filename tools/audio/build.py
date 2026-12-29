@@ -48,7 +48,7 @@ def make(name):
         x = to_peak(fade(x, 0, .01), effects.PEAK.get(name, -3.0))
         quality = .6
     else:
-        x, quality = music.perform(name, score.PIECES[name]()), .6
+        x, quality = music.perform(name, score.PIECES[name]()), .38 if name in score.ROOMS else .6
     write_ogg(str(OUT / f"{name}.ogg"), x, quality)
     return name, time.time() - start
 

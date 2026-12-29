@@ -53,6 +53,10 @@ public sealed class Vessel
     public double Wits { get; set; } = 1;
 
     /// <summary>You have attacked her, or let her go, since she was last in port. Nobody is thanked twice for that.</summary>
+    public string? MinorHavenCall { get; set; }
+    public double MinorHavenAfter { get; set; }
+    public string? PatrolHarbour { get; set; }
+    public double PatrolUntil { get; set; }
     public bool Harried { get; set; }
     public bool Spared { get; set; }
     public double Laden => Cargo.Values.Sum();
@@ -84,6 +88,7 @@ public sealed class Port
     public Leaning Leaning { get; set; }
     public List<Overdue> Expected { get; init; } = [];
     public double Inspection { get; set; }
+    public bool TavernGuardSettled { get; set; }
     public string Tidings { get; set; } = "";
     public double TidingsUntil { get; set; }
     public int Visits { get; set; }
@@ -112,7 +117,7 @@ public sealed partial class Prize
 {
     /// <summary>Officer id. An uncommanded prize travels in tow and is sold at division.</summary>
     public string? Captain { get; set; }
-    public required string Name { get; init; }
+    public required string Name { get; set; }
     public required string Kind { get; init; }
     public required double Hull { get; set; }
     public required double Sails { get; set; }

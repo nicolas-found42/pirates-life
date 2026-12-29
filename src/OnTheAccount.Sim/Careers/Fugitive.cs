@@ -16,6 +16,9 @@ public sealed class Fugitive
     public HashSet<FugitiveWitness> Heard { get; init; } = [];
     public int? Vessel { get; set; }
     public bool FavourUsed { get; set; }
+    public string? HidingPort { get; init; }
+    public string? Charge { get; init; }
+    public int? Bounty { get; init; }
 }
 
 public sealed record FugitiveLead(string Id, string Name, string Port, string Charge);

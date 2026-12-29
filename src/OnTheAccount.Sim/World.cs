@@ -323,8 +323,26 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         events.Add(new WorldEvent.ShipStruck(ship));
     }
 
-    private Ship? NearestOpponent() => Engagement?.Opponents.Where(o => o.Fate != Fate.Sunk)
-        .MinBy(o => (o.Position - ships[0].Position).Length);
+    /// <summary>The explicit target wins. With no target, prefer an active opponent inside the current firing solution.</summary>
+    public Ship? FireTarget(int? target = null)
+    {
+        if (Engagement is not { } fight) return null;
+        if (target is int id) return fight.Opponents.FirstOrDefault(ship => ship.Id == id && ship.Fate != Fate.Sunk);
+        var reach = Player.ShotRange(Tuning.Gunnery, Player.Shot);
+        Ship? nearest = null, bearing = null;
+        var nearestDistance = double.PositiveInfinity;
+        var bearingDistance = double.PositiveInfinity;
+        for (var i = 0; i < fight.Opponents.Count; i++)
+        {
+            var ship = fight.Opponents[i];
+            if (ship.Fate != Fate.Afloat) continue;
+            var distance = (ship.Position - Player.Position).Length;
+            if (distance < nearestDistance) (nearest, nearestDistance) = (ship, distance);
+            if (distance < bearingDistance && distance <= reach && Bears(Player, ship))
+                (bearing, bearingDistance) = (ship, distance);
+        }
+        return bearing ?? nearest;
+    }
 
     private void Engage(Ship by, Ship opponent, bool withGunfire)
     {
@@ -400,7 +418,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
             case Command.LoadShot c when Find(c.Ship) is { } loader && loader.CanLoad(c.Shot): loader.Shot = c.Shot; break;
             case Command.PrepareGuns c when Find(c.Ship) is { } gunner && gunner.CanLoad(c.Shot): gunner.Prepare(c.Shot); break;
             case Command.Fire c:
-                var target = c.Target is int id ? Engagement?.Opponents.FirstOrDefault(s => s.Id == id && s.Fate != Fate.Sunk) : NearestOpponent();
+                var target = FireTarget(c.Target);
                 if (target is not null) Fire(Player, target);
                 break;
             case Command.CutClock c: cut = c.Cut; break;

@@ -4,12 +4,13 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>Browsable, cross-linked in-game Pirate-o-pedia encyclopedia (UI-01).</summary>
-public partial class EncyclopediaSheet(string? initialArticleId = null) : Sheet
+public partial class EncyclopediaSheet(string? initialArticleId = null, Career? career = null) : Sheet
 {
     private static EncyclopediaBook? cached;
     private static EncyclopediaBook Book => cached ??= EncyclopediaBook.Build(Session.Rules);
 
-    private readonly Stack<string> history = [];
+    private readonly Stack<(string? Article, int Scroll)> history = [];
+    private ScrollContainer ArticleScroll => (ScrollContainer)Body.GetParent().GetParent();
     private string? activeCategory;
     private string? currentId = initialArticleId;
 
@@ -19,7 +20,7 @@ public partial class EncyclopediaSheet(string? initialArticleId = null) : Sheet
     protected override string Title => Current?.Title ?? "Pirate-o-pedia";
     protected override string Subtitle => Current is { } article
         ? $"{article.Category}  ·  {article.Summary}"
-        : $"{Book.All.Count} cross-linked articles covering ports, ships, nations, trade, weather, figures, and seamanship.";
+        : $"{Book.All.Count} cross-linked articles covering seamanship, people, ports and the captain’s trade.";
     protected override string RunningHead => Current is { } article ? $"Pirate-o-pedia  ·  {article.Category}" : "Pirate-o-pedia";
     protected override (float Left, float Right) Place => (0.16f, 0.84f);
 
@@ -27,11 +28,11 @@ public partial class EncyclopediaSheet(string? initialArticleId = null) : Sheet
     {
         if (Current is { } article)
         {
-            if (article.Picture is { } pic)
+            if (article.Picture is { } pic && Art.Illustration(pic) is { } illustration)
             {
                 var frame = new TextureRect
                 {
-                    Texture = Art.Picture(pic),
+                    Texture = illustration,
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
                     CustomMinimumSize = new Vector2(0, 165 * Ui.Scale),
@@ -42,8 +43,35 @@ public partial class EncyclopediaSheet(string? initialArticleId = null) : Sheet
 
             Write(article.Summary, 20, Ui.Green);
             Rule();
-            foreach (var paragraph in article.Paragraphs)
+            if (career is not null && article.Id.StartsWith("port:", StringComparison.OrdinalIgnoreCase)
+                && career.State.Ports.TryGetValue(article.Id[5..], out var port))
+            {
+                var key = article.Id[5..];
+                Section("Known in this career");
+                if (career.State.InPort == key)
+                    Write($"{Career.Of(career.RulerOf(key))} · {port.Governor} · {port.Population:N0} people. See the merchant for live quotes.", 17);
+                else if (career.Knows(key) is { } report)
+                {
+                    Write($"{career.ReportDate(report):d MMM yyyy} · {report.Source}{(career.Stale(report) ? " · old report" : "")}", 17, Ui.Faded);
+                    Write($"{report.Governor} · {report.Population:N0} people · {report.Garrison:N0} in garrison", 17);
+                    if (report.Prices.TryGetValue(Good.Provisions, out var food))
+                        Write($"Provisions quoted at {(report.Approximate ? "about " : "")}{food:N0} pesos per ton.", 17);
+                }
+                else
+                    Write("Call at the port or read the dated news for its latest governor, population and prices. The entry below describes the starting port.", 17);
+                Section("Starting port");
+            }
+            if (article.Id == "sea:points" || article.Id.StartsWith("ship:", StringComparison.Ordinal))
+            {
+                var ship = Session.Rules.Ships.GetValueOrDefault(article.Id.StartsWith("ship:") ? article.Id[5..] : "sloop");
+                if (ship is not null) Body.AddChild(new PointsOfSailDiagram(ship));
+            }
+            foreach (var (paragraph, index) in article.Paragraphs.Select((value, index) => (value, index)))
+            {
                 Write(paragraph, 18);
+                if (index == 0 && article.Links.Length > 0 && Book.Find(article.Links[0]) is { } related)
+                    Choice($"Look up {related.Title}", () => OpenArticle(related.Id));
+            }
 
             if (article.Links.Length > 0)
             {
@@ -76,9 +104,16 @@ public partial class EncyclopediaSheet(string? initialArticleId = null) : Sheet
         LinkHorizontal(row1Btns);
         var catRow2 = Row(6);
         var row2Btns = new List<Button>();
-        for (var i = 3; i < EncyclopediaBook.Categories.Length; i++)
+        for (var i = 3; i < Math.Min(7, EncyclopediaBook.Categories.Length); i++)
             row2Btns.Add(AddCategoryButton(catRow2, EncyclopediaBook.Categories[i], EncyclopediaBook.Categories[i]));
         LinkHorizontal(row2Btns);
+        for (var at = 7; at < EncyclopediaBook.Categories.Length; at += 3)
+        {
+            var row = Row(6);
+            var buttons = EncyclopediaBook.Categories.Skip(at).Take(3)
+                .Select(category => AddCategoryButton(row, category, category)).ToList();
+            LinkHorizontal(buttons);
+        }
 
         var list = activeCategory is null ? Book.All : Book.InCategory(activeCategory).ToArray();
         Section(activeCategory is null ? $"All articles ({list.Count})" : $"{activeCategory} ({list.Count})");
@@ -115,8 +150,8 @@ public partial class EncyclopediaSheet(string? initialArticleId = null) : Sheet
     private void OpenArticle(string id)
     {
         if (Book.Find(id) is null) return;
-        if (currentId is not null && !string.Equals(currentId, id, StringComparison.OrdinalIgnoreCase))
-            history.Push(currentId);
+        if (!string.Equals(currentId, id, StringComparison.OrdinalIgnoreCase))
+            history.Push((currentId, ArticleScroll.ScrollVertical));
         currentId = id;
         Sound.Play("page", 0.55f);
         RefreshPage();
@@ -126,9 +161,11 @@ public partial class EncyclopediaSheet(string? initialArticleId = null) : Sheet
     {
         if (history.Count > 0)
         {
-            currentId = history.Pop();
+            var previous = history.Pop();
+            currentId = previous.Article;
             Sound.Play("ui_back", 0.5f);
             RefreshPage();
+            Callable.From(() => { if (IsInsideTree()) ArticleScroll.ScrollVertical = previous.Scroll; }).CallDeferred();
             return;
         }
         if (currentId is not null)
@@ -157,10 +194,13 @@ public partial class QuestLogSheet(CareerStage stage) : CareerSheet(stage)
             var victim = Career.Rules.Data.Partners.FirstOrDefault(p => p.Id == kidnap.PartnerId);
             Section("Urgent rescue");
             Write($"{kidnap.CaptorName} abducted {victim?.Name ?? "your sweetheart"} aboard the {kidnap.VesselName}.", 19, Ui.Red);
-            Write(kidnap.LeadGiven
+            Write(Career.RescueShorePort is { } shore
+                ? $"Held at the bonded store in {Career.PlaceName(shore)} through {Career.ReportDay(kidnap.ShoreUntil):d MMMM}."
+                : kidnap.LeadGiven
                 ? $"Reported route: {Career.PlaceName(kidnap.FromPort)} → {Career.PlaceName(kidnap.ToPort)}. Intercept at sea!"
                 : $"Visit the governor of {Career.PlaceName(victim?.Port ?? Career.State.InPort ?? "portRoyal")} for his sailing lead.", 17);
-            Choice("Plot interception on chart", () => Pile.Open(new ChartSheet(Stage, destination: kidnap.LeadGiven ? kidnap.ToPort : victim?.Port)));
+            Choice("Plot rescue on chart", () => Pile.Open(new ChartSheet(Stage, destination: Career.RescueShorePort ?? (kidnap.LeadGiven ? kidnap.ToPort : victim?.Port))));
+            Choice("Read the rescue dossier", () => Pile.Open(new PartnerSheet(Stage, victim)));
         }
 
         Section("Active missions");
@@ -204,9 +244,9 @@ public partial class QuestLogSheet(CareerStage stage) : CareerSheet(stage)
 
         Rule();
         Choice("Open Caribbean chart", () => Pile.Open(new ChartSheet(Stage)));
-        Choice("Pirate-o-pedia", () => Pile.Open(new EncyclopediaSheet()));
+        Choice("Pirate-o-pedia", () => Pile.Open(new EncyclopediaSheet(career: Career)));
         Choice("Close", Back);
-        Foot.Say("F11  quest log     Enter  open     Esc  close", "{A}  open     {B}  close");
+        Foot.Say("[quest_log]  quest log     Enter  open     Esc  close", "{A}  open     {B}  close");
     }
 }
 

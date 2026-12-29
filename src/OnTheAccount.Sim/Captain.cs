@@ -150,7 +150,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
 
         if (Bound != "" && world.Sea.Chart is { } chart)
         {
-            if ((chart.Places[Bound] - Ship.Position).Length < 50) Finished = true;
+            if ((chart.Aim(Bound) - Ship.Position).Length < 50) Finished = true;
             untilSteered -= seconds;
             sinceGained += seconds;
             if (untilSteered <= 0)

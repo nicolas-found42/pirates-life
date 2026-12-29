@@ -43,6 +43,7 @@ public partial class RivalCacheSheet(CareerStage stage, RivalCache cache) : Care
     protected override void Fill()
     {
         sketch!.RefreshFragments();
+        Write($"The owner’s signed reserve adds {Career.CacheStakes(cache):N0} pesos to the expected haul. Buying another fragment can lower later sellers’ prices.", 16, Ui.Faded);
         if (Hunt.Solved)
         {
             Write($"Recovered at {Career.PlaceName(Hunt.Mark)}. The crew put {Career.TreasureValue(Hunt):N0} pesos in the chest.", 20, Ui.Green);
@@ -65,7 +66,9 @@ public partial class RivalCacheSheet(CareerStage stage, RivalCache cache) : Care
             foreach (var (mark, index) in Hunt.Options.Select((mark, index) => (mark, index)))
                 Choice($"{(char)('A' + index)}  ·  {Career.PlaceName(mark)}",
                     () => Pile.Open(new CacheLandmarkSheet(Stage, cache, mark)),
-                    cache.Rejected.Contains(mark) ? "Already ruled out." : null);
+                    cache.Rejected.Contains(mark) || cache.Dug.Contains(mark) ? "Already ruled out." : null);
+            Choice("Compare other coastal landmarks", () => Pile.Open(new CacheCoastSheet(Stage, cache)));
+
         }
         else
         {
@@ -115,11 +118,22 @@ public partial class CacheLandmarkSheet(CareerStage stage, RivalCache cache, str
             var chart = Career.Rules.Chart;
             var reference = cache.Hunt.Reference;
             var offset = chart.Marks[mark].Spot() - chart.Marks[reference].Spot();
-            Write($"{offset.Length:N0} metres {CareerStage.Compass(offset.Bearing)} of {Career.PlaceName(reference)}", 18, Ui.Faded);
+            Write($"{offset.Length:N0} metres {CareerStage.Compass(offset.Bearing)} of {Career.CacheLandmarkName(cache, reference)}", 18, Ui.Faded);
         }
         Choice($"Plot a course · {ChartSheet.TravelTime(Career, mark)}",
             () => Pile.Open(new ChartSheet(Stage, destination: mark)));
-        Choice("Match this landmark", () =>
+        if (Career.NearCacheSearchSite(cache, mark))
+            Choice("Search this shore · half a day and 1 ton of provisions", () =>
+            {
+                var result = Career.InvestigateCacheShore(cache, mark);
+                if (result.Done)
+                {
+                    Stage.SaveNow();
+                    if (cache.Hunt.Matched) { Back(); return; }
+                }
+                Say(result, "page");
+            }, cache.Dug.Contains(mark) ? "Already searched." : null);
+        if (cache.Hunt.Options.Contains(mark)) Choice("Match this landmark", () =>
         {
             var reply = Career.MatchTreasure(cache.Hunt, mark);
             if (reply.Done || cache.Rejected.Contains(mark)) Stage.SaveNow();
@@ -127,5 +141,26 @@ public partial class CacheLandmarkSheet(CareerStage stage, RivalCache cache, str
             else Say(reply, "page");
         }, cache.Rejected.Contains(mark) ? "Already ruled out." : null);
         Choice("Back to the chart", Back);
+    }
+}
+
+public partial class CacheCoastSheet(CareerStage stage, RivalCache cache) : CareerSheet(stage)
+{
+    protected override string Title => "Compare neighbouring coasts";
+    protected override string Subtitle => cache.Hunt.Title;
+    protected override string Picture => "scenes/chart_paper.jpg";
+
+    protected override void Fill()
+    {
+        Write($"Landmarks around {Career.CacheLandmarkName(cache, cache.Hunt.Reference)}.", 18);
+        foreach (var mark in Career.OtherCacheSearchSites(cache))
+        {
+            var chart = Career.Rules.Chart;
+            var offset = chart.Marks[mark].Spot() - chart.Marks[cache.Hunt.Reference].Spot();
+            Choice($"{Career.PlaceName(mark)}\n{offset.Length:N0} metres on bearing {Angles.Wrap360(offset.Bearing):000}°",
+                () => Pile.Open(new CacheLandmarkSheet(Stage, cache, mark)),
+                cache.Dug.Contains(mark) ? "Search recorded." : null);
+        }
+        Choice("Back", Back);
     }
 }

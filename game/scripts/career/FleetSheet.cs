@@ -11,7 +11,7 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
     private Officer? dismissing;
 
     protected override string Title => WorldInBattle ? "Fleet orders" : "Your fleet";
-    protected override string Subtitle => $"{Career.FleetCount} of 6 ships · {Career.State.Officers.Count} of {OnTheAccount.Sim.Career.OfficerCapacity} officers";
+    protected override string Subtitle => $"{Career.FleetCount} of {OnTheAccount.Sim.Career.FleetCapacity} ships · {Career.State.Officers.Count} of {OnTheAccount.Sim.Career.OfficerCapacity} officers";
     protected override (float Left, float Right) Place => (0.20f, 0.80f);
     protected override bool Compact => true;
 
@@ -32,6 +32,7 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
         if (WorldInBattle)
         {
             Battle();
+            BoardingOrders();
             Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
             Choice("Back to the battle", Back);
             Foot.Say("Arrows and Enter  give orders      Esc  back", "D-pad and {A}  give orders      {B}  back");
@@ -65,6 +66,9 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
         Write(Career.State.Flagship, 23);
         Write($"{Career.Flagship.Name} · flagship · {Career.Player.Crew:0} men, {Career.Player.FightingCrew:0} can fight", 17);
         Fittings(Career.State.Fittings);
+        Choice("Rename the flagship", () => Pile.Open(new RenameShipSheet(Stage, null)));
+        Write($"1 flagship · {Career.State.Prizes.Count} alongside · {Career.State.Cruises.Count} away · {Career.HideoutGuards.Count()} guarding the hideout", 16, Ui.Faded);
+        BoardingOrders();
         if (Career.State.Prizes.Count == 0)
         {
             Rule();
@@ -81,16 +85,26 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
             Write($"{kind.Name} · {(skipper is null ? "prize crew" : $"Captain {skipper.Name}")}", 17);
             Write($"Hull {ship?.Hull ?? prize.Hull:P0} · sails {ship?.Sails ?? prize.Sails:P0} · {ship?.Guns ?? prize.Guns} guns · {Career.PrizeCrew(prize):0} men, {Career.PrizeFightingCrew(prize):0} can fight", 16);
             Fittings(prize.Fittings);
-            if (Career.State.InPort is not null)
-            {
-                Choice($"Manage the {prize.Name}", () => Pile.Open(new FleetPrizeSheet(Stage, prize)));
-            }
-            else if (skipper is not null)
-            {
-                Write(Career.PrizeOrder(prize), 16, Ui.Green);
-                Choice($"Give the {prize.Name} an order", () => Pile.Open(new FleetOrdersSheet(Stage, prize)));
-            }
+            Choice($"Manage the {prize.Name}", () => Pile.Open(new FleetPrizeSheet(Stage, prize)));
         }
+    }
+
+    private void BoardingOrders()
+    {
+        var next = Career.DeckPreparation switch
+        {
+            BoardingPreparation.Standard => BoardingPreparation.Quick,
+            BoardingPreparation.Quick => BoardingPreparation.Guarded,
+            _ => BoardingPreparation.Standard,
+        };
+        var detail = next switch
+        {
+            BoardingPreparation.Quick => "A light party can rush a gap more effectively.",
+            BoardingPreparation.Guarded => "Hands set to brace can blunt an opposing rush.",
+            _ => "The company uses the usual commitment and reserve orders.",
+        };
+        Choice($"Boarding preparation · {Career.DeckPreparation}\nSwitch to {next.ToString().ToLowerInvariant()}. {detail}",
+            () => Say(Career.PrepareBoarding(next), "stamp"));
     }
 
     private void Fittings(IReadOnlyList<Fitting> fittings)
@@ -142,6 +156,8 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
             Write($"{OfficerTitle(officer.Job)} · {report}", 17, Career.HasOfficerWarning(officer) ? Ui.Red : Ui.Ink);
             var aboard = Career.IsAboard(officer);
             Write($"{(aboard ? "On the flagship" : "Flagship benefit while aboard")} · {OfficerBenefit(officer.Job)}", 16, aboard ? Ui.Green : Ui.Faded);
+            var effect = Career.SpecialistEffect(officer);
+            if (effect.Length > 0) Write(effect, 16, aboard ? Ui.Green : Ui.Faded);
             Write(Career.OfficerGoal(officer), 17);
             if (Career.OfficerDestination(officer) is { } destination && destination != Career.State.InPort)
                 Course(destination);
@@ -264,7 +280,18 @@ public partial class FleetPrizeSheet(CareerStage stage, Prize prize) : CareerShe
             Choice("Choose her battle order", () => Pile.Open(new FleetOrdersSheet(Stage, prize)));
         }
         Rule();
-        YardSheet.Offer(Career, prize, Choice, Say);
+        Choice($"Rename the {prize.Name}", () => Pile.Open(new RenameShipSheet(Stage, prize)));
+        Choice($"Move your flag to the {prize.Name}", () =>
+        {
+            var reply = Career.ShiftFlag(prize);
+            if (reply.Done) Stage.SaveNow();
+            Say(reply, "stamp");
+        }, Career.CannotShiftFlag(prize));
+        if (Career.Here is { Yard: > 0 })
+            Choice($"Review sale of the {prize.Name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: true)));
+        if (Career.AtSea)
+            Choice($"Review scuttling the {prize.Name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: false)));
+
         Choice("Back", Back);
         Foot.Say("Esc  back", "{B}  back");
     }

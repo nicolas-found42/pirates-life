@@ -38,7 +38,8 @@ public sealed partial class Career
         var advantage = (State.Renown.Word - 50) / 650 - (WoundDays > 0 ? .1 : 0);
         Scene = new FaceOff(new(SubscriberName(id), Rules.Data.Subscribers[id].Temperament, true, advantage,
             hunt.LastMove, hunt.Repetitions, Subscriber: true, Proof: hunt.Proof, LastChance: hunt.Attempts == 2,
-            BluffBonus: HasSpecialty(Specialty.Cunning) ? .10 : 0, DifficultyPressure: DifficultyPressure), luck.NextULong());
+            BluffBonus: HasSpecialty(Specialty.Cunning) ? .10 : 0, DifficultyPressure: DifficultyPressure,
+            SwordTier: Tier(Gear.Sword), PistolTier: Tier(Gear.Pistol), ArmorTier: Tier(Gear.Armor), JacketTier: Tier(Gear.Jacket)), luck.NextULong());
     }
 
     private bool FinishSubscriberFaceOff(IScene scene)
@@ -191,6 +192,7 @@ public sealed partial class Career
             Book.Offer is { } offered && (AccountPages != 3 || Book.TookOffer || offered == Subscriber.Signature ||
                 Book.Hunts.GetValueOrDefault(offered) is not { Verdict: null, Proof: false }) ||
             Book.TookOffer && AccountPages < 3 || Book.Identified && AccountPages < 4 ||
+            Book.FinalApproach is { } approach && (!Book.Identified || approach is not ("front" or "landing")) ||
             Book.Ending != AccountEnding.Unfinished && AccountPages != 5)
             throw new InvalidDataException("The pages and verdicts of the account do not agree.");
 
@@ -201,6 +203,8 @@ public sealed partial class Career
                 hunt.Verdict is { } verdict && (!Enum.IsDefined(verdict) || hunt.Attempts == 0) ||
                 !hunt.Witness && (hunt.Proof || hunt.Ready || hunt.Attempts != 0) ||
                 hunt.Ready && id is not (Subscriber.Insurer or Subscriber.Banker) ||
+                hunt.WitnessSafeguarded && (!hunt.Witness || id is not (Subscriber.Insurer or Subscriber.Banker)) ||
+                hunt.WhereaboutsBought && (id != Subscriber.Insurer || hunt.Attempts == 0) ||
                 id == Subscriber.Signature && hunt.Witness && !Book.Identified)
                 throw new InvalidDataException("A Subscriber has inconsistent evidence or encounters.");
     }

@@ -4,10 +4,10 @@ public sealed partial class Career
 {
     // Every crown needs a home for its fleets, couriers, pardons and outstanding rewards.
     // Its last port may still be plundered or ransomed.
-    public bool CanChangeRuler(string port) => IsPort(port) && IsCrown(RulerOf(port)) && Homes(RulerOf(port)).Length > 1;
+    public bool CanChangeRuler(string port) => IsActivePort(port) && IsCrown(RulerOf(port)) && Homes(RulerOf(port)).Length > 1;
 
     private Vec2? RefugeFor(Vessel vessel) => Rules.Chart.Map.Harbours
-        .Where(h => RulerOf(h.Key) == vessel.Nation || vessel.Nation == Nation.Pirates && Town(h.Key).Haven)
+        .Where(h => IsActivePort(h.Key) && (RulerOf(h.Key) == vessel.Nation || vessel.Nation == Nation.Pirates && Town(h.Key).Haven))
         .Select(h => (Vec2?)h.Value.Anchorage()).MinBy(h => (h!.Value - vessel.Position).Length);
 
     private void ChangeRuler(string port, Nation nation, bool playerLanding = true)

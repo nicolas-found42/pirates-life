@@ -103,13 +103,24 @@ public class AdventureRelationshipsTests
         var mendoza = Assert.IsType<Vessel>(career.MendozaVessel);
         var firstTo = mendoza.To;
 
-        // Advance time until Mendoza arrives at his first destination; he should sail onward rather than vanish.
-        for (var i = 0; i < 60 && mendoza.To == firstTo; i++) career.Pass(1);
+        // An arrival opens a timed shore trail, and leaving it alone restarts the voyage.
+        for (var i = 0; i < 60 && !mendoza.Lying; i++) career.Pass(1);
+        Assert.Equal(firstTo, career.RescueShorePort);
+        Assert.True(mendoza.Lying);
+        var loadedAshore = Career.Load(GameData.Rules, career.Save(), "Timed shore rescue");
+        Assert.True(NationTests.Call(loadedAshore, firstTo).Done);
+        loadedAshore.Company.Fortune += Career.RescueWatchCost;
+        Assert.True(loadedAshore.RescueAshore(true).Done);
+        Assert.False(loadedAshore.RescueAshore(true).Done);
+        Assert.True(loadedAshore.WasPartnerRescued(contact));
+        Assert.True(NationTests.Call(loadedAshore, contact.Port).Done);
+        Assert.True(loadedAshore.ChoosePartner(contact, "reunion").Done);
+        Assert.Single(loadedAshore.LostCities.First().Pieces);
+        Assert.False(loadedAshore.ChoosePartner(contact, "reunion").Done);
+        career.Pass(36);
         Assert.NotNull(career.ActiveKidnapping);
-        Assert.NotNull(career.MendozaVessel);
         Assert.False(mendoza.Lying);
         Assert.NotEqual(firstTo, mendoza.To);
-        Assert.Equal(mendoza.To, career.ActiveKidnapping!.ToPort);
 
         // Defeating Mendoza by gunfire also rescues the sweetheart.
         career.Lose(mendoza, byPlayer: true);
@@ -128,6 +139,23 @@ public class AdventureRelationshipsTests
         var help = career.ChoosePartner(contact, "help");
         Assert.True(help.Done, help.Text);
         Assert.True(career.PartnerRecord(contact)!.Helped);
+    }
+
+    [Fact]
+    public void A_rescue_ship_lost_without_player_credit_ends_the_case_without_a_bounty()
+    {
+        var career = NationTests.Start(seed: 29);
+        var contact = ReachCourtship(career, "reid");
+        Assert.True(career.TriggerKidnapping(contact).Done);
+        var vessel = Assert.IsType<Vessel>(career.MendozaVessel);
+        career.Stand(vessel.Position + new Vec2(20, 0), 0);
+        var chest = career.Company.Chest;
+        career.Lose(vessel);
+        Assert.Null(career.ActiveKidnapping);
+        Assert.False(career.WasPartnerRescued(contact));
+        Assert.Equal(chest, career.Company.Chest);
+        Assert.DoesNotContain(career.Ceremonies, c => c.Kind == CeremonyKind.Rescue);
+        Assert.Null(Career.Load(GameData.Rules, career.Save(), "Rescue without player credit").ActiveKidnapping);
     }
 
     [Fact]
@@ -239,6 +267,20 @@ public class AdventureRelationshipsTests
         Assert.Single(loaded.PromotionCeremonies);
         Assert.NotNull(loaded.WeddingCeremony);
         Assert.Equal(wedding.Officiant, loaded.WeddingCeremony!.Officiant);
+
+        loaded.State.Ports[contact.Port].Governor = "The newly appointed governor";
+        Assert.True(loaded.ChoosePartner(contact, "betray").Done);
+        loaded.Company.Chest = 500;
+        Assert.True(loaded.Retire().Done);
+        var retirement = Career.Load(GameData.Rules, loaded.Save(), "Record retained after retirement");
+        Assert.True(retirement.Retired);
+        var replay = Assert.Single(retirement.Ceremonies, c => c.Kind == CeremonyKind.Wedding);
+        Assert.Equal(wedding.CaptainName, replay.CaptainName);
+        Assert.Equal(wedding.PartnerId, replay.PartnerId);
+        Assert.Equal(wedding.Place, replay.Place);
+        Assert.Equal(wedding.Day, replay.Day);
+        Assert.Equal(wedding.Officiant, replay.Officiant);
+        Assert.Equal(wedding.Lines, replay.Lines);
     }
 
     [Fact]
@@ -298,6 +340,8 @@ public class AdventureRelationshipsTests
         Assert.True(fav.Done, fav.Text);
         var back = NationTests.Call(career, p.Port);
         Assert.True(back.Done, back.Text);
+        if (career.PartnerChoices(p).Any(choice => choice.Key == "invitation" && choice.Closed is null))
+            Assert.True(career.ChoosePartner(p, "invitation").Done);
         var court = career.ChoosePartner(p, "court");
         Assert.True(court.Done, court.Text);
         return p;

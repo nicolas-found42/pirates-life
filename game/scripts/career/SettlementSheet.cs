@@ -32,6 +32,16 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         _ => settlement.Leader,
     };
 
+    private bool leaderHeard;
+
+    private string LeaderCue => settlement.Kind switch
+    {
+        SettlementKind.Village => "chief_reply",
+        SettlementKind.Mission => "abbot_reply",
+        SettlementKind.Haven => "haven_reply",
+        _ => "stamp",
+    };
+
     protected override bool CanGoBack => false;
 
     public override void Back()
@@ -62,8 +72,25 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             }
         }
 
+        if (!leaderHeard)
+        {
+            leaderHeard = true;
+            Sound.Play(LeaderCue, .46f);
+        }
         Write(Standing(), 17);
+        Coach("settlements", "Small landings have local services and trades. Return to your ship before plotting the next leg.");
         if (Career.WelcomeAtSettlement(settlement) is { } welcome) Write(welcome, 17, Ui.Green);
+        var localGear = settlement.Kind switch
+        {
+            SettlementKind.Village => Gear.Artifact,
+            SettlementKind.Mission => Gear.Relic,
+            _ => (Gear?)null,
+        };
+        if (localGear is { } item)
+        {
+            var tier = Career.Tier(item);
+            Write(tier > 0 ? Career.GearEffect(item, tier) : "Your sea chest has no local introduction. Standard prices and gifts apply.", 16, Ui.Faded);
+        }
         Rule();
 
         // Community-specific services
@@ -74,9 +101,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 Write(settlement.RelicInTransit ? "This mission’s holy relic is currently at sea in transit." : "This mission safeguards a holy relic.", 17, Ui.Green);
             Choice("Ask the brothers to tend your crew\nLifts morale and halves remaining wound recovery",
                 () => Say(Career.TendAtSettlement(), "page"));
-            if (Career.GetCivicEscortOffer(settlement) is { } missionEscort)
-                Choice($"{missionEscort.Summary} · {missionEscort.Pay} pesos\nNamed civic escort voyage tracked in Ship's papers",
-                    () => Say(Career.AcceptCivicEscort(settlement), "stamp"), Career.CannotAcceptCivicEscort(settlement));
+            AddCivicEscorts();
             foreach (var nation in Career.Crowns)
             {
                 if (Career.State.Standing[nation] >= 0 && Career.State.Ports[Career.NearestCrownHarbourTo(settlement.Mark, nation)].Heat <= 0)
@@ -84,13 +109,13 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 var cost = Career.AbbotIntercedeCost;
                 var label = cost == 0 ? $"Ask {settlement.Leader} to intercede with {Career.The(nation)} (free)"
                     : $"Ask {settlement.Leader} to intercede with {Career.The(nation)} · {cost} pesos";
-                Choice($"{label}\nRaises standing and clears local harbour heat",
-                    () => Say(Career.AbbotIntercede(nation), "stamp"), Career.CannotAbbotIntercede(nation));
+                Choice($"{label}\nLetter takes one day and clears heat at {Career.PlaceName(Career.NearestCrownHarbourTo(settlement.Mark, nation))}",
+                    () => Say(Career.AbbotIntercede(nation), LeaderCue), Career.CannotAbbotIntercede(nation));
                 var priestCost = Career.AmnestyVoyageCost;
                 var priestLabel = priestCost == 0 ? $"Dispatch an amnesty priest to {Career.The(nation)} (free)"
                     : $"Dispatch an amnesty priest to {Career.The(nation)} · {priestCost} pesos";
-                Choice($"{priestLabel}\nA Jesuit priest sails on a real ship to restore standing on arrival",
-                    () => Say(Career.DispatchAmnestyPriest(nation), "stamp"), Career.CannotDispatchAmnestyPriest(nation));
+                Choice($"{priestLabel}\nVoyage to {Career.PlaceName(Career.NearestCrownHarbourTo(settlement.Mark, nation))}. Arrival clears crown-wide heat. A lost vessel grants no amnesty.",
+                    () => Say(Career.DispatchAmnestyPriest(nation), LeaderCue), Career.CannotDispatchAmnestyPriest(nation));
             }
             if (settlement.HasHolyRelic && !settlement.RelicInTransit)
             {
@@ -107,7 +132,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 ? $"Ask {settlement.Leader} about lost cities (free with holy relic)"
                 : $"Ask {settlement.Leader} about lost cities · {missionLcCost} pesos";
             Choice($"{missionLcLabel}\nSupplies a map piece toward one of the four Lost Cities",
-                () => Say(Career.AskSettlementForLostCity(settlement), "stamp"), Career.CannotAskSettlementLostCity(settlement));
+                () => Say(Career.AskSettlementForLostCity(settlement), LeaderCue), Career.CannotAskSettlementLostCity(settlement));
             Rule();
         }
         else if (settlement.Kind == SettlementKind.European)
@@ -124,9 +149,10 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 Choice($"{title}\nImproves local prosperity and crown standing",
                     () => Say(Career.ActOnMayorJob(), "stamp"), Career.CannotActOnMayorJob());
             }
-            if (Career.GetCivicEscortOffer(settlement) is { } civicEscort)
-                Choice($"{civicEscort.Summary} · {civicEscort.Pay} pesos\nNamed civic escort voyage tracked in Ship's papers",
-                    () => Say(Career.AcceptCivicEscort(settlement), "stamp"), Career.CannotAcceptCivicEscort(settlement));
+            AddCivicEscorts();
+            foreach (var target in Career.SettlementReinforcementTargets(settlement))
+                Choice($"Commission a naval reinforcement for {Career.PlaceName(target)} · 180 pesos",
+                    () => Say(Career.DispatchReinforcement(settlement, target), "stamp"));
             var seedlingPort = Career.SeedlingTargets(settlement).FirstOrDefault();
             if (seedlingPort is not null)
                 Choice($"Send sugar seedlings to {Career.PlaceName(seedlingPort)} · 80 pesos\nExpands local sugar production and prosperity on delivery",
@@ -142,17 +168,34 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             Write($"The Chief · {settlement.Leader}", 22);
             Choice("Seek herbalists for your crew\nLifts morale and halves remaining wound recovery",
                 () => Say(Career.TendAtSettlement(), "page"));
+            foreach (var sick in Career.MalariaPorts.Take(2))
+                Choice($"Send a healer and medicines to {Career.PlaceName(sick)} · 120 pesos",
+                    () => Say(Career.DispatchMedicine(sick), "stamp"), Career.CannotDispatchMedicine(sick));
+            foreach (var target in Career.HavenRaidTargets(Career.Rules.Chart.Aim(settlement.Mark)).Take(2))
+                Choice($"Outfit a village war party against {Career.PlaceName(target)} · {Career.VillageRaidCost} pesos",
+                    () => Say(Career.CommissionVillageRaid(settlement, target), LeaderCue),
+                    Career.CannotCommissionVillageRaid(settlement, target));
             var villageLcCost = Career.LostCityInformantCost(mission: false);
             var villageLcLabel = villageLcCost == 0
                 ? $"Ask {settlement.Leader} about lost cities (free with native artifact)"
                 : $"Ask {settlement.Leader} about lost cities · {villageLcCost} pesos";
             Choice($"{villageLcLabel}\nSupplies a map piece toward one of the four Lost Cities",
-                () => Say(Career.AskSettlementForLostCity(settlement), "stamp"), Career.CannotAskSettlementLostCity(settlement));
+                () => Say(Career.AskSettlementForLostCity(settlement), LeaderCue), Career.CannotAskSettlementLostCity(settlement));
             Rule();
         }
         else if (settlement.Kind == SettlementKind.Haven)
         {
             Write($"The Haven · {settlement.Leader}", 22);
+            if (Career.MajorHavenFor(settlement) is { } home)
+                Choice($"Chart the nearby pirate port · {Career.PlaceName(home)}", () => Pile.Open(new ChartSheet(Stage, destination: home)));
+            foreach (var rival in Career.HavenContacts(settlement).Take(4))
+                Choice($"Ask after {Career.Profile(rival).Name} \nNews from {Career.PlaceName(rival.Home)}",
+                    () =>
+                    {
+                        var news = Career.AskAboutRival(rival, RivalClueSource.Tavern);
+                        if (news.Done) Pile.Open(new RivalsSheet(Stage, rival));
+                        else Say(news, "page");
+                    });
             if (settlement.Recruits > 0)
                 Choice($"Sign on up to {Math.Min(settlement.Recruits, Career.Berths)} hands",
                     () => Say(Career.RecruitAtSettlement(settlement.Recruits), "stamp"),
@@ -161,20 +204,38 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             foreach (var target in Career.HavenRaidTargets(origin).Take(2))
             {
                 var cost = Career.HavenRaidCost(target);
-                Choice($"Ask {settlement.Leader} to raid {Career.PlaceName(target)} · {cost} pesos\nDispatches an independent pirate raider to strike the city",
-                    () => Say(Career.CommissionHavenRaid(target), "stamp"), Career.CannotCommissionHavenRaid(target));
+                Choice($"Ask {settlement.Leader} to raid {Career.PlaceName(target)} · {cost} pesos\nDispatches an independent raider. Up to {Career.RaidSortieLimit} commissions can be at sea at once.",
+                    () => Say(Career.CommissionHavenRaid(target), LeaderCue), Career.CannotCommissionHavenRaid(target));
             }
             Rule();
         }
 
-        // Trade counter (provisions + local staple)
+        if (settlement.Kind is SettlementKind.European or SettlementKind.Haven)
+        {
+            Choice("Local tavern\nRecruit, ask about nearby shipping or meet the travelling merchant",
+                () => Pile.Open(new MinorTavernSheet(Stage, settlement)));
+            Choice("Shore carpenter\nRepair hull and rigging or sell a prize",
+                () => Pile.Open(new MinorYardSheet(Stage, settlement)),
+                Career.HasSettlementYard(settlement) ? null : "There is no yard at this settlement's current prosperity.");
+            if (Career.HasSettlementCannon(settlement))
+            {
+                var (ask, bid, blocked) = Career.SettlementCannonQuote(settlement);
+                var stock = Career.MinorCannonStock(settlement);
+                Write($"Mounted cannon · {stock} on the quay · {Career.Player.Guns} aboard", 18);
+                Choice($"Buy and mount one cannon · {ask} pesos", () => Say(Career.TradeSettlementCannon(settlement, true)),
+                    blocked ?? (stock == 0 ? "The rack is empty." : Career.Player.Guns >= Career.Flagship.Guns ? "All gunports are filled." : null));
+                Choice($"Sell one mounted cannon · {bid} pesos", () => Say(Career.TradeSettlementCannon(settlement, false)), blocked);
+            }
+        }
+
+        // Trade counter
         Write("Local trade", 22);
         if (Career.SettlementTradeRefusal(settlement) is { } refused)
             Write(refused, 17, Ui.Red);
         if (Career.CanRequestSettlementCharity(settlement))
-            Choice("Ask for charity provisions · 2 tons so your crew does not starve", () => Say(Career.BuyAtSettlement(Good.Provisions, 1), "stamp"));
+            Choice("Ask for charity provisions · 2 tons so your crew does not starve", () => Say(Career.BuyAtSettlement(Good.Provisions, 1), LeaderCue));
 
-        foreach (var good in new[] { Good.Provisions, settlement.Staple }.Distinct())
+        foreach (var good in Career.SettlementGoods(settlement))
         {
             var quote = Career.QuoteSettlement(settlement, good);
             var held = Career.Company.Cargo[good];
@@ -200,9 +261,17 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         Foot.Say("Esc  return to ship", "{B}  return to ship");
     }
 
+    private void AddCivicEscorts()
+    {
+        foreach (var offer in Career.CivicEscortOffers(settlement).Take(3))
+            Choice($"Escort {offer.Summary} · {offer.Pay} pesos\nOrders will appear in the ship’s papers",
+                () => Say(Career.AcceptCivicEscort(settlement, offer.ToPort), "stamp"),
+                Career.CannotAcceptCivicEscort(settlement, offer.ToPort));
+    }
+
     private void AddTrade(Node row, string text, bool open, Func<Reply> act)
     {
-        var button = row.Button(text, () => Say(act()), 17);
+        var button = row.Button(text, () => Say(act(), LeaderCue), 17);
         button.Disabled = !open;
         button.CustomMinimumSize = new Vector2(58, 0) * Ui.Scale;
         button.Alignment = HorizontalAlignment.Center;

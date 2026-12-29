@@ -35,7 +35,7 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
                     Say(answer, "page");
                 });
             foreach (var knownCase in known)
-                Choice($"{Career.FugitiveName(knownCase)}\n{Career.PlaceName(Career.FugitivePort(knownCase))} · {Status(knownCase)}", () => Open(knownCase));
+                Choice($"{Career.FugitiveName(knownCase)}\n{Career.PlaceName(knownCase.Status == FugitiveStatus.Investigating ? Career.FugitiveHidingPort(knownCase) : Career.FugitivePort(knownCase))} · {Status(knownCase)}", () => Open(knownCase));
             Choice("Close", Back);
         }
 
@@ -48,7 +48,11 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
         if (f.Status == FugitiveStatus.Investigating)
         {
             var date = Career.FugitiveWarrantExpires(f);
-            Write($"Warrant expires {date:d MMM yyyy}. Hear all three witnesses before posting your crews.", 16, Ui.Faded);
+            var hiding = Career.FugitiveHidingPort(f);
+            Write($"Latest sighting · {Career.PlaceName(hiding)}. {Career.FugitiveBounty(f)} pesos on delivery. Warrant expires {date:d MMM yyyy}.", 17);
+            if (!Career.CanInvestigate(f))
+                Choice($"Plot course to {Career.PlaceName(hiding)}", () => Pile.Open(new ChartSheet(Stage, destination: hiding)));
+            else Write("Hear all three witnesses. Keep four hands free to cover two distinct exits.", 16, Ui.Faded);
         }
         if (f.Status == FugitiveStatus.Caught) Write(Career.FugitiveAccount(f), 19);
         if (f.Status == FugitiveStatus.Released && f.FavourUsed) Write("The merchant has honoured the letter of credit.", 17, Ui.Faded);
@@ -71,7 +75,7 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
             }
             if (heard.Count == 3 && Career.CanInvestigate(f)) Watch(f, heard);
             if (f.Status == FugitiveStatus.Investigating && !Career.CanInvestigate(f))
-                Write($"Go back to {Career.PlaceName(Career.FugitivePort(f))} to question the witnesses or set the watch.", 17, Ui.Faded);
+                Write($"Go back to {Career.PlaceName(Career.FugitiveHidingPort(f))} to question the witnesses or set the watch.", 17, Ui.Faded);
         }
 
         var choices = Career.FugitiveChoices(f).ToArray();

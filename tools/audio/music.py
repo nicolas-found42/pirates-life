@@ -2,6 +2,7 @@
 import numpy as np
 
 import instruments as band
+from score import ROOMS
 from dsp import SR, add, highpass, circular, db, lufs, pan, reverb, rng, room, secs, to_lufs
 
 # Samples in one eighth note. Whole numbers, so every bar starts on a sample.
@@ -38,6 +39,15 @@ MIX = {
     "sting_divide": {"cittern": 0, "reed": -3, "cittern_low": -6, "bass": -5, "stomp": -9, "jingle": -13},
     "coda_epilogue": {"fiddle": 0, "cello_low": -6, "lute": -4, "cittern_low": -8},
 }
+
+
+for service, (players, _) in ROOMS.items():
+    EIGHTH[service] = EIGHTH["music_port"]
+    LEVEL[service] = LEVEL["music_port"]
+    MIX[service] = {}
+    for voice, gain in MIX["music_port"].items():
+        desk = players.get(voice, voice)
+        MIX[service][desk] = max(gain, MIX[service].get(desk, -100))
 
 
 def lilt(at):

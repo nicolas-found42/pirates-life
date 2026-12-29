@@ -55,6 +55,7 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) 
             Rule();
         }
 
+        Write(Career.SilverSeasonReport(), 17, Ui.Faded);
         var sickPorts = Career.MalariaPorts.ToArray();
         if (sickPorts.Length > 0)
         {
@@ -107,7 +108,7 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) 
     {
         var days = Math.Max(0, Career.Date.DayNumber - lead.Observed.DayNumber);
         var age = days switch { 0 => "today", 1 => "yesterday", _ => $"{days} days ago" };
-        return $"Reported {lead.Observed:d MMM yyyy} · {age}";
+        return $"Reported {lead.Observed:d MMM yyyy} · {age}{(Career.SilverLeadStale(lead) ? " · stale" : "")}";
     }
 
     private void ReadConvoy()
@@ -116,7 +117,7 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) 
         {
             Write(Observed(lead), 16, Ui.Faded);
             Write(lead.Source, 20);
-            Write($"{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)}", 24);
+            Write($"Reported from {Career.PlaceName(lead.From)} · next stop {Career.PlaceName(lead.To)}", 22);
             Write($"{lead.Ships} {(lead.Ships == 1 ? "ship" : "ships")} reported on this passage.", 19);
             Write("This is the course the witness reported. The convoy may have sailed on.", 17, Ui.Faded);
             Choice($"Plot for {Career.PlaceName(lead.To)} · {ChartSheet.TravelTime(Career, lead.To)}",

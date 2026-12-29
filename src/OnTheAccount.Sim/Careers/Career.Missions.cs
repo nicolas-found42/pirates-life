@@ -237,7 +237,7 @@ public sealed partial class Career
 
     private Mission? BlockadeFor(string port, Nation nation)
     {
-        var to = State.Ports.Keys.Where(k => IsCrown(RulerOf(k)) && AtWar(RulerOf(k), nation) && !Bound(RulerOf(k)) && Metres(port, k) < Work.Reach)
+        var to = ActivePorts.Where(k => IsCrown(RulerOf(k)) && AtWar(RulerOf(k), nation) && !Bound(RulerOf(k)) && Metres(port, k) < Work.Reach)
             .MinBy(k => Metres(port, k) - Town(k).Purse * 0.2);
         if (to is null) return null;
         var metres = Sailing(port, to);
@@ -387,6 +387,8 @@ public sealed partial class Career
                 // She goes out first, so the two hulls don't start on top of each other.
                 ship.Along = 80 * ++ahead;
                 ship.Position = Reached(ship, out _);
+                if (mission.Decree is { } orders)
+                    Note(LogKind.Nation, $"{mission.Ship} sailed with your accepted escort. {DecreeTerms(orders)}, to be read at {PlaceName(mission.To)}.");
                 SendRaiders(ship, mission);
             }
     }
@@ -538,8 +540,13 @@ public sealed partial class Career
     public string MissionBrief(Mission mission)
     {
         var lead = mission.Sponsor is { } id ? $"{Rules.Data.Officers.Roster[id].Name} brings word. " : "";
-        var escort = mission.Kind == Errand.Escort ? $" Keep within {EscortRange(mission):0} m for over half the trip and see her in, or earn {Work.WithoutYou:P0}." : "";
-        return lead + mission.Story + escort;
+        var escort = mission.Kind != Errand.Escort ? "" :
+            $" She sails her own course from {PlaceName(mission.From)} to {PlaceName(mission.To)}. Stay within {EscortRange(mission):0} m for more than half her sailing distance and be within that range at arrival. " +
+            $"An arrival without those conditions earns {Work.WithoutYou:P0} of cash and standing. Losing her nearby counts more heavily than a loss out of sight. Taking her yourself counts as breaking the promise.";
+        var terms = mission.Decree is { } decree
+            ? $" {mission.Ship} carries these terms only if you take this order and sail. {DecreeTerms(decree)}. Delivery changes the crowns' relations. A lost dispatch may be reissued."
+            : "";
+        return lead + mission.Story + escort + terms;
     }
 
     /// <summary>Both chart and nearby ships cover ground. Time spent waiting doesn't count.</summary>
@@ -563,6 +570,11 @@ public sealed partial class Career
         if (Concerning(vessel) is not { } mission) return;
         if (mission.Kind == Errand.Escort && vessel.To == mission.To)
         {
+            if (Day > Deadline(mission))
+            {
+                Fail(mission, $"The {vessel.Name} arrived after the deadline");
+                return;
+            }
             var together = AtSea && (Rules.Chart.Places[vessel.To] - Player.Position).Length <= EscortRange(mission);
             var guarded = mission.Guarded > mission.Sailed / 2;
             CallOffRaiders(vessel.Id);
@@ -576,7 +588,9 @@ public sealed partial class Career
             var how = !together ? $"The {vessel.Name} got to {PlaceName(vessel.To)} without you"
                 : !guarded ? $"You met the {vessel.Name} at {PlaceName(vessel.To)} but guarded too little of her voyage"
                 : $"The {vessel.Name} is safe in {PlaceName(vessel.To)}";
-            Finish(mission, how);
+            mission.EscortOutcome = $"{how}. {mission.Guarded:0} of {mission.Sailed:0} m guarded. " +
+                $"{(together && guarded ? "Full credit" : $"{Work.WithoutYou:P0} credit")} · {mission.Pay:0} pesos and {mission.Standing:0.##} base standing.";
+            Finish(mission, mission.EscortOutcome.TrimEnd('.'));
         }
         else if (mission.Kind == Errand.Intercept && vessel.To == mission.To) Fail(mission, $"The {vessel.Name} is safe in {PlaceName(vessel.To)}", 0.5);
     }
@@ -585,6 +599,7 @@ public sealed partial class Career
     {
         Id = m.Id, Kind = m.Kind, Giver = m.Giver, Sponsor = m.Sponsor, For = m.For, From = m.From, To = m.To, Title = m.Title, Story = m.Story, Vessel = m.Vessel, Ship = m.Ship, Decree = m.Decree,
         Pay = Math.Round(m.Pay * Work.WithoutYou), Standing = m.Standing * Work.WithoutYou, Days = m.Days, Until = m.Until, State = m.State,
+        Sailed = m.Sailed, Guarded = m.Guarded,
     };
 
     /// <summary>A ship is gone: taken by you, or lost to somebody else.</summary>
@@ -711,12 +726,13 @@ public sealed partial class Career
         var position = ship.Ship >= 0 ? World.Find(ship.Ship)!.Position : ship.Position;
         var range = EscortRange(mission);
         var company = AtSea && (position - Player.Position).Length <= range;
-        var progress = mission.Sailed > 0 ? $" · {mission.Guarded / mission.Sailed:P0} guarded" : "";
+        var progress = mission.Sailed > 0 ? $" · {mission.Guarded:0} of {mission.Sailed:0} m guarded ({mission.Guarded / mission.Sailed:P0})" : "";
         return $"Off {Nearest(position)}{progress}\nEscort limit {range:0} m · {(company ? "in range" : "out of range")}";
     }
 
     /// <summary>One line on how a mission stands.</summary>
-    public string Standing(Mission m) => m.State == Progress.Done ? $"Done. {m.Pay:0} pesos at any {(m.For == Nation.Pirates ? "haven" : $"{Adjective(m.For)} port")}."
+    public string Standing(Mission m) => m.State == Progress.Done
+        ? $"{(m.EscortOutcome is { } outcome ? $"{outcome}\n" : "")}Done. {m.Pay:0} pesos at any {(m.For == Nation.Pirates ? "haven" : $"{Adjective(m.For)} port")}."
         : m.Kind switch
         {
             Errand.Escort => ConvoyReport(m),
@@ -732,10 +748,10 @@ public sealed partial class Career
     public string Destination(Mission m)
     {
         var home = m.State == Progress.Done || m is { Kind: Errand.Rescue, Along: >= 1 };
-        if (home) return State.Ports.Keys.Where(k => m.For == Nation.Pirates ? Town(k).Haven : RulerOf(k) == m.For).MinBy(k => Rules.Chart.StillToSail(k, Player.Position))!;
-        if (m.Kind != Errand.Hunt) return m.To;
-        var at = Mark(m);
-        return Rules.Data.Towns.Keys.Concat(Rules.Chart.Marks.Keys).MinBy(k => (Rules.Chart.Aim(k) - at).Length)!;
+        if (home) return ActivePorts.Where(k => m.For == Nation.Pirates ? Town(k).Haven : RulerOf(k) == m.For).MinBy(k => Rules.Chart.StillToSail(k, Player.Position))!;
+        if (m.Kind != Errand.Hunt || m.Spot is null) return m.To;
+        var at = m.State == Progress.Offered ? m.Spot.Value : Mark(m);
+        return ActivePorts.Concat(Rules.Chart.Marks.Keys).MinBy(k => (Rules.Chart.Aim(k) - at).Length)!;
     }
 
     /// <summary>Where a mission leads next.</summary>

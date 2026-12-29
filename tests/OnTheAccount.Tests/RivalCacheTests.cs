@@ -92,7 +92,7 @@ public sealed class RivalCacheTests
             Assert.Equal(leg + 1, hunt.Expedition.Leg);
         }
         Assert.True(hunt.Solved);
-        Assert.Equal(hunt.Reward, career.Company.Chest);
+        Assert.Equal(hunt.Reward + career.CacheStakes(cache), career.Company.Chest);
         Assert.InRange(rival.ToPlayer.Grudge, 30, 100);
         Assert.DoesNotContain(hunt, career.TreasureCourses);
 
@@ -107,7 +107,8 @@ public sealed class RivalCacheTests
         Assert.True(restored.MatchTreasure(legend, legend.Mark).Done);
         Assert.True(Career.Load(restored.Rules, restored.Save(), "First legend").State.Treasures[legend.Id].Matched);
         Assert.False(restored.RecoverTreasure(recovered.Hunt).Done);
-        Assert.Equal(hunt.Reward, restored.Company.Chest);
+        Assert.Equal(hunt.Reward + career.CacheStakes(cache), restored.Company.Chest);
+        Assert.Equal(career.Company.Chest, restored.TreasureValue(recovered.Hunt));
     }
 
     [Fact]
