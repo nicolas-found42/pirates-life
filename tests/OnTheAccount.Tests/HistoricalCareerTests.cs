@@ -201,6 +201,18 @@ public class HistoricalCareerTests
         Assert.NotEmpty(tortugaCareer.Epilogue.Companions!);
         Assert.Contains(portRoyalCareer.Epilogue.Lines, l => l.Contains("took up residence in Port Royal"));
 
+        // A married captain retiring away from their spouse's home port keeps one consistent residence across header and narrative.
+        var marriedAway = NationTests.Start(seed: 39);
+        var vale = marriedAway.Rules.Data.Partners.Single(p => p.Id == "vale"); // Tortuga
+        marriedAway.State.Partners.Add(new Partner { Id = vale.Id, Relationship = Relationship.Married, Helped = true });
+        marriedAway.State.MarriedOnce = vale.Id;
+        Assert.True(NationTests.Call(marriedAway, "portRoyal").Done);
+        marriedAway.Company.Chest = 1600;
+        Assert.True(marriedAway.Retire().Done);
+        Assert.Equal("Port Royal", marriedAway.Epilogue!.Residence);
+        Assert.Contains(marriedAway.Epilogue.Lines, l => l.Contains("You settled in Port Royal with your spouse, Mara Vale."));
+        Assert.DoesNotContain(marriedAway.Epilogue.Lines, l => l.Contains("You settled in Tortuga"));
+
         // Save/load preserves ending Residence, Companions, LandAcres, ProtectedSavings.
         var saved = portRoyalCareer.Save();
         var loaded = Career.Load(GameData.Rules, saved, "Retirement residence");

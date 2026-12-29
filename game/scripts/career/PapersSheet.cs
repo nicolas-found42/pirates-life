@@ -173,7 +173,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         {
             var row = Row(10);
             row.Text(CareerHud.Mark(line.Kind), 17, Ui.Red).CustomMinimumSize = new Vector2(22, 0) * Ui.Scale;
-            var date = new DateOnly(Career.Rules.Data.Start.Year, 3, 1).AddDays((int)line.Day);
+            var date = Career.ReportDay(line.Day);
             row.Text($"{date:d MMM yyyy}", 15, Ui.Faded).CustomMinimumSize = new Vector2(100, 0) * Ui.Scale;
             var text = row.Text(Figures && line.Change is { } change ? $"{line.Text} ({change})" : line.Text, 17);
             text.AutowrapMode = TextServer.AutowrapMode.WordSmart;

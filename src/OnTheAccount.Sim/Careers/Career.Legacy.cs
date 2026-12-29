@@ -231,19 +231,19 @@ public sealed partial class Career
             if (rescued.Length > 0)
                 lines.Add($"You hunted down {MendozaName} at sea and brought {string.Join(" and ", rescued)} safely home.");
         }
+        var residence = State.InPort is { } retirePort ? PlaceName(retirePort)
+            : VisitingSettlement is { } retireSettlement ? retireSettlement.Name
+            : VisitingHideout && HomeCove is { } retireCove ? retireCove.Name
+            : Nearest(Player.Position);
         var bond = State.Partners.MaxBy(Bond);
         if (bond is not null && Bond(bond) >= .8 && Rules.Data.Partners.FirstOrDefault(p => p.Id == bond.Id) is { } companion)
-            lines.Add(bond.Relationship == Relationship.Married ? $"You settled in {PlaceName(companion.Port)} with your spouse, {companion.Name}."
+            lines.Add(bond.Relationship == Relationship.Married ? $"You settled in {residence} with your spouse, {companion.Name}."
                 : $"You kept in touch with {companion.Name} in {PlaceName(companion.Port)}.");
         var loyal = State.Officers.Where(officer => officer.Quest == OfficerQuest.Fulfilled)
             .MaxBy(officer => officer.Loyalty) ?? State.Officers.Where(officer => officer.Loyalty >= 70).MaxBy(officer => officer.Loyalty);
         if (loyal is not null) lines.Add($"{loyal.Name} stayed with your company to the end.");
         if (HomeCove is { } cove) lines.Add($"You left the crew an anchorage at {cove.Name}.");
         var voyages = State.Deeds.Voyages;
-        var residence = State.InPort is { } retirePort ? PlaceName(retirePort)
-            : VisitingSettlement is { } retireSettlement ? retireSettlement.Name
-            : VisitingHideout && HomeCove is { } retireCove ? retireCove.Name
-            : Nearest(Player.Position);
         var companions = new List<string>();
         if (bond is not null && Bond(bond) >= .8 && Rules.Data.Partners.FirstOrDefault(p => p.Id == bond.Id) is { } spouseOrPartner)
             companions.Add($"{spouseOrPartner.Name} ({(bond.Relationship == Relationship.Married ? "spouse" : "partner")})");
