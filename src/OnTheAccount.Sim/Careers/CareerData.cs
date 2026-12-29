@@ -19,8 +19,14 @@ public sealed record CareerData
     public required LossTuning Loss { get; init; }
     public required Dictionary<Good, GoodData> Goods { get; init; }
 
-    /// <summary>Pairs of nations at war.</summary>
+    /// <summary>Pairs of nations at war when a career begins.</summary>
     public required Nation[][] Wars { get; init; }
+    public required DiplomacyTuning Diplomacy { get; init; }
+    public required ServiceTuning Service { get; init; }
+    public required HunterTuning Hunters { get; init; }
+    public required AmendsTuning Amends { get; init; }
+    public required RenownTuning Renown { get; init; }
+    public required MissionTuning Missions { get; init; }
     public required Dictionary<string, TownData> Towns { get; init; }
 
     /// <summary>What ships of each nation are called.</summary>
@@ -188,6 +194,10 @@ public sealed record StandingTuning
     /// <summary>Share of what you lose with a nation that its enemies think better of you.</summary>
     [Limits(0, 2)] public required double EnemyThanks { get; init; }
 
+    /// <summary>The same for how much worse its allies think of you, and how many times over a friend feels a betrayal.</summary>
+    [Limits(0, 2)] public required double AlliesMind { get; init; }
+    [Limits(1, 5)] public required double Betrayal { get; init; }
+
     /// <summary>Points a month that old quarrels fade.</summary>
     [Limits(0, 20)] public required double FadePerMonth { get; init; }
 
@@ -274,6 +284,4 @@ public sealed class CareerRules(CareerData data, Tuning tuning, WeatherTuning we
     {
         Engagement = tuning.Engagement with { CommitRange = data.Meeting.CommitRange, EscapeRange = data.Meeting.EscapeRange, EscapeSeconds = data.Meeting.EscapeSeconds },
     };
-
-    public bool AtWar(Nation a, Nation b) => a != b && (a == Nation.Pirates || b == Nation.Pirates || Data.Wars.Any(w => w.Contains(a) && w.Contains(b)));
 }

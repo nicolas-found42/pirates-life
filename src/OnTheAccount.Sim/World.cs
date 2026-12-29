@@ -115,6 +115,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     {
         ships.Remove(ship);
         captains.RemoveAll(c => c.Ship == ship);
+        foreach (var captain in captains.Where(c => c.Quarry == ship)) captain.Quarry = null;
         Engagement?.Leave(ship);
     }
 
@@ -279,6 +280,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         captains.Clear();
         ships.AddRange(state.Ships.Select(s => Ship.Restore(s, classes[s.Kind])));
         captains.AddRange(state.Captains.Select(c => Captain.Restore(c, Find(c.Ship) ?? throw new InvalidDataException($"captain without a ship: {c.Ship}"), temperaments)));
+        foreach (var chase in state.Captains.Where(c => c.Quarry is not null)) captains.First(c => c.Ship.Id == chase.Ship).Quarry = Find(chase.Quarry!.Value);
     }
 
     /// <summary>Moves the calendar on while the ships wait, for a stay in port.</summary>

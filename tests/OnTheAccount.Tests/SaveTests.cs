@@ -70,8 +70,8 @@ public sealed class SaveTests : IDisposable
     public void Saves_carry_a_version_and_newer_ones_are_refused_politely()
     {
         var json = new Career(GameData.Rules, 1).Save();
-        Assert.StartsWith("{\"version\":2,", json);
-        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":2,", "\"version\":99,"), "Later"));
+        Assert.StartsWith("{\"version\":3,", json);
+        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":3,", "\"version\":99,"), "Later"));
         Assert.Contains("newer version of the game", error.Message);
     }
 
@@ -105,6 +105,48 @@ public sealed class SaveTests : IDisposable
         state.Ports.Remove("santiago");
         Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, DataFile.Write(file), "Incomplete"));
     }
+
+    [Fact]
+    public void A_career_from_before_there_were_ranks_carries_on()
+    {
+        using var file = new System.IO.Compression.GZipStream(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "saves", "stage-2.career.gz")), System.IO.Compression.CompressionMode.Decompress);
+        var json = new StreamReader(file).ReadToEnd();
+        var old = SaveFile.Read(json, "Before");
+        Assert.Equal(2, old.Version);
+        var career = Career.Load(GameData.Rules, json, "Before");
+        Assert.Equal(old.Career.Company.Chest, career.Company.Chest);
+        Assert.Equal(old.Career.Standing, career.State.Standing);
+        Assert.Equal(old.Career.Vessels.Count, career.State.Vessels.Count);
+        Assert.All(Career.Crowns, c => Assert.Equal(0, career.With(c).Rank));
+        Assert.Equal(new Ensign(Colours.Own), career.State.Flag);
+
+        // What history had already brought about by that day is true, and it is no news.
+        var made = new DateOnly(1697, 9, 20);
+        if (career.Date < made) Assert.True(career.AtWar(Nation.England, Nation.France));
+        Assert.Equal(career.AtWar(Nation.England, Nation.France), career.ThoughtAtWar(Nation.England, Nation.France));
+        var saved = career.Save();
+        Assert.StartsWith("{\"version\":3,", saved);
+        Assert.Equal(saved, Career.Load(GameData.Rules, saved, "After").Save());
+        new CareerBot(career, raids: true) { Serves = Nation.England, Spares = [Nation.England] }.Play(365);
+    }
+
+    [Fact]
+    public void A_career_in_service_plays_on_the_same_after_loading() => Parallel.ForEach([Nation.England, Nation.France, Nation.Pirates], nation =>
+    {
+        CareerBot Captain(Career c) => new(c, raids: true) { Serves = nation, Spares = [nation], Flag = new(nation == Nation.Pirates ? Colours.Black : Colours.Own) };
+        var original = new Career(GameData.Rules, 11);
+        var bot = Captain(original);
+        bot.Play(300);
+        for (var i = 0; i < 400_000 && !(original.CanSave && original.AtSea && original.Orders.Any()); i++) bot.Turn();
+        Assert.True(original.CanSave && original.Orders.Any(), "never took any work on");
+        var loaded = Career.Load(GameData.Rules, original.Save(), "test");
+        var (one, other) = (Captain(original), Captain(loaded));
+        one.Play(500);
+        other.Play(500);
+        while (!original.CanSave) one.Turn();
+        while (!loaded.CanSave) other.Turn();
+        Assert.Equal(original.Save(), loaded.Save());
+    });
 
     [Fact]
     public void A_damaged_save_says_so_and_never_crashes()

@@ -16,6 +16,38 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
         return $"{Career.Date:d MMMM yyyy}.  Chest {company.Chest:N0}, your own {company.Fortune:N0} pesos.  {Career.Men:0} men.  Hold {Career.Laden:0} of {Career.Hold:0} tons.  Food for {food:0.#} months{(food < 1.5 ? " (low!)" : "")}.";
     }
 
+    /// <summary>"England, Spain and the Netherlands"</summary>
+    protected static string Listed(string[] names) => names.Length < 2 ? string.Concat(names) : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+
+    /// <summary>How much you are feared, and how far you are believed.</summary>
+    protected void Reputation()
+    {
+        var renown = Career.State.Renown;
+        Gauge("Fear", renown.Fear / 100, $"{renown.Fear switch { < 15 => "Nobody has heard of you", < 35 => "A name in a few taverns", < 60 => "Captains talk about you", < 80 => "Merchants run when they know you", _ => "They frighten children with you" }}{(Figures ? $" ({renown.Fear:0} of 100)" : "")}", Ui.Red);
+        Gauge("Word", renown.Word / 100, $"{renown.Word switch { < 20 => "Nobody believes you", < 40 => "They count their change", < 60 => "As good as most", < 80 => "You keep your promises", _ => "Your word is enough" }}{(Figures ? $" ({renown.Word:0} of 100)" : "")}", Ui.Green);
+        Write("Ships that fear you give up sooner, if they also believe you will spare them.", 16, Ui.Faded);
+    }
+
+    /// <summary>What somebody here would like done, and what they are waiting for you to hand over.</summary>
+    protected void Jobs(Giver giver)
+    {
+        var landing = Career.Orders.Where(m => m.Giver == giver && m is { Kind: Errand.Supply, State: Progress.Taken } && m.To == Career.State.InPort).ToArray();
+        var offers = Career.Offers.Where(m => m.Giver == giver).ToArray();
+        if (landing.Length + offers.Length == 0) return;
+        Write(giver == Giver.Tavern ? "A quiet word in the corner" : "Work", 22);
+        foreach (var mission in landing) Choice($"Land {mission.Tons:0} tons of {Career.Rules.Data.Goods[mission.Cargo!.Value].Name.ToLowerInvariant()}\nYou promised it, for {mission.Pay:N0} pesos", () => Say(Career.Land(mission)), Career.CannotLand(mission));
+        foreach (var offer in offers)
+        {
+            var thanks = offer.For == Nation.Pirates ? "" : $", and {Career.The(offer.For)} will thank you";
+            Choice($"{offer.Title}\n{offer.Story}\n{offer.Pay:N0} pesos{thanks}. You would have {offer.Days:0} days.", () => Say(Career.Accept(offer), "stamp"), Career.CannotTake(offer));
+        }
+
+        Rule();
+    }
+
+    /// <summary>Says on the way in that there is work to be had.</summary>
+    protected string Wants(Giver giver) => Career.Offers.Count(m => m.Giver == giver) switch { 0 => "", 1 => "   ★ work for you", var many => $"   ★ {many} pieces of work" };
+
     protected string PictureOf(Nation nation) => $"scenes/port_{Word(nation)}.jpg";
     protected static string Word(Nation nation) => nation switch { Nation.England => "english", Nation.France or Nation.Netherlands => "french", Nation.Spain => "spanish", _ => "pirate" };
 }
@@ -29,6 +61,8 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Subtitle => $"{(town.Nation == Nation.Pirates ? "A pirate haven" : $"{Career.Adjective(town.Nation)} harbour")}. {town.Story}";
     protected override bool CanGoBack => false;
 
+    private string? Honour() => !town.Haven && Career.Crowns.Contains(town.Nation) && Career.WhyNoHonour(town.Nation) is null ? $"   ★ {Career.NextRank(town.Nation)!.Title}" : null;
+
     // Escape has to lead somewhere, and at sea it leads to the menu.
     public override void Back() => Pile.Open(new PauseSheet(Stage));
 
@@ -38,10 +72,10 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         var port = Career.State.Ports[Career.State.InPort!];
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 17, Ui.Green);
         Rule();
-        Choice("The merchant\nBuy and sell cargo and provisions", () => Pile.Open(new MerchantSheet(Stage)));
-        Choice($"{town.Tavern}\nMen looking for a ship, and talk", () => Pile.Open(new TavernSheet(Stage)));
+        Choice($"The merchant{Wants(Giver.Merchant)}\nBuy and sell cargo and provisions", () => Pile.Open(new MerchantSheet(Stage)));
+        Choice($"{town.Tavern}{Wants(Giver.Tavern)}\nMen looking for a ship, and talk", () => Pile.Open(new TavernSheet(Stage)));
         Choice("The shipwright\nRepairs, prizes and your flagship", () => Pile.Open(new YardSheet(Stage)), town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
-        Choice($"{Career.State.Ports[Career.State.InPort!].Governor}\n{town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
+        Choice($"{Career.State.Ports[Career.State.InPort!].Governor}{(Honour() ?? Wants(Giver.Governor))}\n{town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
         Choice("Divide the plunder\nPay off the crew and begin a new voyage", () => Pile.Open(new DivideSheet(Stage)));
         Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
@@ -104,6 +138,7 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         }
 
         Rule();
+        Jobs(Giver.Merchant);
         Choice("Done", Back);
         Foot.Say("Prices in pesos a ton. Spare keeps a month of food aboard.      Esc  back", "Prices in pesos a ton. Spare keeps a month of food aboard.      {B}  back");
     }
@@ -138,6 +173,7 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         Choice($"Stand the crew a night's drinking, {Career.DrinksCost:N0} pesos\nOut of your own purse. It lifts a gloomy crew for a while", () => Say(Career.StandDrinks(), "coins"),
             Career.Company.Fortune < Career.DrinksCost ? $"You have only {Career.Company.Fortune:N0} pesos of your own." : null);
         Rule();
+        Jobs(Giver.Tavern);
         Write("What people are saying", 22);
         foreach (var rumour in Career.Rumours()) Write($"“{rumour}”", 17);
         Rule();
@@ -207,20 +243,65 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
                 < 15 => "“Another captain. Keep the peace in my harbour and we shall get on.”",
                 _ => "“Always a pleasure, Captain. Our enemies have been speaking ill of you, which speaks well of you.”",
             }, 20);
+        if (!Town.Haven) Service();
         Rule();
-        foreach (var (nation, standing) in Career.State.Standing) NationLine(nation, standing);
-        Rule();
-        var any = false;
-        foreach (var nation in Career.State.Standing.Keys)
-            if (Career.Fine(nation) is > 0 and var fine)
-            {
-                any = true;
-                Choice($"Settle with {Career.Of(nation)} for {fine:N0} pesos\nThey will let bygones be bygones", () => Say(Career.PayFine(nation), "stamp"), fine > Career.Purse ? $"You have only {Career.Purse:N0} pesos, chest and all." : null);
-            }
+        Jobs(Giver.Governor);
+        foreach (var (nation, standing) in Career.State.Standing)
+        {
+            NationLine(nation, standing);
+            Amends(nation);
+        }
 
-        if (!any) Write("There is nothing here to settle.", 17, Ui.Faded);
+        Rule();
         Choice("Done", Back);
         Foot.Say("Esc  back", "{B}  back");
+    }
+
+    /// <summary>Your place in this nation's service, and what it lets you ask for.</summary>
+    private void Service()
+    {
+        var nation = Town.Nation;
+        var others = Career.Crowns.Where(n => n != nation).ToArray();
+        var (foes, friends) = (others.Where(n => Career.ThoughtAtWar(nation, n)).Select(Career.The).ToArray(), others.Where(n => Career.Allied(nation, n)).Select(Career.The).ToArray());
+        Write($"{Career.Of(nation)} is {(foes.Length == 0 ? "at peace" : $"at war with {Listed(foes)}")}{(friends.Length == 0 ? "" : $", and allied with {Listed(friends)}")}.", 18);
+        if (Career.RankOf(nation) is { } rank) Write($"You are {rank.Title} of {Career.The(nation)}. {rank.Benefit}.", 18, Ui.Green);
+        if (Career.State.Divided is { } divided && (divided.A == nation || divided.B == nation))
+        {
+            var rival = divided.A == nation ? divided.B : divided.A;
+            Choice($"Declare for {Career.The(nation)}\nIt is at war with {Career.The(rival)}, and both count on you. You have {divided.Until - Career.Day:0} days to choose, and the other will reduce you to {Career.Rules.Data.Service.Ranks[Career.Rules.Data.Service.Capped - 1].Title}", () => Say(Career.DeclareFor(nation), "stamp"));
+        }
+
+        if (Career.NextRank(nation) is { } next)
+        {
+            var price = Career.LetterPrice(nation);
+            Choice($"{(Career.With(nation).Rank == 0 ? "Take a letter of marque" : $"Be made {next.Title}")}{(price > 0 ? $" for {price:N0} pesos" : "")}\n{next.Benefit}", () =>
+            {
+                var reply = Career.AcceptHonour();
+                Say(reply, "sting_victory");
+            }, Career.WhyNoHonour(nation) ?? (price > Career.Purse ? $"It costs {price:N0} pesos, and you have {Career.Purse:N0}." : null));
+        }
+
+        if (Career.With(nation).Rank >= Career.Rules.Data.Service.Exclusive)
+        {
+            var spare = Career.NoSupport is null ? Career.Spare(nation) : null;
+            Choice($"Ask for a warship{(spare is { } offer ? $": the {offer.Ship.Name}, {Career.Sort(offer.Ship)}" : "")}\nShe sails with you for {Career.Rules.Data.Service.SupportDays:0} days{(spare is { Days: > 0 } far ? $", and needs {far.Days} days to get here" : "")}", () => Say(Career.CallSupport(), "stamp"), Career.NoSupport);
+        }
+
+        if (Career.With(nation).Rank >= Career.Rules.Data.Service.Ranks.Length) Choice("Name a governor\nChoose who runs one of its towns", () => Pile.Open(new NamingSheet(Stage)), Career.NoNaming(Career.State.InPort!));
+    }
+
+    /// <summary>What can be done here about a nation that is angry with you.</summary>
+    private void Amends(Nation nation)
+    {
+        if (Career.Fine(nation) is > 0 and var fine)
+            Choice($"Settle with {Career.The(nation)} for {fine:N0} pesos\nThey will let bygones be bygones", () => Say(Career.PayFine(nation), "stamp"), fine > Career.Purse ? $"You have only {Career.Purse:N0} pesos, chest and all." : null);
+        if (Career.Hostile(nation) && (Town.Nation == nation || Town.Haven))
+            Choice($"Take a pardon from {Career.The(nation)}\nIt costs nothing but your promise to leave its ships alone for a year. Nobody forgives breaking one", () => Say(Career.AcceptPardon(nation), "stamp"), Career.NoPardon(nation));
+        if (Career.State.Standing[nation] < -10 && Town.Nation != nation && !Town.Haven)
+        {
+            var price = Career.EnvoyPrice(nation);
+            Choice($"Send an envoy to {Career.The(nation)} for {price:N0} pesos\nHe can win back some goodwill, if his ship gets there", () => Say(Career.SendEnvoy(nation), "stamp"), Career.NoEnvoy(nation) ?? (price > Career.Purse ? $"You have only {Career.Purse:N0} pesos." : null));
+        }
     }
 
     private void NationLine(Nation nation, double standing) => Gauge(Career.Of(nation), (standing + 100) / 200,

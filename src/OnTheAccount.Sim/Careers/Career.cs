@@ -37,6 +37,7 @@ public sealed partial class Career
             Vessels = [], Prizes = [], Replacements = [], Wrecks = [], Log = [], Wake = [], Peace = start.Grace, GrappleRest = 0, UntilLooked = 0,
             Deeds = new Deeds { Prizes = 0, Sunk = 0, Losses = 0, Voyages = 0, Plunder = 0 },
         };
+        DrawUpPacts();
         Company.Cargo[Good.Provisions] = start.Provisions;
         var harbour = rules.Chart.Map.Harbours[start.Port];
         var ship = World.AddShip(rules.Ships[start.Ship], harbour.Anchorage(), harbour.Seaward, start.Ship);
@@ -45,6 +46,7 @@ public sealed partial class Career
         SetSpirits();
         State.InPort = start.Port;
         CallOnContacts(start.Port);
+        FindWork(start.Port);
         Note(LogKind.Port, $"{start.Year}. You have the {start.ShipName}, {start.Crew} men and {start.Fortune:0} pesos.");
     }
 
@@ -91,6 +93,7 @@ public sealed partial class Career
         FollowUp();
         KeepCalendar();
         if (AtSea) LookAround();
+        if (AtSea) Hail();
         FollowFlagship();
     }
 
@@ -115,16 +118,15 @@ public sealed partial class Career
     private void LiveOneDay()
     {
         TendTowns();
+        KeepCompany();
         TendTraffic();
         TendCrew();
-        foreach (var nation in State.Standing.Keys.ToArray())
-        {
-            var fade = Rules.Data.Standing.FadePerMonth / 30;
-            var now = State.Standing[nation];
-            State.Standing[nation] = Math.Abs(now) <= fade ? 0 : now - Math.Sign(now) * fade;
-            if (now <= Rules.Data.Standing.Hostile && State.Standing[nation] > Rules.Data.Standing.Hostile)
-                Note(LogKind.Nation, $"{Of(nation)}: no longer hunting you. Time has cooled the quarrel.", $"{State.Standing[nation]:0} of 100");
-        }
+        FadeStanding();
+        FadeRenown();
+        TendDiplomacy();
+        TendLoyalties();
+        TendHunters();
+        TendMissions();
     }
 
     /// <summary>Lets days go by ashore, with the rest of the world carrying on.</summary>
@@ -146,6 +148,9 @@ public sealed partial class Career
     }
 
     public static string Of(Nation nation) => nation switch { Nation.Pirates => "Pirates", _ => nation.ToString() };
+
+    /// <summary>The same in the middle of a sentence.</summary>
+    public static string The(Nation nation) => nation is Nation.Netherlands or Nation.Pirates or Nation.Kalinago or Nation.Miskitu ? $"the {(nation == Nation.Pirates ? "pirates" : Of(nation))}" : Of(nation);
     public static string Adjective(Nation nation) => nation switch { Nation.England => "English", Nation.France => "French", Nation.Spain => "Spanish", Nation.Netherlands => "Dutch", Nation.Pirates => "Pirate", _ => Of(nation) };
 
     /// <summary>"an English sloop"</summary>
@@ -169,6 +174,8 @@ public sealed partial class Career
         if (State.UntilLooked > 0) return;
         State.UntilLooked = 0.25;
         var traffic = Rules.Data.Traffic;
+        KeepCompany();
+        PickUpCastaways();
         foreach (var vessel in State.Vessels)
         {
             var gap = (vessel.Position - Player.Position).Length;
@@ -179,11 +186,22 @@ public sealed partial class Career
         {
             var ship = World.Find(vessel.Ship)!;
             vessel.Position = ship.Position;
+            LookTwice(vessel, ship, 0.25);
             if (World.Engagement is { } fight && (fight.Opponents.Contains(ship) || fight.Allies.Contains(ship))) continue;
             var captain = World.Captains.First(c => c.Ship == ship);
-            if (captain.Finished) Arrive(vessel);
+            captain.InCompany = vessel.Id == State.Consort?.Vessel || Concerning(vessel) is { Kind: Errand.Escort };
+            if (vessel.Id == State.Consort?.Vessel) captain.Behaviour = Behaviour.Follower;
+            else if (captain.Caught(Work.TakeSeconds) is { } caught && VesselOf(caught) is { } victim)
+            {
+                World.Remove(caught);
+                Taken(vessel, victim);
+            }
+            else if (captain.Finished && !Blockaded(vessel.To)) Arrive(vessel);
             else if ((ship.Position - Player.Position).Length > traffic.Far) Vanish(vessel);
+            else if (vessel.Prey is not null && !Hunts(vessel, ship)) LieInWait(vessel, ship, captain);
             else captain.Behaviour = Hunts(vessel, ship) ? Behaviour.Raider : Behaviour.Trader;
+
+            if (vessel.Trade == Trade.Merchant && captain.Behaviour == Behaviour.Trader && Afraid(vessel) && (ship.Position - Player.Position).Length < Repute.WaryRange * World.Clearness) captain.Avoid(2);
         }
 
         foreach (var wreck in State.Wrecks.Where(w => World.Tick - w.Tick > 14 * World.TicksPerSecond).ToArray())
@@ -199,11 +217,26 @@ public sealed partial class Career
     private bool Hunts(Vessel vessel, Ship ship)
     {
         if (Day < State.Peace || ship.Fate != Fate.Afloat) return false;
-        if (vessel.Trade == Trade.Merchant) return false;
-        if (vessel.Trade == Trade.Warship && State.Standing[vessel.Nation] > Rules.Data.Standing.Hostile) return false;
-        // Every other pirate would rather look for a merchant.
-        if (vessel.Trade == Trade.Pirate && vessel.Id % 2 == 0) return false;
-        return Captain.Weigh(ship, Player, Rules.Temperaments[vessel.Temper]) is Goal.Outgun or Goal.Board;
+        if (vessel.Trade == Trade.Merchant || vessel.Id == State.Consort?.Vessel) return false;
+        if (vessel.Trade == Trade.Warship)
+        {
+            var enemy = Outlawed || State.Flag.Kind == Colours.Nation && AtWar(State.Flag.Nation, vessel.Nation) || !Fooled(vessel) && Hostile(vessel.Nation);
+            if (!enemy) return false;
+        }
+
+        // Pirates leave one of their own alone, and every other one would rather look for a merchant.
+        if (vessel.Trade == Trade.Pirate && (Outlawed || vessel.Id % 2 == 0)) return false;
+        return Captain.Weigh(ship, Player, Rules.Temperaments[vessel.Temper], vessel.Hunting ? 1 : Dread) is Goal.Outgun or Goal.Board;
+    }
+
+    /// <summary>Waits off the port for one particular ship, and goes for her when she comes.</summary>
+    private void LieInWait(Vessel vessel, Ship ship, Captain captain)
+    {
+        captain.Quarry = State.Vessels.Find(v => v.Id == vessel.Prey) is { Ship: >= 0 } prey && World.Find(prey.Ship) is { Fate: Fate.Afloat } hull
+            && (hull.Position - ship.Position).Length < Work.Pounce * World.Clearness ? hull : null;
+        var waiting = captain.Quarry is null && (ship.Position - Rules.Chart.Places[vessel.To]).Length < Work.Lurk;
+        if (waiting && captain.Behaviour != Behaviour.Lurker) captain.Station = ship.Position;
+        captain.Behaviour = captain.Quarry is not null || waiting ? Behaviour.Lurker : Behaviour.Trader;
     }
 
     private void Appear(Vessel vessel)
@@ -230,6 +263,7 @@ public sealed partial class Career
         World.Remove(ship);
         near.Remove(ship.Id);
         vessel.Ship = -1;
+        vessel.Doubt = 0;
         vessel.Way = Rules.Chart.RouteFrom(vessel.Position, vessel.To);
         vessel.Along = 0;
     }
@@ -289,6 +323,13 @@ public sealed partial class Career
             var lag = (station - follower.Position).Length - (World.Engagement is null ? 70 : 350);
             if (lag > 0) follower.Tow(station, lag * World.TickSeconds * World.Flow);
         }
+
+        if (ConsortShip is { Ship: >= 0 } consort && World.Captains.FirstOrDefault(c => c.Ship.Id == consort.Ship) is { } captain)
+        {
+            captain.Station = State.Wake[Math.Max(0, State.Wake.Count - 1 - 4 * (State.Prizes.Count + 1))];
+            var lag = (captain.Station - captain.Ship.Position).Length - 120;
+            if (lag > 0 && World.Engagement is null) captain.Ship.Tow(captain.Station, lag * World.TickSeconds * World.Flow);
+        }
     }
 
     /// <summary>Puts the flagship somewhere at sea. For rehearsals, not for play.</summary>
@@ -297,6 +338,9 @@ public sealed partial class Career
         LeavePort();
         Player.MoveTo(Rules.Chart.Clear(at), heading, Flagship.Speed * 0.6);
     }
+
+    /// <summary>Uses up one roll of the dice. For trying the same moment again with other luck.</summary>
+    internal void Roll() => luck.NextDouble();
 
     /// <summary>Brings ships from all over the map together around the flagship, to see how the game copes.</summary>
     public void Muster(int ships, double within = 260)
@@ -315,7 +359,7 @@ public sealed partial class Career
 
     // Saving
 
-    public static readonly int SaveVersion = 2;
+    public static readonly int SaveVersion = 3;
 
     public string Save()
     {
@@ -340,6 +384,8 @@ public sealed partial class Career
         if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - new DateOnly(rules.Data.Start.Year, 3, 1).DayNumber ||
             State.Calendar != (long)Day || State.InPort is { } port && !rules.Data.Towns.ContainsKey(port))
             throw new InvalidDataException("The date or port is invalid.");
+        // Before version 3 the wars never changed.
+        CatchUpWithHistory();
         if (file.Version == 1) ExpandChart();
         if (!rules.Data.Towns.Keys.ToHashSet().SetEquals(State.Ports.Keys) ||
             State.Ports.Values.Any(p => p.Population < 1 || p.Governor.Length == 0 || Goods.Any(g => !p.Stores.ContainsKey(g))) ||
@@ -351,6 +397,18 @@ public sealed partial class Career
                 p.Expected.Any(l => l.Day < 0 || l.Goods.Any(g => !Enum.IsDefined(g))) ||
                 p.RaidUntil.Keys.Any(g => !Enum.IsDefined(g))))
             throw new InvalidDataException("A harbour has invalid records.");
+
+        if (State.Pacts.Count != 6 || State.Pacts.Any(p => !IsCrown(p.A) || !IsCrown(p.B) || p.A == p.B) || State.Pacts.Select(p => (Math.Min((int)p.A, (int)p.B), Math.Max((int)p.A, (int)p.B))).Distinct().Count() != 6 ||
+            !State.Service.Keys.ToHashSet().SetEquals(Crowns) || State.Service.Values.Any(s => s.Rank < 0 || s.Rank > rules.Data.Service.Ranks.Length) ||
+            State.History < 0 || State.History > rules.Data.Diplomacy.History.Length ||
+            State.Decrees.Select(d => d.Decree).Concat(State.Vessels.Select(v => v.Dispatch?.Decree).OfType<Decree>()).Concat(State.Missions.Select(m => m.Decree).OfType<Decree>()).Any(d => !IsCrown(d.By) || !IsCrown(d.With) || d.By == d.With) ||
+            State.Divided is { } split && (!IsCrown(split.A) || !IsCrown(split.B)) ||
+            !(State.Renown.Fear is >= 0 and <= 100) || !(State.Renown.Word is >= 0 and <= 100) || !Enum.IsDefined(State.Flag.Kind) || State.Flag.Kind == Colours.Nation && !IsCrown(State.Flag.Nation))
+            throw new InvalidDataException("The records of wars, ranks or your name are incomplete.");
+        if (State.Missions.Any(m => !IsPort(m.From) || !rules.Chart.Places.ContainsKey(m.To) && !rules.Chart.Marks.ContainsKey(m.To) || !Enum.IsDefined(m.Kind) || !Enum.IsDefined(m.State) || !Enum.IsDefined(m.For) ||
+                m.Id >= State.NextMission || m.Kind is Errand.Supply or Errand.Freight && m.Cargo is null || m.Kind is Errand.Hunt or Errand.Intercept or Errand.Rescue && m.Spot is null || m.Kind == Errand.Blockade && !(m.Against is { } a && IsCrown(a))))
+            throw new InvalidDataException("A mission has lost its port, ship or cargo.");
+        if (State.Castaways.Any(c => !rules.Chart.Marks.ContainsKey(c.Place))) throw new InvalidDataException("Castaways are nowhere on the chart.");
 
         bool Valid(Report r) => IsPort(r.Origin) && r.Day >= 0 && r.Day <= Day && Goods.All(r.Prices.ContainsKey);
         foreach (var book in State.Ports.Values.Select(p => p.Post).Append(State.Notebook))

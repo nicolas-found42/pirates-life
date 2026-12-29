@@ -9,6 +9,7 @@
     <ProjectReference Include="../../src/OnTheAccount.Sim/OnTheAccount.Sim.csproj" />
     <!-- Tests run against the game's real data files. -->
     <None Include="../../game/data/**/*.json" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="saves/*.gz" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

@@ -10,6 +10,9 @@ public enum Behaviour
 
     /// <summary>Keeps station astern of the player and stays out of fights.</summary>
     Follower,
+
+    /// <summary>Waits at a station for one particular ship that isn't the player's, and takes her.</summary>
+    Lurker,
 }
 
 /// <summary>Steers a ship the player doesn't control, using the same helm and sails.</summary>
@@ -18,7 +21,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
     private double closest = double.MaxValue;
     private double sinceGained;
     private double sulking;
-    private double untilSteered, steering, avoiding;
+    private double untilSteered, steering, avoiding, alongside;
 
     public Ship Ship { get; } = ship;
     public Behaviour Behaviour { get; internal set; } = behaviour;
@@ -41,11 +44,20 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
     /// <summary>Who it fights when that isn't the player.</summary>
     public Ship? Foe { get; internal set; }
 
+    /// <summary>The ship a lurker is after, once she is in reach.</summary>
+    public Ship? Quarry { get; internal set; }
+
+    /// <summary>The ship it has been alongside for this long, if there is one.</summary>
+    internal Ship? Caught(double seconds) => alongside >= seconds ? Quarry : null;
+
     /// <summary>A harbour that would take it in.</summary>
     public Vec2? Refuge { get; internal set; }
 
     /// <summary>Where a follower tries to be.</summary>
     public Vec2 Station { get; internal set; }
+
+    /// <summary>Sails with the player by agreement, so there is no need to slow down for her.</summary>
+    public bool InCompany { get; internal set; }
 
     /// <summary>True while it keeps clear of a fight nearby.</summary>
     public bool KeepingClear => avoiding > 0;
@@ -78,6 +90,16 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
             var astern = Station - Ship.Position;
             Steer(world, astern.Bearing, seconds, astern.Length);
             Ship.Sail = astern.Length < 40 ? Sail.Reduced : Sail.Full;
+            return false;
+        }
+
+        if (Behaviour == Behaviour.Lurker && !opponent)
+        {
+            var chase = Quarry is { Fate: Fate.Afloat };
+            var gap = (chase ? Quarry!.Position + Vec2.FromBearing(Quarry.Heading, Quarry.Speed * Math.Min(6, (Quarry.Position - Ship.Position).Length / 25)) : Station) - Ship.Position;
+            Steer(world, gap.Bearing, seconds, gap.Length);
+            Ship.Sail = gap.Length < 40 ? Sail.Reduced : Sail.Full;
+            alongside = chase && (Quarry!.Position - Ship.Position).Length < 55 ? alongside + seconds : Math.Max(0, alongside - seconds * 0.5);
             return false;
         }
 
@@ -161,6 +183,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
     {
         if (Chasing || Goal != default || Foe is not null) sulking = 40;
         (Chasing, Foe, Goal, sinceDecided, avoiding, closest, sinceGained) = (false, null, default, Resolve, 0, double.MaxValue, 0);
+        (Menace, Yields, atBay) = (1, 1, false);
     }
 
     private void Steer(World world, double wanted, double seconds, double reach = double.MaxValue)
@@ -175,7 +198,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
     {
         Ship = Ship.Id, Behaviour = Behaviour, Temper = Temper, Bound = Bound, Route = route, Leg = Leg, Arrivals = Arrivals, Finished = Finished, Chasing = Chasing, Refuge = Refuge,
         Station = Station, HasChain = HasChain, HasGrape = HasGrape, Closest = closest, SinceGained = sinceGained, Sulking = sulking, UntilSteered = untilSteered,
-        Steering = steering, Avoiding = avoiding, SinceDecided = sinceDecided, UntilThought = untilThought, WantedHeading = wantedHeading, WantedShot = wantedShot,
+        Steering = steering, Avoiding = avoiding, SinceDecided = sinceDecided, UntilThought = untilThought, WantedHeading = wantedHeading, WantedShot = wantedShot, Alongside = alongside, Quarry = Quarry?.Id,
     };
 
     internal static Captain Restore(CaptainState s, Ship ship, IReadOnlyDictionary<string, Temperament> temperaments) => new(ship, s.Behaviour, s.Route)
@@ -183,7 +206,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
         Temperament = temperaments.GetValueOrDefault(s.Temper), Temper = s.Temper, Bound = s.Bound, Leg = s.Leg, Arrivals = s.Arrivals, Finished = s.Finished, Chasing = s.Chasing,
         Refuge = s.Refuge, Station = s.Station, HasChain = s.HasChain, HasGrape = s.HasGrape, closest = s.Closest, sinceGained = s.SinceGained, sulking = s.Sulking,
         untilSteered = s.UntilSteered, steering = s.Steering, avoiding = s.Avoiding, sinceDecided = s.SinceDecided, untilThought = s.UntilThought,
-        wantedHeading = s.WantedHeading, wantedShot = s.WantedShot,
+        wantedHeading = s.WantedHeading, wantedShot = s.WantedShot, alongside = s.Alongside,
     };
 }
 
@@ -213,6 +236,8 @@ public sealed record CaptainState
     public required double UntilThought { get; init; }
     public required double WantedHeading { get; init; }
     public required Shot WantedShot { get; init; }
+    public double Alongside { get; init; }
+    public int? Quarry { get; init; }
 }
 
 public static partial class Seamanship

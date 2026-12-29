@@ -3,7 +3,7 @@ namespace OnTheAccount.Sim;
 /// <summary>What a captured ship offers, until you decide what becomes of her.</summary>
 public sealed class Spoils
 {
-    internal Spoils(Vessel vessel, Ship ship, double gold, int volunteers) => (Vessel, Ship, Gold, Volunteers) = (vessel, ship, gold, volunteers);
+    internal Spoils(Vessel vessel, Ship ship, double gold, int volunteers, double held) => (Vessel, Ship, Gold, Volunteers, Held) = (vessel, ship, gold, volunteers, held);
 
     internal Vessel Vessel { get; }
     public Ship Ship { get; }
@@ -16,9 +16,12 @@ public sealed class Spoils
     /// <summary>Her men who would sail with you, and how many have been taken on.</summary>
     public int Volunteers { get; internal set; }
     public IReadOnlyDictionary<Good, double> Cargo => Vessel.Cargo;
+
+    /// <summary>Pesos that the terms leave with her people. 0 when there were no terms, or you have broken them.</summary>
+    public double Held { get; internal set; }
 }
 
-public enum PrizeFate { Keep, Sink, LetGo }
+public enum PrizeFate { Keep, Sink, LetGo, NoQuarter }
 
 /// <summary>Everything a fight leads to: boardings, prizes, a changed name with each nation, and defeat.</summary>
 public sealed partial class Career
@@ -62,6 +65,7 @@ public sealed partial class Career
     private void Begun(Engagement fight)
     {
         CountTheDead(begins: true);
+        ShowYourself(fight);
         foreach (var ship in fight.Opponents)
         {
             if (VesselOf(ship) is not { } vessel) continue;
@@ -69,31 +73,10 @@ public sealed partial class Career
             if (fight.StartedBy == Player)
             {
                 Note(LogKind.Battle, $"You go after the {vessel.Name}, {Sort(vessel)}, off {place}.");
-                Offend(vessel.Nation, Rules.Data.Standing.Attack, $"You attacked the {vessel.Name} off {place}");
+                Offend(vessel, Rules.Data.Standing.Attack, $"You attacked the {vessel.Name} off {place}");
             }
             else Note(LogKind.Battle, $"The {vessel.Name}, {Sort(vessel)}, is coming for you off {place}.");
         }
-    }
-
-    /// <summary>Lowers your name with a nation and raises it with that nation's enemies.</summary>
-    private void Offend(Nation nation, double points, string why, bool rewardEnemies = true)
-    {
-        if (!State.Standing.TryGetValue(nation, out var before)) return;
-        var now = Math.Max(-100, before - points);
-        State.Standing[nation] = now;
-        var shut = before > Rules.Data.Standing.Hostile && now <= Rules.Data.Standing.Hostile;
-        Note(LogKind.Nation, $"{Of(nation)}: worse. {why}.{(shut ? " Its ports are shut to you and its warships will hunt you." : "")}", $"{before:0} to {now:0} of 100");
-        if (!rewardEnemies) return;
-        foreach (var enemy in State.Standing.Keys.Where(n => Rules.AtWar(n, nation)).ToArray()) Please(enemy, points * Rules.Data.Standing.EnemyThanks, $"{why}, and {Of(nation)} is the enemy");
-    }
-
-    private void Please(Nation nation, double points, string why)
-    {
-        if (!State.Standing.TryGetValue(nation, out var before)) return;
-        var now = Math.Min(100, before + points);
-        if (now - before < 0.5) return;
-        State.Standing[nation] = now;
-        Note(LogKind.Nation, $"{Of(nation)}: better. {why}.", $"{before:0} to {now:0} of 100");
     }
 
     /// <summary>Ships near a fight join it, or keep out of its way.</summary>
@@ -107,12 +90,13 @@ public sealed partial class Career
             var gap = (ship.Position - Player.Position).Length;
             if (ship.Fate != Fate.Afloat || gap > Rules.Data.Meeting.HelpRange * World.Clearness || fight.Opponents.Contains(ship) || fight.Allies.Contains(ship)) continue;
             var captain = World.Captains.First(c => c.Ship == ship);
-            if (vessel.Trade != Trade.Merchant && vessel.Nation == enemy.Nation && vessel.Nation != Nation.Pirates && fight.Opponents.Count(o => o.Fate == Fate.Afloat) < 2)
+            if (vessel.Id != State.Consort?.Vessel && vessel.Trade != Trade.Merchant && vessel.Nation == enemy.Nation && vessel.Nation != Nation.Pirates && fight.Opponents.Count(o => o.Fate == Fate.Afloat) < 2)
             {
                 World.Join(captain, Player);
+                Impress(captain);
                 Note(LogKind.Battle, $"The {vessel.Name} answers the {enemy.Name}'s call for help.");
             }
-            else if (vessel.Trade == Trade.Warship && Rules.AtWar(vessel.Nation, enemy.Nation) && State.Standing[vessel.Nation] >= 5 && fight.Allies.Count == 0)
+            else if (vessel.Trade == Trade.Warship && (vessel.Id == State.Consort?.Vessel || AtWar(vessel.Nation, enemy.Nation) && State.Standing[vessel.Nation] >= 5 && !Outlawed) && fight.Allies.Count == 0)
             {
                 World.Join(captain, foe);
                 Note(LogKind.Battle, $"The {Adjective(vessel.Nation)} {vessel.Name} joins in on your side.");
@@ -129,11 +113,14 @@ public sealed partial class Career
         if (wasOpponent)
         {
             State.Deeds.Sunk++;
-            Offend(vessel.Nation, Rules.Data.Standing.Sink, $"You sank the {vessel.Name}");
+            Offend(vessel, Rules.Data.Standing.Sink, $"You sank the {vessel.Name}");
+            Alarm(vessel.Nation, ship.Position);
+            SpreadFear(Repute.Sunk * (vessel.Trade == Trade.Merchant ? 1 : 2), $"You sank the {vessel.Name}");
             Cheer(Rules.Data.Crew.Victory * 0.4);
         }
 
-        Lose(vessel);
+        Strand(vessel);
+        Lose(vessel, wasOpponent);
     }
 
     private void Ended(Engagement fight)
@@ -163,15 +150,17 @@ public sealed partial class Career
     {
         if (State.GrappleRest > 0 || other.Fate != Fate.Afloat || World.Engagement?.Opponents.Contains(other) != true || VesselOf(other) is not { } vessel) return;
         grappled = other;
-        var odds = Player.Crew * Player.Morale / Math.Max(1, other.Crew * other.Morale);
-        if (luck.NextDouble() < 1 - Rules.Tuning.Gunnery.YieldWhenOutnumbered / Math.Max(0.01, odds))
+        var odds = Outmatched(other) * (vessel.Hunting ? 1 : Menace(other));
+        var yields = Defiant(other) ? 0 : Math.Min(1, Flying.Caught + Flying.CaughtWord * State.Renown.Word / 100);
+        if (luck.NextDouble() < yields * (1 - Rules.Tuning.Gunnery.YieldWhenOutnumbered / Math.Max(0.01, odds)))
         {
             Note(LogKind.Battle, $"The {vessel.Name} gives up as you come alongside: {other.Crew:0} men against your {Player.Crew:0}.");
             Take(other);
             return;
         }
 
-        var hidden = World.Weather?.Darkness > 0.6 || World.Weather?.Fury(Player.Position) > 0.5;
+        var fooled = surprised.Remove(other.Id);
+        var hidden = fooled || World.Weather?.Darkness > 0.6 || World.Weather?.Fury(Player.Position) > 0.5;
         var theirs = Aboard(other);
         var yours = Aboard(Player);
         if (World.Captains.First(c => c.Ship == other).Goal == Goal.Board)
@@ -183,9 +172,10 @@ public sealed partial class Career
         Scene = new Boarding(new BoardingSituation
         {
             Name = $"Alongside the {vessel.Name}",
-            Story = $"The hulls grind together{(hidden ? " in the dark" : "")}. You have {Player.Crew:0} men, and {other.Crew:0} wait at her rail."
+            Story = $"The hulls grind together{(fooled ? " before they have understood" : hidden ? " in the dark" : "")}. You have {Player.Crew:0} men, and {other.Crew:0} wait at her rail."
                 + (other.Hull < 0.5 ? " Her side is beaten in, and she will be hard to defend." : ""),
-            Yours = yours, Theirs = theirs, Hidden = hidden, Suspicion = hidden ? 0.45 : 1, Fear = 0.4, Trust = 0.5, CanSheerOff = true,
+            Yours = yours, Theirs = theirs, Hidden = hidden, Suspicion = fooled ? Repute.LastLook : hidden ? 0.45 : 1,
+            Fear = Math.Clamp(0.2 + State.Renown.Fear / 100, 0, 1), Trust = State.Flag.Kind == Colours.Red ? 0 : State.Renown.Word / 100, CanSheerOff = true,
         }, Rules.Boarding, luck.NextULong());
     }
 
@@ -216,7 +206,7 @@ public sealed partial class Career
         var other = grappled!;
         other.Fit(crew: Math.Max(1, other.Crew - result.TheirLosses));
         LoseMen(result.YourLosses, result.Won ? "taking her" : "in the boarding");
-        if (result.Won) Take(other);
+        if (result.Won) Take(other, result.End == BoardingEnd.CapturedOnTerms ? result.Prize / 100.0 : 1);
         else if (result.End == BoardingEnd.ShipLost) Defeated(other, sunk: false);
         else Part(other, "You cut free and drift apart.");
     }
@@ -251,7 +241,8 @@ public sealed partial class Career
 
     // Prizes
 
-    internal void Take(Ship ship)
+    /// <param name="share">Share of what is aboard that is yours by the terms agreed.</param>
+    internal void Take(Ship ship, double share = 1)
     {
         ship.Fate = Fate.Struck;
         World.Engagement?.Leave(ship);
@@ -261,24 +252,27 @@ public sealed partial class Career
             Ended(fight);
         }
 
-        OpenSpoils(ship);
+        OpenSpoils(ship, share);
     }
 
-    private void OpenSpoils(Ship ship)
+    private void OpenSpoils(Ship ship, double share = 1)
     {
         if (VesselOf(ship) is not { } vessel) return;
         if (vessel.Dispatch?.Letter is { } letter) Keep(State.Notebook, letter);
-        var gold = Math.Round(vessel.Gold);
+        var gold = Math.Round(vessel.Gold * share);
+        var kept = Math.Round(vessel.Gold) - gold;
         vessel.Gold = 0;
         Company.Chest += gold;
         State.Deeds.Prizes++;
         State.Deeds.Plunder += gold;
         var place = Nearest(ship.Position);
         Note(LogKind.Battle, $"You have taken the {vessel.Name} off {place}: {gold:0} pesos and {vessel.Laden:0} tons of cargo.");
-        Offend(vessel.Nation, Rules.Data.Standing.Capture, $"You took the {vessel.Name} off {place}");
+        Offend(vessel, Rules.Data.Standing.Capture, $"You took the {vessel.Name} off {place}");
+        Alarm(vessel.Nation, ship.Position);
+        SpreadFear(Repute.Taken * (vessel.Trade == Trade.Merchant ? 1 : 2), $"You took the {vessel.Name}");
         Cheer(Rules.Data.Crew.Victory * Math.Clamp((gold + Worth(vessel.Cargo)) / 1500, 0.4, 1.5));
         var keen = luck.Range(0.1, 0.35) * Company.Repute * (0.5 + Company.Morale / 100);
-        Spoils = new Spoils(vessel, ship, gold, (int)Math.Min(ship.Crew - 1, Math.Floor(ship.Crew * Math.Min(0.6, keen))));
+        Spoils = new Spoils(vessel, ship, gold, (int)Math.Min(ship.Crew - 1, Math.Floor(ship.Crew * Math.Min(0.6, keen))), kept);
     }
 
     private double Worth(IReadOnlyDictionary<Good, double> cargo) => cargo.Sum(c => c.Value * Rules.Data.Goods[c.Key].Price);
@@ -293,6 +287,18 @@ public sealed partial class Career
         hers[good] = hers.GetValueOrDefault(good) - tons;
         Company.Cargo[good] += tons;
         return Reply.Yes($"{Math.Abs(tons):0} tons moved.");
+    }
+
+    /// <summary>Takes what you agreed to leave them.</summary>
+    public Reply BreakTerms()
+    {
+        if (Spoils is not { Held: > 0 } spoils) return Reply.No("There are no terms to break.");
+        var taken = spoils.Held;
+        spoils.Held = 0;
+        Company.Chest += taken;
+        State.Deeds.Plunder += taken;
+        GiveWord(-Repute.TermsBroken, $"You gave the {spoils.Name} terms, and then emptied their chests");
+        return Reply.Yes($"{taken:0} pesos more, and nobody looks you in the eye.");
     }
 
     public Reply TakeMen(int men)
@@ -317,11 +323,15 @@ public sealed partial class Career
         if (fate == PrizeFate.Keep && CannotKeep is { } why) return Reply.No(why);
         var (vessel, ship) = (spoils.Vessel, spoils.Ship);
         Spoils = null;
+        if (spoils.Held > 0 && fate != PrizeFate.NoQuarter) GiveWord(Repute.TermsKept, $"You kept your terms with the {vessel.Name}");
         if (fate == PrizeFate.LetGo)
         {
             ship.Fate = Fate.Afloat;
             Note(LogKind.Sea, $"You let the {vessel.Name} go on her way.");
             Please(vessel.Nation, Rules.Data.Standing.Capture * 0.5, $"You spared the {vessel.Name} and her people");
+            GiveWord(Repute.Spared, $"The people of the {vessel.Name} tell how you let them go");
+            vessel.Doubt = double.MaxValue;
+            if (Concerning(vessel) is { Kind: Errand.Intercept or Errand.Hunt } wanted) Finish(wanted, $"The {vessel.Name} struck to you, and carries nothing worth having");
             World.Captains.First(c => c.Ship == ship).Avoid(20);
             return Reply.Yes("She makes sail.");
         }
@@ -333,9 +343,16 @@ public sealed partial class Career
             State.Prizes.Add(new Prize { Name = vessel.Name, Kind = vessel.Kind, Hull = ship.Hull, Sails = ship.Sails, Guns = ship.Guns, Ship = -1 });
             Note(LogKind.Sea, $"{ship.Class.MinCrew} of your men take over the {vessel.Name}. She follows you until you sell her.");
         }
+        else if (fate == PrizeFate.NoQuarter)
+        {
+            Note(LogKind.Battle, $"You give no quarter. Nobody from the {vessel.Name} will tell of it, and everybody will hear.");
+            SpreadFear(Repute.NoQuarter, $"You killed the people of the {vessel.Name} after they gave up");
+            GiveWord(-Repute.Butchery, $"You killed the people of the {vessel.Name} after they gave up");
+            Lower(vessel.Nation, Rules.Data.Standing.Sink, $"You murdered the people of the {vessel.Name}");
+        }
         else Note(LogKind.Sea, $"You open the {vessel.Name}'s seams and put her people ashore in the boats.");
 
-        Lose(vessel);
+        Lose(vessel, byPlayer: true);
         World.Remove(ship);
         return Reply.Yes(fate == PrizeFate.Keep ? "She is yours." : "She settles and is gone.");
     }
@@ -388,6 +405,7 @@ public sealed partial class Career
         var tuning = Rules.Data.Loss;
         var ransom = Math.Round(tuning.Ransom + Company.Fortune * tuning.RansomShare);
         var (days, tries) = (0.0, 0);
+        var red = State.Flag.Kind == Colours.Red;
 
         void Home(string how)
         {
@@ -406,7 +424,7 @@ public sealed partial class Career
             return captor is { } nation
                 ? new SceneStep($"In irons at {PlaceName(Homes(nation)[0])}", story,
                 [
-                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {tuning.RansomDays:0} days.", Closed: Company.Fortune < ransom ? $"Your own fortune is only {Company.Fortune:0} pesos." : null),
+                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {tuning.RansomDays:0} days.", Closed: red ? "You sailed under the red flag. They won't take your money." : Company.Fortune < ransom ? $"Your own fortune is only {Company.Fortune:0} pesos." : null),
                     new("escape", "Try to escape", $"{tuning.TryDays:0} days of waiting for the right night.", chance, "Each try teaches you more about the guards.", last ? "They have moved you to the deepest cell. It won't be long now." : null),
                     new("wait", "Wait it out", $"They tire of feeding you after {tuning.MostDays:0} days in all."),
                 ])

@@ -27,6 +27,11 @@ public sealed partial class Captain
         Goal.Board, Goal.Board, Goal.Board,
     ];
 
+    /// <summary>How strong the player seems to her, and the chance that she gives up when she is caught.</summary>
+    internal double Menace { get; set; } = 1;
+    internal double Yields { get; set; } = 1;
+    private bool atBay;
+
     private double sinceDecided = Resolve, untilThought, wantedHeading;
     private Shot wantedShot = Shot.Round;
 
@@ -35,7 +40,8 @@ public sealed partial class Captain
     public bool HasGrape { get; init; }
 
     /// <summary>What a captain of this temper would do against that ship.</summary>
-    public static Goal Weigh(Ship ship, Ship enemy, Temperament temperament)
+    /// <param name="menace">How much stronger the enemy seems than she is.</param>
+    public static Goal Weigh(Ship ship, Ship enemy, Temperament temperament, double menace = 1)
     {
         static int Compare(double hers, double yours, double worse) => hers < yours * worse ? 0 : yours < hers * worse ? 2 : 1;
         // It takes two men to fight a gun.
@@ -43,8 +49,8 @@ public sealed partial class Captain
 
         if (ship.Dismasted) return Goal.Surrender;
         var sails = Compare(ship.Sails, enemy.Sails, temperament.WorseSails);
-        var crew = Compare(ship.Crew * ship.Morale, enemy.Crew * enemy.Morale, temperament.WorseCrew);
-        var guns = Compare(Usable(ship), Usable(enemy), temperament.WorseGuns);
+        var crew = Compare(ship.Crew * ship.Morale, enemy.Crew * enemy.Morale * menace, temperament.WorseCrew);
+        var guns = Compare(Usable(ship), Usable(enemy) * menace, temperament.WorseGuns);
 
         var plan = Plans[(sails * 3 + crew) * 3 + guns];
         return plan == Goal.Outgun && ship.Guns == 0 ? Goal.Flee : plan;
@@ -76,7 +82,7 @@ public sealed partial class Captain
         var tuning = world.Tuning.Gunnery;
         var range = (enemy.Position - Ship.Position).Length;
         sinceDecided += seconds;
-        if (sinceDecided >= Resolve || Ship.Dismasted) Choose(world, Weigh(Ship, enemy, temperament));
+        if (sinceDecided >= Resolve || Ship.Dismasted) Choose(world, atBay ? Goal.Board : Weigh(Ship, enemy, temperament, enemy == world.Player ? Menace : 1));
 
         // The forts of a friendly harbour end the chase.
         if (Goal == Goal.Flee && Refuge is { } safe && (safe - Ship.Position).Length < 75)
@@ -88,6 +94,14 @@ public sealed partial class Captain
         // Running is over once she has been caught, if nobody is still shooting.
         if (Goal == Goal.Surrender || Goal == Goal.Flee && range < world.Tuning.Engagement.TakeRange && world.Balls.Count == 0)
         {
+            // Unless they think that giving up would kill them just as surely.
+            if (Goal == Goal.Flee && Yields < 1 && enemy == world.Player && !world.Random.Chance(Yields))
+            {
+                atBay = true;
+                Choose(world, Goal.Board);
+                return;
+            }
+
             Choose(world, Goal.Surrender);
             world.Strike(Ship);
             return;
