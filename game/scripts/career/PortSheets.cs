@@ -103,8 +103,12 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Write(Standing(), 17);
         var port = Career.State.Ports[Career.State.InPort!];
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 17, Ui.Green);
+        if (Career.HasCrewStashHere)
+            Choice("Reunite with crew's saved property\nLoyal hands hid gold, fittings, cargo or a ship while you were imprisoned",
+                () => Say(Career.RecoverCrewStash(), "stamp"));
         Rule();
-        Choice($"The merchant{Wants(Giver.Merchant)}\nBuy and sell cargo, provisions and cannon", () => Pile.Open(new MerchantSheet(Stage)));
+        var merchantClosed = Career.MerchantRefusal(Career.State.InPort!) is not null ? " · counter refused" : "";
+        Choice($"The merchant{merchantClosed}{Wants(Giver.Merchant)}\nBuy and sell cargo, provisions and cannon", () => Pile.Open(new MerchantSheet(Stage)));
         var tavern = Career.Candidates.Any() ? "Crew and officers looking for a ship" : "Men looking for a ship, and talk";
         Choice($"{Town.Tavern}{Wants(Giver.Tavern)}\n{tavern}", () => Pile.Open(new TavernSheet(Stage)));
         Choice("The shipwright\nRepairs, fittings and prizes", () => Pile.Open(new YardSheet(Stage)), Town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
@@ -114,6 +118,9 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
         Choice("Fleet · Officers, prizes and orders", () => Pile.Open(new FleetSheet(Stage)));
         Choice("Contacts and leads · Story, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
+        if (Career.Laden > Career.Hold + 0.01)
+            Choice($"Jettison {Career.Laden - Career.Hold:0.#} t of excess cargo\nClears hold space so you can make sail",
+                () => Say(Career.JettisonExcessCargo(), "page"));
         var sail = Choice("Make sail", () =>
         {
             var reply = Career.LeavePort();
@@ -146,6 +153,10 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         Write(Standing(), 17);
+        var merchantRefused = Career.MerchantRefusal(Career.State.InPort!);
+        if (merchantRefused is not null) Write(merchantRefused, 17, Ui.Red);
+        if (Career.CanRequestPortCharity)
+            Choice("Ask for charity provisions · 3 tons so your crew does not starve", () => Say(Career.Buy(Good.Provisions, 1), "stamp"));
         if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
         foreach (var good in Career.Goods)
         {
@@ -167,11 +178,13 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
             }
 
             var surplus = good == Good.Provisions ? held - Career.EatenAMonth : held;
-            Order(row, good == Good.Provisions ? "Spare" : "Sell all", surplus >= .05, () => Career.Sell(good, surplus));
-            Order(row, "−10", held >= 0.5, () => Career.Sell(good, 10));
-            Order(row, "−1", held >= 0.5, () => Career.Sell(good, 1));
-            Order(row, "+1", quote.Store >= 1, () => Career.Buy(good, 1));
-            Order(row, "+10", quote.Store >= 1, () => Career.Buy(good, 10));
+            var tradeOpen = merchantRefused is null;
+            var canCharity = good == Good.Provisions && Career.CanRequestPortCharity;
+            Order(row, good == Good.Provisions ? "Spare" : "Sell all", tradeOpen && surplus >= .05, () => Career.Sell(good, surplus));
+            Order(row, "−10", tradeOpen && held >= 0.5, () => Career.Sell(good, 10));
+            Order(row, "−1", tradeOpen && held >= 0.5, () => Career.Sell(good, 1));
+            Order(row, "+1", canCharity || tradeOpen && quote.Store >= 1, () => Career.Buy(good, 1));
+            Order(row, "+10", tradeOpen && quote.Store >= 1, () => Career.Buy(good, 10));
             Write(Figures ? $"{quote.Why} {quote.Store:0} t in store, usually {quote.UsualStore:0}. Usual price {quote.Usual:0}." : quote.Why, 15, Ui.Faded);
         }
 

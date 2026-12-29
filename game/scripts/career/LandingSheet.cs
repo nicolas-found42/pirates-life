@@ -2,8 +2,8 @@ using OnTheAccount.Sim;
 
 namespace OnTheAccount.Game;
 
-/// <summary>A buoy can be close enough to reach an expedition or a cove as well as the port.</summary>
-public partial class LandingSheet(CareerStage stage, TreasureHunt[] hunts, Cove? cove) : CareerSheet(stage)
+/// <summary>A buoy can be close enough to reach an expedition, a settlement, or a cove as well as the port.</summary>
+public partial class LandingSheet(CareerStage stage, TreasureHunt[] hunts, Cove? cove, Settlement? settlement = null) : CareerSheet(stage)
 {
     protected override string Title => "Where will you land?";
 
@@ -14,6 +14,12 @@ public partial class LandingSheet(CareerStage stage, TreasureHunt[] hunts, Cove?
             {
                 Pile.Close(this);
                 Pile.Open(FieldChartSheet.Activity(Stage, hunt));
+            });
+        if (settlement is not null)
+            Choice($"{settlement.Name} · {Career.SettlementRoleTitle(settlement.Kind)} {settlement.Leader}", () =>
+            {
+                Pile.Close(this);
+                Pile.Open(new SettlementSheet(Stage, settlement));
             });
         if (cove is not null)
             Choice(cove.Name, () =>

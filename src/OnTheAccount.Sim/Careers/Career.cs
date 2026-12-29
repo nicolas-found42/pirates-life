@@ -54,6 +54,7 @@ public sealed partial class Career
         StartRivals(seed);
         DrawTreasures(seed, departure);
         DrawRivalCaches(departure);
+        DrawSettlements(seed);
         SetSpirits();
         State.InPort = departure;
         ApplyCaptainEffects();
@@ -87,7 +88,7 @@ public sealed partial class Career
     public LossReport? Loss { get; private set; }
 
     /// <summary>True while the ships are moving.</summary>
-    public bool AtSea => !Retired && State.InPort is null && Scene is null && Spoils is null && !UnderCover && !VisitingHideout;
+    public bool AtSea => !Retired && State.InPort is null && Scene is null && Spoils is null && !UnderCover && !VisitingHideout && VisitingSettlement is null;
 
     /// <summary>Saving is allowed except in the middle of a fight or a scene.</summary>
     public bool CanSave => Scene is null && Spoils is null && World.Engagement is null && Bombarding is null && struck.Count == 0 && !UnderCover;
@@ -549,6 +550,7 @@ public sealed partial class Career
         ValidateRivalCaches();
         ValidateHideout();
         ValidateRaids();
+        ValidateSettlements();
         if (file.Version < 8)
         {
             UpgradeHistory();

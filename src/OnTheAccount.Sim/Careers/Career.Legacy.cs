@@ -157,7 +157,7 @@ public sealed partial class Career
     {
         if (Retired) return "You have already retired.";
         if (!CanSave) return "Settle the present business before you retire.";
-        if (State.InPort is null && !VisitingHideout) return "Retire when you divide the plunder ashore.";
+        if (State.InPort is null && !VisitingHideout && VisitingSettlement is null) return "Retire when you divide the plunder ashore.";
         var share = Forecast();
         return share.Chest + share.Extra < 1 && State.Deeds.Voyages == 0 ? "Divide the first voyage’s plunder before retiring." : null;
     }
@@ -172,7 +172,7 @@ public sealed partial class Career
     private void SealCareer(bool automatic)
     {
         if (Retired) return;
-        var ashore = State.InPort is not null || VisitingHideout;
+        var ashore = State.InPort is not null || VisitingHideout || VisitingSettlement is not null;
         var proceeds = UndividedGold + (ashore ? Forecast().Extra : 0);
         var share = proceeds * Rules.Data.Crew.CaptainShare;
         if (proceeds >= 1) PayCompany(share, ashore);
@@ -198,6 +198,8 @@ public sealed partial class Career
             lines.Add("You were still recovering when you left the quarterdeck.");
         if (State.InPort is { } port)
             lines.Add($"You signed off the {State.Flagship} at {PlaceName(port)}.");
+        else if (VisitingSettlement is { } settlement)
+            lines.Add($"You signed off the {State.Flagship} at {settlement.Name}.");
         var rank = State.Service.MaxBy(entry => entry.Value.Rank);
         if (rank.Value is { Rank: > 0 } && RankOf(rank.Key) is { } title)
             lines.Add($"Your service with {The(rank.Key)} brought you the rank of {title.Title}.");

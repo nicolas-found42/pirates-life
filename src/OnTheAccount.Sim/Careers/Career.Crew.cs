@@ -91,7 +91,7 @@ public sealed partial class Career
         var eaten = Math.Min(needed, Company.Cargo[Good.Provisions]);
         Company.Cargo[Good.Provisions] -= eaten;
         Gone(Good.Provisions, eaten);
-        if (State.InPort is not null || VisitingHideout) Company.Hungry = Math.Max(0, Company.Hungry - 3); // they eat ashore
+        if (State.InPort is not null || VisitingHideout || VisitingSettlement is not null) Company.Hungry = Math.Max(0, Company.Hungry - 3); // they eat ashore
         else if (eaten < needed * 0.99)
         {
             if (Company.Hungry == 0) Note(LogKind.Crew, "The provisions are gone. The men are going hungry.");

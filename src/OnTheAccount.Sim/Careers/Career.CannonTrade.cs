@@ -26,7 +26,7 @@ public sealed partial class Career
     {
         var closed = Retired ? "Your career has ended."
             : State.InPort is not { } harbour || !CanSave ? "Bring your ship into port to trade cannon."
-            : Refusal(harbour);
+            : MerchantRefusal(harbour);
         if (closed is not null) return new(0, 0, 0, closed, closed);
 
         var key = State.InPort!;
