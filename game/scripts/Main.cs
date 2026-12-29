@@ -96,8 +96,9 @@ public partial class Main : Control
         AddEntry(menuBox, "Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials()));
         AddEntry(menuBox, "Pirate-o-pedia", () => sheets.Open(new EncyclopediaSheet()));
         AddEntry(menuBox, "Options", () => sheets.Open(new OptionsSheet()));
-        AddEntry(menuBox, "Stage 0 prototypes", () => sheets.Open(new PrototypesSheet()));
+        AddEntry(menuBox, "Prototypes & development trials", () => sheets.Open(new PrototypesSheet()));
         AddEntry(menuBox, "Retirement roll", () => sheets.Open(new CareerRollSheet()));
+        AddEntry(menuBox, "Credits", () => sheets.Open(new CreditsSheet()));
         AddEntry(menuBox, "Quit", () => Sound.Finish(GetTree()));
 
         problem = column.Text(size: 17, colour: Ui.Red);
@@ -150,6 +151,30 @@ public partial class Main : Control
         DevCapture.AttachIfRequested(GetTree());
         var directFile = Sim.SaveFileLocator.FindCareerArg(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
         var wanted = DevCapture.Argument("scene") ?? "";
+        // A warm Finder open starts another copy of Godot with the document in argv.
+        // Keep captures, headless tests and developer-run instances out of the live inbox.
+        var verificationId = OS.HasFeature("template") && DisplayServer.GetName() == "headless"
+            && DevCapture.Argument("capture") is not null && DevCapture.Argument("saves") is not null
+            && Guid.TryParseExact(DevCapture.Argument("verify-document-inbox"), "N", out var id) ? id : (Guid?)null;
+        var desktopInbox = wanted.Length == 0 && !DevCapture.Rehearsing && OS.GetName() == "macOS"
+            && OS.HasFeature("template") && DisplayServer.GetName() != "headless";
+        if (desktopInbox || verificationId is not null)
+        {
+            var inbox = new Sim.CareerFileInbox(verificationId is { } test ? $"ota-verify-{test.ToString("N")[..12]}" : "on-the-account-files-v1");
+            if (directFile is not null && inbox.ForwardAsync(directFile).GetAwaiter().GetResult())
+            {
+                if (verificationId is not null) CareerFileRequests.Trace("Verification document forwarded.");
+                Callable.From(() => Sound.Finish(GetTree())).CallDeferred();
+                return;
+            }
+            if (verificationId is not null && directFile is not null)
+            {
+                GD.PushError("Verification could not forward the requested document.");
+                Callable.From(() => Sound.Finish(GetTree(), 1)).CallDeferred();
+                return;
+            }
+            GetTree().Root.CallDeferred(Node.MethodName.AddChild, new CareerFileRequests(inbox, verificationId is not null));
+        }
         if (directFile is not null && wanted == "") Callable.From(() => OpenDirectFile(directFile)).CallDeferred();
         else if (wanted == "playtest") Callable.From(() => Playtest.Continue(GetTree())).CallDeferred();
         else if (wanted == "career") Callable.From(() => Prototypes.Show(GetTree(), new CareerStage(Rehearsal.Career()))).CallDeferred();
@@ -184,7 +209,7 @@ public partial class Main : Control
         menu.Add(entry);
     }
 
-    private void OpenDirectFile(string filePath)
+    internal void OpenDirectFile(string filePath)
     {
         try
         {
@@ -193,7 +218,7 @@ public partial class Main : Control
         catch (Sim.DataFileException e)
         {
             GD.PushWarning(e.Message);
-            (problem.Text, problem.Visible) = ($"{Path.GetFileName(filePath)} could not be opened: {e.Problem}.", true);
+            (problem.Text, problem.Visible) = ($"{Path.GetFileName(filePath)} could not be opened. {Session.DocumentProblem(e)}", true);
             Sound.Play("ui_refuse");
         }
     }

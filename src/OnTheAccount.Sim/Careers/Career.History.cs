@@ -102,7 +102,9 @@ public sealed partial class Career
 
     private bool IsHistoryWreck(TreasureHunt hunt) => ReferenceEquals(hunt, State.EarthquakeWreck) || ReferenceEquals(hunt, State.FleetWreck);
 
-    public int TreasureValue(TreasureHunt hunt) => hunt.SalvagedPesos ?? WreckRemaining(hunt);
+    public int TreasureValue(TreasureHunt hunt) => CacheFor(hunt) is { } cache
+        ? cache.Payout ?? (hunt.Solved ? hunt.Reward : hunt.Reward + CacheStakes(cache))
+        : hunt.SalvagedPesos ?? WreckRemaining(hunt);
 
     private int WreckRemaining(TreasureHunt hunt)
     {

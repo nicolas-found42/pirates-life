@@ -106,6 +106,9 @@ public sealed class FleetBattleTests
         career.Company.Shares = career.Men;
         var enemy = PutEnemy(career, new Vec2(160, 0));
         var captured = PutEnemy(career, new Vec2(-180, 0));
+        // These two combatants are armed for the test independently of the merchant spawn band.
+        enemy.Fit(guns: enemy.Class.Guns);
+        captured.Fit(guns: captured.Class.Guns);
         career.Step(new Command.Engage(enemy.Id, true), new Command.Engage(captured.Id, true),
             new Command.CutClock(true), new Command.HoldWind(0, 0));
         FireGrape(career, enemy, career.Player);
@@ -175,7 +178,7 @@ public sealed class FleetBattleTests
         var enemy = PutEnemy(career, new Vec2(160, 0));
         var follower = Find(career, prize);
         var crew = follower.Crew;
-        enemy.Fit(sails: weak ? 0.35 : 0.95, crew: weak ? 12 : 45);
+        enemy.Fit(sails: weak ? 0.35 : 0.95, crew: weak ? 12 : 45, guns: enemy.Class.Guns);
         career.Step(new Command.Engage(enemy.Id, true), new Command.CutClock(true));
         Assert.True(career.OrderPrize(prize, FleetOrder.Board, enemy).Done);
 

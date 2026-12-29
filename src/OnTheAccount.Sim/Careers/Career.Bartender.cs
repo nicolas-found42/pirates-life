@@ -101,9 +101,9 @@ public sealed partial class Career
             return new($"{local.Charge} Look for the warrant under Fugitives in Contacts and leads.", here);
 
         if (FugitiveCasesKnown.FirstOrDefault(f => f.Status == FugitiveStatus.Investigating && Day < f.Opened + FugitiveWarrantDays &&
-            (FugitivePort(f) == here || PortAllowsEntry(FugitivePort(f)))) is { } active)
+            (FugitiveHidingPort(f) == here || PortAllowsEntry(FugitiveHidingPort(f)))) is { } active)
         {
-            var port = FugitivePort(active);
+            var port = FugitiveHidingPort(active);
             var lead = UnderCover && port == here
                 ? "Come back openly to question the witnesses before the warrant expires."
                 : "Question the witnesses before the warrant expires.";

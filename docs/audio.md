@@ -42,7 +42,11 @@ A beat is a dotted quarter note: two to a bar.
 | `music_calm` | Open sailing: plucked strings, concertina, a little cello and fiddle |
 | `music_chase` | Being chased or chasing: hand drum, low strings, fiddle |
 | `music_battle` | Fighting: war drums, brass, full strings |
-| `music_port` | In harbour or the tavern: a jig |
+| `music_port` | Harbour jig |
+| `music_tavern` | Fiddles and stamping feet |
+| `music_governor` | Bowed strings, lute and no percussion |
+| `music_merchant` | Cittern, lute and jingles |
+| `music_shipwright` | Reeds, deep strings and work rhythm |
 | `sting_victory` | Battle won |
 | `sting_defeat` | Battle lost |
 | `sting_divide` | Dividing the plunder |
@@ -58,7 +62,9 @@ Stereo, with no gap or click where they join.
 | `sea_storm` | Heavy sea |
 | `wind` | Steady breeze in the rigging. The game sets its volume and pitch from the wind |
 | `rain` | Rain on deck and water |
-| `harbour` | Gulls, water on stone, distant work and talk |
+| `harbour` | Water on stone, distant work and talk, positioned separately for each town |
+| `coastal_birds` | Daylight calls at the shore, independent of towns |
+| `bow_wash` | Moving water to port and starboard |
 | `hull_creak` | Timbers and rope working |
 | `shoal_surf` | Warning: breakers close by. Much brighter than `sea_calm` |
 
@@ -90,3 +96,8 @@ Mono. Broadsides are the loudest and menu sounds the quietest.
 | `page` | Turning a page or opening a paper |
 | `stamp` | Sealing or signing a paper |
 | `ui_move`, `ui_choose`, `ui_back`, `ui_refuse` | Moving, choosing, going back, not allowed |
+
+
+## Verifying reactions
+
+Use `--trace-sound=1` with `tools/capture` to log resolved one-shot names and frames while muted. [Port and activity cues](research/activity-sound-audit.md) describe reactions, outcomes and replay checks. [Sailing and mixer notes](research/controls-audit.md) describe which sounds follow a world position and which share the same musical timeline.

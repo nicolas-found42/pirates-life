@@ -83,11 +83,20 @@ public static class Art
     /// <summary>A picture, such as "scenes/tavern.jpg".</summary>
     public static Texture2D Picture(string name)
     {
+        return Illustration(name) ?? throw new InvalidOperationException($"Could not load res://art/{name}. Run tools/blender/build to make it again.");
+    }
+
+    // A missing illustration must never take its text and choices with it.
+    public static Texture2D? Illustration(string name)
+    {
         if (Pictures.TryGetValue(name, out var picture)) return picture;
-        var image = new Image();
-        var bytes = FileAccess.GetFileAsBytes($"res://art/{name}");
+        var path = $"res://art/{name}";
+        if (!FileAccess.FileExists(path)) return null;
+        var bytes = FileAccess.GetFileAsBytes(path);
+        if (bytes.Length == 0) return null;
+        using var image = new Image();
         var read = name.EndsWith(".png") ? image.LoadPngFromBuffer(bytes) : image.LoadJpgFromBuffer(bytes);
-        if (read != Error.Ok) throw new InvalidOperationException($"Could not load res://art/{name}. Run tools/blender/build to make it again.");
+        if (read != Error.Ok) return null;
         image.GenerateMipmaps();
         return Pictures[name] = ImageTexture.CreateFromImage(image);
     }

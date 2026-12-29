@@ -34,6 +34,29 @@ public sealed partial class Career
                 var j = (int)(rng.NextULong() % (ulong)(i + 1));
                 (pool[i], pool[j]) = (pool[j], pool[i]);
             }
+            if (State.HistoricalHarbours)
+            {
+                // Geography stays chartable while the occupation of suitable sites varies.
+                // The fixed pool and independent shuffle keep fixtures and saves reproducible.
+                double Appeal(Vec2 site)
+                {
+                    var active = Rules.Chart.Map.Harbours.Where(h => IsActivePort(h.Key)).ToArray();
+                    if (kind == SettlementKind.Haven)
+                    {
+                        var nearLanes = active.Count(h => (h.Value.Anchorage() - site).Length < 1900);
+                        return nearLanes * .09;
+                    }
+                    if (kind == SettlementKind.European)
+                    {
+                        var closest = active.MinBy(h => (h.Value.Town() - site).Length).Key;
+                        return RulerOf(closest) == nation ? .26 : 0;
+                    }
+
+                    return 0;
+                }
+                pool = pool.Select(p => (Site: p, Score: rng.NextDouble() + Appeal(p.Value.Spot())))
+                    .OrderByDescending(p => p.Score).Select(p => p.Site).ToList();
+            }
             var chosen = pool.Take(Math.Min(count, pool.Count)).ToArray();
             for (var i = 0; i < chosen.Length; i++)
             {
@@ -104,14 +127,14 @@ public sealed partial class Career
     public string NearestHarbourTo(string markKey)
     {
         var spot = Rules.Chart.Marks[markKey].Spot();
-        return Rules.Chart.Map.Harbours.MinBy(h => (h.Value.Town() - spot).Length).Key;
+        return Rules.Chart.Map.Harbours.Where(h => IsActivePort(h.Key)).MinBy(h => (h.Value.Town() - spot).Length).Key;
     }
 
     public string NearestCrownHarbourTo(string markKey, Nation nation)
     {
         var spot = Rules.Chart.Marks[markKey].Spot();
         var matching = Rules.Chart.Map.Harbours
-            .Where(h => (State.Ports[h.Key].Ruler ?? Rules.Data.Towns[h.Key].Nation) == nation)
+            .Where(h => IsActivePort(h.Key) && (State.Ports[h.Key].Ruler ?? Rules.Data.Towns[h.Key].Nation) == nation)
             .MinBy(h => (h.Value.Town() - spot).Length).Key;
         return matching ?? NearestHarbourTo(markKey);
     }
@@ -229,8 +252,9 @@ public sealed partial class Career
 
     public SettlementQuote QuoteSettlement(Settlement s, Good good)
     {
-        var stock = good == Good.Provisions ? s.Provisions : good == s.Staple ? s.StapleStock : 10.0;
-        var available = good == Good.Provisions ? s.Provisions : good == s.Staple ? s.StapleStock : 0.0;
+        var available = good == Good.Provisions ? s.Provisions : good == s.Staple ? s.StapleStock :
+            SettlementGoods(s).Contains(good) ? MinorGoodsStock(s, good) : 0;
+        var stock = available;
         var buy = SettlementPriceAt(s, good, stock);
         var sell = Math.Max(1, SettlementPriceAt(s, good, stock + 1) * SettlementSellShare(s));
         return new SettlementQuote(good, buy, sell, available, SettlementTradeRefusal(s));
@@ -246,7 +270,7 @@ public sealed partial class Career
     public Reply BuyAtSettlement(Good good, int tons = 1)
     {
         if (VisitingSettlement is not { } s) return Reply.No("Visit a settlement first.");
-        if (good != Good.Provisions && good != s.Staple) return Reply.No($"{s.Name} does not trade in that.");
+        if (!SettlementGoods(s).Contains(good)) return Reply.No($"{s.Name} does not trade in that.");
         var quote = QuoteSettlement(s, good);
         if (quote.Refusal is { } why)
         {
@@ -263,14 +287,15 @@ public sealed partial class Career
         // Reprice each ton as stock drops so batches cannot undercut the buy/sell spread.
         while (bought < tons && Room >= 1)
         {
-            var avail = good == Good.Provisions ? s.Provisions : s.StapleStock;
+            var avail = QuoteSettlement(s, good).Stock;
             if (avail < 1) break;
             var price = QuoteSettlement(s, good).Buy;
             if (Purse < price) break;
             Spend(price);
             s.Purse += price;
             if (good == Good.Provisions) s.Provisions -= 1;
-            else s.StapleStock -= 1;
+            else if (good == s.Staple) s.StapleStock -= 1;
+            else s.TradeStocks[good] = MinorGoodsStock(s, good) - 1;
             Company.Cargo[good] += 1;
             bought++;
             paid += price;
@@ -282,7 +307,7 @@ public sealed partial class Career
             Company.Cargo[Good.Provisions] += 2;
             return Reply.Yes($"{s.Leader} grants two tons of charity provisions from the mission larder.");
         }
-        var left = good == Good.Provisions ? s.Provisions : s.StapleStock;
+        var left = QuoteSettlement(s, good).Stock;
         return Reply.No(Room < 1 ? "Your hold is full." : left < 1 ? "They have none to spare." : "You cannot afford it.");
     }
 
@@ -305,6 +330,7 @@ public sealed partial class Career
     public Reply SellAtSettlement(Good good, int tons = 1)
     {
         if (VisitingSettlement is not { } s) return Reply.No("Visit a settlement first.");
+        if (!SettlementGoods(s).Contains(good)) return Reply.No($"{s.Name} does not trade in that.");
         var quote = QuoteSettlement(s, good);
         if (quote.Refusal is { } why) return Reply.No(why);
         var sold = 0;
@@ -319,6 +345,7 @@ public sealed partial class Career
             Company.Chest += price;
             if (good == Good.Provisions) s.Provisions += 1;
             else if (good == s.Staple) s.StapleStock += 1;
+            else if (SettlementGoods(s).Contains(good)) s.TradeStocks[good] = Math.Min(30, MinorGoodsStock(s, good) + 1);
             sold++;
             got += price;
         }
@@ -606,6 +633,7 @@ public sealed partial class Career
             if (!double.IsFinite(s.Purse) || !double.IsFinite(s.Provisions) || !double.IsFinite(s.StapleStock) ||
                 !double.IsFinite(s.IntercededUntil) || !double.IsFinite(s.CharityUntil) ||
                 !double.IsFinite(s.RaidCooldownUntil) || !double.IsFinite(s.CivicEscortUntil) ||
+                s.CannonStock is < 0 or > 6 || s.TradeStocks.Any(g => !Enum.IsDefined(g.Key) || g.Value is < 0 or > 30) ||
                 s.Purse < 0 || s.Provisions < 0 || s.StapleStock < 0 || s.Recruits < 0 ||
                 s.IntercededUntil < 0 || s.CharityUntil < 0 || s.RaidCooldownUntil < 0 || s.CivicEscortUntil < 0)
                 throw new InvalidDataException("A settlement has negative stores.");

@@ -172,6 +172,8 @@ public class AssaultTests
         WinTheLanding(career);
         var choice = Assert.Single(career.Scene!.Now!.Choices, c => c.Key == "ruler-France");
         Assert.Null(choice.Closed);
+        Assert.Contains("No payment or goods", choice.Detail);
+        Assert.Contains("standing improves", choice.Detail);
         career.Choose(choice.Key);
         Assert.Equal(Nation.France, career.RulerOf(Target));
         Assert.Equal(chest, career.Company.Chest);
@@ -180,6 +182,42 @@ public class AssaultTests
         Assert.Contains(career.Log, line => line.Text.Contains("handed it to France", StringComparison.Ordinal));
         var restored = Career.Load(GameData.Rules, career.Save(), "After handing over the town");
         Assert.Equal(Nation.France, restored.RulerOf(Target));
+        Assert.NotNull(career.LastTownVictory);
+        Assert.Null(restored.Refusal(Target));
+        Assert.True(restored.EnterPort().Done);
+        Assert.Equal(Target, restored.State.InPort);
+    }
+
+    [Fact]
+    public void A_ransom_pays_the_exact_quote_and_gives_word_even_when_the_harbour_stays_closed()
+    {
+        var career = AtTown(garrison: 0);
+        var town = career.State.Ports[Target];
+        career.State.Standing[Nation.Spain] = -100;
+        WinTheLanding(career);
+        var quote = Assert.Single(career.Scene!.Now!.Choices, c => c.Key == "ransom");
+        var chest = career.Company.Chest;
+        var word = career.State.Renown.Word;
+        var cargo = career.Company.Cargo.ToArray();
+        var disruption = town.RaidUntil.ToArray();
+
+        career.Choose("ransom");
+
+        var paid = career.Company.Chest - chest;
+        Assert.True(paid > 0);
+        Assert.EndsWith($"{paid:N0} pesos", quote.Label);
+        Assert.Contains($"{paid:N0} pesos in ransom", career.LastTownVictory!.Outcome);
+        var bonus = career.Rules.Data.Renown.TermsKept * (1.3 - word / 100);
+        Assert.Equal(Math.Min(100, word + bonus), career.State.Renown.Word, 8);
+        Assert.Contains($"Word +{career.State.Renown.Word - word:0.#}", quote.Detail);
+        foreach (var (good, before) in cargo.Where(item => item.Key != Good.Provisions))
+            Assert.Equal(before, career.Company.Cargo[good]);
+        Assert.True(career.Company.Cargo[Good.Provisions] <= cargo.Single(item => item.Key == Good.Provisions).Value);
+        Assert.Equal(disruption, town.RaidUntil);
+        Assert.Equal(Nation.Spain, career.RulerOf(Target));
+        Assert.Contains("wants you hanged", career.Refusal(Target));
+        Assert.False(career.EnterPort().Done);
+        Assert.Equal(Target, career.PlanCover(ShoreCover.Fisherman, ShoreWatch.Night, ShoreBribe.None)!.Harbour);
     }
 
     [Fact]

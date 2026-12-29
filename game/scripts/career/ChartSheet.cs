@@ -47,14 +47,17 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
                 var near = chart.Map.Harbours.MinBy(h => (h.Value.Town() - mark.Spot()).Length).Key;
                 var direction = CareerStage.Compass((mark.Spot() - chart.Map.Harbours[near].Town()).Bearing);
                 var kindTag = Career.ActiveSettlement(key) is { } active ? $"{Career.SettlementRoleTitle(active.Kind)} {active.Leader} · " : "";
-                var entry = Choice($"{mark.Name}\n{kindTag}{direction} of {Career.PlaceName(near)}", () => Steer(key));
+                var service = Career.ActiveSettlement(key) is { } servicePort
+                    ? $" · {(Career.HasSettlementYard(servicePort) ? "yard, " : "")}{(Career.HasSettlementCannon(servicePort) ? "cannon counter, " : "")}trade"
+                    : "";
+                var entry = Choice($"{mark.Name}\n{kindTag}{direction} of {Career.PlaceName(near)}{service}", () => Steer(key));
                 entry.FocusEntered += () => view.Point(mark, near, key);
                 entry.MouseEntered += () => view.Point(mark, near, key);
                 ports.Add(entry);
             }
             if (Career.Tier(Gear.Rutter) > 0)
                 Write("Your rutter charts settlements beyond the lookout.", 15, Ui.Faded);
-            Foot.Say("I  ports     Enter  course     [ ]  page", "{R3}  ports    {A}  course    {L1} {R1}  page");
+            Foot.Say("[detail]  ports     Enter  course     [ ]  page", "[detail]  ports    {A}  course    {L1} {R1}  page");
             return;
         }
         Section($"View & overlays · {filters.Zoom:0.0}×");
@@ -107,7 +110,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         });
         LinkHorizontal(soldiersBtn, wealthBtn);
         Rule();
-        if (destination is not null && chart.Map.Harbours.TryGetValue(destination, out var requested))
+        if (destination is not null && Career.IsActivePort(destination) && chart.Map.Harbours.TryGetValue(destination, out var requested))
             openingChoice = AddHarbour(destination, requested.Name);
         if (destination is not null && chart.Marks.ContainsKey(destination))
             openingChoice = AddSite(destination, Career.PlaceName(destination));
@@ -163,6 +166,25 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
             ports.Add(lead);
             if (report.Captain == reportedRival) openingChoice = lead;
         }
+        foreach (var vessel in Career.State.Vessels)
+        {
+            if (vessel.Dispatch is not { SourceMark: { } source } mail ||
+                Career.ActiveSettlement(source) is not { Discovered: true } patron ||
+                mail.Purpose is Consignment.None or Consignment.Governor or Consignment.Settlers) continue;
+            var target = mail.LocalApproach && mail.TargetMark is { } mark ? mark : mail.Destination;
+            var departure = mail.Purpose == Consignment.VillageRaid ? patron.Name : Career.PlaceName(vessel.From);
+            var meeting = vessel.Lying ? vessel.From : target;
+            var standingBy = vessel.Lying ? $" · Meet by {Career.ReportDay(vessel.SailsOn):d MMM}" : "";
+            var order = Choice($"{vessel.Name} · {Career.Purpose(vessel)}\n{departure} → {Career.PlaceName(target)}{standingBy}",
+                () => Steer(meeting));
+            order.FocusEntered += () =>
+            {
+                if (chart.Marks.TryGetValue(meeting, out var site))
+                    view.Point(site, Career.NearestHarbourTo(meeting), meeting);
+                else view.Point(meeting);
+            };
+            ports.Add(order);
+        }
         foreach (var mission in Career.Orders)
         {
             var to = Career.Destination(mission);
@@ -181,12 +203,12 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
 
         foreach (var (key, harbour) in chart.Map.Harbours.OrderBy(h => chart.StillToSail(h.Key, Career.Player.Position)))
         {
-            if (key != destination) AddHarbour(key, harbour.Name);
+            if (key != destination && Career.IsActivePort(key)) AddHarbour(key, harbour.Name);
         }
 
         if (Stage.Course is not null) Choice("No course", () => Steer(null));
         Choice("Close", Back);
-        Foot.Say("I  landmarks     Enter  course     [ ]  page", "{R3}  landmarks   {A}  course   {L1} {R1}  page");
+        Foot.Say("[detail]  landmarks     Enter  course     [ ]  page", "[detail]  landmarks   {A}  course   {L1} {R1}  page");
     }
 
     private static Button CompactButton(HBoxContainer row, string label, Action pressed)
@@ -239,6 +261,8 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         var town = Career.Town(key);
         var here = Career.State.InPort == key;
         var state = Career.Refusal(key) is not null ? "shut to you" : town.Haven ? "takes anyone" : "open to you";
+        if (Career.InlandJourneyDays(key) > 0) state += $" · inland track {Career.InlandJourneyDays(key):0.#} d";
+        state += $" · {Career.PortApproach(key)}";
         var button = Choice($"{(Stage.Course == key ? "◆ " : "")}{name}\n{(town.Nation == Nation.Pirates ? "Pirates" : Career.Of(town.Nation))}, {state}{(here ? "" : $", {TravelTime(Career, key)}")}", () => Steer(key), here ? "You are here." : null);
         button.FocusEntered += () => view.Point(key);
         button.MouseEntered += () => view.Point(key);
@@ -270,6 +294,11 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
 
     private void Steer(string? key)
     {
+        if (key is not null && Career.Rules.Chart.Map.Harbours.ContainsKey(key) && !Career.IsActivePort(key))
+        {
+            Say(Reply.No($"{Career.PlaceName(key)} has no operating harbour in this era."));
+            return;
+        }
         Stage.Course = key;
         Sound.Play("stamp", 0.7f);
         Pile.Close(this);
@@ -482,6 +511,7 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         var reserved = new List<Rect2> { new(On(Career.Player.Position) - Vector2.One * 23, Vector2.One * 46) };
         foreach (var (key, harbour) in map.Harbours)
         {
+            if (!Career.IsActivePort(key)) continue;
             var at = On(harbour.Town());
             if (!frame.HasPoint(at)) continue;
             if (harbour.Inland is { } market && frame.HasPoint(On(market)))
@@ -630,6 +660,8 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
             if (!frame.HasPoint(at)) continue;
             Star(at, 12);
             var name = mission is { State: Progress.Taken, Ship: not "" } ? mission.Ship : Career.PlaceName(Career.Destination(mission));
+            if (mission.Decree is { } decree && mission.State == Progress.Taken)
+                name = $"{mission.Ship} · {(decree.War ? "war terms" : "peace terms")}";
             LabelAt(at, name, 16);
         }
 
@@ -644,6 +676,8 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
                 if (!isMilitary && !filters.Wealth) continue;
                 if (stage.Hunting(ship)) DrawColoredPolygon([at + new Vector2(0, -9), at + new Vector2(8, 6), at + new Vector2(-8, 6)], Ui.Red);
                 else DrawRect(new Rect2(at - new Vector2(4, 4), new Vector2(8, 8)), Flags.Colour(vessel.Nation));
+                if (vessel.Dispatch?.Decree is { } terms && Career.Concerning(vessel) is null)
+                    LabelAt(at, $"{vessel.Name} · {(terms.War ? "war dispatch" : "peace dispatch")}", 15);
             }
 
         foreach (var (vessel, title, spot, marker) in visiblePursuits)
@@ -854,8 +888,9 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
                 break;
             }
         }
-        foreach (var h in Chart.Map.Harbours.Values)
+        foreach (var (key, h) in Chart.Map.Harbours)
         {
+            if (!Career.IsActivePort(key)) continue;
             var at = Local(h.Town());
             if (h.Inland is { } inland && frame.HasPoint(at) && frame.HasPoint(Local(inland)))
             {

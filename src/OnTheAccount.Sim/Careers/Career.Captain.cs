@@ -27,8 +27,9 @@ public sealed partial class Career
             era?.SovereignOverrides.FirstOrDefault(o => o.Port == port) is { Port: not null } over ? over.Ruler : town.Nation;
 
         return rules.Data.Towns.Where(pair => EffectiveRuler(pair.Key, pair.Value) == nation && !pair.Value.Haven &&
-            pair.Value.Yard > 0 && rules.Chart.Map.Harbours.ContainsKey(pair.Key))
-            .OrderByDescending(pair => pair.Value.Population)
+            HarbourOpenAtStart(pair.Key, era?.Year ?? rules.Data.Start.Year) && rules.Chart.Map.Harbours.ContainsKey(pair.Key))
+            .OrderByDescending(pair => pair.Value.Yard > 0)
+            .ThenByDescending(pair => pair.Value.Population)
             .ThenBy(pair => pair.Key, StringComparer.Ordinal)
             .Select(pair => pair.Key)
             .FirstOrDefault() ?? rules.Data.Start.Port;

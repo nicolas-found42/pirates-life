@@ -6,18 +6,12 @@ public sealed partial class Career
 
     private double SpecialtyBonus(Specialty specialty, double bonus) => HasSpecialty(specialty) ? bonus : 1;
 
-    private double DifficultyPressure => State.Difficulty switch
-    {
-        Difficulty.Landsman => -.10,
-        Difficulty.SeaDog => .08,
-        Difficulty.Terror => .16,
-        _ => 0,
-    };
+    private double DifficultyPressure => PressureFor(State.Difficulty);
 
     private void ApplyCaptainEffects()
     {
-        World.EnemyAccuracy = 1 + DifficultyPressure * 2;
-        World.EnemyReloading = 1 + DifficultyPressure * 2;
+        World.EnemyAccuracy = EnemyPerformanceFor(State.Difficulty);
+        World.EnemyReloading = EnemyPerformanceFor(State.Difficulty);
         EquipFleet(refreshAll: true);
     }
 }

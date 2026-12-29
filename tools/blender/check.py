@@ -24,7 +24,7 @@ stack driftwood rock_arch skull_rock waterfall idol cabin dead_tree gull dolphin
 horseshoe anvil knife monolith geyser totem gibbet inca_temple old_temple small_temple temple_stair temple_wall bare_tree
 boarded_shack painted_rock""".split()
 SCENES = """port_english port_spanish port_french port_pirate merchant tavern shipwright governor divide prize jail marooned
-chart_paper title""".split()
+chart_paper expedition title""".split()
 PORTRAITS = """governor_english governor_spanish governor_french governor_pirate merchant tavern_contact shipwright captain_proud
 captain_cautious captain_ruthless captain_wily captain_steady quartermaster jailer""".split()
 SIZES = {"I": 1, "f": 4}

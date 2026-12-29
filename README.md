@@ -1,7 +1,8 @@
 # On the Account
 
-An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
+An original single-player age-of-sail game set in the Caribbean across several historical starting eras, built with Godot and C#.
 
+- [Game audit, implementation decisions and remaining checks](docs/research/game-audit.md)
 - [Game design document](docs/design/game-design.md)
 - [Interface art direction, sources and field guide](docs/design/ui/README.md)
 - [Stage 9 guide to the sea chest, gifts and equipment](docs/playtests/stage-9.md)
@@ -16,7 +17,7 @@ An original single-player age-of-sail game set in the Caribbean of 1690 to 1722,
 - [Stage 0 playtest guide](docs/playtests/stage-0.md)
 - [Work in progress](https://github.com/nicolas-found42/pirates-life/issues)
 
-Choose **New career** to sail from Tortuga or a port of your home nation with a sloop, 40 men and 700 pesos. Trade nine goods at 53 ports, take prizes, change flagships and divide the plunder. Serve one of four nations at war, take work from governors, merchants and taverns, or raise the black flag and make a name of your own. At sea, press **M** for the chart, **I** to browse known landmarks and **Enter** to set a course. Press **H** to let the pilot steer and **K** to choose a flag. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
+Choose **New career** to sail from Tortuga or a port of your home nation with a sloop, 40 men and 700 pesos. Trade nine goods at the ports active in your era, take prizes, change flagships and divide the plunder. Serve one of four nations at war, take work from governors, merchants and taverns, or raise the black flag and make a name of your own. At sea, press **M** for the chart, **I** to browse known landmarks and **Enter** to set a course. Press **H** to let the pilot steer and **K** to choose a flag. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Prototypes & development trials**.
 
 Visit a tavern to buy equipment, hire an officer, meet a chart dealer or ask which way the silver convoy sailed. Open **Fleet** in port or press **L** at sea. Give a prize a captain to keep it when you divide the plunder. The officer leaves their post on your flagship and can take the prize into battle or sail independently.
 
@@ -24,7 +25,7 @@ Ask about a rival in the tavern or get close enough to recognise their ship. Pre
 
 Open **Contacts and leads** in Tortuga to investigate the *Good Intent*, meet the mapmaker or ask about a warrant. At sea, press **J** to consult the ship’s papers. You can leave the story alone or keep sailing after any of its three conclusions.
 
-Choose your captain’s specialty and national ties when you start. Read the **Caribbean chronicle** for warnings and salvage leads. The **Captain’s record** tracks seven sources of fame. Divide your plunder to retire early or keep sailing until the close of 1722. The **Retirement roll** on the title screen shows your twelve highest scores and each captain’s occupation ashore.
+Choose your captain’s specialty and national ties when you start. Read the **Caribbean chronicle** for warnings and salvage leads. The **Captain’s record** tracks seven sources of fame. Divide your plunder to retire early or keep sailing until your captain’s retirement deadline. The **Retirement roll** on the title screen shows your twelve highest scores and each captain’s occupation ashore.
 
 Choose **Treasure and legends** under **Contacts and leads** to compare a torn chart with the coast. Match a landmark, plot a course and press **Enter** when you reach it. Try matching a rival’s cache with just one fragment, or visit the other sellers to assemble the chart. Your first recovery from a regular or rival chart opens the four sea legends. Under **Hideout**, compare four coves and sail to the one you want to claim. Set aside 600 pesos of your own for the camp.
 
@@ -56,6 +57,19 @@ To make Godot work however it's opened, tell macOS where .NET is. You only need 
 ```sh
 sudo mkdir -p /etc/dotnet && dirname "$(readlink -f "$(which dotnet)")" | sudo tee /etc/dotnet/install_location
 ```
+
+## Standalone Mac build
+
+Install the matching Godot 4.8 stable .NET export templates on the build Mac. If they are outside Godot’s normal template folder, set `GODOT_MAC_TEMPLATE` to their `macos.zip`. Choose an unused output path.
+
+```sh
+tools/mac/package "$HOME/Applications/On the Account.app"
+tools/mac/verify "$HOME/Applications/On the Account.app"
+```
+
+The arm64 bundle carries its own runtime, rules, illustrations and audio. It is signed locally. The verifier runs a muted session in a disposable directory, saves and quits, then opens a copy with an accented filename in a second process. Opening a `.career` document imports a private copy. You can also launch the executable in the bundle with `-- --open-file="/path/to/Captain.career"`.
+
+At sea, **Tab** chooses a target, **F** pursues and **Space** fires. **V** or the right shoulder changes camera. **I** or right-stick click toggles the figures. Press **F11** for the quest log, or **Shift+J** on the compact keyboard. Options includes a command keypad, control previews, a flag and sail fitting room and a reversible low-cost preset.
 
 ## Layout
 

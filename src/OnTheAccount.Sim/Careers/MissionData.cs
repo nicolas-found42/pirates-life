@@ -80,6 +80,7 @@ public sealed class Mission
     /// <summary>Metres the convoy has sailed, and how many of them we guarded.</summary>
     public double Sailed { get; set; }
     public double Guarded { get; set; }
+    public string? EscortOutcome { get; set; }
 }
 
 /// <summary>People left on a beach when a ship was lost.</summary>

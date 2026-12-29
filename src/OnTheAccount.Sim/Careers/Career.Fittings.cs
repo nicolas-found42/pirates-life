@@ -73,7 +73,7 @@ public sealed partial class Career
 
     private Fitting[] FittingsAt(string port) => Town(port).Yard <= 0 ? [] : FittingRules.Yards.GetValueOrDefault(port, FittingRules.Common);
 
-    public IEnumerable<string> WhereFitted(Fitting kind) => Rules.Data.Towns.Keys.Where(port => FittingsAt(port).Contains(kind));
+    public IEnumerable<string> WhereFitted(Fitting kind) => ActivePorts.Where(port => FittingsAt(port).Contains(kind));
 
     public string FittingName(Fitting kind) => kind switch
     {
@@ -108,7 +108,7 @@ public sealed partial class Career
             Fitting.GrapeShot => "Load grape shot against enemy crews at close range",
             Fitting.CopperPlating => $"Turn {more:P0} faster",
             Fitting.CottonSails => $"Sail {more:P0} faster",
-            Fitting.BronzeCannon => $"{1 - 1 / factor:P0} less shot spread",
+            Fitting.BronzeCannon => $"{1 - 1 / factor:P0} less shot spread · {more:P0} wider assisted aim",
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
     }

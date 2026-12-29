@@ -879,6 +879,39 @@ def marooned(out):
     s.shoot(out, (0, -4, 6.2), (-0.6, 36, 5.8), 38)
 
 
+def expedition(out):
+    """From the landing place, two explorers catch sight of the old terraces."""
+    s = Set("expedition", {"stone": "c3ae80", "earth": "ba8954", "hill": "659064", "sea": "418d8c"})
+    b = s.block
+    s.sea()
+    s.hills([(-82, 153, 86, 55, 48), (71, 201, 121, 75, 54)])
+    b.lump((-20, 68, -4), (76, 39, 8), "hill", 0.06, 3)
+    b.lump((-13, 8, -2.7), (21, 10, 4), "sand", 0.035, 3)
+    for x, y, z, scale in ((-16, 58, 2.5, 1), (5, 81, 3, 0.65)):
+        for step in range(8):
+            width = (26 - 2.5 * step) * scale
+            b.box((x, y, z + (step * 1.7 + 0.8) * scale), (width, width, 1.8 * scale), "stone",
+                  bevel=0.12, taper=0.94, vary=0.05)
+        for i in range(32):
+            b.box((x, y - (14 - i * 0.34) * scale, z + (i + 0.5) * 0.425 * scale),
+                  (3.8 * scale, 0.75 * scale, 0.5 * scale), "plaster")
+        for dx in (-2.1, 2.1):
+            b.box((x + dx * scale, y, z + 15.4 * scale), (2.6 * scale, 6 * scale, 3.6 * scale), "stone")
+        b.box((x, y, z + 17.6 * scale), (7.8 * scale, 7 * scale, 1.1 * scale), "brick")
+    for i in range(17):
+        s.part("tree_clump", (-43 + 5 * i, 39 + 3 * (i % 3), 1.6), i * 37, 0.32 if i in (5, 6) else 0.78)
+    for x, y, size in ((-9, 12, 0.87), (-11, 15, 1.16), (8, 22, 1.25), (11, 27, 1.4)):
+        s.part("palm", (x, y, 0.4), 24 + 8 * x, size)
+    s.part("rocks", (-1, 14, -0.44), 13, 0.42)
+    s.part("small_boat", (3.6, 17, 0), 50)
+    person(b, (-4.2, 7.7, 0.92), 20, "point", "tricorne", 1.15)
+    person(b, (-5.4, 7, 1), 12, "hip", "wide", 1.1)
+    crate(b, (-3.6, 6.7, 0.9), 0.75, -18)
+    s.sun(24, 56)
+    s.look.update(sky=["659fa6", "ffe2a4"], sun=[1, 0.88, 0.69], calm=0.2, far=170)
+    s.shoot(out, (0, -9, 3.25), (0, 46, 8.6), 53)
+
+
 def title(out):
     s = Set("title", {"band": "b5402c", "flag": "2f2a28", "sea": "5d9a98", "sail": "fbf0d6"})
     s.sea()
@@ -890,7 +923,7 @@ def title(out):
     s.shoot(out, (0, -10, 7.5), (0, 100, 21), 38)
 
 
-SCENES = [port_english, port_spanish, port_french, port_pirate, merchant, tavern, shipwright, governor, divide, prize, jail, marooned, title]
+SCENES = [port_english, port_spanish, port_french, port_pirate, merchant, tavern, shipwright, governor, divide, prize, jail, marooned, expedition, title]
 
 
 def main(args):

@@ -400,13 +400,67 @@ def stamp(r):
     return fade(out, 0, .1)
 
 
-UI = ("ui_move", "ui_choose", "ui_back", "ui_refuse")
+def passing_shot(r):
+    t = times(secs(.48))
+    air = noise(len(t), r, lambda f, at: around(f, 350 + 1250 * np.exp(-at * 4), .51))
+    return (air + .13 * np.sin(TAU * (850*t - 600*t*t))) * np.sin(np.pi*t/.48)**2
+
+
+def foley(r, *beats):
+    """Build a gesture from short physical sounds. Each beat gives onset, material, register, strength."""
+    out = np.zeros(secs(1.25))
+    for at, material, frequency, strength in beats:
+        if material == "brass":
+            x = metal(r, .7, frequency, .46, .8, 6, (1.05, 1.68))
+        elif material == "cloth":
+            n = secs(.48)
+            x = noise(n, r, lambda f, t: around(f, frequency * (1.3 - t), .55)
+                      * (hump(t, .12, .06, .05) + .55 * hump(t, .25, .04, .07)))
+        elif material == "drum":
+            t = times(secs(.48))
+            x = np.sin(TAU * frequency * (t + .016 * (1 - np.exp(-t * 25)))) * decay(t, .23)
+            x += highpass(r.normal(size=len(t)), 1200) * decay(t, .06) * .18
+        else:
+            x = wood(r, .24, frequency, .095, .66, 8)
+        add(out, x / np.abs(x).max(), secs(at), strength)
+    return fade(out, 0, .13)
+
+
+# The mug, a whispered aside and a folded offer. No coin sounds until settlement.
+GESTURES = {
+    "tavern_keeper": ((0, "wood", 305, .75), (.08, "brass", 1560, .35), (.27, "wood", 260, 1)),
+    "tavern_whisper": ((0, "cloth", 2900, .6), (.19, "cloth", 4800, 1)),
+    "tavern_offer": ((0, "cloth", 1800, .68), (.29, "wood", 630, 1)),
+    "tavern_decline": ((0, "wood", 160, 1), (.12, "cloth", 820, .5)),
+    "audience_letter": ((0, "cloth", 3700, .72), (.31, "wood", 210, 1), (.35, "brass", 2190, .23)),
+    "audience_war": ((0, "drum", 90, .9), (.1, "drum", 91, .65), (.22, "drum", 94, 1), (.24, "brass", 690, .6)),
+    "audience_peace": ((0, "cloth", 1200, .41), (.16, "brass", 1340, 1)),
+    "audience_rescue": ((0, "wood", 440, 1), (.14, "wood", 450, .85), (.27, "wood", 437, 1), (.36, "cloth", 3900, .4)),
+    "chief_reply": ((0, "drum", 129, .72), (.23, "wood", 490, .55), (.29, "drum", 126, 1)),
+    "abbot_reply": ((0, "brass", 740, 1), (.17, "cloth", 770, .3)),
+    "haven_reply": ((0, "wood", 275, 1), (.14, "wood", 290, .8), (.28, "brass", 1020, .34)),
+    "encounter_gain": ((0, "cloth", 2900, .47), (.17, "brass", 1670, .7), (.3, "brass", 2200, .55)),
+    "encounter_loss": ((0, "wood", 155, .9), (.07, "drum", 71, 1), (.24, "cloth", 620, .4)),
+    "watch_alarm": ((0, "brass", 1840, 1), (.19, "brass", 1840, .83), (.38, "brass", 1840, .9)),
+    "assault_order": ((0, "drum", 120, .8), (.09, "drum", 120, .67), (.21, "drum", 120, 1), (.28, "cloth", 940, .6)),
+    "shore_retreat": ((0, "cloth", 1200, .72), (.17, "drum", 119, 1), (.45, "drum", 87, .62)),
+}
+
+
+def ui_adjust(r):
+    """A pair of quick, dry abacus clicks."""
+    return foley(r, (0, "wood", 1700, .85), (.035, "wood", 960, 1))[:secs(.17)]
+
+
+UI = ("ui_adjust", "ui_move", "ui_choose", "ui_back", "ui_refuse")
 ONE_SHOTS = {f.__name__: f for f in (
     broadside_1, broadside_2, broadside_3, cannon_far, hit_hull_1, hit_hull_2, hit_hull_3, hit_sail_1, hit_sail_2, hit_guns,
     hit_crew, splash_1, splash_2, splash_3, guns_ready, gun_loaded, sail_set, sail_reef, wind_shift, thunder_1, thunder_2,
-    grapple, clash, cheer, sink, ship_bell, coins, ui_move, ui_choose, ui_back, ui_refuse, page, stamp, sighted)}
+    grapple, clash, cheer, sink, ship_bell, coins, ui_move, ui_choose, ui_back, ui_refuse, page, stamp, sighted, passing_shot, ui_adjust)}
+ONE_SHOTS.update({name: lambda r, beats=beats: foley(r, *beats) for name, beats in GESTURES.items()})
 # How far the sharpest peaks are pressed down, in dB, so the body of a sound can be louder.
 PRESS = {"broadside_1": 4, "broadside_2": 4, "broadside_3": 4, "guns_ready": 3, "wind_shift": 2, "sink": 3, "splash_1": 5, "splash_2": 5, "splash_3": 5, "stamp": 4,
          "coins": 2, "clash": 5, "grapple": 5, "cheer": 6, "sail_set": 6, "sail_reef": 5, "hit_guns": 7, "hit_crew": 7,
          "hit_hull_1": 6, "hit_hull_2": 6, "hit_hull_3": 6, "hit_sail_1": 4, "hit_sail_2": 5}
 PEAK = {name: -14.0 for name in UI} | {"gun_loaded": -12.0} | {f"broadside_{i}": -2.0 for i in (1, 2, 3)}
+PEAK.update(dict.fromkeys(GESTURES, -9.0))

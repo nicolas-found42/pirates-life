@@ -6,7 +6,7 @@ namespace OnTheAccount.Game;
 public partial class PauseSheet(CareerStage stage) : CareerSheet(stage)
 {
     protected override string Title => "On the Account";
-    protected override string Subtitle => $"Captain {Career.State.Captain}, {Career.Date:d MMMM yyyy}. {(Career.State.SingleSave ? "This career keeps one save, which updates by itself." : "Your progress is also saved by itself in every port.")}";
+    protected override string Subtitle => $"Captain {Career.State.Captain}, {Career.Date:d MMMM yyyy}. {(Career.State.SingleSave ? "This career keeps one save, which updates by itself." : "Saved in port, before you attack and after battle.")}";
     protected override (float Left, float Right) Place => (0.32f, 0.68f);
     protected override bool Compact => true;
 
@@ -25,11 +25,16 @@ public partial class PauseSheet(CareerStage stage) : CareerSheet(stage)
             Choice("Open a save", () => Pile.Open(new SavesSheet()));
         }
 
+        Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
+        Choice("Treasure and legends", () => Pile.Open(new TreasureSheet(Stage)));
+        Choice("Captain’s record", () => Pile.Open(new LegacySheet(Stage)));
+        Choice("Rival captains", () => Pile.Open(new RivalsSheet(Stage, Stage.TargetRival)));
+        Choice("Ship’s log", () => Pile.Open(PapersSheet.Logbook(Stage)));
         Choice("Quest log", () => Pile.Open(new QuestLogSheet(Stage)));
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
         Choice("Fleet", () => Pile.Open(new FleetSheet(Stage)));
-        Choice("Pirate-o-pedia", () => Pile.Open(new EncyclopediaSheet()));
-        Choice("Options", () => Pile.Open(new OptionsSheet()));
+        Choice("Pirate-o-pedia", () => Pile.Open(new EncyclopediaSheet(career: Career)));
+        Choice("Options", () => Pile.Open(new OptionsSheet(Career.Player.Kind)));
         Choice(Career.CanSave ? "Save and leave" : "Leave\nYou will go on from the last save", () =>
         {
             if (Stage.Quit() is { } problem) Say(Reply.No(problem));
@@ -50,12 +55,13 @@ public partial class SavesSheet : Sheet
         var all = Session.Saves.All;
         if (all.Count == 0) Write("There are none yet.", 18, Ui.Faded);
         if (damaged is { } broken)
-            Choice($"Open the save before {broken}\nIt was kept in case of this", () => Open(broken, previous: true));
+            Choice($"Recover the earlier {broken}\n{Session.Saves.Describe(broken, Session.Rules.Data.Start.Year, previous: true)}", () => Open(broken, previous: true));
         foreach (var save in all)
         {
             var row = Row();
-            var button = row.Button($"{save.Name}\n{save.Written:d MMM yyyy, HH:mm}", () => Open(save.Name, previous: false), 19);
+            var button = row.Button($"{save.Name}\n{Session.Saves.Describe(save.Name, Session.Rules.Data.Start.Year)} · {save.Written:HH:mm}", () => Open(save.Name, previous: false), 19);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             row.Button(doubted == save.Name ? "Press again" : "Delete", () =>
             {
                 if (doubted == save.Name) Session.Saves.Delete(save.Name);
@@ -110,14 +116,19 @@ public partial class PrototypesSheet : Sheet
         }
 
         Rule();
-        foreach (var part in parts) Choice(part.Title, () => Prototypes.Show(GetTree(), Prototypes.All[part.Key].Make()));
+        foreach (var part in parts)
+        {
+            var prototype = Prototypes.All[part.Key];
+            Choice($"{part.Title}\n{prototype.Keys} · Controller: {prototype.Pad}",
+                () => Prototypes.Show(GetTree(), prototype.Make()));
+        }
         Rule();
         Choice("Back", Back);
         Foot.Say("Esc  back", "{B}  back");
     }
 }
 
-public partial class OptionsSheet : Sheet
+public partial class OptionsSheet(string hull = "sloop") : Sheet
 {
     protected override string Title => "Options";
     protected override (float Left, float Right) Place => (0.24f, 0.76f);
@@ -145,22 +156,31 @@ public partial class OptionsSheet : Sheet
         Section("Display & graphics");
         BrightnessRow(now.Brightness);
         string[] tiers = ["low", "medium", "high"];
-        Set($"Water detail: {tiers[Math.Clamp(now.WaterDetail, 0, 2)]}", "Sea mesh resolution for waves and wakes", o => o.WaterDetail = (o.WaterDetail + 1) % 3);
-        Set($"Object detail: {tiers[Math.Clamp(now.ObjectDetail, 0, 2)]}", "Ship LOD distance and full falling-mast animation at high detail", o => o.ObjectDetail = (o.ObjectDetail + 1) % 3);
+        Set($"Water detail: {tiers[Math.Clamp(now.WaterDetail, 0, 2)]}", "Sea surface mesh · 96, 200 or 400 divisions. Shore and reflections keep their own detail.", o => o.WaterDetail = (o.WaterDetail + 1) % 3);
+        Set($"Object detail: {tiers[Math.Clamp(now.ObjectDetail, 0, 2)]}", "Full rigs out to about 240, 380 or 480 m. High also animates falling masts.", o => o.ObjectDetail = (o.ObjectDetail + 1) % 3);
         Set($"Shadows: {(now.Shadows ? "on" : "off")}", "Dynamic sun shadows on ships and harbours", o => o.Shadows = !o.Shadows);
-        Set($"Slow-machine preset: {(now.SlowMachine ? "on" : "off")}", "Uses lower mesh detail and disables shadows for older hardware", o =>
-        {
-            o.SlowMachine = !o.SlowMachine;
-            if (o.SlowMachine) (o.WaterDetail, o.ObjectDetail, o.Shadows) = (0, 0, false);
-        });
+        Set($"Low-cost preset: {(now.SlowMachine ? "on" : "off")}", "Overrides water and distant rigs, disables shadows. Switch off to restore your own choices.", o => o.SlowMachine = !o.SlowMachine);
+        if (now.SlowMachine) Write("Your saved levels above take effect when the preset is off.", 17, Ui.Faded);
+        Write("Brightness affects the horizon, ships and sky. Paper, menus and ink keep their original contrast.", 17, Ui.Faded);
         Set($"Window: {(now.FullScreen ? "full screen" : "in a window")}", "", o => o.FullScreen = !o.FullScreen);
         var resIndex = Math.Max(0, Array.FindIndex(Resolutions, r => r.Width == now.ResolutionWidth && r.Height == now.ResolutionHeight));
-        Set($"Resolution: {Resolutions[resIndex].Label}", "Applies to windowed display; native uses your desktop resolution", o =>
+        var resolution = resIndex == 0 && (now.ResolutionWidth != 0 || now.ResolutionHeight != 0)
+            ? WindowSizing.IsExplicit(now.ResolutionWidth, now.ResolutionHeight)
+                ? $"{now.ResolutionWidth} × {now.ResolutionHeight}"
+                : "automatic · saved size unavailable"
+            : Resolutions[resIndex].Label;
+        var resolutionHint = now.FullScreen ? "Saved for when you return to a window." : "Refits to the usable area when you move the window to another display.";
+        Set($"Window size: {resolution}", resolutionHint, o =>
         {
             var next = Resolutions[(resIndex + 1) % Resolutions.Length];
             (o.ResolutionWidth, o.ResolutionHeight) = (next.Width, next.Height);
         });
 
+        Choice("Restore a safe window", () =>
+        {
+            Options.Change(o => (o.FullScreen, o.ResolutionWidth, o.ResolutionHeight, o.SlowMachine) = (false, 1280, 720, false));
+            Refresh();
+        });
         Section("Interface & customization");
         double[] sizes = [1, 1.15, 1.3, 1.5];
         var size = Math.Max(0, Array.FindIndex(sizes, s => Math.Abs(s - now.TextSize) < 0.01));
@@ -175,8 +195,17 @@ public partial class OptionsSheet : Sheet
             o.Teaching = !o.Teaching;
             if (o.Teaching) o.Learnt.Clear();
         });
+        Choice("Replay first-voyage lessons", () =>
+        {
+            Options.Change(o =>
+            {
+                o.Learnt.Clear();
+                o.Teaching = true;
+            });
+            Refresh();
+        });
         var customSummary = now.CustomFlagPath is not null || now.CustomSailPath is not null ? "Custom artwork active" : "Import PNG, TGA, DDS, JPG or WebP images";
-        Choice($"Custom flag & sail artwork\n{customSummary}", () => Pile.Open(new CustomArtSheet()));
+        Choice($"Custom flag & sail artwork\n{customSummary}", () => Pile.Open(new CustomArtSheet(hull)));
         Choice("Controls\nChange any key or button (including Shift shortcuts)", () => Pile.Open(new ControlsSheet()));
         Choice("Done", Back);
         Foot.Say("Esc  back", "{B}  back");
@@ -243,6 +272,10 @@ public partial class ControlsSheet : Sheet
 
     protected override void Fill()
     {
+        var compact = Options.Now.CompactKeyboard;
+        Section(compact ? "Compact keyboard" : "Full keyboard");
+        Write("Full uses F11 for the journal and Enter to land. Compact puts these on Shift+J and B, with R, C and G for ammunition. Your own bindings take priority.", 17);
+        Choice($"Preview {(compact ? "full" : "compact")} keyboard", () => Pile.Open(new LayoutSheet(!compact)));
         foreach (var (action, title, when) in Controls.Changeable)
         {
             var row = Row();
@@ -297,95 +330,38 @@ public partial class ControlsSheet : Sheet
     }
 }
 
-/// <summary>Import and preview custom PNG/TGA/DDS/JPG/WebP flag and sail emblems (UI-05).</summary>
-public partial class CustomArtSheet : Sheet
+public partial class CreditsSheet : Sheet
 {
-    protected override string Title => "Custom flag & sail artwork";
-    protected override string Subtitle => "Place PNG, TGA, DDS, JPG or WebP files in the “custom” folder inside your game data directory.";
-    protected override (float Left, float Right) Place => (0.2f, 0.8f);
+    protected override string Title => "On the Account";
+    protected override string Subtitle => "The shipyard";
+    protected override string Picture => "scenes/shipwright.jpg";
+    protected override void Fill()
+    {
+        Section("Built with");
+        Write("Godot Engine 4.8 · .NET 10 · Blender", 20);
+        Section("Lettering");
+        Write("IM Fell English · Igino Marini\nEB Garamond · Georg Duffner and contributors\nNoto Sans Symbols 2 · The Noto Project", 18);
+        Section("At sea");
+        Write("The same ship models rig the fleet and the painted scenes. The score follows the wind, the chase and the battle.", 18);
+        Choice("Back", Back);
+    }
+}
+
+internal partial class LayoutSheet(bool compact) : Sheet
+{
+    protected override string Title => compact ? "Compact keyboard" : "Full keyboard";
+    protected override string Subtitle => "Only these defaults change. Your custom keys and controller stay as they are.";
 
     protected override void Fill()
     {
-        var now = Options.Now;
-        Section("Live preview");
-        var preview = Row(24);
-        var flagCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        preview.AddChild(flagCol);
-        flagCol.Text($"Active flag: {(now.CustomFlagPath is null ? "Default hourglass" : Path.GetFileName(now.CustomFlagPath))}", 16, Ui.Soft);
-        flagCol.AddChild(new TextureRect
+        var changes = Controls.KeyboardPreview(compact).ToArray();
+        foreach (var change in changes) Write(change, 18);
+        if (changes.Length == 0) Write("Your own bindings already cover these keys.", 18);
+        Choice("Apply this layout", () =>
         {
-            Texture = Flags.Yours,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(180, 108) * Ui.Scale,
-            MouseFilter = MouseFilterEnum.Ignore,
+            Controls.UseKeyboard(compact);
+            Back();
         });
-
-        var sailCol = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        preview.AddChild(sailCol);
-        sailCol.Text($"Active sail emblem: {(now.CustomSailPath is null ? "Plain canvas" : Path.GetFileName(now.CustomSailPath))}", 16, Ui.Soft);
-        if (Flags.CustomSail is { } sailTex)
-        {
-            sailCol.AddChild(new TextureRect
-            {
-                Texture = sailTex,
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                CustomMinimumSize = new Vector2(180, 108) * Ui.Scale,
-                MouseFilter = MouseFilterEnum.Ignore,
-            });
-        }
-        else sailCol.Text("Default stitched linen canvas", 16, Ui.Faded);
-
-        Rule();
-        Choice("Generate sample flag & sail artwork\nCreates two sample PNG crests in your custom folder and previews them", () =>
-        {
-            var (flagPath, sailPath) = Flags.CreateSampleCustomArt();
-            Options.Change(o =>
-            {
-                o.CustomFlagPath = flagPath;
-                o.CustomSailPath = sailPath;
-            });
-            Say(Reply.Yes("Sample custom flag and sail crest created and applied."), "stamp");
-        });
-
-        var files = Flags.ListCustomImages();
-        Section($"Available custom files ({files.Length})");
-        if (files.Length == 0)
-            Write("No custom image files found yet. Place images in the folder above or generate sample artwork.", 16, Ui.Faded);
-        foreach (var file in files)
-        {
-            var row = Row(8);
-            var label = row.Text(Path.GetFileName(file), 17);
-            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var isFlag = string.Equals(now.CustomFlagPath, file, StringComparison.OrdinalIgnoreCase);
-            var isSail = string.Equals(now.CustomSailPath, file, StringComparison.OrdinalIgnoreCase);
-            row.Button(isFlag ? "✓ Flag" : "Use as flag", () =>
-            {
-                Flags.ClearCustomCache();
-                Options.Change(o => o.CustomFlagPath = file);
-                Say(Reply.Yes($"Flag set to {Path.GetFileName(file)}."), "stamp");
-            }, 16);
-            row.Button(isSail ? "✓ Sail" : "Use as sail", () =>
-            {
-                Flags.ClearCustomCache();
-                Options.Change(o => o.CustomSailPath = file);
-                Say(Reply.Yes($"Sail emblem set to {Path.GetFileName(file)}."), "stamp");
-            }, 16);
-        }
-
-        Rule();
-        Choice("Reset flag & sail to default", () =>
-        {
-            Flags.ClearCustomCache();
-            Options.Change(o =>
-            {
-                o.CustomFlagPath = null;
-                o.CustomSailPath = null;
-            });
-            Say(Reply.Yes("Restored the default hourglass flag and plain sails."), "page");
-        }, now.CustomFlagPath is null && now.CustomSailPath is null ? "Already using defaults." : null);
-        Choice("Done", Back);
-        Foot.Say("Esc  back", "{B}  back");
+        Choice("Cancel", Back);
     }
 }

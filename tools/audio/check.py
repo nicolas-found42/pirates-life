@@ -19,9 +19,9 @@ from dsp import SR, db, lufs, rng, secs
 from effects import HORN_D, KNOCK_HZ, KNOCKS, ONE_SHOTS, PEAK
 
 AUDIO = Path(__file__).resolve().parents[2] / "game" / "audio"
-AMBIENCE = ("sea_calm", "sea_storm", "wind", "rain", "harbour", "hull_creak", "shoal_surf")
+AMBIENCE = ("sea_calm", "sea_storm", "wind", "rain", "harbour", "hull_creak", "shoal_surf", "coastal_birds", "bow_wash")
 LAYERS = ("music_calm", "music_chase", "music_battle")
-MUSIC = (*LAYERS, "music_port")
+MUSIC = (*LAYERS, "music_port", *score.ROOMS)
 STINGS = ("sting_victory", "sting_defeat", "sting_divide")
 CODA = "coda_epilogue"
 BATTLE = ("broadside_1", "broadside_2", "broadside_3", "cannon_far", "hit_hull_1", "hit_hull_2", "hit_hull_3", "hit_sail_1",

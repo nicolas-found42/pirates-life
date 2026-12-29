@@ -38,10 +38,11 @@ public class HistoricalCareerTests
         // Frontier scale reduces 1600 colonial populations relative to 1690.
         Assert.True(era1600.State.Ports["havana"].Population < era1690.State.Ports["havana"].Population);
 
-        // Home port selection respects 1600 sovereignty (Dutch captain starts in Eustatius when Curaçao is Spanish).
+        // Home port selection respects 1600 sovereignty (Dutch captain uses Saba while Curaçao and Eustatius are inactive).
         var dutch = new CaptainProfile(Gender.Woman, 1, Nation.Netherlands, Specialty.Charm);
         var dutch1600 = new Career(GameData.Rules, seed: 13, profile: dutch, homePort: true, startYear: 1600);
-        Assert.Equal("eustatius", dutch1600.State.InPort);
+        Assert.Equal("saba", dutch1600.State.InPort);
+        Assert.False(dutch1600.IsActivePort("eustatius"));
         Assert.Equal(Nation.Netherlands, dutch1600.RulerOf("eustatius"));
 
         // Save/load preserves StartYear and date cleanly; unsupported era throws.

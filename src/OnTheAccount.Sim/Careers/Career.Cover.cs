@@ -26,10 +26,10 @@ public sealed partial class Career
         _ => false,
     };
 
-    public CoverPlan? PlanCover(ShoreCover guise, ShoreWatch watch, ShoreBribe bribe)
+    public CoverPlan? PlanCover(ShoreCover guise, ShoreWatch watch, ShoreBribe bribe, ShorePassage passage = ShorePassage.Quay)
     {
         if (UnderCover || ClosedHarbour is not { } port || Player.Fate != Fate.Afloat ||
-            !Enum.IsDefined(guise) || !Enum.IsDefined(watch) || !Enum.IsDefined(bribe)) return null;
+            !Enum.IsDefined(guise) || !Enum.IsDefined(watch) || !Enum.IsDefined(bribe) || !Enum.IsDefined(passage)) return null;
 
         var papers = (guise, watch) switch
         {
@@ -45,13 +45,15 @@ public sealed partial class Career
         var watchful = Math.Min(.24, town.Fort / 700.0 + town.Garrison / 6000.0 + town.Inspection * .012);
         var hush = bribe switch { ShoreBribe.Discreet => .09, ShoreBribe.Generous => .19, _ => 0 };
         var disguise = guise == ShoreCover.Merchant ? .07 * Tier(Gear.Disguise) : 0;
-        return new(port, Math.Clamp(papers + wanted + watchful - hush - disguise - (HasSpecialty(Specialty.Cunning) ? .08 : 0) + DifficultyPressure, .05, .85), watch == ShoreWatch.Night ? .5 : .25,
+        var lane = passage == ShorePassage.BackLane;
+        var exposure = !lane ? 0 : watch == ShoreWatch.Night ? -.11 : -.06;
+        return new(port, Math.Clamp(papers + exposure + wanted + watchful - hush - disguise - (HasSpecialty(Specialty.Cunning) ? .08 : 0) + DifficultyPressure, .05, .85), (watch == ShoreWatch.Night ? .5 : .25) + (lane ? .25 : 0),
             Purse < (int)bribe ? "There is too little money for the bribe." : null);
     }
 
-    public Reply EnterUnderCover(ShoreCover guise, ShoreWatch watch, ShoreBribe bribe)
+    public Reply EnterUnderCover(ShoreCover guise, ShoreWatch watch, ShoreBribe bribe, ShorePassage passage = ShorePassage.Quay)
     {
-        if (PlanCover(guise, watch, bribe) is not { } plan) return Reply.No("There is no closed harbour to slip into here.");
+        if (PlanCover(guise, watch, bribe, passage) is not { } plan) return Reply.No("There is no closed harbour to slip into here.");
         if (plan.Blocked is { } why) return Reply.No(why);
 
         var port = plan.Harbour;
@@ -145,7 +147,10 @@ public sealed partial class Career
         _ => null,
     } : null;
 
-    public Reply ResolveArrest(ArrestChoice choice)
+    public double EscapeChance(EscapePassage passage) => ArrestAshore is { } arrest
+        ? Math.Clamp(arrest.ChanceToEscape + (passage == EscapePassage.WaitForRelief ? .14 : 0), .05, .95) : 0;
+
+    public Reply ResolveArrest(ArrestChoice choice, EscapePassage passage = EscapePassage.Quay)
     {
         if (cover is not { Arrest: { } arrest } visit) return Reply.No("You are not under arrest.");
         var town = State.Ports[visit.Harbour];
@@ -153,13 +158,17 @@ public sealed partial class Career
         switch (choice)
         {
             case ArrestChoice.Run when !arrest.TriedToRun:
-                if (!luck.Chance(arrest.ChanceToEscape))
+                if (!Enum.IsDefined(passage)) return Reply.No("Choose a way back to the boat.");
+                if (passage == EscapePassage.WaitForRelief) Pass(.25);
+                if (!luck.Chance(EscapeChance(passage)))
                 {
                     visit.Arrest = arrest with { TriedToRun = true };
                     WoundCaptain("trying to outrun the guard");
                     return Reply.No("The guard catches you at the quay. They have barred the way to the boat.");
                 }
-                result = "You reach the boat before the watch shuts the quay.";
+                result = passage == EscapePassage.WaitForRelief
+                    ? "Their relief arrives arguing over the keys. You make it to the boat down the back lane."
+                    : "You reach the boat before the watch shuts the quay.";
                 break;
             case ArrestChoice.Ransom when Purse >= arrest.Ransom:
                 Spend(arrest.Ransom);

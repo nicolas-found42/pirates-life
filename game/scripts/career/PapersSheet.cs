@@ -8,10 +8,17 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
 {
     private static readonly string[] Pages = ["Ships", "Crew", "Orders", "Nations", "Log"];
     private static int page;
+
+    internal static PapersSheet Logbook(CareerStage stage)
+    {
+        page = Pages.Length - 1;
+        return new PapersSheet(stage);
+    }
     private int leaving = -1;
 
     protected override string Title => Pages[page];
     protected override string Subtitle => Standing();
+    protected override string Portrait => CaptainPortrait.Key(Career.State.Profile);
     protected override (float Left, float Right) Place => (0.18f, 0.82f);
 
     public override void Turn(int by)
@@ -57,6 +64,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         Choice($"Rivals · Top Ten #{Career.PlayerPirateRank} · Pirates Defeated {Career.PiratesDefeatedCount}/9\nTop Ten standings, nine-rival progress, sightings and stories", () => Pile.Open(new RivalsSheet(Stage)));
         Choice("Contacts and leads\nStory, letters, fugitives, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
         Choice("Captain’s record · Fame and difficulty", () => Pile.Open(new LegacySheet(Stage)));
+        Choice("Your sea chest · Personal equipment", () => Pile.Open(new EquipmentSheet(Stage)));
         Choice("Caribbean chronicle · News and relief", () => Pile.Open(new HistorySheet(Stage)));
         Rule();
         Write($"The {Career.State.Flagship}, your flagship", 24);
@@ -74,7 +82,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         {
             var prizeKind = Career.Rules.Ships[prize.Kind];
             Write($"The {prize.Name}, prize. {prizeKind.Name}, hull {prize.Hull:P0}, sails {prize.Sails:P0}, {prize.Guns} guns. {Career.PrizeCrew(prize):0} of your men sail her.", 18);
-            YardSheet.Offer(Career, prize, Choice, Say);
+            Choice($"Manage the {prize.Name}", () => Pile.Open(new FleetPrizeSheet(Stage, prize)));
         }
 
         var deeds = Career.State.Deeds;
@@ -92,7 +100,14 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             company.Morale > 45 ? Ui.Green : Ui.Red);
         Write("What they are thinking", 22);
         if (Career.MoraleCauses.Count == 0) Write("Nothing much. A quiet voyage.", 18);
-        foreach (var (points, why) in Career.MoraleCauses) Write($"{(points > 0 ? "▲" : "▼")}  {why}{(Figures ? $" ({points:+0;−0})" : "")}.", 18, points > 0 ? Ui.Green : Ui.Red);
+        foreach (var (points, why) in Career.MoraleCauses)
+        {
+            var timing = why.StartsWith("They are proud") || why.StartsWith("They mourn") ? " · fades with time" : "";
+            Write($"{(points > 0 ? "▲" : "▼")}  {why}{timing}{(Figures ? $" ({points:+0;−0})" : "")}.", 18, points > 0 ? Ui.Green : Ui.Red);
+        }
+        if (Career.DesertionWarning)
+            Write("Some may desert at the next port. Bring in plunder and improve morale before landing.", 17, Ui.Red);
+        if (Career.Aboard(Job.Quartermaster) is { } quartermaster) Write(Career.SpecialistEffect(quartermaster), 16, Ui.Faded);
         Rule();
         Write("Plunder", 22);
         var most = Math.Max(1, Math.Max(Career.EachHas, Career.EachExpects));
@@ -103,7 +118,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         Rule();
         Write($"{Career.Men:0} men draw {Career.EatenAMonth:0.0} tons a month from the stores. There is enough for {Career.MonthsOfFood:0.#} months.", 18);
         if (Career.Aboard(Job.Cooper) is { } cooper)
-            Write($"{cooper.Name} packs the stores to reduce spoilage.", 17, Ui.Faded);
+            Write($"{cooper.Name} saves {Career.MonthlySpoilageSaved:0.##} tons a month from the usual {Career.MonthlyRations:0.##}.", 17, Ui.Faded);
         Write(company.Repute switch { < 0.75 => "In the taverns they say you pay badly.", > 1.15 => "In the taverns they say you pay well.", _ => "In the taverns they say nothing much about you." }, 17);
     }
 
@@ -119,7 +134,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             if (mission.State == Progress.Taken)
             {
                 var left = Math.Max(0, Career.Deadline(mission) - Career.Day);
-                Write($"{left:0} days left, and {mission.Pay:N0} pesos for doing it.", 17, left < 20 ? Ui.Red : Ui.Faded);
+                Write($"Due {Career.ReportDay(Career.Deadline(mission)):d MMM yyyy} · {left:0} days left · {mission.Pay:N0} pesos and {mission.Standing:0.##} base standing for doing it.", 17, left < 20 ? Ui.Red : Ui.Faded);
             }
 
             var to = Career.Destination(mission);
@@ -148,6 +163,9 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         var hostile = Career.Rules.Data.Standing.Hostile;
         Reputation();
         Rule();
+        if (Career.State.Divided is { Told: true } oath) Write(Career.LoyaltyReport(oath), 17, Ui.Red);
+        foreach (var pact in Career.State.Pacts) Write(Career.RecentCrownNews(pact), 15, Ui.Faded);
+        Rule();
         foreach (var (nation, standing) in Career.State.Standing)
         {
             Gauge(Career.Of(nation), (standing + 100) / 200, $"{GovernorSheet.Capital(CareerHud.Opinion(standing, Career))}{(Figures ? $" ({standing:0}; hostile at {hostile:0})" : "")}", Flags.Stripe(nation), Flags.Of(nation));
@@ -158,19 +176,35 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             Write($"{(foes.Length > 0 ? $"At war with {Listed(foes)}, and glad of anyone who hurts them" : "At peace")}{(friends.Length > 0 ? $". Allied with {Listed(friends)}" : "")}.", 16, Ui.Faded);
             if (standing <= hostile)
             {
-                Write($"Its ports are shut to you, and there are {Career.Bounty(nation):N0} pesos on your head.{(service.Seen is { } seen && Career.Day - seen.Day < Career.Rules.Data.Hunters.SightingDays ? $" It knows where you were {Career.Day - seen.Day:0} days ago, and sends ships to look." : " It has lost track of you.")}", 17, Ui.Red);
+                Write($"Its ports are shut to you, and there are {Career.Bounty(nation):N0} pesos on your head.{(service.Seen is { } seen && Career.Day - seen.Day < Career.Rules.Data.Hunters.SightingDays ? $" Last sighting · {ReportSightingAge(Career.Day - seen.Day)}." : " It has lost track of you.")}", 17, Ui.Red);
                 Write("Settle with one of its governors or the go-between in a haven. Take a pardon if it is at war. Send an envoy from a friendly port, or wait: old quarrels fade.", 16, Ui.Faded);
             }
             else if (service.PardonUntil > Career.Day) Write($"You promised to leave its ships alone for another {service.PardonUntil - Career.Day:0} days.", 17, Ui.Red);
 
+            if (Career.Hostile(nation))
+            {
+                Write(Career.HunterReport(nation), 16);
+                if (Career.Fine(nation) is > 0 and var fine)
+                    Write($"Settlement here · {fine:N0} pesos · standing restored to {Career.Rules.Data.Standing.AfterFine:0} · prior fines {service.Fines}", 16);
+            }
+            Choice($"Ranks and privileges of {Career.The(nation)}", () => Pile.Open(new CrownRanksSheet(Stage, nation)));
             if (service.Envoy) Write("Your envoy is on his way.", 16);
             if (service.Why != "") Write($"Lately: {service.Why}", 16);
             Rule();
         }
     }
 
+    private static string ReportSightingAge(double days) => Math.Round(days) switch
+    {
+        0 => "today",
+        1 => "one day ago",
+        _ => $"{days:0} days ago",
+    };
+
     private void Log()
     {
+        foreach (var lead in Career.State.TavernReports.Where(lead => !Career.IsBarmaidLeadCurrent(lead)))
+            Write($"Out of date · {lead.Ship} · Last sighting {Career.ReportDay(lead.Day):d MMM yyyy}.", 16, Ui.Faded);
         foreach (var line in Career.Log.Reverse().Take(80))
         {
             var row = Row(10);

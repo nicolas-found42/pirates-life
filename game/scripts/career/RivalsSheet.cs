@@ -68,20 +68,26 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
     private void ShowTopTen()
     {
         var standings = Career.TopTenPirates();
-        Write("Notoriety ranks you against nine competing pirate captains across gold, ships taken, cities sacked, ranks, treasures, and romances.", 16, Ui.Faded);
+        Write("Active captains fill the table first, with historical names given preference. Older records and unsighted captains fill vacant places. Nine Rivals keeps the full named list.", 16, Ui.Faded);
+        Write("Score · present fortune ÷ 120, +18 per captured ship, +45 per sacked town, +15 per held rank, +35 per chart find, +20 per romance and +4 per showmanship point. Ties sort by higher present fortune, then name.", 16, Ui.Faded);
+        Write("Your treasure count covers recovered personal and rival caches. Lost Cities and equipment have their own records. Opponent rank, cache and romance values are estimates based on patronage, known caches and reputed showmanship.", 16, Ui.Faded);
         Rule();
         foreach (var entry in standings)
         {
-            var stats = $"Gold {entry.Gold:N0} · Ships {entry.Prizes} · Cities {entry.CitiesSacked} · Ranks {entry.RanksHeld} · Treasures {entry.TreasuresFound} · Romances {entry.Romances}";
+            var estimate = entry.IsPlayer ? "" : "≈";
+            var stats = entry.Status is null && !entry.IsPlayer
+                ? $"Projected score {entry.Notoriety:0.##} · Awaiting a verified encounter"
+                : $"Score {entry.Notoriety:0.##} · Present fortune {entry.Gold:N0} · Ships taken {entry.Prizes} · Towns sacked {entry.CitiesSacked} · Ranks {estimate}{entry.RanksHeld} · Chart finds {estimate}{entry.TreasuresFound} · Romances {estimate}{entry.Romances} · Showmanship {entry.Showmanship}";
             if (entry.IsPlayer)
             {
                 Write($"#{entry.Rank}  {entry.Name} (You)  ·  {entry.Ship}", 19, Ui.Green);
                 Write(stats, 15, Ui.Ink);
+                Write($"Plunder earned over the career · {entry.CareerPlunder:N0} pesos", 15, Ui.Faded);
                 continue;
             }
 
             var live = entry.RivalId is { } id ? Career.State.Rivals.FirstOrDefault(r => r.Id == id) : null;
-            var statusTag = entry.Defeated ? " · Defeated" : entry.Status is { } st && st != RivalStatus.Active ? $" · {st}" : "";
+            var statusTag = entry.Defeated ? " · Settled" : entry.Status is { } st && st != RivalStatus.Active ? $" · {st}" : "";
             var label = $"#{entry.Rank}  {entry.Name}  ·  {entry.Ship}{statusTag}\n{stats}";
             if (live is not null)
                 Choice(label, () => Show(live));
@@ -94,15 +100,20 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
     private void ShowNineRivals()
     {
         Write($"Pirates Defeated: {Career.PiratesDefeatedCount} / 9", 22, Career.PiratesDefeatedCount >= 9 ? Ui.Green : Ui.Ink);
-        Write("Track each of the nine classic named pirates across the Caribbean.", 16, Ui.Faded);
+        var slots = Career.NineRivalsProgress();
+        var closed = slots.Count(s => !s.Defeated && !s.StillReachable);
+        Write(Career.Retired
+            ? $"At retirement, {slots.Count(s => s.Defeated)} of 9 were settled."
+            : $"A total of {slots.Count - closed} of 9 is still possible. {closed} closed without your credit.", 16, Ui.Faded);
+        Write("Battles, terms, alliances and recruitment can settle a captain. Historical-rival fame is a separate milestone capped at five.", 16, Ui.Faded);
         Rule();
-        foreach (var slot in Career.NineRivalsProgress())
+        foreach (var slot in slots)
         {
             var mark = slot.Defeated ? "✓" : "○";
             var rankTag = slot.TopTenRank is { } r ? $" · Top Ten #{r}" : "";
             var eraTag = slot.HistoricalEra.Length > 0 ? $" · Era {slot.HistoricalEra}" : "";
             var live = Career.State.Rivals.FirstOrDefault(r => r.Id == slot.Id);
-            var text = $"{mark}  {slot.Slot}. {slot.Name}  ·  {slot.Ship}\n{slot.StatusText}{rankTag}{eraTag}";
+            var text = $"{mark}  {slot.Slot}. {slot.Name}  ·  {slot.Ship}\n{slot.StatusText}{rankTag}{eraTag}{(slot.EarnedFameCredit ? " · Historical fame recorded" : slot.StillReachable || slot.Defeated ? "" : " · Closed")}";
             if (live is not null)
                 Choice(text, () => Show(live));
             else
@@ -128,8 +139,18 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
     private void Dossier(Rival captain)
     {
         var profile = Career.Profile(captain);
+        Write($"{profile.Ship} · {Career.RivalFlagshipClass(captain)}", 19);
         if (Career.RivalNotorietyRank(captain) is { } rank)
+        {
             Write($"Top Ten Standing · #{rank} most notorious pirate", 18, Ui.Green);
+            if (Career.PlayerPirateRank < rank && Career.RivalChoices(captain).Any(action => action is { Key: "befriend" or "recruit", Closed: null }))
+                Write($"{profile.Name} remarks that your voyages have put you ahead in the standings.", 16, Ui.Faded);
+        }
+        Write(Career.RivalCredit(captain), 16, Ui.Faded);
+        Choice($"Home haven · {Career.PlaceName(captain.Home)}", () => Pile.Open(new ChartSheet(Stage, destination: captain.Home)));
+        if (Career.State.InPort == captain.Home)
+            Write(Career.RivalShip(captain) is { Lying: true } moored && moored.From == captain.Home
+                ? "The flagship is in this harbour." : "This captain is away from the haven.", 17, Ui.Faded);
         if (profile.HistoricalEra.Length > 0)
             Write($"Historical era · {profile.HistoricalEra}", 15, Ui.Faded);
         if (Career.RivalIntel(captain) is { } intel)
@@ -239,7 +260,7 @@ internal static class RivalsLedger
         var near = career.Nearest(report.At);
         var old = career.Day - report.Day > ChartDays ? " · Old news" : "";
         return report.ReportedStatus == RivalStatus.Active
-            ? $"Last sighted off {near} · {date:d MMM yyyy}{old}"
+            ? report.HasSighting ? $"Last sighted off {near} · {date:d MMM yyyy}{old}" : $"No position confirmed · {date:d MMM yyyy}{old}"
             : $"{Outcome(report.ReportedStatus)} · {date:d MMM yyyy}";
     }
 
@@ -267,7 +288,7 @@ internal static class RivalsLedger
 
     public static RivalChartReport? OnChart(Career career, Rival rival)
     {
-        if (career.RivalIntel(rival) is not { ReportedStatus: RivalStatus.Active } report) return null;
+        if (career.RivalIntel(rival) is not { ReportedStatus: RivalStatus.Active, HasSighting: true } report) return null;
         var chart = career.Rules.Chart;
         var harbour = chart.Map.Harbours.MinBy(h => (h.Value.Anchorage() - report.At).Length).Key;
         return new RivalChartReport(rival, career.Profile(rival).Name, Summary(career, rival), harbour, report.At,

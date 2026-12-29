@@ -61,6 +61,21 @@ public class SailingTests
     public void Ships_make_the_speeds_they_make_in_2004(string ship, double offWind, double knots) =>
         Assert.InRange(SettledSpeed(ship, offWind) / (knots * 1.5 * 1.25 * 1.613), 0.99, 1.01);
 
+    [Theory]
+    [InlineData("war_canoe", 101.25, 56.25, .625)]
+    [InlineData("trade_galleon", 146.25, 78.75, .5)]
+    [InlineData("war_galleon", 123.75, 78.75, .667)]
+    public void Published_hull_curves_match_sailing_in_the_ordinary_breeze(string kind, double best, double heading, double share)
+    {
+        var rules = GameData.Rules;
+        var ship = rules.Ships[kind];
+        var article = Assert.IsType<EncyclopediaArticle>(EncyclopediaBook.Build(rules).Find($"ship:{kind}"));
+        Assert.Contains(article.Paragraphs, line => line.Contains($"{best:0.##}°"));
+        Assert.Equal(share, ship.WindShare(heading), 6);
+        Assert.InRange(SettledSpeed(kind, best), ship.Speed * .99, ship.Speed * 1.01);
+        Assert.InRange(SettledSpeed(kind, heading), ship.Speed * share * .99, ship.Speed * share * 1.01);
+    }
+
     [Theory, MemberData(nameof(AllShips))]
     public void A_ship_pointed_at_the_wind_is_driven_back_until_her_head_falls_off(string ship)
     {

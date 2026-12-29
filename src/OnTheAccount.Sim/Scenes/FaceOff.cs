@@ -2,7 +2,7 @@ namespace OnTheAccount.Sim;
 
 public enum FaceOffTemperament { Proud, Cautious, Desperate, Calculating, Vain }
 public enum FaceOffApproach { Strike, Bluff, Bargain }
-public enum FaceOffEnd { Capture, Death, Deal, Escape, Expose, Blackmail, Settle }
+public enum FaceOffEnd { Capture, Death, Deal, Escape, Expose, Blackmail, Settle, Release }
 public enum FaceOffEdge { Weak, Even, Strong }
 
 public sealed record FaceOffSituation(
@@ -17,7 +17,11 @@ public sealed record FaceOffSituation(
     bool Proof = false,
     bool LastChance = false,
     double BluffBonus = 0,
-    double DifficultyPressure = 0);
+    double DifficultyPressure = 0,
+    int SwordTier = 0,
+    int PistolTier = 0,
+    int ArmorTier = 0,
+    int JacketTier = 0);
 
 public sealed record FaceOffResult(
     FaceOffEnd End,
@@ -36,11 +40,13 @@ public sealed class FaceOff : IScene<FaceOffResult>
     private FaceOffApproach? last;
     private int repetitions;
     private bool wounded;
+    private readonly SimRandom protection;
 
     public FaceOff(FaceOffSituation situation, ulong seed)
     {
         this.situation = situation;
         random = new SimRandom(seed);
+        protection = new SimRandom(seed ^ 0x94D049BB133111EBUL);
         (last, repetitions) = (situation.LastApproach, situation.Repetitions);
         var face = situation.Known ? $"You know how {situation.Opponent} thinks: {situation.Temperament.ToString().ToLowerInvariant()}." : "You have no sure reading of your opponent yet.";
         var opening = situation.Subscriber
@@ -83,8 +89,14 @@ public sealed class FaceOff : IScene<FaceOffResult>
         if (Proven(approach)) return 1;
         var edge = Edge(situation.Temperament, approach) switch { FaceOffEdge.Weak => .31, FaceOffEdge.Strong => .73, _ => .52 };
         return Math.Clamp(edge + Math.Clamp(situation.Advantage, -.19, .19) - RepetitionCost(approach)
-            + BluffBonus(approach) - situation.DifficultyPressure, .07, .95);
+            + BluffBonus(approach) + Sword(approach) + Pistol(approach) + Jacket(approach) - situation.DifficultyPressure, .07, .95);
     }
+
+    private bool FirstExchange => Won + Lost == 0;
+    private double Sword(FaceOffApproach approach) => approach == FaceOffApproach.Strike ? .05 * situation.SwordTier : 0;
+    private double Pistol(FaceOffApproach approach) => FirstExchange && approach == FaceOffApproach.Strike ? .07 * situation.PistolTier : 0;
+    private double Jacket(FaceOffApproach approach) => !FirstExchange && last != approach && approach == FaceOffApproach.Strike
+        ? .04 * situation.JacketTier : 0;
 
     private double BluffBonus(FaceOffApproach approach) => approach == FaceOffApproach.Bluff ? situation.BluffBonus : 0;
 
@@ -98,6 +110,18 @@ public sealed class FaceOff : IScene<FaceOffResult>
                 FaceOffApproach.Bluff => ("Bluff", "Let them think you have men or a weapon they cannot see."),
                 _ => ("Bargain", "Offer a way out and see what they give up to take it."),
             };
+            if (Sword(approach) > 0) detail += $" Blade +{Sword(approach):0%}.";
+            if (Pistol(approach) > 0) detail += $" Personal pistol +{Pistol(approach):0%} for this opening only.";
+            if (Jacket(approach) > 0) detail += $" Jacket +{Jacket(approach):0%} for changing approach.";
+            if (approach == FaceOffApproach.Strike && situation.ArmorTier > 0)
+                detail += $" Armor has a {situation.ArmorTier * 25}% chance to prevent a wound on a lost Strike.";
+            if (situation.Known)
+                detail += Edge(situation.Temperament, approach) switch
+                {
+                    FaceOffEdge.Strong => " The accounts you heard point to this opening.",
+                    FaceOffEdge.Weak => " The accounts you heard warn against this approach.",
+                    _ => "",
+                };
             var repeat = RepetitionCost(approach);
             if (Proven(approach))
                 return new SceneChoice(approach.ToString().ToLowerInvariant(), label, "Your corroborating witness makes this certain.", 1, "Sworn proof overrides repetition.");
@@ -122,6 +146,7 @@ public sealed class FaceOff : IScene<FaceOffResult>
                 "capture" => FaceOffEnd.Capture,
                 "death" => FaceOffEnd.Death,
                 "deal" => FaceOffEnd.Deal,
+                "release" => FaceOffEnd.Release,
                 "expose" => FaceOffEnd.Expose,
                 "blackmail" => FaceOffEnd.Blackmail,
                 "settle" => FaceOffEnd.Settle,
@@ -134,11 +159,16 @@ public sealed class FaceOff : IScene<FaceOffResult>
         var won = random.Chance(Chance(approach));
         repetitions = approach == last ? Math.Min(3, repetitions + 1) : 1;
         last = approach;
+        var warded = false;
         if (won) Won++;
         else
         {
             Lost++;
-            wounded |= approach == FaceOffApproach.Strike;
+            if (approach == FaceOffApproach.Strike)
+            {
+                warded = situation.ArmorTier > 0 && protection.Chance(.25 * situation.ArmorTier);
+                wounded |= !warded;
+            }
         }
 
         if (Lost == 2)
@@ -150,6 +180,7 @@ public sealed class FaceOff : IScene<FaceOffResult>
         var line = (approach, won) switch
         {
             (FaceOffApproach.Strike, true) => "Your blade knocks theirs aside and drives them back.",
+            (FaceOffApproach.Strike, false) when warded => "They turn your blade, but your armor takes the blow.",
             (FaceOffApproach.Strike, false) => "They turn your blade and draw blood.",
             (FaceOffApproach.Bluff, true) => "They look for the danger behind them and give ground.",
             (FaceOffApproach.Bluff, false) => "They call your bluff and step in.",
@@ -169,6 +200,7 @@ public sealed class FaceOff : IScene<FaceOffResult>
             new("capture", "Take them alive", "Take their ship as a prize and keep the captain under guard."),
             new("death", "Finish the fight", "The captain dies. Their ship is still yours to deal with."),
             new("deal", "Let them sail on your terms", "Leave their ship and cargo alone in exchange for goodwill.", Closed: situation.NoDeal),
+            new("release", "Let them sail without terms", "Spare the captain, ship and cargo. No pact, prize or reward."),
         ]);
     }
 

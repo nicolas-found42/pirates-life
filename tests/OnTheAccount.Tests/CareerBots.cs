@@ -157,6 +157,12 @@ public sealed class CareerBot(Career career, bool raids)
         var months = raids ? 7 : 5;
         var food = months * career.EatenAMonth + Promised(Good.Provisions);
         if (Eats && career.Company.Cargo[Good.Provisions] < food) career.Buy(Good.Provisions, Math.Ceiling(food - career.Company.Cargo[Good.Provisions]));
+        // A privateer can only order specialist ammunition after fitting the ship.
+        if (raids && Works && home)
+        {
+            if (!career.Player.CanLoad(Shot.Chain)) career.FitShip(Fitting.ChainShot);
+            if (!career.Player.CanLoad(Shot.Grape)) career.FitShip(Fitting.GrapeShot);
+        }
         bound = raids ? "" : BestTrade(here);
         prey = null;
         (homeward, sailed, mustered) = ("", career.Day, career.Player.Crew);
@@ -168,7 +174,12 @@ public sealed class CareerBot(Career career, bool raids)
                 var spareCargo = career.Company.Cargo[good] - Promised(good);
                 if (spareCargo > 0) career.Sell(good, Math.Min(5, spareCargo));
             }
-            if (!career.LeavePort().Done) return;
+            // An empty treasury or a trade refusal can leave the captain stuck
+            // repeating the same visit without advancing the calendar.
+            if (career.Retired) return;
+            if (career.Laden > career.Hold + .01) career.JettisonExcessCargo();
+            var departure = career.LeavePort();
+            Assert.True(departure.Done || career.Retired, departure.Text);
         }
         unhelpfulPort = raids && Tired ? here : null;
     }
@@ -335,13 +346,14 @@ public sealed class CareerBot(Career career, bool raids)
             if (career.Offing is { } port && career.PortAllowsEntry(port) && career.EnterPort().Done) return;
             if (world.Tick % 10 == 0) Steer(me, Seamanship.BestHeading(world, me, (me.Position - her.Position).Bearing, 0.9));
             if (me.Ready && world.Bears(me, her) && gap < 110) orders.Add(new Command.Fire());
-            if (me.Shot != Shot.Chain) orders.Add(new Command.LoadShot(me.Id, Shot.Chain));
+            if (me.Shot != Shot.Chain && me.CanLoad(Shot.Chain)) orders.Add(new Command.LoadShot(me.Id, Shot.Chain));
             return;
         }
 
         var tuning = world.Tuning.Gunnery;
         var shot = her.Sails > 0.5 ? Shot.Chain : Shot.Grape;
-        var range = her.Sails > 0.5 ? 100 : 60;
+        if (!me.CanLoad(shot)) shot = Shot.Round;
+        var range = shot == Shot.Grape ? 60 : 100;
         var board = her.Fate == Fate.Struck || her.Sails < 0.6 && Might(me) > Might(her) * 1.4;
         if (world.Tick % 15 == 0)
         {

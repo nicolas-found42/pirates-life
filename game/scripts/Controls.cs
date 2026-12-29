@@ -48,11 +48,11 @@ public static class Controls
         new("camera_right", ["E"], [], [(JoyAxis.RightX, 1)]),
         new("camera_in", ["Z"], [], [(JoyAxis.RightY, -1)]),
         new("camera_out", ["X"], [], [(JoyAxis.RightY, 1)]),
-        new("chase_camera", ["V"], [JoyButton.RightStick], []),
+        new("chase_camera", ["V"], [JoyButton.RightShoulder], []),
         new("next_ship", ["Tab"], [JoyButton.Y], []),
         new("next_captain", ["Tab"], [JoyButton.LeftShoulder], []),
         new("pace", ["P"], [JoyButton.X], []),
-        new("fire", ["Space"], [JoyButton.A, JoyButton.RightShoulder], [(JoyAxis.TriggerRight, 1)]),
+        new("fire", ["Space"], [JoyButton.A], [(JoyAxis.TriggerRight, 1)]),
         new("shot_round", ["Key1", "R"], [JoyButton.X], []),
         new("shot_chain", ["Key2", "C"], [JoyButton.Y], []),
         new("shot_grape", ["Key3", "G"], [JoyButton.B], []),
@@ -102,7 +102,7 @@ public static class Controls
         ("quick_save", "Quick-save", "sailing"), ("quick_load", "Quick-load", "sailing"),
         ("fleet", "Fleet", "sailing and fighting"), ("rivals", "Rival captains", "sailing and fighting"), ("fort", "Harbour defences", "sailing"),
         ("colours", "Colours", "sailing and fighting"), ("chase_camera", "Chase camera", "sailing and fighting"),
-        ("detail", "Show the figures", "everywhere"), ("halt", "Pause", "sailing and fighting"),
+        ("detail", "Show the figures", "sailing and fighting"), ("halt", "Pause", "sailing and fighting"),
         ("camera_left", "Turn camera left", "sailing and fighting"), ("camera_right", "Turn camera right", "sailing and fighting"), ("camera_in", "Zoom in", "sailing and fighting"), ("camera_out", "Zoom out", "sailing and fighting"),
         ("back", "Menu", "everywhere"),
     ];
@@ -139,9 +139,57 @@ public static class Controls
 
     public static void ChangeNothing()
     {
-        Options.Change(o => o.Controls.Clear());
+        Options.Change(o =>
+        {
+            o.Controls.Clear();
+            o.CompactKeyboard = false;
+        });
         foreach (var act in Map) Bind(act);
         Version++;
+    }
+
+    public static void UseKeyboard(bool compact)
+    {
+        Options.Change(o => o.CompactKeyboard = compact);
+        foreach (var act in Map) Bind(act);
+        Version++;
+    }
+
+    private static string[] KeysFor(Act act, bool compact)
+    {
+        if (Options.Now.Controls.GetValueOrDefault(act.Action)?.Key is { } key && ParseKeyEvent(key) is not null) return [key];
+        return compact ? act.Action switch
+        {
+            "quest_log" => ["Shift+J"],
+            "port" => ["B"],
+            "shot_round" => ["R"],
+            "shot_chain" => ["C"],
+            "shot_grape" => ["G"],
+            _ => act.Keys,
+        } : act.Keys;
+    }
+
+    public static IEnumerable<string> KeyboardPreview(bool compact)
+    {
+        foreach (var act in Map)
+        {
+            var keys = KeysFor(act, compact);
+            if (keys.SequenceEqual(KeysFor(act, !compact))) continue;
+            var label = Changeable.First(c => c.Action == act.Action).Title;
+            var others = Map.Where(a => Overlap(act.Action, a.Action) && KeysFor(a, compact).Intersect(keys).Any())
+                .Select(a => Changeable.First(c => c.Action == a.Action).Title).ToArray();
+            yield return $"{label}   ·   {string.Join(" / ", keys)}" +
+                (others.Length == 0 ? "" : $"   ·   shared with {string.Join(", ", others)}");
+        }
+    }
+
+    private static bool Overlap(string a, string b)
+    {
+        if (a == b) return false;
+        var mine = Changeable.FirstOrDefault(c => c.Action == a).When;
+        var other = Changeable.FirstOrDefault(c => c.Action == b).When;
+        return mine is not null && other is not null && (mine == "everywhere" || other == "everywhere"
+            || mine.Split(" and ").Intersect(other.Split(" and ")).Any());
     }
 
     private static void Bind(Act act)
@@ -149,11 +197,8 @@ public static class Controls
         if (!InputMap.HasAction(act.Action)) InputMap.AddAction(act.Action, 0.2f);
         InputMap.ActionEraseEvents(act.Action);
         var chosen = Options.Now.Controls.GetValueOrDefault(act.Action);
-        if (chosen?.Key is { } keySpec && ParseKeyEvent(keySpec) is { } customKey)
-            InputMap.ActionAddEvent(act.Action, customKey);
-        else
-            foreach (var usual in act.Keys)
-                if (ParseKeyEvent(usual) is { } keyEvent) InputMap.ActionAddEvent(act.Action, keyEvent);
+        foreach (var spec in KeysFor(act, Options.Now.CompactKeyboard))
+            if (ParseKeyEvent(spec) is { } keyEvent) InputMap.ActionAddEvent(act.Action, keyEvent);
 
         if (chosen?.Pad is { } pad && FromPad(pad) is { } press)
         {
@@ -174,7 +219,7 @@ public static class Controls
     }
 
     private static InputEvent? FromPad(string name) =>
-        name[^1] is '+' or '-' ? Enum.TryParse<JoyAxis>(name[..^1], out var axis) ? new InputEventJoypadMotion { Axis = axis, AxisValue = name[^1] == '-' ? -1 : 1, Device = -1 } : null
+        string.IsNullOrEmpty(name) ? null : name[^1] is '+' or '-' ? Enum.TryParse<JoyAxis>(name[..^1], out var axis) ? new InputEventJoypadMotion { Axis = axis, AxisValue = name[^1] == '-' ? -1 : 1, Device = -1 } : null
             : Enum.TryParse<JoyButton>(name, out var button) ? new InputEventJoypadButton { ButtonIndex = button, Device = -1 } : null;
 
     /// <summary>How a press is written down in the options (preserving Shift modifier for UI-10). Null when it is neither key nor button.</summary>
@@ -197,10 +242,10 @@ public static class Controls
     /// <summary>Actions used at the same time as this one that share its key or button.</summary>
     public static IEnumerable<string> Clashes(string action, bool pad)
     {
-        var mine = Changeable.First(c => c.Action == action);
-        var name = pad ? PadName(action) : KeyName(action);
-        return Changeable.Where(c => c.Action != action && (c.When.Split(" and ").Intersect(mine.When.Split(" and ")).Any() || "everywhere" == c.When || "everywhere" == mine.When)
-            && (pad ? PadName(c.Action) : KeyName(c.Action)) == name).Select(c => c.Title);
+        var bindings = InputMap.ActionGetEvents(action).Where(e => pad ? e is InputEventJoypadButton or InputEventJoypadMotion : e is InputEventKey).ToArray();
+        if (bindings.Length == 0) return [];
+        return Changeable.Where(c => Overlap(action, c.Action) &&
+            InputMap.ActionGetEvents(c.Action).Any(other => bindings.Any(e => e.IsMatch(other, exactMatch: true)))).Select(c => c.Title);
     }
 
     public static string KeyName(string action)

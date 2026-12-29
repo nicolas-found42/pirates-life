@@ -91,6 +91,7 @@ public partial class AccountSheet(CareerStage stage, Subscriber? opened = null) 
         else
             Write("Read each lead and follow it on the chart. The first four hunts can be taken in any order.", 17, Ui.Faded);
 
+        foreach (var outcome in Career.AccountWitnessOutcomes) Write(outcome, 16, Ui.Faded);
         foreach (var subject in Enum.GetValues<Subscriber>())
             Choice($"{Career.SubscriberName(subject)}\n{Career.AccountLead(subject)}", () => { page = subject; ChangePage(); });
         Choice("Close", Back);
@@ -135,6 +136,11 @@ public partial class AccountSheet(CareerStage stage, Subscriber? opened = null) 
             if (hunt.Verdict is not null) { Rule(); Write(profile.Page, 19); }
         }
 
+        if (id == Subscriber.Signature && hunt.Verdict is null)
+        {
+            Section("Evidence at the refuge");
+            foreach (var clue in Career.SignatureRefugeEvidence()) Write(clue, 17);
+        }
         Rule();
         foreach (var choice in Career.AccountChoices(id))
             Choice($"{choice.Label}\n{choice.Detail}", () => Act(Career.Pursue(id, choice.Key)), choice.Closed);

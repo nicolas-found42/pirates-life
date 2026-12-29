@@ -38,8 +38,9 @@ public sealed class FugitiveTests
         Assert.False(loaded.SearchForFugitive(warrant, FugitiveWitness.WharfClerk, a, b).Done);
 
         var chest = loaded.Company.Chest;
+        Assert.True(NationTests.Call(loaded, loaded.FugitivePort(warrant)).Done);
         Assert.True(loaded.ResolveFugitive(warrant, "hand-in").Done);
-        Assert.Equal(chest + 240, loaded.Company.Chest);
+        Assert.Equal(chest + loaded.FugitiveBounty(warrant), loaded.Company.Chest);
         Assert.False(loaded.ResolveFugitive(warrant, "hand-in").Done);
         Assert.False(loaded.OpenFugitiveCase(warrant.Id).Done);
     }
@@ -111,11 +112,12 @@ public sealed class FugitiveTests
         Assert.True(career.ResolveFugitive(f, "release").Done);
 
         var hold = career.Company.Cargo[Good.Provisions];
-        var merchant = career.State.Ports["tortuga"].Stores[Good.Provisions];
+        var market = career.State.InPort!;
+        var merchant = career.State.Ports[market].Stores[Good.Provisions];
         Assert.True(career.ResolveFugitive(f, "favour").Done);
         Assert.True(career.Company.Cargo[Good.Provisions] > hold);
         Assert.Equal(career.Company.Cargo[Good.Provisions] - hold,
-            merchant - career.State.Ports["tortuga"].Stores[Good.Provisions], 6);
+            merchant - career.State.Ports[market].Stores[Good.Provisions], 6);
         Assert.False(career.ResolveFugitive(f, "favour").Done);
         var loaded = Career.Load(career.Rules, career.Save(), "redeemed favour");
         Assert.Empty(loaded.FugitiveChoices(Assert.Single(loaded.FugitiveCasesKnown)));
@@ -137,12 +139,35 @@ public sealed class FugitiveTests
         Assert.False(career.OpenFugitiveCase(f.Id).Done);
     }
 
+    [Fact]
+    public void The_same_issuing_port_offers_distinct_places_offenses_and_bounties_across_seeds()
+    {
+        var seen = new HashSet<(string Hiding, string Charge, int Price)>();
+        for (ulong seed = 1; seed <= 12; seed++)
+        {
+            var career = NationTests.Start(seed);
+            var lead = Assert.Single(career.FugitiveLeads);
+            Assert.Equal("tortuga", lead.Port);
+            Assert.True(career.OpenFugitiveCase(lead.Id).Done);
+            var opened = Assert.Single(career.FugitiveCasesKnown);
+            var location = career.FugitiveHidingPort(opened);
+            seen.Add((location, career.FugitiveCharge(opened), career.FugitiveBounty(opened)));
+            Assert.Contains(career.Log, line => line.Text.Contains(career.PlaceName(location), StringComparison.Ordinal));
+            Assert.True(NationTests.Call(career, location).Done);
+            Assert.True(career.CanInvestigate(opened));
+        }
+        Assert.True(seen.Select(entry => entry.Hiding).Distinct().Count() > 1);
+        Assert.Equal(2, seen.Select(entry => entry.Charge).Distinct().Count());
+        Assert.Equal(2, seen.Select(entry => entry.Price).Distinct().Count());
+    }
+
     private static (Career Career, Fugitive Fugitive) Investigate(ulong seed = 7)
     {
         var career = NationTests.Start(seed);
         var lead = Assert.Single(career.FugitiveLeads);
         Assert.True(career.OpenFugitiveCase(lead.Id).Done);
         var record = Assert.Single(career.FugitiveCasesKnown);
+        Assert.True(NationTests.Call(career, career.FugitiveHidingPort(record)).Done);
         Assert.False(career.SearchForFugitive(record, FugitiveWitness.WharfClerk, FugitiveExit.FishSteps, FugitiveExit.MarketArch).Done);
         foreach (var witness in Enum.GetValues<FugitiveWitness>())
             Assert.True(career.QuestionFugitiveWitness(record, witness).Done);

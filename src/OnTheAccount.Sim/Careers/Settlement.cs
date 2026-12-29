@@ -31,6 +31,8 @@ public sealed class Settlement
     public Good Staple { get; set; }
     public double StapleStock { get; set; }
     public int Recruits { get; set; }
+    public int? CannonStock { get; set; }
+    public Dictionary<Good, int> TradeStocks { get; init; } = [];
 
     /// <summary>Small European settlements enforce crown merchant refusal unevenly.</summary>
     public bool StrictTrade { get; init; }

@@ -19,6 +19,8 @@ public class GearCourtshipTests
         Call(career, contact.Correspondent);
         Act(career, contact, "favour");
         Call(career, contact.Port);
+        Assert.False(career.ChoosePartner(contact, "court").Done);
+        Act(career, contact, "invitation");
         Act(career, contact, "court");
         Assert.Equal(Relationship.Courtship, career.PartnerStatus(contact));
         Assert.Equal(after, career.Tier(Gear.Rutter));

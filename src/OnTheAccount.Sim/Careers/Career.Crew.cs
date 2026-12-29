@@ -41,8 +41,21 @@ public sealed partial class Career
 
     public double MonthsOut => (Day - Company.Began) / 30.4;
 
+    public double MonthlyRations => Men / Rules.Data.Crew.MenPerTon;
+    public double MonthlySpoilageSaved => MonthlyRations * (Aboard(Job.Cooper)?.Skill ?? 0) * OfficerRules.CooperSavingPerSkill;
+    public bool DesertionWarning => Company.Morale < Rules.Data.Crew.DesertBelow && Player.Crew > Flagship.MinCrew;
+
+    public string SpecialistEffect(Officer officer) => officer.Job switch
+    {
+        Job.Carpenter => $"+{OfficerRules.HullPatchPerSkill * officer.Skill * 100:0.#} hull points per day at sea, up to 90%. Flagship only, outside battle.",
+        Job.Sailmaker => $"+{OfficerRules.SailPatchPerSkill * officer.Skill * 100:0.#} sail points per day at sea, up to 90%. Flagship only, outside battle.",
+        Job.Cooper => $"{OfficerRules.CooperSavingPerSkill * officer.Skill:P0} monthly ration savings from packing the stores.",
+        Job.Quartermaster => $"+{4 + 2 * officer.Skill} to the crew's target morale. No separate reduction if sailors already decide to desert.",
+        _ => "",
+    };
+
     /// <summary>Monthly draw on shared stores, including spoilage prevented by a cooper.</summary>
-    public double EatenAMonth => Men / Rules.Data.Crew.MenPerTon *
+    public double EatenAMonth => MonthlyRations *
         (1 - (Aboard(Job.Cooper)?.Skill ?? 0) * OfficerRules.CooperSavingPerSkill);
     public double MonthsOfFood => Company.Cargo[Good.Provisions] / Math.Max(0.01, EatenAMonth);
 
@@ -204,7 +217,10 @@ public sealed partial class Career
         var pay = Math.Round(Company.Chest * 0.6);
         var leader = State.Officers.Where(o => IsAboard(o) && HasOfficerWarning(o)).MinBy(o => o.Loyalty);
         var theft = leader is null ? null : State.Prizes.Where(p => p.Captain is null).MaxBy(p => Rules.Ships[p.Kind].Price);
-        var threat = leader is null ? "" : $" {leader.Name} leads them." + (theft is null ? "" : $" They mean to sail away in the {theft.Name}.");
+        var threat = leader is null ? "" : $" {leader.Name} leads them." + (theft is null
+            ? " No uncommanded prize lies ready for them, so they threaten to leave in boats."
+            : $" They mean to sail away in the {theft.Name}.");
+        var canPay = pay >= Men * 5 && pay <= Company.Chest;
 
         void Settled(double morale, string text)
         {
@@ -232,7 +248,7 @@ public sealed partial class Career
 
         return new Decision("The crew comes aft", new SceneStep("Mutiny", $"They are all on deck, and they are armed. {why}.{threat} Somebody has to say something.",
         [
-            new("pay", $"Pay them {pay:0} pesos now", "Most of the chest, shared out on the spot.", Closed: pay < Men * 5 ? "There isn't enough in the chest to stop a mutiny." : null),
+            new("pay", $"Pay them {pay:0} pesos now", "Most of the chest, shared out on the spot.", Closed: !canPay ? "There isn't enough in the chest to stop a mutiny." : null),
             new("face", "Face them down", theft is null ? "If it fails, up to half the men go." : $"If it fails, they take the {theft.Name}.", face, "Better after victories."),
             new("go", "Let them go", theft is null ? "Up to half the men take the boats and half the chest." : $"They take the {theft.Name} and half the chest."),
         ]), choice => (null, choice switch

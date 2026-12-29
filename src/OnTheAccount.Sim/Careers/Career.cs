@@ -35,7 +35,7 @@ public sealed partial class Career
         State = new CareerState
         {
             Profile = profile ?? CaptainProfile.Original, Difficulty = difficulty,
-            StartYear = era.Year, StartingFortune = kit.Fortune,
+            StartYear = era.Year, StartingFortune = kit.Fortune, HistoricalHarbours = era.Year != start.Year,
             Captain = captain ?? start.Captain, Flagship = start.ShipName, SingleSave = singleSave, Luck = 0, NextVessel = 1, Calendar = 0, Moved = 0,
             Company = new Company
             {
@@ -48,10 +48,10 @@ public sealed partial class Career
             Deeds = new Deeds { Prizes = 0, Sunk = 0, Losses = 0, Voyages = 0, Plunder = 0 },
         };
         ApplyHistoricalEra(era);
-        if (profile is not null) State.Standing[profile.Nation] = 5;
+        if (profile is not null) State.Standing[profile.Nation] = EmbarkationStanding;
         DrawUpPacts();
         Company.Cargo[Good.Provisions] = kit.Provisions;
-        var departure = homePort && profile is not null ? HomePort(rules, profile.Nation, era.Year) : start.Port;
+        var departure = EmbarkationPort(rules, State.Profile.Nation, era.Year, homePort && profile is not null);
         var harbour = rules.Chart.Map.Harbours[departure];
         var ship = World.AddShip(rules.Ships[kit.Ship], harbour.Anchorage(), harbour.Seaward, kit.Ship);
         ship.Fit(crew: kit.Crew, guns: kit.Guns);
@@ -79,7 +79,7 @@ public sealed partial class Career
     public Ship Player => World.Player;
     public ShipClass Flagship => Rules.Ships[Player.Kind];
     public double Day => World.Day;
-    public DateOnly Date => new DateOnly(StartYear, 3, 1).AddDays((int)Day);
+    public DateOnly Date => World.CalendarDate ?? ReportDay(Day);
     public IReadOnlyList<LogLine> Log => State.Log;
 
     public static Good[] Goods { get; } = Enum.GetValues<Good>();
@@ -97,7 +97,7 @@ public sealed partial class Career
     public bool AtSea => !Retired && State.InPort is null && Scene is null && Spoils is null && !UnderCover && !VisitingHideout && VisitingSettlement is null;
 
     /// <summary>Saving is allowed except in the middle of a fight or a scene.</summary>
-    public bool CanSave => Scene is null && Spoils is null && World.Engagement is null && Bombarding is null && struck.Count == 0 && !UnderCover;
+    public bool CanSave => Scene is null && Spoils is null && World.Engagement is null && Bombarding is null && struck.Count == 0 && rescues.Count == 0 && !UnderCover;
 
     /// <summary>The traffic ship behind a ship on the nearby sea. Null for the player and prizes.</summary>
     public Vessel? VesselOf(Ship ship) => near.GetValueOrDefault(ship.Id);
@@ -212,7 +212,7 @@ public sealed partial class Career
     /// <summary>The nearest port, for saying where something happened.</summary>
     public string Nearest(Vec2 at) => PlaceName(NearestHarbour(at));
 
-    private string NearestHarbour(Vec2 at) => Rules.Chart.Map.Harbours.MinBy(h => (h.Value.Anchorage() - at).Length).Key;
+    private string NearestHarbour(Vec2 at) => Rules.Chart.Map.Harbours.Where(h => IsActivePort(h.Key)).MinBy(h => (h.Value.Anchorage() - at).Length).Key;
 
     public string PlaceName(string key) => Rules.Chart.Map.Harbours.TryGetValue(key, out var harbour) ? harbour.Name :
         Rules.Chart.Marks.TryGetValue(key, out var mark) ? mark.Name : Rules.Chart.Map.Passages[key].Name;
@@ -295,7 +295,7 @@ public sealed partial class Career
     private bool Hunts(Vessel vessel, Ship ship)
     {
         if (Day < State.Peace || ship.Fate != Fate.Afloat) return false;
-        if (vessel.Trade == Trade.Merchant || vessel.Id == State.Consort?.Vessel || ReturningCharter(vessel)) return false;
+        if (vessel.Trade == Trade.Merchant || vessel.Id == State.Consort?.Vessel || ReturningCharter(vessel) || vessel.Dispatch?.Purpose == Consignment.VillageRaid) return false;
         if (vessel.Trade == Trade.Warship)
         {
             var enemy = IsAccountHunter(vessel) || Outlawed || State.Flag.Kind == Colours.Nation && AtWar(State.Flag.Nation, vessel.Nation) ||
@@ -326,7 +326,7 @@ public sealed partial class Career
         ship.Fit(vessel.Hull, vessel.Sails, vessel.Crew, vessel.Guns);
         ship.UnderWay(kind.Speed * Math.Max(0.2, kind.WindShare(Angles.Between(bearing, World.Wind.From))) * 0.8);
         var captain = World.AddCaptain(ship, Behaviour.Trader, Rules.Temperaments[vessel.Temper], vessel.Temper, []);
-        captain.Bound = vessel.To;
+        captain.Bound = VoyageEnd(vessel);
         captain.SafeConduct = ReturningCharter(vessel);
         captain.Refuge = RefugeFor(vessel);
         vessel.Ship = ship.Id;
@@ -343,7 +343,7 @@ public sealed partial class Career
         near.Remove(ship.Id);
         vessel.Ship = -1;
         vessel.Doubt = 0;
-        vessel.Way = Rules.Chart.RouteFrom(vessel.Position, vessel.To);
+        vessel.Way = Rules.Chart.RouteFrom(vessel.Position, VoyageEnd(vessel));
         vessel.Along = 0;
     }
 
@@ -446,7 +446,7 @@ public sealed partial class Career
             var at = Player.Position + Vec2.FromBearing(luck.Range(0, 360), luck.Range(within * 0.27, within));
             vessel.Lying = false;
             vessel.Position = Rules.Chart.Clear(at);
-            vessel.Way = Rules.Chart.RouteFrom(vessel.Position, vessel.To);
+            vessel.Way = Rules.Chart.RouteFrom(vessel.Position, VoyageEnd(vessel));
             vessel.Along = 0;
             Appear(vessel);
         }
@@ -482,9 +482,9 @@ public sealed partial class Career
         // Check links before a damaged career can reach the display or replace an autosave.
         if (World.Ships.Count == 0 || World.Ships.Select(s => s.Id).Distinct().Count() != World.Ships.Count ||
             World.Ships.Any(s => s.Id >= file.World.NextId || !Enum.IsDefined(s.Shot)) ||
-            World.Captains.Any(c => c.Bound != "" && !rules.Chart.Places.ContainsKey(c.Bound)))
+            World.Captains.Any(c => c.Bound != "" && !rules.Chart.Places.ContainsKey(c.Bound) && !rules.Chart.Marks.ContainsKey(c.Bound)))
             throw new InvalidDataException("The ship list is incomplete.");
-        if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - new DateOnly(StartYear, 3, 1).DayNumber ||
+        if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - OpeningDate(StartYear).DayNumber ||
             State.Calendar != (long)Day || State.InPort is { } port && !rules.Data.Towns.ContainsKey(port))
             throw new InvalidDataException("The date or port is invalid.");
         // Before version 3 the wars never changed.
@@ -527,6 +527,10 @@ public sealed partial class Career
             if (vessel.Dispatch is { } mail && (!IsPort(mail.Destination) || !Enum.IsDefined(mail.Purpose) ||
                     mail.Payroll < 0 || !double.IsFinite(mail.Payroll) || mail.Recipient is { } recipient && !Enum.IsDefined(recipient) ||
                     mail.Letter is { } letter && !Valid(letter)) ||
+                vessel.MinorHavenCall is { } haven && ActiveSettlement(haven)?.Kind != SettlementKind.Haven ||
+                !double.IsFinite(vessel.MinorHavenAfter) || vessel.MinorHavenAfter < 0 ||
+                vessel.PatrolHarbour is { } patrol && !IsPort(patrol) ||
+                !double.IsFinite(vessel.PatrolUntil) || vessel.PatrolUntil < 0 ||
                 !Exists(vessel.Ship, vessel.Kind) || !rules.Temperaments.ContainsKey(vessel.Temper) ||
                 !rules.Chart.Places.ContainsKey(vessel.To) || !rules.Chart.Places.ContainsKey(vessel.From) ||
                 !vessel.Lying && vessel.Way.Length == 0)

@@ -88,14 +88,26 @@ public sealed partial class Career
         var hands = crews.Sum(c => c.Hands);
         if (CannotLand(port, hands) is { } why) return Reply.No(why);
 
+        return OpenLanding(port, crews);
+    }
+
+    private Reply OpenLanding(string port, LandingCrew[] crews, bool byLand = false)
+    {
+        var town = State.Ports[port];
+        var hands = crews.Sum(c => c.Hands);
         var nation = Town(port).Nation;
         var place = PlaceName(port);
         var strength = BoardingStrength * (0.60 + Company.Morale / 175);
-        Scene = new TownLanding(place, town.Garrison, DefenceReadiness(port), hands, strength, town.AssaultPlans, luck, () => AttackTown(port),
+        var resistance = DefenceReadiness(port) * (byLand && town.Fort > 0 ? 1.18 : 1);
+        Scene = new TownLanding(place, town.Garrison, resistance, hands, strength, town.AssaultPlans, luck, () => AttackTown(port),
             (result, recovery) => AssaultTerms(port, result, recovery), ParseTerms,
-            (result, term, key, recovery) => SettleAssault(port, nation, crews, result, term, key, recovery)).Open();
-        return Reply.Yes($"The boats are ready at {place}.");
+            (result, term, key, recovery) => SettleAssault(port, nation, crews, result, term, key, recovery), byLand).Open();
+        return Reply.Yes(byLand ? $"You reach the roads above {place}." : $"The boats are ready at {place}.");
     }
+
+    public TownVictory? LastTownVictory { get; private set; }
+
+    public void DismissTownVictory() => LastTownVictory = null;
 
     /// <summary>The first attack breaks promises and warns its ruler, whether or not anybody lands.</summary>
     private void AttackTown(string port)
@@ -123,16 +135,19 @@ public sealed partial class Career
             : supporters.Length == 0 ? "No crown willing to deal with you is at war with this town's ruler." : null;
         var silver = PlunderFrom(town, recovery);
         var ransom = RansomFrom(town, result);
+        var ransomWord = WordAfter(Rules.Data.Renown.TermsKept) - State.Renown.Word;
         List<SceneChoice> choices =
         [
-            new("plunder", $"Plunder the town · {silver:N0} pesos", "Load supplies as room permits. The town loses trade and money as well as the men defending it."),
-            new("ransom", $"Take a ransom · {ransom:N0} pesos", "Leave the stores and townspeople unharmed once the ransom is paid."),
+            new("plunder", $"Plunder the town · {silver:N0} pesos",
+                $"Load up to {Math.Min(Room, Goods.Sum(good => Math.Floor(town.Stores[good] * recovery * .15))):0.#} tons of stores. Wealth falls by another 18% after payment, prices are disrupted for at least 25 days, and {Of(nation)} standing falls. Fear rises."),
+            new("ransom", $"Take a ransom · {ransom:N0} pesos",
+                $"Leave the stores and trade intact and keep the current ruler. Lose less {Adjective(nation)} standing than in a sack. Word +{ransomWord:0.#}."),
         ];
         if (supporters.Length == 0)
             choices.Add(new("new-ruler", "Name a new ruler", "Hand over the town without looting it.", Closed: closed));
         else
             foreach (var crown in supporters)
-                choices.Add(new($"ruler-{crown}", $"Hand the town to {The(crown)}", $"{Of(crown)} will remember who won this harbour for it. Take no payment.", Closed: closed));
+                choices.Add(new($"ruler-{crown}", $"Hand the town to {The(crown)}", $"No payment or goods. {Of(crown)} holds the town and standing improves with them but falls with {Of(nation)}.", Closed: closed));
         return new("Set terms", $"The garrison at {PlaceName(port)} has given way. {result.Survivors} of the {result.Party.Total} who landed are still standing. You decide what follows.", choices);
     }
 
@@ -197,6 +212,7 @@ public sealed partial class Career
         Record(town, outcome);
         Note(LogKind.Battle, $"{outcome}. {result.Casualties} casualties ashore, and {town.Garrison} of the garrison remain.");
         Pass(result.Won ? 3 : 1);
+        LastTownVictory = result.Won ? new TownVictory(port, outcome, result.Casualties) : null;
     }
 
     private int CollectAssaultPayment(Port town, int pesos)

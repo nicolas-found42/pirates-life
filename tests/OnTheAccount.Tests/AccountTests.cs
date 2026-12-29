@@ -53,6 +53,8 @@ public sealed class AccountTests
             var career = AtPellow(seed);
             for (var attempt = 1; attempt <= 2; attempt++)
             {
+                if (attempt == 2)
+                    Assert.True(NationTests.Call(career, career.AccountDestination(Subscriber.Insurer)!).Done);
                 Assert.True(career.Pursue(Subscriber.Insurer, "receipt").Done);
                 Assert.True(career.Pursue(Subscriber.Insurer, "confront").Done);
                 var exchange = Assert.IsType<FaceOff>(career.Scene);

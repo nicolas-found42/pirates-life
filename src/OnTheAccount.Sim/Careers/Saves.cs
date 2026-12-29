@@ -44,6 +44,38 @@ public sealed class SaveFolder(string path)
 
     public bool Exists(string name) => File.Exists(At(name));
 
+    /// <summary>Manual saves made on the same day should all remain in the ledger.</summary>
+    public string NewSlot(string name)
+    {
+        if (!Exists(name)) return name;
+        for (var i = 2; ; i++)
+        {
+            var candidate = $"{name} - {i}";
+            if (!Exists(candidate)) return candidate;
+        }
+    }
+
+    public string Describe(string name, int defaultYear, bool previous = false)
+    {
+        // Read only the ledger fields. Opening the career here would run upgrades and
+        // potentially enter a finished career on the roll just from browsing saves.
+        try
+        {
+            using var json = JsonDocument.Parse(Read(name, previous));
+            var save = json.RootElement;
+            var captain = save.GetProperty("career");
+            var year = captain.TryGetProperty("startYear", out var start) && start.GetInt32() > 0 ? start.GetInt32() : defaultYear;
+            var date = Career.OpeningDate(year).AddDays((int)Math.Floor(save.GetProperty("world").GetProperty("day").GetDouble()));
+            var log = captain.GetProperty("log");
+            var last = log.GetArrayLength() == 0 ? "Beginning the voyage" : log[log.GetArrayLength() - 1].GetProperty("text").GetString();
+            return $"{captain.GetProperty("captain").GetString()} · {date:d MMM yyyy} · {last}";
+        }
+        catch (Exception e) when (e is DataFileException or JsonException or InvalidOperationException or KeyNotFoundException or ArgumentOutOfRangeException or FormatException)
+        {
+            return "Cannot read this record. Open for details.";
+        }
+    }
+
     public void Write(string name, string json)
     {
         Directory.CreateDirectory(path);

@@ -7,6 +7,9 @@ public sealed partial class Career
 
     public double Sight => LookoutRange * World.Clearness;
 
+    public bool VisibleToLookout(Ship ship) => ship != Player && ship.Fate != Fate.Sunk
+        && (ship.Position - Player.Position).Length < Sight;
+
     /// <summary>Rutters chart distant villages. Nearby sites and places from other leads can still be found.</summary>
     public bool HasLandmarkOnChart(LandmarkData mark)
     {

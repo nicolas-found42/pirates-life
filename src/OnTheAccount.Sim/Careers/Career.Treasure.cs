@@ -140,7 +140,11 @@ public sealed partial class Career
         Company.Chest += reward;
         State.Deeds.Plunder += reward;
         var cache = CacheFor(hunt);
-        if (cache is not null) CacheDiscovered(cache);
+        if (cache is not null)
+        {
+            cache.Payout = reward;
+            CacheDiscovered(cache);
+        }
         var next = unlocksLegends ? "Four sea legends have come to light." : hunt.Legend < 0 ? ""
             : hunt.Chapter == TreasureHunt.Chapters - 1 ? "Weigh the evidence in your journal." : "The next chart is in your journal.";
         var text = $"{hunt.Title} · Recovered {reward:N0} pesos at {PlaceName(hunt.Mark)}. {next}".TrimEnd();

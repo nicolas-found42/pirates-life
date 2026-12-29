@@ -3,6 +3,8 @@ namespace OnTheAccount.Sim;
 public enum ShoreCover { Merchant, Fisherman, Envoy }
 public enum ShoreWatch { Daylight, Night }
 public enum ShoreBribe { None = 0, Discreet = 50, Generous = 120 }
+public enum ShorePassage { Quay, BackLane }
+public enum EscapePassage { Quay, WaitForRelief }
 public enum ArrestChoice { Run, Ransom, Wait, PickLock }
 
 public sealed record CoverPlan(string Harbour, double Exposure, double Delay, string? Blocked);

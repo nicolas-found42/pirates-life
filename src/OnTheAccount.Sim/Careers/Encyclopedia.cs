@@ -11,7 +11,7 @@ public sealed record EncyclopediaArticle(
     string? Picture = null);
 
 /// <summary>Browsable, cross-linked in-game encyclopedia built directly from live game rules (UI-01).</summary>
-public sealed class EncyclopediaBook
+public sealed partial class EncyclopediaBook
 {
     public static readonly string[] Categories =
     [
@@ -22,6 +22,12 @@ public sealed class EncyclopediaBook
         "Weather & Sea",
         "Historical Figures",
         "Game Terms",
+        "Personal Gear",
+        "Specialists",
+        "Fittings",
+        "Rank & Society",
+        "Seamanship",
+        "Field Guides",
     ];
 
     private readonly Dictionary<string, EncyclopediaArticle> byId;
@@ -114,9 +120,12 @@ public sealed class EncyclopediaBook
         for (var i = 0; i < sortedShips.Length; i++)
         {
             var (key, ship) = sortedShips[i];
-            var links = new List<string> { "term:ranks-and-land", "weather:trade-winds" };
-            if (i > 0) links.Add($"ship:{sortedShips[i - 1].Key}");
-            if (i + 1 < sortedShips.Length) links.Add($"ship:{sortedShips[i + 1].Key}");
+            var family = ShipFamily(key);
+            var links = new List<string> { "term:ranks-and-land", "sea:points", "sea:ship-damage" };
+            links.AddRange(sortedShips.Where(other => other.Key != key && ShipFamily(other.Key) == family)
+                .Select(other => $"ship:{other.Key}"));
+            var preferred = ShipClass.CurveAngles.Zip(ship.WindCurve).Where(p => p.Second >= ship.WindCurve.Max() - .01)
+                .Select(p => p.First > 180 ? 360 - p.First : p.First).Distinct();
             raw.Add(new EncyclopediaArticle(
                 $"ship:{key}",
                 "Ship Classes",
@@ -124,7 +133,10 @@ public sealed class EncyclopediaBook
                 $"{ship.Guns} guns · {ship.Crew} max crew ({ship.MinCrew} min) · {ship.Hold:0} t hold · {ship.Draught} draught",
                 [
                     $"The {ship.Name} ({ship.Called}) carries up to {ship.Guns} cannon, {ship.Crew} hands (minimum sailing crew {ship.MinCrew}), and {ship.Hold:0} tons of cargo.",
-                    $"Hull length: {ship.Length:0.#} m · Top speed: {ship.Speed:0.#} kt · Draught: {ship.Draught} · Base yard value: {ship.Price:N0} pesos.",
+                    $"Hull length: {ship.Length:0.#} m · Nominal speed: {ship.Speed:0.#} m/s · Draught: {ship.Draught} · Base yard value: {ship.Price:N0} pesos.",
+                    $"Family: {family}. Turns {ship.Turning:0.#}°/s at best full-sail speed. Best headings in the ordinary breeze are {string.Join(" / ", preferred.Select(a => $"{a:0.##}°"))} off the wind.",
+                    "The catalogue speed is the best battle-pace speed in an ordinary breeze. Live speed varies with the wind, canvas, current and ship condition.",
+
                     ship.Draught == Draught.Shallow
                         ? "Its shallow draught lets it slip across shoals and coastal banks where deep-hulled warships run aground."
                         : "Watch for coastal shallows and reefs — deeper hulls lose speed and risk grounding on sandbanks.",
@@ -275,6 +287,8 @@ public sealed class EncyclopediaBook
             ],
             ["term:prison-marooning", "term:ranks-and-land"], "scenes/port_french.jpg"));
 
+        AddGuides(raw, rules);
+
         // Sanitize all links so every link resolves to an existing article in the book.
         var validIds = raw.Select(a => a.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var clean = raw.Select(a => a with
@@ -333,7 +347,8 @@ public static class SaveFileLocator
             }
             if (raw.StartsWith('-')) continue;
             if (raw.EndsWith(".career", StringComparison.OrdinalIgnoreCase) ||
-                raw.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                raw.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
+                raw.EndsWith(".pirates_savegame", StringComparison.OrdinalIgnoreCase))
                 return raw;
         }
         return null;

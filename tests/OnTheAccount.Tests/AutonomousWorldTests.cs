@@ -18,9 +18,15 @@ public sealed class AutonomousWorldTests
         Assert.True(c.VisitSettlement(s).Done);
     }
 
+    private static void AwaitDeparture(Career c, Vessel ship)
+    {
+        if (ship.Lying) c.Pass(ship.SailsOn - c.Day + .4);
+        Assert.False(ship.Lying);
+    }
+
     private static void ForceArrival(Career c, Vessel ship)
     {
-        Assert.False(ship.Lying);
+        AwaitDeparture(c, ship);
         Assert.NotEmpty(ship.Way);
         var total = 0.0;
         for (var i = 1; i < ship.Way.Length; i++) total += (ship.Way[i] - ship.Way[i - 1]).Length;
@@ -57,6 +63,7 @@ public sealed class AutonomousWorldTests
         Assert.True(c.LeaveSettlement().Done);
         var reloaded = Career.Load(GameData.Rules, c.Save(), "civic-escort");
         var reloadedShip = reloaded.State.Vessels.Single(v => v.Id == ship.Id);
+        reloaded.Pass(Math.Max(0, reloadedShip.SailsOn - reloaded.Day) + 1);
         ForceArrival(reloaded, reloadedShip);
 
         var destAfter = reloaded.State.Ports[offer.ToPort];
@@ -64,6 +71,51 @@ public sealed class AutonomousWorldTests
             Assert.True(destAfter.Population > popBefore);
         else
             Assert.True(destAfter.Wealth > wealthBefore || destAfter.Governor != govBefore);
+    }
+
+    [Theory]
+    [InlineData(Consignment.Settlers)]
+    [InlineData(Consignment.Governor)]
+    public void Civic_escort_arrival_and_loss_resolve_the_same_order_at_its_named_recipient(Consignment kind)
+    {
+        var c = NewAtSea();
+        var patron = c.Settlements.FirstOrDefault(s => s.Kind == SettlementKind.European &&
+            c.CivicEscortOffers(s).Any(offer => offer.Kind == kind));
+        if (patron is null)
+        {
+            c.Pass(30);
+            patron = c.Settlements.First(s => s.Kind == SettlementKind.European &&
+                c.CivicEscortOffers(s).Any(offer => offer.Kind == kind));
+        }
+        SailToSettlement(c, patron);
+        var offers = c.CivicEscortOffers(patron);
+        if (kind == Consignment.Settlers)
+            Assert.True(offers.Select(offer => c.RulerOf(offer.ToPort)).Distinct().Count() > 1);
+        var offer = offers.Last();
+        var destination = offer.ToPort;
+        var port = c.State.Ports[destination];
+        var incumbent = port.Governor;
+        var population = port.Population;
+        Assert.True(c.AcceptCivicEscort(patron, destination).Done);
+        var dispatch = Assert.Single(c.State.Vessels, v => v.Id == offer.Vessel);
+        Assert.Equal(c.RulerOf(destination), dispatch.Dispatch!.Recipient);
+        var order = Assert.Single(c.Orders, m => m.Vessel == dispatch.Id);
+        Assert.True(c.LeaveSettlement().Done);
+        AwaitDeparture(c, dispatch);
+
+        var lost = Career.Load(c.Rules, c.Save(), "unfulfilled named civic order");
+        lost.Lose(lost.State.Vessels.Single(v => v.Id == dispatch.Id), byPlayer: true);
+        Assert.Equal(Progress.Failed, lost.State.Missions.Single(m => m.Id == order.Id).State);
+        var affected = lost.State.Ports[destination];
+        var overdue = Assert.Single(affected.Expected, e => e.Ship == dispatch.Name);
+        lost.Pass(overdue.Day - lost.Day + 1.1);
+        Assert.Equal(incumbent, affected.Governor);
+        Assert.Contains(dispatch.Name, affected.Tidings);
+
+        ForceArrival(c, dispatch);
+        Assert.Equal(Progress.Done, c.State.Missions.Single(m => m.Id == order.Id).State);
+        if (kind == Consignment.Governor) Assert.Equal(offer.Nominee, port.Governor);
+        else Assert.True(port.Population > population);
     }
 
     [Fact]
@@ -83,6 +135,8 @@ public sealed class AutonomousWorldTests
         Assert.Equal("sugar seedlings", c.Purpose(ship));
         Assert.True(c.LeaveSettlement().Done);
 
+        AwaitDeparture(c, ship);
+
         // Interception branch: losing the seedling vessel prevents production expansion.
         var branch = Career.Load(GameData.Rules, c.Save(), "seedlings-branch");
         var branchShip = branch.State.Vessels.Single(v => v.Id == ship.Id);
@@ -100,19 +154,22 @@ public sealed class AutonomousWorldTests
     {
         var c = NewAtSea(7);
         c.Company.Chest = 1000;
-        var sickPort = c.Rules.Data.Towns.Keys.First(k => c.RulerOf(k) == Nation.Spain);
+        var healer = c.Settlements.First(s => s.Kind == SettlementKind.Village);
+        var sickPort = c.NearestCrownHarbourTo(healer.Mark, Nation.Spain);
         c.TriggerMalariaOutbreak(sickPort);
         Assert.Contains(sickPort, c.MalariaPorts);
 
-        var mission = c.Settlements.First(s => s.Kind == SettlementKind.Mission);
-        SailToSettlement(c, mission);
+        SailToSettlement(c, healer);
         Assert.True(c.DispatchMedicine(sickPort).Done);
         var ship = c.State.Vessels.Single(v => v.Dispatch?.Purpose == Consignment.Medicine && v.To == sickPort);
         Assert.Equal("vital medicines", c.Purpose(ship));
         Assert.True(c.LeaveSettlement().Done);
 
+        AwaitDeparture(c, ship);
+
         // Loss branch: losing the medicine vessel generates overdue malaria worsening news.
         var lossBranch = Career.Load(GameData.Rules, c.Save(), "malaria-loss");
+        lossBranch.TriggerMalariaOutbreak(sickPort);
         var lostShip = lossBranch.State.Vessels.Single(v => v.Id == ship.Id);
         var popBeforeLoss = lossBranch.State.Ports[sickPort].Population;
         lossBranch.Lose(lostShip, byPlayer: true);
@@ -141,7 +198,7 @@ public sealed class AutonomousWorldTests
     {
         var c = NewAtSea(7);
         c.Company.Chest = 1000;
-        c.State.Standing[Nation.Spain] = c.Rules.Data.Standing.Hostile - 5;
+        c.State.Standing[Nation.Spain] = c.Rules.Data.Standing.Hostile - 45;
         var mission = c.Settlements.First(s => s.Kind == SettlementKind.Mission);
         var spainPort = c.NearestCrownHarbourTo(mission.Mark, Nation.Spain);
         c.State.Ports[spainPort].Heat = 25;
@@ -155,6 +212,8 @@ public sealed class AutonomousWorldTests
         var ship = c.State.Vessels.Single(v => v.Dispatch?.Purpose == Consignment.Amnesty);
         Assert.Equal("priest on an amnesty voyage", c.Purpose(ship));
         Assert.True(c.LeaveSettlement().Done);
+
+        AwaitDeparture(c, ship);
 
         // Loss branch: losing the priest leaves standing hostile.
         var lost = Career.Load(GameData.Rules, c.Save(), "amnesty-lost");
@@ -191,6 +250,8 @@ public sealed class AutonomousWorldTests
         Assert.False(c.DispatchHolyRelic(secondDonor, dest).Done);
         Assert.True(c.LeaveSettlement().Done);
 
+        AwaitDeparture(c, ship);
+
         // Failure branch: losing the relic ship clears source flag and leaves destination without relic.
         var failed = Career.Load(GameData.Rules, c.Save(), "relic-loss");
         failed.Lose(failed.State.Vessels.Single(v => v.Id == ship.Id), byPlayer: true);
@@ -217,6 +278,54 @@ public sealed class AutonomousWorldTests
     }
 
     [Fact]
+    public void Relic_charter_can_leave_a_shared_port_for_the_receiving_missions_own_landing()
+    {
+        var c = NewAtSea();
+        var sites = c.Settlements.GroupBy(s => c.NearestHarbourTo(s.Mark))
+            .Where(group => group.Count() >= 2 && Career.Crowns.Contains(c.RulerOf(group.Key))).First();
+        var source = sites.First();
+        var destination = sites.Last();
+        source.Kind = destination.Kind = SettlementKind.Mission;
+        source.Nation = c.RulerOf(sites.Key);
+        source.HasHolyRelic = true;
+        destination.HasHolyRelic = false;
+        var ship = c.State.Vessels.First(v => v.Nation == source.Nation && v.Trade == Trade.Merchant &&
+            c.Concerning(v) is null && v.Dispatch is null);
+        ship.From = ship.To = sites.Key;
+        ship.Position = c.Rules.Chart.Aim(sites.Key);
+        ship.Lying = true;
+        ship.Way = [];
+        SailToSettlement(c, source);
+        var reply = c.DispatchHolyRelic(source, destination);
+        Assert.True(reply.Done, reply.Text);
+        Assert.Equal((sites.Key, sites.Key), (ship.From, ship.To));
+        Assert.Contains(c.PlaceName(sites.Key), reply.Text);
+        Assert.Contains(destination.Name, reply.Text);
+        Assert.True(c.LeaveSettlement().Done);
+        AwaitDeparture(c, ship);
+        Assert.Equal(c.Rules.Chart.Aim(destination.Mark), ship.Way[^1]);
+        ForceArrival(c, ship);
+        Assert.True(destination.HasHolyRelic);
+        Assert.False(source.HasHolyRelic);
+    }
+
+    [Fact]
+    public void Refusing_a_relic_charter_without_an_idle_hull_does_not_move_custody_or_money()
+    {
+        var c = NewAtSea();
+        var source = c.Settlements.First(s => s.Kind == SettlementKind.Mission && s.HasHolyRelic);
+        var destination = c.HolyRelicDestinations(source).First();
+        SailToSettlement(c, source);
+        foreach (var ship in c.State.Vessels) ship.Lying = false;
+        var before = (c.Purse, c.State.Vessels.Count, c.State.Missions.Count);
+        Assert.False(c.DispatchHolyRelic(source, destination).Done);
+        Assert.Equal(before, (c.Purse, c.State.Vessels.Count, c.State.Missions.Count));
+        Assert.True(source.HasHolyRelic);
+        Assert.False(source.RelicInTransit);
+        Assert.False(destination.HasHolyRelic);
+    }
+
+    [Fact]
     public void WORLD_06_Haven_captain_can_dispatch_an_independent_pirate_raid_that_damages_a_city()
     {
         var c = NewAtSea(7);
@@ -226,6 +335,8 @@ public sealed class AutonomousWorldTests
 
         var target = c.HavenRaidTargets(c.Rules.Chart.Marks[haven.Mark].Spot()).First();
         var port = c.State.Ports[target];
+        port.Garrison = 30;
+        port.Fort = 10;
         var wealthBefore = port.Wealth;
         var garrisonBefore = port.Garrison;
 
@@ -290,6 +401,93 @@ public sealed class AutonomousWorldTests
         var saved = reloaded.ActiveSettlement(village.Mark)!;
         Assert.Equal(SettlementKind.European, saved.Kind);
         Assert.Equal(Nation.Spain, saved.Nation);
+    }
+
+    [Fact]
+    public void Pirate_raid_can_be_repelled_or_intercepted_on_the_same_named_route()
+    {
+        var c = NewAtSea();
+        var haven = c.Settlements.First(s => s.Kind == SettlementKind.Haven);
+        c.Company.Chest = 5000;
+        SailToSettlement(c, haven);
+        var target = c.HavenRaidTargets(c.Rules.Chart.Aim(haven.Mark)).First();
+        var price = c.HavenRaidCost(target);
+        var purse = c.Purse;
+        Assert.False(c.CommissionHavenRaid("atlantic").Done);
+        var reply = c.CommissionHavenRaid(target);
+        Assert.True(reply.Done, reply.Text);
+        Assert.Equal(purse - price, c.Purse);
+        Assert.Contains("Meet", reply.Text);
+        var ship = Assert.Single(c.State.Vessels, v => v.Dispatch?.Purpose == Consignment.PirateRaid);
+        Assert.Contains(c.PlaceName(ship.From), reply.Text);
+        Assert.False(c.CommissionHavenRaid(target).Done);
+        Assert.True(c.LeaveSettlement().Done);
+        AwaitDeparture(c, ship);
+
+        var stopped = Career.Load(c.Rules, c.Save(), "raiders stopped");
+        stopped.Lose(stopped.State.Vessels.Single(v => v.Id == ship.Id), byPlayer: true);
+        var port = stopped.State.Ports[target];
+        var due = Assert.Single(port.Expected, e => e.LostKind == Consignment.PirateRaid);
+        stopped.Pass(due.Day - stopped.Day + 1.1);
+        Assert.Contains("intercepted", port.Tidings);
+
+        var strengthened = c.State.Ports[target];
+        strengthened.Garrison = 5000;
+        strengthened.Fort = 100;
+        ForceArrival(c, ship);
+        Assert.Equal(5000, strengthened.Garrison);
+        Assert.Contains("repelled", strengthened.Tidings);
+    }
+
+    [Fact]
+    public void Invasion_rechecks_reinforced_defenders_and_protects_the_players_or_last_crown_port()
+    {
+        var c = NewAtSea();
+        var target = c.ActivePorts.First(port => c.RulerOf(port) == Nation.Spain && c.CanChangeRuler(port));
+        c.State.Ports[target].Garrison = 12;
+        c.State.Ports[target].Fort = 4;
+        var invader = Assert.IsType<Vessel>(c.LaunchAutonomousInvasion(Nation.France, target));
+        Assert.Equal(Nation.France, c.RulerOf(invader.From));
+        Assert.Equal(Trade.Warship, invader.Trade);
+        Assert.Equal(c.Rules.Chart.Aim(invader.From), invader.Way[0]);
+        var fortified = Career.Load(c.Rules, c.Save(), "reinforced after dispatch");
+        var reinforcements = fortified.State.Ports[target];
+        reinforcements.Garrison = 5000;
+        reinforcements.Fort = 100;
+        ForceArrival(fortified, fortified.State.Vessels.Single(v => v.Id == invader.Id));
+        Assert.Equal(Nation.Spain, fortified.RulerOf(target));
+        Assert.Contains("repelled", reinforcements.Tidings);
+        ForceArrival(c, invader);
+        Assert.Equal(Nation.France, c.RulerOf(target));
+
+        Assert.True(NationTests.Call(fortified, target).Done);
+        Assert.Null(fortified.LaunchAutonomousInvasion(Nation.France, target));
+        Assert.True(fortified.LeavePort().Done);
+        foreach (var port in fortified.ActivePorts.Where(p => p != target && fortified.RulerOf(p) == Nation.Spain).ToArray())
+            fortified.State.Ports[port].Ruler = Nation.France;
+        Assert.Null(fortified.LaunchAutonomousInvasion(Nation.France, target));
+    }
+
+    [Fact]
+    public void Colonial_expedition_at_the_village_can_be_resisted_or_lost_without_removing_the_village()
+    {
+        var c = NewAtSea();
+        var village = c.Settlements.First(s => s.Kind == SettlementKind.Village);
+        var ship = Assert.IsType<Vessel>(c.LaunchColonialExpedition(Nation.Spain, village));
+        Assert.Equal(c.Rules.Chart.Aim(village.Mark), ship.Way[^1]);
+        var destination = ship.To;
+        var lost = Career.Load(c.Rules, c.Save(), "colonial expedition intercepted");
+        lost.Lose(lost.State.Vessels.Single(v => v.Id == ship.Id), byPlayer: true);
+        var pending = Assert.Single(lost.State.Ports[destination].Expected, entry => entry.LostKind == Consignment.ColonialExpedition);
+        lost.Pass(pending.Day - lost.Day + 1.1);
+        Assert.Equal(SettlementKind.Village, lost.ActiveSettlement(village.Mark)!.Kind);
+        Assert.Contains(village.Name, lost.State.Ports[destination].Tidings);
+
+        ship.Hull = .2;
+        ship.Crew = 2;
+        ForceArrival(c, ship);
+        Assert.Equal(SettlementKind.Village, village.Kind);
+        Assert.Contains("resisted", c.State.Ports[destination].Tidings);
     }
 
     [Fact]

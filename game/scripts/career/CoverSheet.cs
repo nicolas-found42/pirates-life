@@ -9,6 +9,7 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
     private ShoreCover? guise;
     private ShoreWatch watch = ShoreWatch.Daylight;
     private bool returned;
+    private ShorePassage passage;
 
     protected override string Title => Career.ArrestAshore is not null ? "Caught by the watch"
         : Career.CoverPort is not null ? $"Ashore at {Career.PlaceName(harbour)}" : $"Off {Career.PlaceName(harbour)}";
@@ -28,21 +29,25 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
 
     private void FillApproach()
     {
-        Write(Career.Refusal(harbour) ?? "The harbour has reopened.", 19);
+        Write(Career.HarbourTerms(harbour), 19);
         if (Career.ClosedHarbour is not null)
         {
-            Choice("Merchant with false papers\nBuy a few provisions and visit the tavern. The watch checks papers by day.", () => Pick(ShoreCover.Merchant));
-            Choice("Fisherman\nSpeak to the tavern and harbour contacts. Your boat carries no trade cargo.", () => Pick(ShoreCover.Fisherman));
-            Choice("Envoy\nReach the governor. If exposed, expect a longer jail sentence and heavier ransom.", () => Pick(ShoreCover.Envoy));
+            Choice("Merchant with false papers\nBuy up to three tons of provisions and reach tavern leads in The Good Intent account. The watch checks papers by day.", () => Pick(ShoreCover.Merchant));
+            Choice("Fisherman\nReach tavern leads in The Good Intent account and ask the harbour pilot for news.", () => Pick(ShoreCover.Fisherman));
+            Choice("Envoy\nHear the governor’s news and reach governor leads in The Good Intent account. If exposed, expect a longer jail sentence and heavier ransom.", () => Pick(ShoreCover.Envoy));
             Choice("Run cargo ashore by boat\nDeal with a buyer out of sight of the harbour watch.", () => Pile.Open(new SmugglingSheet(Stage)));
         }
+        if (Stage.FortHere is { } port && port == harbour)
+            Choice("Survey the harbour defences\nSee landable hands, the garrison and any restrictions on an assault.", () => Pile.Open(new FortSheet(Stage, port)));
         Choice("Stay at sea", Back);
     }
 
     private void Pick(ShoreCover choice)
     {
+        Sound.Play("page", .48f);
         guise = choice;
         watch = ShoreWatch.Daylight;
+        passage = ShorePassage.Quay;
         Hush();
         RefreshPage();
     }
@@ -61,12 +66,24 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             Refresh();
         });
 
-        if (picked == ShoreCover.Merchant && Career.Tier(Gear.Disguise) > 0)
-            Write("Your disguise makes it harder for the watch to recognise you and reduces the merchant’s surcharge.", 17);
+        Choice(passage == ShorePassage.Quay
+            ? "Pass through the quay\nA fast route in view of the guard. Switch to the back lane."
+            : "Take the back lane\nLess exposure, especially at night. Costs another six hours. Switch to the quay.", () =>
+        {
+            passage = passage == ShorePassage.Quay ? ShorePassage.BackLane : ShorePassage.Quay;
+            Refresh();
+        });
+
+        if (picked == ShoreCover.Merchant)
+        {
+            var tier = Career.Tier(Gear.Disguise);
+            Write(tier == 0 ? "No extra disguise. The limited supply counter charges a 25% premium."
+                : Career.GearEffect(Gear.Disguise, tier), 17);
+        }
 
         foreach (var bribe in Enum.GetValues<ShoreBribe>())
         {
-            if (Career.PlanCover(picked, watch, bribe) is not { } plan) break;
+            if (Career.PlanCover(picked, watch, bribe, passage) is not { } plan) break;
             var label = bribe == ShoreBribe.None ? "Go ashore without a bribe" : $"Go ashore · Bribe the watch {(int)bribe} pesos";
             var detail = $"Risk of being recognised {plan.Exposure:P1} · {plan.Delay * 24:0} hours";
             Choice($"{label}\n{detail}", () => Enter(picked, bribe), plan.Blocked);
@@ -76,14 +93,17 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
 
     private void Enter(ShoreCover picked, ShoreBribe bribe)
     {
-        Say(Career.EnterUnderCover(picked, watch, bribe), "page");
+        var entry = Career.EnterUnderCover(picked, watch, bribe, passage);
+        if (Career.ArrestAshore is not null) Say(entry, "watch_alarm", "watch_alarm");
+        else Say(entry, "sail_reef");
         if (Career.UnderCover) RefreshPage();
     }
 
     private void FillVisit()
     {
         if (Career.QuoteCoverProvisions() is { } purchase)
-            Choice($"Buy one ton of provisions · {purchase.Cost:0} pesos", () => Say(Career.BuyCoverProvisions()), purchase.Blocked);
+            Choice($"Buy one ton of provisions · {purchase.Cost:0} pesos\nUp to 3 t per cover visit · Supplies only",
+                () => Say(Career.BuyCoverProvisions()), purchase.Blocked);
         if (Career.CanVisitUnderCover(Giver.Governor))
             Choice("See the governor", () => Say(Career.AskCoverNews(), "page"));
         if (Career.CanVisitUnderCover(Giver.Tavern))
@@ -102,17 +122,21 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         Write(Standing(), 17);
         Choice($"Run for the boat\n{arrest.ChanceToEscape:P0} chance to escape. If caught again, you are wounded.", () => Resolve(ArrestChoice.Run),
             arrest.TriedToRun ? "The guard bars the way." : null);
+        Choice($"Wait for relief and run down the back lane\nWait six hours. {Career.EscapeChance(EscapePassage.WaitForRelief):P0} chance to reach the boat.", () => Resolve(ArrestChoice.Run, EscapePassage.WaitForRelief),
+            arrest.TriedToRun ? "The guard bars the way." : null);
         Choice($"Pay {arrest.Ransom} pesos in ransom", () => Resolve(ArrestChoice.Ransom), Career.Purse < arrest.Ransom ? "Too little money aboard." : null);
         if (Career.LockpickDays is { } days)
             Choice($"Open the lock in {days} days\nYour tools let you leave without payment.", () => Resolve(ArrestChoice.PickLock));
         Choice($"Wait {arrest.JailDays} days in jail\nThe watch seizes up to {arrest.Seized} pesos. Your ship waits offshore.", () => Resolve(ArrestChoice.Wait));
     }
 
-    private void Resolve(ArrestChoice choice)
+    private void Resolve(ArrestChoice choice, EscapePassage escape = EscapePassage.Quay)
     {
-        var answer = Career.ResolveArrest(choice);
-        returned = !Career.UnderCover;
-        Say(answer, "page");
+        var wasBarred = Career.ArrestAshore?.TriedToRun == true;
+        var answer = Career.ResolveArrest(choice, escape);
+        returned = answer.Done && Career.ArrestAshore is null && !Career.UnderCover;
+        var caughtAgain = choice == ArrestChoice.Run && !wasBarred && Career.ArrestAshore?.TriedToRun == true;
+        Say(answer, returned ? "sail_set" : "stamp", caughtAgain ? "encounter_loss" : "ui_refuse");
     }
 
     public override void Back()
@@ -121,6 +145,7 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.CoverPort is not null)
         {
             Career.LeaveCover();
+            Sound.Play("sail_set", .6f);
             base.Back();
         }
         else if (guise is not null && !returned)

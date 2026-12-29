@@ -37,12 +37,24 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
         var state = Career.PartnerRecord(contact);
         var status = Career.PartnerStatus(contact);
         var here = Career.State.InPort == contact.Port;
+        if (here)
+            Coach("courtship", "The first decision is an introduction. Remember what they tell you before choosing how to answer.");
         var kidnapped = Career.IsPartnerKidnapped(contact);
         Write(kidnapped ? "Kidnapped by Colonel Mendoza" : Status(status), 21, kidnapped ? Ui.Red : Ui.Ink);
         if (kidnapped && Career.ActiveKidnapping is { } abduction)
         {
             Write($"{abduction.CaptorName} carried {contact.Name} off aboard the {abduction.VesselName}!", 19, Ui.Red);
-            if (abduction.LeadGiven)
+            if (Career.RescueShorePort is { } refuge)
+            {
+                Write($"The captive is held in the bonded store at {Career.PlaceName(refuge)} through {Career.ReportDay(abduction.ShoreUntil):d MMMM}.", 18);
+                Choice("Chart the shore lead", () => Pile.Open(new ChartSheet(Stage, destination: refuge)));
+                if (Career.State.InPort == refuge)
+                {
+                    Choice("Secure both doors with six spare hands", () => Rescue(false), Career.CannotRescueAshore(false));
+                    Choice("Pay the watch to open the rear gate · 180 pesos", () => Rescue(true), Career.CannotRescueAshore(true));
+                }
+            }
+            else if (abduction.LeadGiven)
             {
                 Write($"Governor’s sailing lead: {Career.PlaceName(abduction.FromPort)} → {Career.PlaceName(abduction.ToPort)}. Intercept the {abduction.VesselName} at sea to bring {contact.Name} home.", 18);
                 Choice("Chart Colonel Mendoza’s reported route", () => Pile.Open(new ChartSheet(Stage)));
@@ -56,15 +68,19 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             return;
         }
         if (Career.WasPartnerRescued(contact))
-            Write($"You defeated {OnTheAccount.Sim.Career.MendozaName} at sea and brought {contact.Name} home safely.", 17, Ui.Green);
+            Write($"{contact.Name} is safely back at {Career.PlaceName(contact.Port)}.", 17, Ui.Green);
         if (state is null)
         {
             Write(here ? $"{contact.Name} works ashore in {Career.PlaceName(contact.Port)}." :
                 $"Go to {Career.PlaceName(contact.Port)} to ask for an introduction.", 18);
+            Write(Career.Rules.Data.Towns[contact.Port].Haven || Career.Rules.Data.Towns[contact.Port].Independent
+                ? $"The local community can introduce you. Their correspondent works in {Career.PlaceName(contact.Correspondent)}."
+                : $"Return after keeping a local contract, earning a title or making a second visit. Their correspondent works in {Career.PlaceName(contact.Correspondent)}.", 17, Ui.Faded);
         }
         else
         {
             Write(contact.Goal, 18);
+            Write($"Correspondent in {Career.PlaceName(contact.Correspondent)} · Works under {Career.State.Ports[contact.Port].Governor} at home.", 17, Ui.Faded);
             if (status == Relationship.Acquaintance) Write(contact.Confidence, 18);
             if (state.Memory is { } memory)
             {
@@ -74,7 +90,12 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             if (status == Relationship.Confidant)
             {
                 if (!state.Favour) Write(contact.Favour, 18);
-                if (!state.Gift) Write($"A useful gift · {contact.Gift} ({contact.GiftPrice} pesos)", 17);
+                if (!state.Gift)
+                {
+                    Write($"A useful gift · {contact.Gift} ({contact.GiftPrice} pesos)", 17);
+                    if (contact.Preference == Confidence.Shared)
+                        Write("They would also accept very fine jewelry. Ask travelling merchants in taverns about their next offer.", 16, Ui.Faded);
+                }
                 if (state.Favour && state.Gift && !here)
                     Write($"Return to {Career.PlaceName(contact.Port)} to speak about courtship.", 17, Ui.Green);
             }
@@ -131,6 +152,9 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
                 }
                 else Act(contact, source.Key);
             }, source.Closed);
+        if (Career.CanRehearseWith(contact))
+            Choice("Practise an introduction together\nAn optional conversation rehearsal. Finishing it takes six hours.",
+                () => Pile.Open(new SocialPracticeSheet(Stage, contact)));
         if (status == Relationship.Married && Career.WeddingCeremony is { } wedding)
             Choice("Replay wedding ceremony\nRevisit your vows and officiant’s blessing",
                 () => Pile.Open(new WeddingCeremonySheet(Stage, wedding, replay: true)));
@@ -138,6 +162,23 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             Choice("Replay hostage rescue reunion",
                 () => Pile.Open(new CeremonySheet(Stage, rescueCeremony, replay: true)));
         Choice("Other contacts", () => Show(null));
+    }
+
+    private void Rescue(bool payTheWatch)
+    {
+        var rescue = Career.RescueAshore(payTheWatch);
+        if (rescue.Done)
+        {
+            Stage.SaveNow();
+            if (Career.LatestCeremony is { Kind: CeremonyKind.Rescue } ceremony)
+            {
+                Career.AcknowledgeCeremony();
+                RefreshPage();
+                Pile.Open(new CeremonySheet(Stage, ceremony));
+                return;
+            }
+        }
+        Say(rescue, "stamp");
     }
 
     private void Act(PartnerProfile profile, string key)
@@ -148,12 +189,19 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
         {
             Career.AcknowledgeCeremony();
             Stage.SaveNow();
-            Sound.Play("sting_victory");
             RefreshPage();
             Pile.Open(new WeddingCeremonySheet(Stage, wedding));
             return;
         }
-        Say(reply, "page");
+        var cue = key switch
+        {
+            "private" or "public" or "invitation" or "court" => "tavern_offer",
+            "leave" or "betray" or "dispute-leave" => "tavern_decline",
+            "gift" or "jewelry" or "commit" or "friend" or "help" or "reconcile" => "encounter_gain",
+            "read" => "tavern_whisper",
+            _ => "page",
+        };
+        Say(reply, cue, "tavern_decline");
     }
 
     private void Cancel()

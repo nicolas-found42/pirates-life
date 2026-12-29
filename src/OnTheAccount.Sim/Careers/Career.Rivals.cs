@@ -31,6 +31,32 @@ public sealed partial class Career
         _ => $"{RivalPurpose(rival)}.",
     };
 
+    public string RivalFlagshipClass(Rival rival) => Rules.Ships[RivalShip(rival)?.Kind ?? Profile(rival).Kind].Name;
+
+    public string? MajorHavenFor(Settlement settlement) => settlement.Kind != SettlementKind.Haven ? null :
+        Homes(Nation.Pirates).MinBy(port => (Rules.Chart.Aim(port) - Rules.Chart.Aim(settlement.Mark)).Length);
+
+    public IEnumerable<Rival> HavenContacts(Settlement settlement)
+    {
+        if (VisitingSettlement != settlement || MajorHavenFor(settlement) is not { } home) return [];
+        return State.Rivals.Where(rival => rival.Home == home).OrderByDescending(rival => rival.Status == RivalStatus.Active);
+    }
+
+    private static string RivalSettlement(Rival rival) =>
+        rival.Encounters.Killed ? "Defeated at the rail" : rival.Encounters.Captive ? "Taken prisoner"
+        : rival.Encounters.Dealt ? "Made terms with you" : rival.Status == RivalStatus.Recruited ? "Recruited"
+        : rival.Encounters.Allied ? "Allied with you" : "Previously settled";
+
+    public string RivalCredit(Rival rival)
+    {
+        if (!IsRivalDefeated(rival)) return "No settlement credit earned";
+        var key = rival.ProfileKey ?? rival.Id;
+        var how = State.Fame.RivalMilestones.GetValueOrDefault(key)?.Settlement ?? RivalSettlement(rival);
+        var list = ClassicNineOrder.Contains(key) ? "Nine Rivals credit" : "Outside the Nine Rivals list";
+        var fame = State.Fame.SettledCaptains.Contains(key) ? "Recorded for historical-rival fame (five captains fill its base allowance)" : "No historical-rival fame recorded";
+        return $"{how} · {list} · {fame}";
+    }
+
     private string RivalPurpose(Rival rival) => rival.Goal switch
     {
         RivalGoal.Raid => "Looking for a prize",
@@ -73,13 +99,13 @@ public sealed partial class Career
     }
 
     private bool RivalHaven(Rival rival, string port) =>
-        IsPort(port) && !Blockaded(port) && (Town(port).Haven || rival.Patron is { } crown && RulerOf(port) == crown);
+        IsActivePort(port) && !Blockaded(port) && (Town(port).Haven || rival.Patron is { } crown && RulerOf(port) == crown);
 
     private string RivalShelter(Rival rival, Vec2 at, string? except = null)
     {
         var havens = State.Ports.Keys.Where(port => port != except && RivalHaven(rival, port));
         return havens.MinBy(port => (Rules.Chart.Aim(port) - at).Length)
-            ?? State.Ports.Keys.Where(port => port != except && Town(port).Haven).MinBy(port => (Rules.Chart.Aim(port) - at).Length)
+            ?? ActivePorts.Where(port => port != except && Town(port).Haven).MinBy(port => (Rules.Chart.Aim(port) - at).Length)
             ?? rival.Home;
     }
 
@@ -160,8 +186,9 @@ public sealed partial class Career
         vessel.Temper = profile.FaceOffTemperament;
         if (opening)
         {
-            (vessel.From, vessel.To) = (profile.Home, profile.Home);
-            vessel.Position = Rules.Chart.Aim(profile.Home);
+            var home = IsActivePort(profile.Home) ? profile.Home : RivalShelter(rival, Rules.Chart.Aim(profile.Home));
+            (vessel.From, vessel.To) = (home, home);
+            vessel.Position = Rules.Chart.Aim(home);
         }
         vessel.Gold = 0;
         ReportRival(rival, $"{Profile(rival).Name} took command of the {vessel.Name} at {PlaceName(vessel.From)}.");

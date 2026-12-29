@@ -52,7 +52,7 @@ for part in $parts; do
       mkdir -p "$work/sets"
       carve scenes1 scenes.py "$work/sets" port_english port_spanish port_french port_pirate & jobs="$jobs $!"
       carve scenes2 scenes.py "$work/sets" merchant tavern shipwright governor title & jobs="$jobs $!"
-      carve scenes3 scenes.py "$work/sets" divide prize jail marooned & jobs="$jobs $!"
+      carve scenes3 scenes.py "$work/sets" divide prize jail marooned expedition & jobs="$jobs $!"
       python "$here/portraits.py" "$art/portraits" & jobs="$jobs $!" ;;
   esac
 done

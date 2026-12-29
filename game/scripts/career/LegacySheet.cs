@@ -15,22 +15,46 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
     {
         var (origin, specialty) = (Career.State.Profile.Nation, Career.State.Profile.Specialty);
         Write($"{Career.StartYear} ({Career.EraFor(Career.StartYear).Name})  ·  {(specialty == Specialty.None ? "No specialty" : $"{Career.Adjective(origin)} captain · {specialty}")}", 18, Ui.Faded);
+        var effects = Career.FlagshipModifiers;
+        Write($"Flagship · Sailing ×{effects.Sailing:0.##} · Aim ×{effects.Aiming:0.##} · Reload ×{effects.Reloading:0.##}", 17, Ui.Faded);
+        if (Career.Aboard(Job.Navigator) is { } navigator)
+            Write($"Navigator aboard · {navigator.Name} (skill {navigator.Skill})", 17, Ui.Faded);
+        Write($"Treatment · About {Career.SurgeonFactor:P0} of boarding casualties can be saved.", 17, Ui.Faded);
+        Section("Health and years at sea");
+        Write($"Career deadline · {OnTheAccount.Sim.Career.LastDayFor(Career.StartYear):d MMMM yyyy}", 17, Ui.Faded);
+        Write(Career.WoundDays > 0
+            ? $"Wounded · About {Career.WoundDays} days to recover at ×{Career.WoundRecoveryRate:0.##}. Your acting captain, {Career.BoardingCaptain}, leads boardings while you recover."
+            : "Fit for duty · You can lead boardings in person.", 18, Career.WoundDays > 0 ? Ui.Red : Ui.Green);
         Write($"Protected retirement savings: {Career.ProtectedSavings:N0} pesos (spendable {Career.SpendableFortune:N0})  ·  Landed estate: {Career.TotalLandAcres:N0} acres ({Career.LandEstateValue:N0} pesos value)", 17, Ui.Green);
         Choice($"Your sea chest   ·   {Career.State.Equipment.Count} of {Enum.GetValues<Gear>().Length} kinds", () => Pile.Open(new EquipmentSheet(Stage)));
         Choice($"Top Ten Pirates · Rank #{Career.PlayerPirateRank}  ·  Pirates Defeated {Career.PiratesDefeatedCount}/9", () => Pile.Open(new RivalsSheet(Stage)));
         Choice($"Ceremonies & replays  ·  {Career.Ceremonies.Count} recorded", () => Pile.Open(new CeremonyReplaySheet(Stage)));
-        var fame = Career.Fame;
-        Write($"{fame.Sum(line => line.Earned):0.#} fame", 30, Ui.Ink);
+        var fame = Career.ExplainFame();
+        Section("Fame");
+        Write($"{fame.Sum(entry => entry.Line.Earned):0.##} fame", 30, Ui.Ink);
         if (Career.Retired)
             Write("Each gain kept the difficulty multiplier you earned it with.", 17, Ui.Faded);
         else
         {
             Write($"{DifficultySheet.NameOf(Career.State.Difficulty)}  ·  Fame earned at ×{Career.FameMultiplier:0.##}", 17, Ui.Faded);
-            Choice("Change difficulty", () => Pile.Open(new DifficultySheet(Stage)));
+            Write("You can change difficulty between encounters. At division the crew suggests one harder tier at 150% of expected pay or one easier tier below 60%.", 17, Ui.Faded);
+            Choice("Change difficulty", () => Pile.Open(new DifficultySheet(Stage)),
+                Career.CanSave ? null : "Settle this encounter first.");
         }
         Rule();
 
-        foreach (var line in fame) AddSource(Body, line);
+        foreach (var entry in fame)
+        {
+            AddSource(Body, entry.Line);
+            Write($"Peak base progress {entry.BaseProgress:0.##}/{entry.Line.Weight:0}", 16, Ui.Faded);
+            Write(entry.Current, 17);
+            Write(entry.Target, 17, Ui.Faded);
+            foreach (var gain in entry.Gains)
+                Write($"{DifficultySheet.NameOf(gain.Difficulty)} · {gain.BasePoints:0.##} base ×{gain.Multiplier:0.##} = {gain.BasePoints * gain.Multiplier:0.##} fame", 16);
+            if (entry.EarlierEarned > .000001)
+                Write($"{entry.EarlierEarned:0.##} fame in earlier records without a difficulty breakdown.", 16, Ui.Faded);
+            Rule();
+        }
         Choice("Back", Back);
         Foot.Say("Esc  back", "{B}  back");
     }
@@ -111,7 +135,12 @@ public partial class RetirementSheet(CareerStage stage) : CareerSheet(stage)
     {
         var share = Career.Forecast();
         if (share.Chest + share.Extra >= 1)
-            Write($"Divide one last time and take your share of {share.Yours:N0} pesos.", 22);
+        {
+            var protectedGain = Career.ProtectedDivisionGain(share.Yours);
+            Write($"Take {share.Yours:N0} pesos from the final split. {protectedGain:N0} of it goes to protected savings.", 22);
+            Write($"Before and after · {Career.SpendableFortune:N0} → {Career.SpendableFortune + share.Yours - protectedGain:N0} spendable · {Career.ProtectedSavings:N0} → {Career.ProtectedSavings + protectedGain:N0} protected.", 17);
+        }
+        Write($"Finish today · {Career.Date:d MMMM yyyy}", 18, Ui.Green);
         Write("Retiring finishes this career and records your captain’s fate.", 19);
         Rule();
         Choice("Keep sailing", Back);
@@ -133,14 +162,27 @@ public partial class EpilogueSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Title => Ending.Title;
     protected override string Subtitle => $"{Career.State.Captain}  ·  Age {Ending.Age}  ·  {Ending.Date:d MMMM yyyy}";
     protected override string Portrait => CaptainPortrait.Key(Career.State.Profile);
-    protected override string Picture => "scenes/title.jpg";
+    protected override string Picture => Ending.Occupation switch
+    {
+        "Quayside merchant" or "Shipping investor" => "scenes/merchant.jpg",
+        "Convoy pilot" => "scenes/prize.jpg",
+        "Boatyard keeper" => "scenes/shipwright.jpg",
+        "Harbour commissioner" => "scenes/governor.jpg",
+        "Ferry hand" => "scenes/port_french.jpg",
+        _ => "scenes/chart_paper.jpg",
+    };
     protected override (float Left, float Right) Place => (.35f, .92f);
     protected override bool CanGoBack => false;
 
     protected override void Fill()
     {
         Write($"Final fame  ·  {Ending.Score:0.#}", 26, Ui.Green);
-        if (Ending.Occupation is { Length: > 0 } occupation) Write($"Occupation: {occupation}", 19, Ui.Faded);
+        if (Ending.Occupation is { Length: > 0 } occupation)
+        {
+            Section("Life ashore");
+            Write(occupation, 23);
+            if (Ending.OccupationReason is { } reason) Write(reason, 17, Ui.Faded);
+        }
         if (Ending.Residence is { Length: > 0 } residence)
             Write($"Residence: {residence}{(Ending.Companions is { Length: > 0 } comp ? $"  ·  Companions: {string.Join(", ", comp)}" : "")}", 18, Ui.Ink);
         Write($"Protected savings: {Ending.ProtectedSavings:N0} pesos  ·  Owned land: {Ending.LandAcres:N0} acres", 17, Ui.Green);

@@ -8,6 +8,17 @@ public partial class CeremonySheet(CareerStage stage, CeremonyRecord ceremony, b
 {
     protected CeremonyRecord Record => ceremony;
 
+    public override void _EnterTree()
+    {
+        if (replay) return;
+        switch (ceremony.Kind)
+        {
+            case CeremonyKind.Wedding: Sound.Play("ship_bell", .7f, 1.24f); break;
+            case CeremonyKind.Rescue: Sound.Play("cheer", .72f); break;
+            case CeremonyKind.LostCity: Sound.Play("sting_divide", .68f); break;
+        }
+    }
+
     protected override string Title => ceremony.Title;
     protected override string Subtitle => $"{(replay ? "Replay  ·  " : "")}{ceremony.Place}  ·  {Career.ReportDay(ceremony.Day):d MMMM yyyy}  ·  Officiant: {ceremony.Officiant}";
 
@@ -21,11 +32,28 @@ public partial class CeremonySheet(CareerStage stage, CeremonyRecord ceremony, b
 
     protected override string? Portrait => ceremony.Kind switch
     {
-        CeremonyKind.Promotion when ceremony.Nation is { } n && n != Nation.Netherlands => $"governor_{Word(n)}",
         _ => CaptainPortrait.Key(Career.State.Profile),
     };
 
     protected override (float Left, float Right) Place => (.28f, .92f);
+
+    private void AddCeremonyCompany()
+    {
+        if (ceremony.Kind == CeremonyKind.Wedding)
+            Body.AddChild(new WeddingChapel { CustomMinimumSize = new Vector2(0, Ui.Points(126)), MouseFilter = MouseFilterEnum.Ignore });
+        var party = Row(8);
+        void Participant(string role, string name)
+        {
+            var place = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            party.AddChild(place);
+            place.Text(role, 14, Ui.Faded);
+            place.Text(name, 19, Ui.Ink).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        }
+        Participant("Captain", ceremony.CaptainName ?? Career.State.Captain);
+        var partner = Career.Rules.Data.Partners.FirstOrDefault(p => p.Id == ceremony.PartnerId);
+        Participant(ceremony.Kind == CeremonyKind.Wedding ? "Partner" : "Rescued", partner?.Name ?? "Shore contact");
+        Participant(ceremony.Kind == CeremonyKind.Wedding ? "Officiant" : "Witness", ceremony.Officiant);
+    }
 
     protected override void Fill()
     {
@@ -38,6 +66,21 @@ public partial class CeremonySheet(CareerStage stage, CeremonyRecord ceremony, b
             _ => "Ceremony",
         };
         Write(banner, 24, Ui.Green);
+        if (ceremony.Kind is CeremonyKind.Wedding or CeremonyKind.Rescue)
+            AddCeremonyCompany();
+        if (ceremony is { Kind: CeremonyKind.Promotion, Rank: { } rank, Nation: { } crown } &&
+            rank >= 1 && rank <= Career.Rules.Data.Service.Ranks.Length)
+        {
+            var ribbon = Row(8);
+            ribbon.AddChild(new TextureRect
+            {
+                Texture = Flags.Of(crown),
+                CustomMinimumSize = new Vector2(36, 24),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            });
+            ribbon.Text($"{new string('◆', rank)}  {Career.Rules.Data.Service.Ranks[rank - 1].Title}", 19, Ui.Green);
+        }
         Write($"Officiant: {ceremony.Officiant}   ·   {ceremony.Place}   ·   {Career.ReportDay(ceremony.Day):d MMMM yyyy}", 17, Ui.Faded);
         Rule();
         foreach (var line in ceremony.Lines) Write(line, 19);
@@ -124,38 +167,30 @@ public partial class LostCitySheet(CareerStage stage, LostCity city) : CareerShe
         {
             Write($"Discovered at {Career.PlaceName(city.Mark)} on {Career.ReportDay(city.DiscoveredDay):d MMMM yyyy}. Your crew carried {city.Reward:N0} pesos from the ruins.", 20, Ui.Green);
         }
-        else if (city.Complete)
+        else if (city.Pieces.Count >= 2)
         {
-            Write($"All four map pieces are assembled! Make landfall at {Career.PlaceName(city.Mark)} to claim {city.Name} ({city.Reward:N0} pesos).", 19, Ui.Green);
-            if (Career.AtLostCity(city))
+            Write(city.Complete
+                ? $"All four fragments point to {Career.PlaceName(city.Mark)}."
+                : "Your fragments narrow the search. Compare nearby landings using the distance and bearing from the charted landmark.", 18);
+            foreach (var site in Career.CitySearchSites(city))
             {
-                Choice($"Land and explore {city.Name}", () =>
+                var place = Career.PlaceName(site);
+                if (city.SearchedApproaches.Contains(site))
                 {
-                    var reply = Career.DiscoverLostCity(city);
-                    if (reply.Done)
-                    {
-                        Stage.SaveNow();
-                        Sound.Play("sting_victory");
-                        if (Career.LatestCeremony is { Kind: CeremonyKind.LostCity } ceremony)
-                        {
-                            Career.AcknowledgeCeremony();
-                            Pile.Open(new CeremonySheet(Stage, ceremony));
-                            return;
-                        }
-                    }
-                    Say(reply, "sting_victory");
-                });
-            }
-            else
-            {
-                Choice($"Plot a course to {Career.PlaceName(city.Mark)} · {ChartSheet.TravelTime(Career, city.Mark)}",
-                    () => Pile.Open(new ChartSheet(Stage, destination: city.Mark)));
+                    Write($"{place} · searched without a find", 17, Ui.Faded);
+                    continue;
+                }
+                if (Career.AtCitySearchSite(site))
+                {
+                    Choice($"Search from {place} · ridge trail\n1½ days, no expedition stores", () => Search(site, true));
+                    Choice($"Search from {place} · river path\n1 day and one ton of provisions", () => Search(site, false));
+                }
+                else
+                    Choice($"Chart {place}\n{Career.CitySiteReading(city, site)}", () => Pile.Open(new ChartSheet(Stage, destination: site)));
             }
         }
         else
-        {
-            Write($"Still missing {Career.LostCityPieceCount - city.Pieces.Count} map {(Career.LostCityPieceCount - city.Pieces.Count == 1 ? "piece" : "pieces")}. Visit another village chief, mission abbot, or independent chief.", 18);
-        }
+            Write("Gather two map fragments to compare likely landings. Complete the map for a precise approach.", 18);
 
         Rule();
         Write("Map fragments", 22);
@@ -176,5 +211,18 @@ public partial class LostCitySheet(CareerStage stage, LostCity city) : CareerShe
         Rule();
         Choice("Back to treasure and legends", Back);
         Foot.Say("Esc  back", "{B}  back");
+    }
+
+    private void Search(string key, bool ridge)
+    {
+        var reply = Career.SearchCityApproach(city, key, ridge);
+        if (reply.Done) Stage.SaveNow();
+        if (reply.Done && Career.LatestCeremony is { Kind: CeremonyKind.LostCity } ceremony)
+        {
+            Career.AcknowledgeCeremony();
+            Pile.Open(new CeremonySheet(Stage, ceremony));
+            return;
+        }
+        Say(reply, "page");
     }
 }

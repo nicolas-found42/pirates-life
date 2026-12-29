@@ -2654,7 +2654,12 @@
         "The King's Messenger",
         "The Stalwart",
         "St George's Guard",
-        "Rook's Talon"
+        "Rook's Talon",
+        "Lead Quay",
+        "Grey Lion of Dover",
+        "Falmouth Guard",
+        "Soundings",
+        "Copper Star"
       ]
     },
     "france": {
@@ -2718,7 +2723,12 @@
         "Le Fanal Rouge",
         "Le Guetteur d'Armes",
         "La Haute Proue",
-        "La Sentinelle d'Acier"
+        "La Sentinelle d'Acier",
+        "La Vigie du Ponant",
+        "Le Faucon d'Armor",
+        "L'Estoc de Brest",
+        "La Garde des Îles",
+        "L'Amiral de Nuit"
       ]
     },
     "spain": {
@@ -2816,7 +2826,12 @@
         "El Pendón de Acero",
         "San Fernando de la Armada",
         "El Trueno del Sur",
-        "La Proa de Hierro"
+        "La Proa de Hierro",
+        "El Faro de Almería",
+        "La Guardia del Cabo",
+        "El Laurel de Cádiz",
+        "El Vigía de Barlovento",
+        "La Rosa de la Armada"
       ]
     },
     "pirates": {
@@ -2914,7 +2929,12 @@
         "Arend",
         "De Wacht",
         "De IJzeren Boeg",
-        "De Statenvaan"
+        "De Statenvaan",
+        "De Trom van Texel",
+        "De Wacht van Westkapelle",
+        "De Koperen Sabel",
+        "De Halve Maansikkel",
+        "De Bakenwachter"
       ]
     }
   }

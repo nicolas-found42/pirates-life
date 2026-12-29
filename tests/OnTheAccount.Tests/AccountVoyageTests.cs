@@ -49,6 +49,7 @@ public sealed class AccountVoyageTests(ITestOutputHelper output)
             };
             if (subject == Subscriber.Signature)
             {
+                Assert.Equal(2, career.SignatureRefugeEvidence().Count());
                 Assert.True(Available(career, subject, "tailor"));
                 Assert.False(career.Pursue(subject, "tailor").Done);
                 Assert.False(career.State.Account.Identified);
@@ -213,6 +214,14 @@ public sealed class AccountVoyageTests(ITestOutputHelper output)
                 return;
         }
 
+        if (subject == Subscriber.Signature && Available(career, subject, "front"))
+        {
+            Assert.False(career.Pursue(subject, "confront").Done);
+            Accepted(career.Pursue(subject, "front"));
+            var restored = Reload(career);
+            Assert.True(Available(restored, subject, "confront"));
+            Assert.Equal(restored.SignatureRefugeEvidence().ToArray(), career.SignatureRefugeEvidence().ToArray());
+        }
         Accepted(career.Pursue(subject, "confront"));
     }
 

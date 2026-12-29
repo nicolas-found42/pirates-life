@@ -55,6 +55,7 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) 
             Rule();
         }
 
+        Write(Career.SilverSeasonReport(), 17, Ui.Faded);
         var sickPorts = Career.MalariaPorts.ToArray();
         if (sickPorts.Length > 0)
         {
@@ -107,7 +108,7 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) 
     {
         var days = Math.Max(0, Career.Date.DayNumber - lead.Observed.DayNumber);
         var age = days switch { 0 => "today", 1 => "yesterday", _ => $"{days} days ago" };
-        return $"Reported {lead.Observed:d MMM yyyy} · {age}";
+        return $"Reported {lead.Observed:d MMM yyyy} · {age}{(Career.SilverLeadStale(lead) ? " · stale" : "")}";
     }
 
     private void ReadConvoy()
@@ -116,12 +117,28 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) 
         {
             Write(Observed(lead), 16, Ui.Faded);
             Write(lead.Source, 20);
-            Write($"{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)}", 24);
+            Write($"Reported from {Career.PlaceName(lead.From)} · next stop {Career.PlaceName(lead.To)}", 22);
             Write($"{lead.Ships} {(lead.Ships == 1 ? "ship" : "ships")} reported on this passage.", 19);
+            if (lead.SeenAt is { } at)
+            {
+                var chart = Career.Rules.Chart;
+                var nearest = Career.ActivePorts.MinBy(port => (at - chart.Aim(port)).Length);
+                if (nearest is not null)
+                {
+                    var offset = at - chart.Aim(nearest);
+                    var position = offset.Length < 100 ? $"off {Career.PlaceName(nearest)}"
+                        : $"{offset.Length:N0} m on {offset.Bearing:000}° from {Career.PlaceName(nearest)}";
+                    Write($"Last confirmed · {lead.Vessel} {position}", 17);
+                }
+            }
+            if (lead.Changed) Write("The convoy or its course has changed. Seek a fresh sighting or follow the surviving ships.", 17, Ui.Faded);
             Write("This is the course the witness reported. The convoy may have sailed on.", 17, Ui.Faded);
-            Choice($"Plot for {Career.PlaceName(lead.To)} · {ChartSheet.TravelTime(Career, lead.To)}",
-                () => Pile.Open(new ChartSheet(Stage, destination: lead.To)),
-                Career.State.InPort == lead.To ? "You are already here. Watch the approaches." : null);
+            var destination = lead.RedirectedTo ?? lead.To;
+            if (lead.RedirectedTo is not null)
+                Write($"Revised course · {Career.PlaceName(destination)}", 17, Ui.Green);
+            Choice($"Plot for {Career.PlaceName(destination)} · {ChartSheet.TravelTime(Career, destination)}",
+                () => Pile.Open(new ChartSheet(Stage, destination: destination)),
+                Career.State.InPort == destination ? "You are already here. Watch the approaches." : null);
         }
         else Write("No witness has reported the convoy’s course.", 19, Ui.Faded);
         Rule();

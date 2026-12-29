@@ -50,7 +50,11 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
                 var left = Career.Deadline(offer) - Career.Day;
                 time = left < 1 ? "Less than a day to reach them." : left < 2 ? "Reach them within a day." : $"Reach them within {Math.Floor(left):0} days.";
             }
-            Choice($"{offer.Title}\n{Career.MissionBrief(offer)}\n{offer.Pay:N0} pesos{thanks}. {time}", () => Say(Career.Accept(offer), "stamp"), Career.CannotTake(offer));
+            if (giver == Giver.Governor && this is GovernorSheet)
+                Choice($"Review {offer.Title}\n{Career.PlaceName(Career.Destination(offer))} · {offer.Pay:N0} pesos. {time}",
+                    () => Pile.Open(new AudienceOfferSheet(Stage, offer)), Career.CannotTake(offer));
+            else
+                Choice($"{offer.Title}\n{Career.MissionBrief(offer)}\n{offer.Pay:N0} pesos{thanks}. {time}", () => Say(Career.Accept(offer), "stamp"), Career.CannotTake(offer));
         }
 
         Rule();
@@ -81,7 +85,31 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
         Rule();
     }
 
-    protected string PictureOf(Nation nation) => $"scenes/port_{Word(nation)}.jpg";
+    protected void HarbourSeal(Nation nation)
+    {
+        var row = Row(10);
+        row.AddChild(new TextureRect
+        {
+            Texture = Flags.Of(nation), CustomMinimumSize = new Vector2(Ui.Points(36), Ui.Points(23)),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        });
+        var seal = row.Text(HarbourOffice(nation), 16, Ui.Soft);
+        seal.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        seal.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+    }
+
+    protected string PictureOf(Nation nation) => nation == Nation.Netherlands ? "scenes/chart_paper.jpg" : $"scenes/port_{Word(nation)}.jpg";
+
+    protected static string HarbourOffice(Nation nation) => nation switch
+    {
+        Nation.England => "English fort and customs house",
+        Nation.France => "French chapel and quayside",
+        Nation.Spain => "Spanish presidio and mission bell",
+        Nation.Netherlands => "Dutch merchant council and mill quay",
+        Nation.Kalinago or Nation.Miskitu => "Independent council",
+        _ => "Free anchorage and haven",
+    };
     protected static string Word(Nation nation) => nation switch { Nation.England => "english", Nation.France or Nation.Netherlands => "french", Nation.Spain => "spanish", _ => "pirate" };
 }
 
@@ -91,7 +119,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override string Picture => PictureOf(Town.Nation);
     protected override string Title => Career.PlaceName(Career.State.InPort!);
-    protected override string Subtitle => $"{(Town.Nation == Nation.Pirates ? "A pirate haven" : $"{Career.Adjective(Town.Nation)} harbour")}. {Town.Story}";
+    protected override string Subtitle => Town.Tavern;
     protected override string RunningHead => $"{Career.PlaceName(Career.State.InPort!)}  ·  {Career.Date:d MMMM yyyy}";
     protected override bool CanGoBack => false;
 
@@ -100,29 +128,57 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
     // Escape has to lead somewhere, and at sea it leads to the menu.
     public override void Back() => Pile.Open(new PauseSheet(Stage));
 
+    private void ServiceRow(params (string Name, Action Open)[] services)
+    {
+        var row = Row(5);
+        foreach (var service in services)
+        {
+            var button = row.Button(service.Name, service.Open, 17);
+            button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.Disabled = service.Name == "Shipwright" && Town.Yard <= 0;
+        }
+    }
+
     protected override void Fill()
     {
+        HarbourSeal(Town.Nation);
         var company = Career.Company;
         var months = Career.MonthsOfFood;
-        Write($"{Career.Date:d MMMM yyyy}.   Chest {company.Chest:N0}, your own {company.Fortune:N0} pesos.", 18, Ui.Soft);
-        Write($"{Career.Men:0} men.   Hold {Career.Laden:0} of {Career.Hold:0} tons.   Food for {months:0.#} months{(months < 1.5 ? "  ·  low!" : "")}.", 18, Ui.Soft);
-        var port = Career.State.Ports[Career.State.InPort!];
+        Write($"Chest {company.Chest:N0} · Your purse {company.Fortune:N0} pesos · {Career.Men:0} hands · {Career.Laden:0}/{Career.Hold:0} t · {months:0.#} months' food{(months < 1.5 ? " (low)" : "")}", 18, Ui.Soft);
+        var key = Career.State.InPort!;
+        var port = Career.State.Ports[key];
+        var restriction = Career.MerchantRefusal(key);
+        Section("Port services");
+        ServiceRow(("Merchant", () => Pile.Open(new MerchantSheet(Stage))),
+            ($"Tavern · {Career.Willing} willing", () => Pile.Open(new TavernSheet(Stage))),
+            (Town.Independent ? "Council" : Town.Haven ? "Haven keeper" : "Governor", () => Pile.Open(new GovernorSheet(Stage))));
+        ServiceRow(("Shipwright", () => Pile.Open(new YardSheet(Stage))),
+            ("Divide", () => Pile.Open(new DivideSheet(Stage))),
+            ("Ship’s papers", () => Pile.Open(new PapersSheet(Stage))));
+        if (restriction is not null) Write(Career.MerchantTerms(key), 16, Ui.Red);
+        if (Town.Yard <= 0) Write("There is no working yard here.", 16, Ui.Faded);
+        else if (Career.InlandJourneyDays(key) > 0) Write("Arrange yard service at the coastal landing.", 16, Ui.Faded);
+        if (Career.CannotDivide(Career.Forecast()) is { } division) Write(division, 16, Ui.Faded);
+        if (Career.DesertionWarning)
+        {
+            var warning = Career.Aboard(Job.Quartermaster) is { } quartermaster
+                ? $"{quartermaster.Name} helps morale recover. Men already set on leaving may still desert."
+                : "Men may desert while morale stays low. Check the crew ledger before sailing.";
+            Write(warning, 16, Ui.Red);
+        }
+        if (Honour() is { } honour) Write($"The governor will see you{honour}", 17, Ui.Green);
+        if (Career.CargoBuyer() is { Port: { } destination } buyer)
+            Choice($"Chart a buyer at {Career.PlaceName(destination)}\n{buyer.Text}",
+                () => Pile.Open(new ChartSheet(Stage, destination: destination)));
         if (port.MalariaUntil > Career.Day) Write("Malaria outbreak in the town — vital medicines needed.", 17, Ui.Red);
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 18, Ui.Green);
-        Section("Ashore");
+        Write(Town.Story, 17, Ui.Faded);
         if (Career.HasCrewStashHere)
             Choice("Reunite with crew's saved property\nLoyal hands hid gold, fittings, cargo or a ship while you were imprisoned",
                 () => Say(Career.RecoverCrewStash(), "stamp"));
-        var merchantClosed = Career.MerchantRefusal(Career.State.InPort!) is not null ? " · counter refused" : "";
-        Choice($"The merchant{merchantClosed}{Wants(Giver.Merchant)}\nBuy and sell cargo, provisions and cannon", () => Pile.Open(new MerchantSheet(Stage)));
-        var tavern = Career.Candidates.Any() ? "Crew and officers looking for a ship" : "Men looking for a ship, and talk";
-        Choice($"{Town.Tavern}{Wants(Giver.Tavern)}\n{tavern}", () => Pile.Open(new TavernSheet(Stage)));
-        Choice("The shipwright\nRepairs, fittings and prizes", () => Pile.Open(new YardSheet(Stage)), Town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
-        Choice($"{Career.State.Ports[Career.State.InPort!].Governor}{(Honour() ?? Wants(Giver.Governor))}\n{Town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
         Section("Ship & crew");
-        Choice("Divide the plunder\nPay the crew and start afresh", () => Pile.Open(new DivideSheet(Stage)));
         Choice("Fleet\nOfficers, prizes and orders", () => Pile.Open(new FleetSheet(Stage)));
-        Choice("Ship’s papers", () => Pile.Open(new PapersSheet(Stage)));
         if (Career.Laden > Career.Hold + 0.01)
             Choice($"Jettison {Career.Laden - Career.Hold:0.#} t of excess cargo\nClears hold space so you can make sail",
                 () => Say(Career.JettisonExcessCargo(), "page"));
@@ -131,7 +187,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Choice("Contacts and leads\nStory, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
         Choice("Captain’s record\nFame and difficulty", () => Pile.Open(new LegacySheet(Stage)));
         Choice("Caribbean chronicle\nNews and relief", () => Pile.Open(new HistorySheet(Stage)));
-        Choice("Pirate-o-pedia\nEncyclopedia of ports, ships, goods and seamanship", () => Pile.Open(new EncyclopediaSheet()));
+        Choice("Pirate-o-pedia\nEncyclopedia of ports, ships, goods and seamanship", () => Pile.Open(new EncyclopediaSheet(career: Career)));
         if (Career.Player.Hull < 0.5) Write("She is badly hurt. Think of the shipwright before you go.", 17, Ui.Red);
         if (Career.MonthsOfFood < 1.5) Write($"There is food for only {Career.MonthsOfFood * 30.4:0} days.", 17, Ui.Red);
 
@@ -144,8 +200,8 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
                 return;
             }
 
-            Sound.PlayDepartureCue(Career.State.Prizes.Count > 0);
             Pile.Close(this);
+            Sound.PlayDepartureCue(Career.State.Prizes.Count > 0);
         }, 26);
         sail.CustomMinimumSize = new Vector2(0, 72);
         if (sail is InkButton ink)
@@ -159,77 +215,98 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
 
 public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
 {
+    private Good selected = Good.Provisions;
+    private Good? compare;
+
     protected override string Picture => "scenes/merchant.jpg";
     protected override string Portrait => "merchant";
     protected override string Title => "The merchant";
-    protected override string Subtitle => $"His purse holds {Career.State.Ports[Career.State.InPort!].Purse:N0} pesos.{(Wants(Giver.Merchant) == "" ? "" : "  ·  He has work for you, below the goods.")}";
-    protected override (float Left, float Right) Place => (0.33f, 0.985f);
+    protected override string Subtitle => $"Your purse {Career.Purse:N0} · Merchant {Career.State.Ports[Career.State.InPort!].Purse:N0} pesos · {Career.Room:0.##} t free";
+    protected override (float Left, float Right) Place => (0.29f, 0.98f);
+
+    public override void Turn(int by)
+    {
+        var list = Career.Goods;
+        var next = (Array.IndexOf(list, selected) + by % list.Length + list.Length) % list.Length;
+        Select(list[next]);
+    }
+
+    private void Select(Good good)
+    {
+        if (selected != good)
+        {
+            compare = selected;
+            Sound.Play("ui_adjust", .7f);
+        }
+        selected = good;
+        Hush();
+        RefreshPage();
+    }
 
     protected override void Fill()
     {
-        Write(Standing(), 17);
-        var merchantRefused = Career.MerchantRefusal(Career.State.InPort!);
-        if (merchantRefused is not null) Write(merchantRefused, 17, Ui.Red);
+        var harbour = Career.State.InPort!;
+        var quote = Career.Ask(selected);
+        var held = Career.Company.Cargo[selected];
+        var name = Career.Rules.Data.Goods[selected].Name;
+        var refusal = Career.MerchantRefusal(harbour);
+        Write(Career.MerchantTerms(harbour), 16, refusal is null ? Ui.Green : Ui.Red);
+        if (Career.LocalMerchantMarginReduction > 0)
+            Write($"Rank waives {Career.LocalMerchantMarginReduction:P0} of the merchant's remaining margin.", 16, Ui.Green);
+        Section(name);
+        var switcher = Row(8);
+        switcher.Button("Previous good", () => Turn(-1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        switcher.Button("Next good", () => Turn(1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        Write($"In your hold {held:0.##} t · At the merchant {quote.Store:0.##} t", 19);
+        Write($"Next full ton · Buy {quote.Buy:0.00} · Sell {quote.Sell:0.00} pesos", 17);
+        if (compare is { } previous && previous != selected)
+        {
+            var other = Career.Ask(previous);
+            Write($"{Career.Rules.Data.Goods[previous].Name} · aboard {Career.Company.Cargo[previous]:0.##} t, ashore {other.Store:0.##} t · buy {other.Buy:0.00}, sell {other.Sell:0.00}", 16, Ui.Faded);
+        }
+        Write(quote.Why, 16, Ui.Faded);
+        Lot("Buy one ton", selected, 1, true);
+        Lot("Buy up to ten tons", selected, 10, true);
+        Lot("Sell one ton", selected, 1, false);
+        var surplus = selected == Good.Provisions ? Math.Max(0, held - Career.EatenAMonth) : held;
+        Lot(selected == Good.Provisions ? "Sell provisions above a month's ration" : "Sell this cargo", selected, surplus, false);
         if (Career.CanRequestPortCharity)
-            Choice("Ask for charity provisions · 3 tons so your crew does not starve", () => Say(Career.Buy(Good.Provisions, 1), "stamp"));
-        if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
+            Choice("Ask for charity provisions · 3 tons", () => Say(Career.Buy(Good.Provisions, 1), "stamp"));
+        Choice("Prepare a mixed sale\nChoose which cargoes to include", () => Pile.Open(new CargoSaleSheet(Stage)),
+            refusal ?? (Career.Goods.Any(g => g != Good.Provisions && Career.Company.Cargo[g] >= .05) ? null : "No trade cargo aboard."));
+
+        Section("Commodity list");
         foreach (var good in Career.Goods)
         {
-            var quote = Career.Ask(good);
-            var held = Career.Company.Cargo[good];
-            Hairline();
-            var row = Row();
-            var name = row.Text(Career.Rules.Data.Goods[good].Name, 21);
-            name.CustomMinimumSize = new Vector2(142, 0) * Ui.Scale;
-            var you = row.Text($"You have {held:0.#} t", 17, Ui.Soft);
-            you.CustomMinimumSize = new Vector2(106, 0) * Ui.Scale;
-            var ratio = quote.Buy / quote.Usual;
-            if (ratio > 1.25) row.Glyph("up", 13f);
-            else if (ratio < 0.8) row.Glyph("down", 13f);
-            row.Text($"Buy {quote.Buy:0}, sell {quote.Sell:0}", 18, ratio > 1.25 ? Ui.Red : ratio < 0.8 ? Ui.Green : Ui.Ink).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            if (Ui.Scale > 1.2f)
+            var detail = Career.Ask(good);
+            Choice($"{(selected == good ? "▶ " : "")}{Career.Rules.Data.Goods[good].Name} · aboard {Career.Company.Cargo[good]:0.#} t · ashore {detail.Store:0.#} t\nBuy {detail.Buy:0.00} / Sell {detail.Sell:0.00}", () =>
             {
-                row = Row();
-                row.Alignment = BoxContainer.AlignmentMode.End;
-            }
-
-            var surplus = good == Good.Provisions ? held - Career.EatenAMonth : held;
-            var tradeOpen = merchantRefused is null;
-            var canCharity = good == Good.Provisions && Career.CanRequestPortCharity;
-            Order(row, good == Good.Provisions ? "Spare" : "Sell all", tradeOpen && surplus >= .05, () => Career.Sell(good, surplus));
-            Order(row, "−10", tradeOpen && held >= 0.5, () => Career.Sell(good, 10));
-            Order(row, "−1", tradeOpen && held >= 0.5, () => Career.Sell(good, 1));
-            Order(row, "+1", canCharity || tradeOpen && quote.Store >= 1, () => Career.Buy(good, 1));
-            Order(row, "+10", tradeOpen && quote.Store >= 1, () => Career.Buy(good, 10));
-            Write(Figures ? $"{quote.Why} {quote.Store:0} t in store, usually {quote.UsualStore:0}. Usual price {quote.Usual:0}." : quote.Why, 15, Ui.Faded);
+                Select(good);
+            });
         }
 
-        Rule();
+        Section("Cannon");
         var cannon = Career.QuoteCannon();
-        Write($"Cannon · {Career.Player.Guns} of {Career.Flagship.Guns} mounted · {cannon.Stock} in stock", 22);
+        Write($"{Career.Player.Guns} of {Career.Flagship.Guns} gunports mounted · {cannon.Stock} cannon in stock", 18);
+        Write("Mounted cannon use gunports. Cargo and spare hands use hold space.", 16, Ui.Faded);
         Choice($"Buy one cannon · {cannon.Buy:0} pesos", () => Say(Career.BuyCannon()), cannon.CannotBuy);
         Choice($"Sell one cannon · {cannon.Sell:0} pesos", () => Say(Career.SellCannon()), cannon.CannotSell);
-
-        Rule();
         Jobs(Giver.Merchant);
         Choice("Done", Back);
-        Foot.Say("Prices in pesos a ton. Spare keeps a month of food aboard.      Esc  back", "Prices in pesos a ton. Spare keeps a month of food aboard.      {B}  back");
+        Foot.Say("[tab_left] [tab_right]  commodities     Enter  trade     Esc  back", "[tab_left] [tab_right]  commodities     {A}  trade     {B}  back");
     }
 
-    private void Order(Node row, string text, bool open, Func<Reply> act)
+    private void Lot(string title, Good good, double requested, bool buying)
     {
-        var button = row.Button(text, () => Say(act()), 17);
-        button.Disabled = !open;
-        if (button is InkButton ink) ink.SetCompact(72 * Ui.Scale);
+        var lot = Career.QuoteCargo(good, requested, buying);
+        var why = lot.Limit;
+        if (lot.Tons > 0)
+            title += $" · {lot.Tons:0.##} t for {lot.Pesos:0.00} pesos";
         else
-        {
-            button.CustomMinimumSize = new Vector2(72, 0) * Ui.Scale;
-            button.Alignment = HorizontalAlignment.Center;
-        }
+            why ??= "Nothing available in this lot.";
+        if (lot.Tons > 0 && why is not null) title += $"\n{why}";
+        Choice(title, () => Say(buying ? Career.Buy(good, requested) : Career.Sell(good, requested)), lot.Tons > 0 ? null : why);
     }
-
-    // The first thing under the thumb is buying food.
-    protected override Control First(List<Control> all) => all.OfType<Button>().FirstOrDefault(b => b.Text == "+1") ?? all[0];
 }
 
 public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
@@ -239,21 +316,26 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Title => Career.Here!.Tavern;
     protected override string Subtitle => Career.Willing == 0 ? "Nobody here will sign with you now." : $"{Career.Willing} men here would sail with you.";
 
+    private void Recruit(RecruitmentQuote plan, string title, string? closed = null) =>
+        Choice($"{title} · {plan.Total} hands\n{plan.Deck} fight, {plan.Reserves} in reserve. {plan.ReserveTons:0.##} t for reserves, {plan.RoomAfter:0.##} t free and food for {plan.FoodDaysAfter:0} days afterwards.",
+            () => Say(Career.Recruit(plan.Total), "stamp"), closed);
+
     protected override void Fill()
     {
         Write(Standing(), 17);
-        Choice("Meet a travelling merchant\nEquipment for your sea chest", () => Pile.Open(new EquipmentSheet(Stage, trading: true)));
+        Choice("Meet the traveler\nGear for sale, chart fragments and local introductions", () => Pile.Open(new TavernTravelerSheet(Stage)));
         TavernContacts();
-        var (room, willing) = (Career.Berths, Career.Willing);
-        var most = Math.Min(room, willing);
-        var onDeck = Math.Min(most, Math.Max(0, (int)Math.Floor(Career.BerthLimit - Career.Player.Crew)));
-        var closed = room == 0 ? "Your ship has all the men she can hold." : willing == 0 ? "Pay a crew well, and word gets round." : null;
-        if (onDeck > 0 || closed is not null)
-            Choice($"Sign on {onDeck} men\n{Career.BerthLimit} places on deck", () => Say(Career.Recruit(onDeck), "stamp"), closed);
-        if (onDeck > 10) Choice("Sign on 10 men", () => Say(Career.Recruit(10), "stamp"));
-        if (most > onDeck)
-            Choice($"Sign on {most} men, including {most - onDeck} reserves\nReserves stay below during a fight and take {(most - onDeck) * OnTheAccount.Sim.Career.TonsPerReserve:0.#} tons of cargo space.",
-                () => Say(Career.Recruit(most), "stamp"));
+        var deck = Math.Min(Career.Willing, Math.Max(0, (int)Math.Floor(Career.BerthLimit - Career.Player.Crew)));
+        var plan = Career.PlanRecruitment(int.MaxValue);
+        Section("Signing hands");
+        Write($"{Career.Willing} willing · {Career.State.Ports[Career.State.InPort!].Men:0} in the local pool. Pay reputation, morale and standing matter. Private savings do not buy a better reputation.", 17);
+        if (Career.LocalRecruitingMultiplier > 1) Write($"Crown rank · Recruiting ×{Career.LocalRecruitingMultiplier:0.##} before the local pool limit.", 16, Ui.Faded);
+        Recruit(Career.PlanRecruitment(deck), "Deck crew", deck > 0 ? null :
+            Career.Willing == 0 ? "Nobody will sign with you right now." : "The fighting berths are full.");
+        if (deck > 10) Recruit(Career.PlanRecruitment(10), "Ten hands on deck");
+        if (plan.Reserves > 0) Recruit(plan, "Deck crew and reserves");
+        else if (Career.Willing > deck)
+            Write("No more reserve berths available. Make room in the hold or free a berth.", 16, Ui.Faded);
         Choice($"Stand the crew a night's drinking, {Career.DrinksCost:N0} pesos\nOut of your spendable purse. It lifts a gloomy crew for a while", () => Say(Career.StandDrinks(), "coins"),
             Career.SpendableFortune < Career.DrinksCost ? $"You have only {Career.SpendableFortune:N0} spendable pesos." : null);
         Choice("Meet a chart dealer\nMap fragments and rival caches", () => Pile.Open(new RivalCachesSheet(Stage)));
@@ -295,37 +377,76 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
 
 public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
 {
+    private Prize? selected;
+
     protected override string Picture => "scenes/shipwright.jpg";
     protected override string Portrait => "shipwright";
     protected override string Title => "The shipwright";
-    protected override string Subtitle => $"The {Career.State.Flagship}, {Career.Flagship.Called}: hull {Career.Player.Hull:P0}, sails {Career.Player.Sails:P0}, {Career.Player.Guns} of {Career.Flagship.Guns} guns.";
+    protected override string Subtitle => $"Available for the yard · {Career.Purse:N0} pesos";
+
+    public override void Turn(int by)
+    {
+        Prize?[] ships = [null, .. Career.State.Prizes];
+        var current = Array.IndexOf(ships, selected);
+        Select(ships[(Math.Max(0, current) + by % ships.Length + ships.Length) % ships.Length]);
+    }
+
+    private void Select(Prize? prize)
+    {
+        selected = prize;
+        Hush();
+        RefreshPage();
+    }
 
     protected override void Fill()
     {
-        Write(Standing(), 17);
-        var cost = Career.RepairCost;
-        Choice($"Put her right{(cost < 1 ? ", at the crown's expense" : $" for {cost:N0} pesos")}\nAbout {Career.RepairDays:0} days. {(cost < 1 ? "Your rank pays for it" : "With less money he does what it will buy")}", () => Say(Career.Repair(), "stamp"), cost < 1 && Career.RepairDays < 1 ? "She is sound from truck to keel." : null);
-        Rule();
-        if (Career.FittingOffers.Any()) Choice($"Fit out the {Career.State.Flagship}", () => Pile.Open(new FittingsSheet(Stage)));
-        if (Career.State.Prizes.Count == 0) Write("Bring in a captured ship and he will buy her, or fit her out as your flagship.", 17, Ui.Faded);
-        foreach (var prize in Career.State.Prizes.ToArray())
+        if (selected is not null && !Career.State.Prizes.Contains(selected)) selected = null;
+        var prize = selected;
+        var kind = prize?.Kind ?? Career.Player.Kind;
+        var ship = Career.Rules.Ships[kind];
+        var name = prize?.Name ?? Career.State.Flagship;
+        var fittings = prize?.Fittings ?? Career.State.Fittings;
+
+        Section($"{name} · {ship.Name}");
+        if (Career.State.Prizes.Count > 0)
         {
-            Offer(Career, prize, Choice, Say);
-            if (Career.FittingOffers.Any()) Choice($"Fit out the {prize.Name}", () => Pile.Open(new FittingsSheet(Stage, prize)));
+            var row = Row(8);
+            row.Button("Previous hull", () => Turn(-1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.Button("Next hull", () => Turn(1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         }
-        Rule();
+        Body.AddChild(ShipyardInspection.Picture(kind, ship.Length));
+        Write($"Hull {prize?.Hull ?? Career.Player.Hull:P0} · Rig {prize?.Sails ?? Career.Player.Sails:P0} · {prize?.Guns ?? Career.Player.Guns}/{ship.Guns} mounted cannon", 18);
+        Write($"Base hold {ship.Hold:0.##} t · {Career.Capacity(kind, fittings)} fighting berths · {Career.CarryingCrewLimit(kind, fittings)} with reserves", 16);
+        Write(fittings.Count == 0 ? "No fittings installed." : string.Join(" · ", fittings.Select(Career.FittingName)), 16, Ui.Green);
+        var quote = Career.QuoteYardWork(prize);
+        var full = Career.QuoteYardWork(prize, affordable: false);
+        Write($"Full service · {full.Labour:0.##} pesos labor and {full.GunPrice * full.Guns:0.##} for {full.Guns} guns · {full.Days:0} days", 17);
+        if (Career.YardRank is { Repairs: < 1 } rank)
+            Write($"{rank.Title} pays {rank.Repairs:P0} of usual repair labor. Replacement guns are billed separately.", 16, Ui.Green);
+        Choice($"Review work on the {name} · {quote.Total:0.##} pesos, {quote.Days:0} days",
+            () => Pile.Open(new YardRepairSheet(Stage, prize, guns: true)), quote.Closed);
+        var rig = Career.QuoteYardWork(prize, replaceGuns: false);
+        if (full.Guns > 0)
+            Choice($"Review labor only · {rig.Total:0.##} pesos, {rig.Days:0} days",
+                () => Pile.Open(new YardRepairSheet(Stage, prize, guns: false)), rig.Closed);
+        if (Career.FittingOffers.Any())
+            Choice($"Fit out the {name}", () => Pile.Open(new FittingsSheet(Stage, prize)));
+        else
+            Write("The yard has no fittings in stock. A fitting discount does not change what the yard carries.", 16, Ui.Faded);
+        if (prize is not null)
+        {
+            Choice($"Review the sale of the {name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: true)));
+            Choice($"Move your flag to the {name}", () => Say(Career.ShiftFlag(prize), "stamp"), Career.CannotShiftFlag(prize));
+        }
+        Section("Choose a hull");
+        Inspect(Career.State.Flagship, null);
+        foreach (var other in Career.State.Prizes) Inspect(other.Name, other);
         Choice("Done", Back);
-        Foot.Say("Esc  back", "{B}  back");
+        Foot.Say("[tab_left] [tab_right]  hulls     Esc  back", "[tab_left] [tab_right]  hulls     {B}  back");
     }
 
-    /// <summary>What can be done with a prize ashore.</summary>
-    internal static void Offer(Career career, Prize prize, Func<string, Action, string?, Button> choice, Action<Reply, string> say)
-    {
-        var kind = career.Rules.Ships[prize.Kind];
-        var what = $"{kind.Name}, hull {prize.Hull:P0}, sails {prize.Sails:P0}, {prize.Guns} guns, holds {kind.Hold:0} t and {career.Capacity(prize.Kind, prize.Fittings)} men";
-        if (career.Here is { Yard: > 0 }) choice($"Sell the {prize.Name} for {career.Fetches(prize):N0} pesos\n{what}", () => say(career.SellPrize(prize), "coins"), career.CannotSell(prize));
-        if (career.State.InPort is not null) choice($"Move your flag to the {prize.Name}\n{what}", () => say(career.ShiftFlag(prize), "stamp"), null);
-    }
+    private void Inspect(string name, Prize? prize) =>
+        Choice($"{(selected == prize ? "▶ " : "")}{name}", () => Select(prize));
 }
 
 public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
@@ -335,10 +456,11 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Picture => "scenes/governor.jpg";
     protected override string? Portrait => Town.Independent || Town.Nation == Nation.Netherlands ? null : $"governor_{Word(Town.Nation)}";
     protected override string Title => Career.State.Ports[Career.State.InPort!].Governor;
-    protected override string Subtitle => Town.Office;
+    protected override string Subtitle => $"{Town.Office} · {HarbourOffice(Town.Nation)}";
 
     protected override void Fill()
     {
+        HarbourSeal(Town.Nation);
         var port = Career.State.Ports[Career.State.InPort!];
         Write($"{port.Population:N0} people   ·   Wealth {port.Wealth:N0} pesos", 19);
         if (!Town.Independent) Write($"Garrison {port.Garrison}   ·   Fort {port.Fort}/100", 18);
@@ -349,10 +471,19 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.Day < port.TreatyUntil) Write($"Trade treaty in force for another {Math.Ceiling(port.TreatyUntil - Career.Day)} days.", 17, Ui.Green);
         Rule();
         if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
+        if (Town.Independent)
+        {
+            var artifactTier = Career.Tier(Gear.Artifact);
+            Write(artifactTier > 0 ? Career.GearEffect(Gear.Artifact, artifactTier)
+                : "Standard prices and gifts apply without a local artifact in your sea chest.", 16, Ui.Faded);
+        }
         if (Career.CanAskGovernorKidnappingLead() && Career.ActiveKidnapping is { } kidnap)
         {
             var victim = Career.Rules.Data.Partners.Single(p => p.Id == kidnap.PartnerId);
             Write($"Urgent · {kidnap.CaptorName} abducted {victim.Name} aboard the {kidnap.VesselName}!", 19, Ui.Red);
+            if (Career.RescueShorePort is { } shore)
+                Choice($"Rescue dossier · {Career.PlaceName(shore)}\nThe bonded store holds the captive until {Career.ReportDay(kidnap.ShoreUntil):d MMMM}.",
+                    () => Pile.Open(new PartnerSheet(Stage, victim)));
             Choice(kidnap.LeadGiven
                     ? $"Ask for latest sailing lead on {kidnap.CaptorName}\nLast reported: {Career.PlaceName(kidnap.FromPort)} → {Career.PlaceName(kidnap.ToPort)}"
                     : $"Ask for {kidnap.CaptorName}’s sailing lead\nLearn which ports the {kidnap.VesselName} is sailing between",
@@ -360,7 +491,7 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
                 {
                     var reply = Career.AskGovernorKidnappingLead();
                     if (reply.Done) Stage.SaveNow();
-                    Say(reply, "stamp");
+                    Say(reply, "audience_rescue");
                 });
             if (kidnap.LeadGiven)
                 Choice("Plot interception on chart", () => Pile.Open(new ChartSheet(Stage)));
@@ -420,13 +551,21 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         var (foes, friends) = Career.ReportedRelations(nation);
         Write($"{Career.Of(nation)} is {(foes.Length == 0 ? "at peace" : $"at war with {Listed(foes)}")}{(friends.Length == 0 ? "" : $", and allied with {Listed(friends)}")}.", 18);
         if (Career.RankOf(nation) is { } rank) Write($"You are {rank.Title} of {Career.The(nation)}. {rank.Benefit}.", 18, Ui.Green);
+        Write(Career.HarbourTerms(Career.State.InPort!), 16, Ui.Faded);
+        Choice("Ranks, fees and privileges", () => Pile.Open(new CrownRanksSheet(Stage, nation)));
+        if (Career.With(nation).Rank > 0)
+        {
+            if (Career.CommissionTarget(nation) is { } target)
+                Choice($"Chart {Career.PlaceName(target)}\n{Career.Of(nation)} reports war with {Career.The(Career.RulerOf(target))}. A lawful privateering target under this commission.", () => Pile.Open(new ChartSheet(Stage, destination: target)));
+            else Write("No reported enemy harbour is available under this commission and your current promises.", 16, Ui.Faded);
+        }
         var crownAcres = Career.With(nation).LandAcres;
         if (crownAcres > 0 || Career.TotalLandAcres > 0)
             Write($"Landed estate · {crownAcres:N0} acres from {Career.The(nation)} ({Career.TotalLandAcres:N0} acres total · worth {Career.LandEstateValue:N0} pesos)", 17, Ui.Green);
         if (Career.State.Divided is { } divided && (divided.A == nation || divided.B == nation))
         {
             var rival = divided.A == nation ? divided.B : divided.A;
-            Choice($"Declare for {Career.The(nation)}\nIt is at war with {Career.The(rival)}, and both count on you. You have {divided.Until - Career.Day:0} days to choose, and the other will reduce you to {Career.Rules.Data.Service.Ranks[Career.Rules.Data.Service.Capped - 1].Title}", () => Say(Career.DeclareFor(nation), "stamp"));
+            Choice($"Declare for {Career.The(nation)}\nIt is at war with {Career.The(rival)}, and both count on you. You have {divided.Until - Career.Day:0} days to choose, and the other will reduce you to {Career.Rules.Data.Service.Ranks[Career.Rules.Data.Service.Capped - 1].Title}", () => Say(Career.DeclareFor(nation), "audience_war"));
         }
 
         if (Career.NextRank(nation) is { } next)
@@ -434,23 +573,21 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
             var price = Career.LetterPrice(nation);
             var nextAcres = Career.LandGrantForRank(Career.With(nation).Rank + 1);
             var grantText = nextAcres > 0 && Career.With(nation).Rank + 1 > Career.With(nation).HighestRank ? $" (+{nextAcres} acres land grant)" : "";
-            Choice($"{(Career.With(nation).Rank == 0 ? "Take a letter of marque" : $"Be made {next.Title}")}{(price > 0 ? $" for {price:N0} pesos" : "")}{grantText}\n{next.Benefit}", () =>
+            Choice($"{(Career.With(nation).Rank == 0 ? "Take a letter of marque" : $"Be made {next.Title}")}{(Career.With(nation).Rank == 0 ? $" · {price:N0} pesos" : "")}{grantText}\n{next.Benefit}", () =>
             {
                 var reply = Career.AcceptHonour();
                 var newRank = Career.With(nation).Rank;
-                if (reply.Done)
-                {
-                    Sound.PlayPortReaction(newRank <= 2 ? PortReaction.GovernorPromotionLow : newRank <= 4 ? PortReaction.GovernorPromotionMid : PortReaction.GovernorPromotionHigh, newRank);
-                }
+                var cue = newRank == 1 ? "audience_letter" : "encounter_gain";
                 if (reply.Done && Career.LatestCeremony is { Kind: CeremonyKind.Promotion } promo)
                 {
                     Career.AcknowledgeCeremony();
                     Stage.SaveNow();
                     Refresh();
+                    Sound.Play(cue, newRank >= 5 ? .9f : .72f, newRank >= 5 ? 1.14f : newRank >= 3 ? 1.04f : .94f);
                     Pile.Open(new PromotionCeremonySheet(Stage, promo));
                     return;
                 }
-                Say(reply, "sting_victory");
+                Say(reply, cue);
             }, Career.WhyNoHonour(nation) ?? (price > Career.Purse ? $"It costs {price:N0} pesos, and you have {Career.Purse:N0}." : null));
         }
 
@@ -471,13 +608,13 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
     private void Amends(Nation nation)
     {
         if (Career.Fine(nation) is > 0 and var fine)
-            Choice($"Settle with {Career.The(nation)} for {fine:N0} pesos\nThey will let bygones be bygones", () => Say(Career.PayFine(nation), "stamp"), fine > Career.Purse ? $"You have only {Career.Purse:N0} pesos, chest and all." : null);
+            Choice($"Settle with {Career.The(nation)} for {fine:N0} pesos\nStanding becomes {Career.Rules.Data.Standing.AfterFine:0}. Heat in its ports drops to at most {Career.Rules.Data.Hunters.Shut * .5:0}. Prior fines: {Career.With(nation).Fines}.", () => Say(Career.PayFine(nation), "stamp"), fine > Career.Purse ? $"You have only {Career.Purse:N0} pesos, chest and all." : null);
         if (Career.Hostile(nation) && (Town.Nation == nation || Town.Haven))
-            Choice($"Take a pardon from {Career.The(nation)}\nIt costs nothing but your promise to leave its ships alone for a year. Nobody forgives breaking one", () => Say(Career.AcceptPardon(nation), "stamp"), Career.NoPardon(nation));
+            Choice($"Take a pardon from {Career.The(nation)}\nIt costs nothing but your promise to leave its ships alone for a year. Nobody forgives breaking one", () => Say(Career.AcceptPardon(nation), "audience_peace"), Career.NoPardon(nation));
         if (Career.State.Standing[nation] < -10 && Town.Nation != nation && !Town.Haven)
         {
             var price = Career.EnvoyPrice(nation);
-            Choice($"Send an envoy to {Career.The(nation)} for {price:N0} pesos\nHe can win back some goodwill, if his ship gets there", () => Say(Career.SendEnvoy(nation), "stamp"), Career.NoEnvoy(nation) ?? (price > Career.Purse ? $"You have only {Career.Purse:N0} pesos." : null));
+            Choice($"Send an envoy to {Career.The(nation)} for {price:N0} pesos\nHe can win back some goodwill, if his ship gets there", () => Say(Career.SendEnvoy(nation), "audience_letter"), Career.NoEnvoy(nation) ?? (price > Career.Purse ? $"You have only {Career.Purse:N0} pesos." : null));
         }
     }
 
@@ -492,6 +629,11 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
     private bool sure, done;
     private Difficulty? advice;
     private Difficulty departureDifficulty;
+    private Career.Division? paid;
+    private double shareCount;
+    private string? equipmentResult;
+
+    private static string CaptainGearName(Gear kind, int tier) => OnTheAccount.Sim.Career.GearName(kind, tier);
 
     protected override string Picture => "scenes/divide.jpg";
     protected override string Portrait => "quartermaster";
@@ -502,6 +644,16 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
     {
         if (done)
         {
+            Section("The signed accounts");
+            if (paid is { } settlement)
+            {
+                Write($"Captain {Career.State.Captain} · {settlement.Yours:N0} pesos", 22, Ui.Green);
+                Write($"Company and families · {shareCount:0} shares at {settlement.Each:N0} pesos each", 19);
+                Write($"Amount set aside for the company · {settlement.Chest + settlement.Extra - settlement.Yours:N0} pesos", 17, Ui.Faded);
+            }
+            if (!string.IsNullOrEmpty(equipmentResult)) Write(equipmentResult, 17);
+            Section("The next voyage");
+            Write("Crown standings and harbour restrictions have carried through the time ashore.", 17, Ui.Faded);
             Write($"{Career.Date:d MMMM yyyy}. The {Career.State.Flagship} is refitted, {Career.Player.Crew:0} men have stayed, and {Career.Company.Fortune:N0} pesos are your own ({Career.ProtectedSavings:N0} protected for retirement, {Career.SpendableFortune:N0} spendable).", 20);
             Rule();
             Choice($"Begin another voyage on {DifficultySheet.NameOf(Career.State.Difficulty)}", Back);
@@ -526,16 +678,27 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
 
         var share = Career.Forecast();
         var stored = Career.State.Hideout.Gold;
+        Section($"The reckoning at {Career.DivisionPlace ?? "sea"}");
         Write($"Undivided gold: {share.Chest:N0} pesos.{(stored > 0 ? $" Includes {stored:N0} from the hideout." : "")}{(share.Extra >= 1 ? $" Uncommanded prizes and cargo would fetch {share.Extra:N0} more." : "")}", 19);
         var protectedShare = Career.ProtectedDivisionGain(share.Yours);
-        Write($"Your quarter: {share.Yours:N0} pesos ({protectedShare:N0} locked into protected retirement savings, {share.Yours - protectedShare:N0} spendable).", 19);
+        Write($"Captain’s share · {Career.Rules.Data.Crew.CaptainShare:P0} of the proceeds · {share.Yours:N0} pesos", 20, Ui.Green);
+        Write($"Spendable · {Career.SpendableFortune:N0} → {Career.SpendableFortune + share.Yours - protectedShare:N0} pesos", 18);
+        Write($"Protected · {Career.ProtectedSavings:N0} → {Career.ProtectedSavings + protectedShare:N0} pesos", 18);
         Write($"Each man's share: {share.Each:N0} pesos. They hope for {share.Expected:N0}.", 19, share.Each >= share.Expected ? Ui.Green : Ui.Red);
         Write($"About {share.Staying:0} of {Career.Men:0} men would stay with you.", 19);
         Write(share.Repute switch { < 0.75 => "Men will think twice before they sign with you again.", < 1.05 => "It is what men expect. Nobody will talk about it.", _ => "Word will get round that you pay. Recruiting will be easier." }, 19);
-        if (Figures) Write($"{Career.Company.Shares:0} shares, one for the most men there have been this voyage. Recruiting ×{share.Repute:0.0#}.", 16, Ui.Faded);
-        Rule();
-        Write($"Uncommanded prizes and cargo are sold. Officers, their ships and prizes berthed at the hideout stay. Refitting for another voyage takes {Career.Rules.Data.Crew.DivideDays:0} days. You can retire today instead.", 17);
-        if (Career.State.Equipment.Count > 0 && Career.GearLossChance(true) > 0)
+        Write($"{Career.Company.Shares:0} shares based on peak company size. Recruiting ×{share.Repute:0.0#}.", 16, Ui.Faded);
+        Section("Vessels and cargo");
+        foreach (var line in Career.DivisionAssets())
+            Write($"{line.Name} · {line.Disposition}{(line.Proceeds > 0 ? $" · {line.Proceeds:N0} pesos" : "")}", 17);
+        Section("Time ashore");
+        var refitDays = Career.Rules.Data.Crew.DivideDays;
+        Write("Crown standings and harbour heat continue to change at their usual rates during the refit.", 17, Ui.Faded);
+        var reachesDeadline = Career.RefitReachesDeadline;
+        Write(reachesDeadline
+            ? $"A {refitDays:0}-day refit reaches your career deadline on {Career.NextVoyageDate:d MMMM yyyy}."
+            : $"Refit for {refitDays:0} days. Sail again on {Career.NextVoyageDate:d MMMM yyyy} with a repaired flagship and at least three tons of provisions.", 17);
+        if (Career.State.Equipment.Count > 0)
             Write($"Each item in your sea chest has a {Career.GearLossChance(true):P0} chance of going missing during refit.", 17, Ui.Red);
         Choice(sure ? "Yes, divide it\nThere is no going back" : "Divide the plunder", () =>
         {
@@ -548,13 +711,20 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
 
             departureDifficulty = Career.State.Difficulty;
             advice = Career.SuggestedDifficulty(share);
+            paid = share;
+            shareCount = Career.Company.Shares;
+            var had = Career.State.Equipment.Select(item => CaptainGearName(item.Key, item.Value)).ToArray();
             var reply = Career.Divide();
+            var lost = had.Except(Career.State.Equipment.Select(item => CaptainGearName(item.Key, item.Value))).ToArray();
+            if (had.Length > 0)
+                equipmentResult = $"Sea chest · Kept {string.Join(", ", had.Except(lost).DefaultIfEmpty("none"))}. Lost {string.Join(", ", lost.DefaultIfEmpty("none"))}.";
             done = reply.Done;
+            if (done) Stage.SaveNow();
             if (Career.FinishIfDue()) return;
             if (done) Sound.Play("sting_divide");
             Say(reply);
-        }, share.Chest + share.Extra < 1 ? "There is nothing to divide." : null);
-        Choice("Retire from the sea", () => Pile.Open(new RetirementSheet(Stage)), Career.CannotRetire());
+        }, Career.CannotDivide(share));
+        Choice("Retire today · Settle the company without a refit", () => Pile.Open(new RetirementSheet(Stage)), Career.CannotRetire());
         Choice("Not yet", Back);
         Foot.Say("Esc  back", "{B}  back");
     }

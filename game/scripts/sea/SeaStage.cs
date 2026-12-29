@@ -90,7 +90,9 @@ public abstract partial class SeaStage : Node3D
     }
 
     /// <summary>Raises the land of a chart, builds its towns and colours the water by its depths.</summary>
-    protected void Raise(Chart chart, Func<string, Nation> nation)
+    private Func<string, bool>? townActive;
+
+    protected void Raise(Chart chart, Func<string, Nation> nation, Func<string, bool>? active = null)
     {
         var pixels = new byte[chart.Columns * chart.Rows * 2 * sizeof(float)];
         var values = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(pixels.AsSpan());
@@ -104,6 +106,7 @@ public abstract partial class SeaStage : Node3D
 
         land = new Land(chart, World);
         flag = nation;
+        townActive = active;
         AddChild(land);
         AddChild(new Wildlife(chart, World, Sky));
         SurveyTowns();
@@ -119,6 +122,7 @@ public abstract partial class SeaStage : Node3D
         lastSurvey = at;
         foreach (var (key, harbour) in chart.Map.Harbours)
         {
+            if (townActive is not null && !townActive(key)) continue;
             var range = (harbour.Town() - at).Length;
             if (range > 2600 && towns.Remove(key, out var gone)) gone.QueueFree();
             if (range > 2100 || towns.ContainsKey(key)) continue;

@@ -21,6 +21,8 @@ jobs:
         run: |
           test -z "$(git ls-files resources)"
           ! git grep -nE '(^|[^[:alnum:]_])resources/' -- src game tests '*.props' '*.csproj' '*.sln'
+      - name: Check scene illustration references
+        run: python3 tools/check-scene-art.py
       - name: Rule tests
         run: dotnet test --project tests/OnTheAccount.Tests
       - name: Build the game

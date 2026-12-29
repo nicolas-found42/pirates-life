@@ -82,6 +82,7 @@ public sealed partial class Career
             State.History++;
             RetireCrownOrders(PactOf(act.By, act.With)!);
             State.Decrees.Add(new Unsent(Day, new Decree(act.By, act.With, act.War)));
+            Note(LogKind.Nation, $"Royal orders dated {act.Date:d MMM yyyy} were drawn up in Europe. Their terms take effect here on delivery.");
         }
 
         foreach (var pact in State.Pacts)
@@ -128,15 +129,21 @@ public sealed partial class Career
         var ship = decree.Local > 0 ? ships.FirstOrDefault(v => IsPort(v.From)) : ships.FirstOrDefault(v => !IsPort(v.From));
         if (ship is null) return false;
         SetOut(ship, to, new Dispatch(to, decree.War ? Consignment.War : Consignment.Peace, IsPort(ship.From) ? WriteReport(ship.From, ship.Name) : null, decree, Recipient: RulerOf(to)));
+        if (State.InPort == ship.From) Note(LogKind.Nation, $"{DecreeTerms(decree)} aboard the {ship.Name}, bound for {PlaceName(to)}.");
         return true;
     }
 
     /// <summary>In port with no orders of her own.</summary>
-    private bool Idle(Vessel vessel) => vessel is { Lying: true, Hunting: false, Dispatch: null } && vessel.Id != State.Consort?.Vessel && !Promised(vessel);
+    private bool Idle(Vessel vessel) => vessel is { Lying: true, Hunting: false, Dispatch: null, MinorHavenCall: null } && vessel.Id != State.Consort?.Vessel && !Promised(vessel);
 
     /// <summary>The courier is taken or lost, and the crown writes again.</summary>
-    private void Astray(Decree decree) =>
-        State.Decrees.Add(new Unsent(Day + Rules.Data.Diplomacy.RetryDays * luck.Range(0.7, 1.4), decree with { Lost = decree.Lost + 1 }));
+    private void Astray(Decree decree)
+    {
+        var due = Day + Rules.Data.Diplomacy.RetryDays * luck.Range(0.7, 1.4);
+        State.Decrees.Add(new Unsent(due, decree with { Lost = decree.Lost + 1 }));
+        if (State.InPort is { } here && Town(here).Nation == decree.By)
+            Note(LogKind.Nation, $"Word from {Of(decree.By)} is that their orders failed to arrive. Replacement terms can sail from {ReportDay(due):d MMM yyyy}.");
+    }
 
     /// <summary>A declaration or a treaty is read out, and counts from now on.</summary>
     internal void Proclaim(Decree decree)
@@ -145,7 +152,15 @@ public sealed partial class Career
         var before = pact.War;
         if (decree.Local > 0) (pact.Local, pact.Until) = (decree.War, Day + decree.Local);
         else (pact.Crown, pact.Local) = (decree.War, null);
-        if (pact.War == before) return;
+        if (pact.War == before)
+        {
+            if (State.InPort is { } here && (Town(here).Nation == pact.A || Town(here).Nation == pact.B))
+            {
+                (pact.HeardOn, pact.HeardUntil) = (Day, pact.Local is not null ? pact.Until : null);
+                Note(LogKind.Nation, $"Delivered terms confirmed the current {(pact.War ? "war" : "peace")} between {Of(pact.A)} and {The(pact.B)}.");
+            }
+            return;
+        }
         Turned(pact, decree.Local > 0 ? decree.War ? "Their governors have fallen out" : "Their governors have agreed a truce" : decree.War ? "War is declared" : "Peace is signed");
     }
 
@@ -182,6 +197,7 @@ public sealed partial class Career
         {
             if (pact.Heard == pact.War || Town(key).Nation != pact.A && Town(key).Nation != pact.B && Day - pact.Since < Rules.Data.Diplomacy.NewsDays) continue;
             pact.Heard = pact.War;
+            (pact.HeardOn, pact.HeardUntil) = (Day, pact.Local is not null ? pact.Until : null);
             var until = pact.Local is not null ? $" The governors here arranged it, and it holds until {ReportDay(pact.Until):MMMM yyyy}." : "";
             Note(LogKind.Nation, $"{Of(pact.A)} and {The(pact.B)} are at {(pact.War ? "war" : "peace")}.{until}");
         }
@@ -189,7 +205,7 @@ public sealed partial class Career
         if (State.Divided is { } divided && PactOf(divided.A, divided.B)!.Heard && !divided.Told)
         {
             State.Divided = divided with { Told = true };
-            Note(LogKind.Nation, $"{Of(divided.A)} and {The(divided.B)} both count on you, and they are at war. Declare for one before {ReportDay(divided.Until):d MMMM yyyy}, or the cooler of the two will drop you.");
+            Note(LogKind.Nation, $"{Of(divided.A)} and {The(divided.B)} both count on you, and they are at war. {LoyaltyReport(divided)}");
         }
 
         foreach (var hunter in State.Vessels.Where(v => v is { Hunting: true, Told: false } && Day >= v.SailsOn + 5))
@@ -199,7 +215,7 @@ public sealed partial class Career
         }
     }
 
-    public DateOnly ReportDay(double day) => new DateOnly(StartYear, 3, 1).AddDays((int)day);
+    public DateOnly ReportDay(double day) => OpeningDate(StartYear).AddDays((int)day);
 
     // Standing
 
@@ -262,7 +278,7 @@ public sealed partial class Career
                     else if (sworn) Lower(other, points * tuning.EnemyThanks, "You hold its commission, and sail under a pirate's flag");
                 }
                 else if (sworn && !lawful) Lower(other, points * Rules.Data.Service.Breach, $"{why}, against your commission. {Of(nation)} is no enemy of {The(other)}");
-                else if (Allied(other, nation)) Lower(other, points * tuning.AlliesMind, $"{Of(nation)} is its ally, and {LowerFirst(why)}", quiet: true);
+                else if (Allied(other, nation)) Lower(other, points * tuning.AlliesMind, $"{Of(nation)} is its ally, and {LowerFirst(why)}");
             }
 
         var thanks = pleased.Count == 0 ? "" : $" {string.Join(pleased.Count == 2 ? " and " : ", ", pleased)} {(pleased.Count == 1 ? "thinks" : "think")} better of you.";
@@ -309,7 +325,9 @@ public sealed partial class Career
         if (now - before < 0.5) return (before, now);
         With(nation).Why = $"Better. {why}.";
         if (NextRank(nation) is { } next && before < next.Standing && now >= next.Standing && WhyNoHonour(nation) is null)
-            Note(LogKind.Nation, $"Any governor of {The(nation)} will make you {next.Title}.");
+            Note(LogKind.Nation, GovernorRecommendation(nation) is { } port
+                ? $"Call at {PlaceName(port)}. {State.Ports[port].Governor} can make you {next.Title}."
+                : $"A governor of {The(nation)} can make you {next.Title} when you find an open harbour.");
         return (before, now);
     }
 
@@ -365,9 +383,10 @@ public sealed partial class Career
         var service = With(nation);
         if (service.HighestRank < service.Rank) service.HighestRank = service.Rank;
         service.Rank++;
+        var first = service.Rank > service.HighestRank;
         var grantedAcres = AwardRankLand(service);
         var rank = RankOf(nation)!;
-        RecordPromotionCeremony(nation, service.Rank, rank, HerePort.Governor, State.InPort!, grantedAcres);
+        if (first) RecordPromotionCeremony(nation, service.Rank, rank, HerePort.Governor, State.InPort!, grantedAcres);
         var landNote = grantedAcres > 0 ? $" Granted {grantedAcres} acres ({service.LandAcres:N0} acres total)." : "";
         Note(LogKind.Nation, $"{HerePort.Governor} makes you {rank.Title} of {The(nation)}. {rank.Benefit}.{landNote}", $"rank {service.Rank} of {Rules.Data.Service.Ranks.Length}");
         if (service.Rank == Rules.Data.Service.Exclusive)

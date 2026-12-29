@@ -25,6 +25,8 @@ public class PartnerTests
         Take(career, contact, "favour");
         Assert.Equal(0, career.Company.Cargo[contact.FavourGood]);
         Call(career, contact.Port);
+        if (career.PartnerChoices(contact).Any(choice => choice.Key == "invitation" && choice.Closed is null))
+            Take(career, contact, "invitation");
         Take(career, contact, "court");
         Assert.False(career.ChoosePartner(contact, "write").Done);
         Call(career, contact.Correspondent);
@@ -107,6 +109,63 @@ public class PartnerTests
     }
 
     [Fact]
+    public void A_title_in_Mara_s_contact_network_can_open_and_withdraw_an_invitation_without_erasing_trust()
+    {
+        var career = NationTests.Start();
+        var contact = Contact(career, "vale");
+        Take(career, contact, "meet");
+        Take(career, contact, "private");
+        Take(career, contact, "gift");
+        career.Company.Cargo[contact.FavourGood] = contact.FavourTons;
+        Call(career, contact.Correspondent);
+        Take(career, contact, "favour");
+        Call(career, contact.Port);
+
+        var recognizedAt = career.InvitationPort(contact);
+        var service = career.With(career.RulerOf(recognizedAt));
+        Assert.Null(career.PartnerChoices(contact).Single(choice => choice.Key == "invitation").Closed);
+        Assert.NotNull(career.PartnerChoices(contact).Single(choice => choice.Key == "court").Closed);
+        service.Rank = 1;
+        Assert.Null(career.PartnerChoices(contact).Single(choice => choice.Key == "court").Closed);
+        service.Rank = 0;
+        Assert.Equal(contact.Name, career.TrustedPartnerName);
+        Assert.Equal(Relationship.Confidant, career.PartnerStatus(contact));
+        Assert.Contains(career.PlaceName(recognizedAt),
+            career.PartnerChoices(contact).Single(choice => choice.Key == "court").Closed);
+        Take(career, contact, "invitation");
+        Take(career, contact, "court");
+    }
+
+    [Theory]
+    [InlineData("dispute-face", 8, 0)]
+    [InlineData("dispute-negotiate", 0, 90)]
+    [InlineData("dispute-leave", 0, 0)]
+    public void Returning_after_succession_preserves_trust_and_each_dispute_resolution_has_a_distinct_cost(
+        string choice, int addedHeat, int charge)
+    {
+        var career = NationTests.Start();
+        var contact = ReadyForCrisis(career, "vale");
+        var initialPurse = career.Purse;
+        var initialHeat = career.State.Ports[contact.Port].Heat;
+        Take(career, contact, choice);
+        Assert.Equal(initialPurse - charge, career.Purse);
+        Assert.Equal(initialHeat + addedHeat, career.State.Ports[contact.Port].Heat);
+
+        career.State.Ports[contact.Port].Governor = "The incoming harbour keeper";
+        Call(career, contact.Port);
+        Assert.Contains(career.Log, line => line.Text.Contains("The incoming harbour keeper", StringComparison.Ordinal)
+            && line.Text.Contains(contact.Name, StringComparison.Ordinal));
+        career = Career.Load(career.Rules, career.Save(), "A change in harbour rule");
+        Assert.Equal(contact.Name, career.TrustedPartnerName);
+        Assert.DoesNotContain(career.PartnerChoices(contact), action => action.Key.StartsWith("dispute-", StringComparison.Ordinal));
+        Take(career, contact, "help");
+        Take(career, contact, "commit");
+        Take(career, contact, "expedition-lead");
+        Assert.Contains(career.LostCities, city => city.Informants.Contains($"contact:{contact.Id}"));
+        Assert.False(career.ChoosePartner(contact, "expedition-lead").Done);
+    }
+
+    [Fact]
     public void An_unearned_marriage_cannot_be_loaded()
     {
         var career = NationTests.Start();
@@ -130,6 +189,8 @@ public class PartnerTests
         Call(career, p.Correspondent);
         Take(career, p, "favour");
         Call(career, p.Port);
+        if (career.PartnerChoices(p).Any(choice => choice.Key == "invitation" && choice.Closed is null))
+            Take(career, p, "invitation");
         Take(career, p, "court");
         Call(career, p.Correspondent);
         Take(career, p, "write");

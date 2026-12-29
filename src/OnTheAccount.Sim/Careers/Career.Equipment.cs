@@ -1,7 +1,7 @@
 namespace OnTheAccount.Sim;
 
 /// <summary>Personal belongings travel with the captain, even when changing flagship.</summary>
-public enum Gear { Spyglass, Rutter, Barometer, Instrument, Disguise, Medicine, Artifact, Relic, Jewelry, Lockpicks, Signal }
+public enum Gear { Spyglass, Rutter, Barometer, Instrument, Disguise, Medicine, Artifact, Relic, Jewelry, Lockpicks, Signal, Sword, Pistol, Armor, Jacket, Shoes, Hat }
 
 public sealed record GearOffer(Gear Kind, int Tier, int Price, string Port, int Month);
 
@@ -29,6 +29,12 @@ public sealed partial class Career
         Gear.Jewelry => new("Ruby ring", "Diamond necklace", 280),
         Gear.Lockpicks => new("Lockpicking kit", "Skeleton key", 170),
         Gear.Signal => new("Signalling mirror", "Signal flare", 140),
+        Gear.Sword => new("Deck cutlass", "Guarded hanger", 230),
+        Gear.Pistol => new("Pocket flintlock", "Officer’s pistol", 250),
+        Gear.Armor => new("Leather jack", "Lined brigandine", 240),
+        Gear.Jacket => new("Deck coat", "Short sailing jacket", 180),
+        Gear.Shoes => new("Town shoes", "Polished shoes", 140),
+        Gear.Hat => new("Cockaded hat", "Dress hat", 150),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -43,7 +49,8 @@ public sealed partial class Career
     // per calendar month, with a different starting point in each harbour.
     public IEnumerable<GearOffer> GearOffers()
     {
-        if (Retired || State.InPort is not { } port) yield break;
+        if (Retired || GearMarket is not { } market) yield break;
+        var port = market.Id;
         var types = Enum.GetValues<Gear>();
         var month = Date.Year * 12 + Date.Month - 1;
         var start = (port.Sum(c => (int)c) + month * 4) % types.Length;
@@ -51,9 +58,16 @@ public sealed partial class Career
         {
             var kind = types[(start + i) % types.Length];
             var tier = Tier(kind) + 1;
-            if (tier <= 2) yield return new GearOffer(kind, tier, Article(kind).Price * (tier == 1 ? 1 : 3), port, month);
+            if (tier <= 2) yield return new GearOffer(kind, tier, GearPrice(kind, tier, market.IsSmall), port, month);
         }
     }
+
+    public (string Id, bool IsSmall)? GearMarket => State.InPort is { } port ? (port, false)
+        : VisitingSettlement is { Kind: SettlementKind.European or SettlementKind.Haven } settlement ? (settlement.Mark, true)
+        : null;
+
+    public static int GearPrice(Gear kind, int tier, bool smallSettlement = false) =>
+        Article(kind).Price * (tier == 1 ? 1 : 3) * (smallSettlement ? 11 : 10) / 10;
 
     public Reply BuyGear(GearOffer offer)
     {

@@ -140,7 +140,7 @@ public sealed partial class Career
                 throw new InvalidDataException("A mission has an unknown sponsor.");
         HashSet<string> commanders = [];
         var live = State.Vessels.Where(v => v.Ship >= 0).Select(v => v.Ship).ToHashSet();
-        if (FleetCount > 6) throw new InvalidDataException("Too many ships.");
+        if (FleetCount > FleetCapacity) throw new InvalidDataException("Too many ships.");
         foreach (var prize in State.Prizes.Concat(State.Cruises.Select(c => c.Prize)).Concat(HideoutGuards))
         {
             if (prize.Ship >= 0 && (!live.Add(prize.Ship) || World.Find(prize.Ship)?.Fate == Fate.Sunk || State.InPort is not null))

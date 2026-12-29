@@ -68,6 +68,7 @@ public sealed class Weather
     internal Weather(WeatherTuning tuning, ulong seed = 0)
     {
         Tuning = tuning;
+        NightShare = tuning.NightShare;
         untilStorm = tuning.ClearSeconds;
         untilFair = tuning.FairClearSeconds;
         fairRandom = new SimRandom(seed ^ 0xc666d6c4f0beb7d3UL);
@@ -75,6 +76,16 @@ public sealed class Weather
 
     private double untilStorm, untilFair;
     private SimRandom fairRandom;
+
+    // A short sea day makes night tactics accessible at both sailing paces.
+    // Its daylight share follows the season of the displayed career date.
+    internal double NightShare { get; private set; }
+
+    internal void SetCalendar(DateOnly date)
+    {
+        var summer = date.DayNumber - new DateOnly(date.Year, 6, 21).DayNumber;
+        NightShare = Math.Clamp(Tuning.NightShare - .04 * Math.Cos(summer * (Math.Tau / 365.2425)), .1, .8);
+    }
 
     public WeatherTuning Tuning { get; }
     public Storm? Storm { get; private set; }
@@ -88,7 +99,7 @@ public sealed class Weather
     {
         get
         {
-            var night = 1 - Tuning.NightShare;
+            var night = 1 - NightShare;
             var deep = Math.Min((Hour - night) / Tuning.DuskShare, (1 - Hour) / Tuning.DuskShare);
             var t = Math.Clamp(deep, 0, 1);
             return t * t * (3 - 2 * t);

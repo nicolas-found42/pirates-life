@@ -1,4 +1,4 @@
-"""The seven loops. Everything here is circular, so there is no seam."""
+"""The environmental loops. Everything here is circular, so there is no seam."""
 import numpy as np
 
 from dsp import (HOP, SR, TAU, add, around, bubble, impulses, lowpass, noise, pan, reverb, rise, ring, rng, room, secs, smooth_random, tilt, times, wood)
@@ -174,10 +174,24 @@ def harbour():
         add(far, pan(wood(r, .5, 150, .16, .7), -.6), secs(at), .4, True)
     for at in (11.9, 26.2):  # a block hauled round
         add(far, pan(creak(r, .8, (22, 38, 30), 700, .04), -.3), secs(at), .12, True)
+    return water * .5 + far * 1.5 + reverb(far, quay, True) * 1.2
+
+
+def coastal_birds():
+    r, n = rng("headland"), secs(30)
+    far = wide(n, r, lambda f, t: around(f, 1600, .8), .2) * .065
     for at, calls, high, where, level in ((1.2, 5, 1020, -.7, .3), (9.6, 3, 1180, .6, .2), (13.8, 6, 960, .1, .26),
                                           (20.1, 2, 1110, -.4, .2), (24.4, 4, 1240, .8, .17)):
         add(far, pan(gull(r, calls, high), where), secs(at), level, True)
-    return water * .5 + far * 1.5 + reverb(far, quay, True) * 1.2
+    return far
+
+
+def bow_wash():
+    r, sec = rng("bow"), 14
+    n = secs(sec)
+    laps = [(at, .10, .34, r.uniform(.3, 1)) for at in spaced(r, sec, 17, .35)]
+    water = wide(n, r, lambda f, t: around(f, 1100, 1.4) * (.25 + swells(t, sec, laps)), .3)
+    return water + gurgles(n, r, [at for at, *_ in laps], 11, 310, 2200, .18) * .28
 
 
 def hull_creak():
@@ -215,4 +229,4 @@ def shoal_surf():
     return seethe + crash + hiss + drag * grit * .5 + thump * .9
 
 
-LOOPS = {f.__name__: f for f in (sea_calm, sea_storm, wind, rain, harbour, hull_creak, shoal_surf)}
+LOOPS = {f.__name__: f for f in (sea_calm, sea_storm, wind, rain, harbour, hull_creak, shoal_surf, coastal_birds, bow_wash)}

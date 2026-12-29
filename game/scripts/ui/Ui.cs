@@ -271,10 +271,16 @@ public static class Ui
     {
         var button = new InkButton { Text = text, Alignment = HorizontalAlignment.Left };
         button.AddThemeFontSizeOverride("font_size", Points(size));
-        button.FocusEntered += () => Sound.Play("ui_move", 0.5f);
+        // Rebuilding a sheet restores focus programmatically. Only a later
+        // navigation step should sound like a new selection.
+        var built = Engine.GetProcessFrames();
+        button.FocusEntered += () =>
+        {
+            if (Engine.GetProcessFrames() > built + 1) Sound.Play("ui_move", 0.5f);
+        };
         button.Pressed += () =>
         {
-            Sound.Play("ui_choose", 0.7f);
+            Sound.Play(text is "−" or "-" or "+" or "+1" or "−1" ? "ui_adjust" : "ui_choose", 0.7f);
             pressed();
         };
         parent.AddChild(button);

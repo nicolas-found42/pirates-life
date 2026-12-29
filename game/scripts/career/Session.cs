@@ -19,9 +19,12 @@ public static class Session
     public static SaveFolder Saves { get; } = new(SaveDirectory);
     public static CareerRoll Roll { get; } = new(Path.Combine(SaveDirectory, "retirement-roll"));
 
-    public static string AutomaticName(Career career) => career.State.SingleSave ? career.State.Captain : $"{career.State.Captain} - latest";
-    public static string QuickSaveName(Career career) => $"{career.State.Captain} - quicksave";
-    public static string DatedName(Career career) => $"{career.State.Captain} - {career.Date:d MMMM yyyy}";
+    public static string AutomaticName(Career career) => career.State.SingleSave ? career.SaveNamespace : $"{career.SaveNamespace} - latest";
+    public static string QuickSaveName(Career career) => $"{career.SaveNamespace} - quicksave";
+    public static string DatedName(Career career) => Saves.NewSlot($"{career.SaveNamespace} - {career.Date:d MMMM yyyy}");
+
+    public static string? BeforeBattle(Career career) => career.State.SingleSave || !career.CanSave
+        ? null : Save(career, $"{career.SaveNamespace} - before battle");
 
     /// <summary>True when a captain of this name already has a save.</summary>
     public static bool Taken(string captain)
@@ -67,9 +70,29 @@ public static class Session
     /// <summary>Opens a career directly from an OS file path (.career or .json) (UI-04).</summary>
     public static Career OpenFile(string filePath)
     {
-        var career = Career.Load(Rules, SaveFolder.ReadFile(filePath), Path.GetFileName(filePath));
-        RememberRetirement(career);
+        var career = ReadFileCareer(filePath);
+        AdoptOpenedCareer(career);
         return career;
+    }
+
+    internal static Career ReadFileCareer(string path)
+    {
+        if (Path.GetExtension(path).Equals(".pirates_savegame", StringComparison.OrdinalIgnoreCase))
+            throw new DataFileException(Path.GetFileName(path), "(whole file)", "The original PC game’s saves are incompatible with On the Account.");
+        return Career.Load(Rules, SaveFolder.ReadFile(path), Path.GetFileName(path));
+    }
+
+    internal static string DocumentProblem(DataFileException error) => error.Field switch
+    {
+        "version" => $"The save version {error.Problem.TrimEnd('.')}.",
+        "(whole file)" when error.Problem.StartsWith("The original PC game", StringComparison.Ordinal) => error.Problem,
+        _ => "The document is damaged, unreadable, or is not an On the Account career.",
+    };
+
+    internal static void AdoptOpenedCareer(Career incoming)
+    {
+        incoming.AssignImportedCareer();
+        RememberRetirement(incoming);
     }
 
     public static string? QuickSave(Career career) =>

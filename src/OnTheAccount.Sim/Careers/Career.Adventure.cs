@@ -28,7 +28,7 @@ public sealed partial class Career
 
     public IReadOnlyList<LostCity> LostCities => State.LostCities;
     public IEnumerable<LostCity> LostCityCourses => State.LostCities.Where(c => c.Complete && !c.Discovered);
-    public IEnumerable<LostCity> NearbyLostCities => State.LostCities.Where(AtLostCity);
+    public IEnumerable<LostCity> NearbyLostCities => State.LostCities.Where(city => city.Complete && AtLostCity(city));
 
     public KidnappingCase? ActiveKidnapping => State.Kidnapping is { Rescued: false } k ? k : null;
     public Vessel? MendozaVessel => ActiveKidnapping is { } k ? State.Vessels.Find(v => v.Id == k.VesselId) : null;
@@ -127,6 +127,12 @@ public sealed partial class Career
         }
         if (State.Settlements.FirstOrDefault(s => s.Mark == informantKey) is { } s)
             return $"{s.Leader} ({s.Name})";
+        if (informantKey.StartsWith("reunion:", StringComparison.Ordinal)
+            && Rules.Data.Partners.FirstOrDefault(p => informantKey == $"reunion:{p.Id}") is { } partner)
+            return $"{partner.Name} (reunion at {PlaceName(partner.Port)})";
+        if (informantKey.StartsWith("contact:", StringComparison.Ordinal)
+            && Rules.Data.Partners.FirstOrDefault(p => informantKey == $"contact:{p.Id}") is { } source)
+            return $"{source.Name}’s correspondence";
         return informantKey;
     }
 
@@ -178,11 +184,11 @@ public sealed partial class Career
         return GrantLostCityPiece($"port:{State.InPort}", $"{HerePort.Governor} at {PlaceName(State.InPort!)}", mission: false);
     }
 
-    private Reply GrantLostCityPiece(string informantKey, string informantLabel, bool mission)
+    private Reply GrantLostCityPiece(string informantKey, string informantLabel, bool mission, bool gift = false)
     {
         var city = NextLostCityForInformant(informantKey)!;
         var nextPiece = Enumerable.Range(0, LostCityPieceCount).First(i => !city.Pieces.Contains(i));
-        var cost = LostCityInformantCost(mission);
+        var cost = gift ? 0 : LostCityInformantCost(mission);
         if (cost > 0) Spend(cost);
         city.Pieces.Add(nextPiece);
         city.Informants.Add(informantKey);
@@ -196,18 +202,20 @@ public sealed partial class Career
     }
 
     public bool AtLostCity(LostCity city) =>
-        State.LostCities.Contains(city) && city.Complete && !city.Discovered && CanSave && AtSea && Player.Fate == Fate.Afloat &&
+        State.LostCities.Contains(city) && city.Pieces.Count >= 2 && !city.Discovered && CanSave && AtSea && Player.Fate == Fate.Afloat &&
         Rules.Chart.Marks.TryGetValue(city.Mark, out var mark) &&
         ((Rules.Chart.Aim(city.Mark) - Player.Position).Length <= SettlementRange || (mark.Spot() - Player.Position).Length <= SettlementRange);
 
-    public Reply DiscoverLostCity(LostCity city)
+    public Reply DiscoverLostCity(LostCity city) => DiscoverLostCity(city, null);
+
+    private Reply DiscoverLostCity(LostCity city, string? route)
     {
-        if (!AtLostCity(city)) return Reply.No("Assemble all four map pieces and anchor off the charted approach.");
+        if (!AtLostCity(city)) return Reply.No("Follow at least two map fragments and anchor off the correct approach.");
         if (Player.Crew < Flagship.MinCrew) return Reply.No("You have too few hands to spare for a landing party.");
 
         city.Discovered = true;
         city.DiscoveredDay = Day;
-        Pass(1);
+        Pass(route == "followed the ridge" ? 1.5 : 1);
         Company.Chest += city.Reward;
         State.Deeds.Plunder += city.Reward;
         GiveWord(5, $"You uncovered the ruins of {city.Name}");
@@ -218,7 +226,7 @@ public sealed partial class Career
             State.Captain,
             PlaceName(city.Mark),
             [
-                $"Following four fragments gathered from local informants, your landing party pushed inland from {PlaceName(city.Mark)}.",
+                $"Following {city.Pieces.Count} map fragments, your landing party {(route ?? "pushed inland")} from {PlaceName(city.Mark)}.",
                 $"Through the canopy rose {city.Name} — {city.Subtitle.ToLowerInvariant()}, untouched by European fleets.",
                 $"Your crew carried {city.Reward:N0} pesos in worked gold and relics back to the boats of the {State.Flagship}.",
             ]);
@@ -299,8 +307,8 @@ public sealed partial class Career
     private (string From, string To) ChooseMendozaRoute(string partnerPort)
     {
         var origin = Rules.Chart.Places[partnerPort];
-        var spanish = Homes(Nation.Spain).Where(p => p != partnerPort).ToArray();
-        var pool = spanish.Length >= 2 ? spanish : Rules.Data.Towns.Keys.Where(p => p != partnerPort).ToArray();
+        var spanish = Homes(Nation.Spain).Where(p => p != partnerPort && IsActivePort(p)).ToArray();
+        var pool = spanish.Length >= 2 ? spanish : ActivePorts.Where(p => p != partnerPort).ToArray();
         var from = pool.OrderBy(p => (Rules.Chart.Places[p] - origin).Length).First();
         var to = pool.Where(p => p != from)
             .OrderBy(p => Math.Abs((Rules.Chart.Places[p] - Rules.Chart.Places[from]).Length - 2200))
@@ -313,7 +321,7 @@ public sealed partial class Career
         if (ActiveKidnapping is not { } k || State.InPort is not { } here || MendozaVessel is null) return false;
         var profile = Rules.Data.Partners.FirstOrDefault(p => p.Id == k.PartnerId);
         if (profile is null) return false;
-        if (here == profile.Port) return true;
+        if (here == profile.Port || here == RescueShorePort) return true;
         var portNation = RulerOf(profile.Port);
         return IsCrown(portNation) && RulerOf(here) == portNation;
     }
@@ -327,6 +335,12 @@ public sealed partial class Career
         k.FromPort = vessel.From;
         k.ToPort = vessel.To;
         k.LeadGiven = true;
+        if (RescueShorePort is { } refuge)
+        {
+            var trail = $"{profile.Name} is held in the bonded store at {PlaceName(refuge)} through {ReportDay(k.ShoreUntil):d MMMM}.";
+            Note(LogKind.Name, trail);
+            return Reply.Yes(trail);
+        }
         var msg = $"{HerePort.Governor} confirms {MendozaName} carried {profile.Name} aboard the {k.VesselName}, sailing from {PlaceName(k.FromPort)} to {PlaceName(k.ToPort)}. Plot an interception on your chart!";
         Note(LogKind.Name, msg);
         return Reply.Yes(msg);
@@ -344,10 +358,26 @@ public sealed partial class Career
             vessel.Ship = -1;
         }
 
-        // Keep Colonel Mendoza moving between ports until the captain intercepts him.
         var current = vessel.To;
-        var spanish = Homes(Nation.Spain).Where(p => p != current).ToArray();
-        var pool = spanish.Length > 0 ? spanish : Rules.Data.Towns.Keys.Where(p => p != current).ToArray();
+        vessel.From = current;
+        vessel.Position = Rules.Chart.Places[current];
+        vessel.Way = [];
+        vessel.Along = 0;
+        vessel.Lying = true;
+        vessel.SailsOn = Day + 35;
+        k.ShoreUntil = vessel.SailsOn;
+        k.FromPort = current;
+        k.ToPort = current;
+        Note(LogKind.Name, $"{MendozaName} brought his captive ashore at {PlaceName(current)}. The ship will lie there for 35 days.");
+        return true;
+    }
+
+    private void DepartRescuePort(Vessel vessel, KidnappingCase k)
+    {
+        var current = k.ToPort;
+        k.ShoreUntil = 0;
+        var spanish = Homes(Nation.Spain).Where(p => p != current && IsActivePort(p)).ToArray();
+        var pool = spanish.Length > 0 ? spanish : ActivePorts.Where(p => p != current).ToArray();
         var next = pool.OrderBy(p => Math.Abs((Rules.Chart.Places[p] - Rules.Chart.Places[current]).Length - 2200)).First();
         vessel.From = current;
         vessel.To = next;
@@ -356,27 +386,24 @@ public sealed partial class Career
         BeginVoyage(vessel);
         k.FromPort = current;
         k.ToPort = next;
-        return true;
+        Note(LogKind.Name, $"{MendozaName} sailed from {PlaceName(current)} for {PlaceName(next)}.");
     }
 
-    private bool RescueFromMendoza(Vessel vessel, bool byPlayer)
+    private bool RescueFromMendoza(Vessel vessel, bool byPlayer, string? shore = null, bool sunk = false)
     {
         if (ActiveKidnapping is not { } k || k.VesselId != vessel.Id) return false;
         if (!byPlayer)
         {
-            // Never leave an active kidnapping pointing to a removed vessel.
-            if ((vessel.Position - Player.Position).Length >= Sight)
-            {
-                var p = Rules.Data.Partners.FirstOrDefault(x => x.Id == k.PartnerId);
-                State.Kidnapping = null;
-                if (p is not null) Note(LogKind.Name, $"{p.Name} escaped during a clash at sea and made it back to {PlaceName(p.Port)}.");
-                return false;
-            }
+            var escaped = Rules.Data.Partners.Single(p => p.Id == k.PartnerId);
+            State.Kidnapping = null;
+            Note(LogKind.Name, $"{escaped.Name} escaped in a boat and returned to {PlaceName(escaped.Port)}. The watch handled the pursuit.");
+            return false;
         }
 
         var profile = Rules.Data.Partners.Single(p => p.Id == k.PartnerId);
         k.Rescued = true;
         k.RescuedDay = Day;
+        k.ShoreUntil = 0;
         State.RescuedPartners.Add(profile.Id);
 
         if (PartnerRecord(profile) is { } record && record.LetterRead && Day >= record.CrisisStarts)
@@ -395,20 +422,24 @@ public sealed partial class Career
             governor,
             PlaceName(profile.Port),
             [
-                $"You ran down {MendozaName} aboard the {k.VesselName} off {Nearest(vessel.Position)} and forced him to surrender his captive.",
-                $"{profile.Name} stepped safely onto your quarterdeck, thanking you and your crew for coming after them across the sea.",
+                shore is not null ? $"You opened the bonded store at {PlaceName(shore)} and led {profile.Name} out through the loading yard."
+                    : sunk ? $"Your crew launched a boat when the {k.VesselName} went down and picked up {profile.Name} from a drifting spar."
+                    : $"You ran down the {k.VesselName} off {Nearest(vessel.Position)} and brought {profile.Name} safely onto the quarterdeck.",
+                $"{profile.Name} will meet you at {PlaceName(profile.Port)} when you are both ashore.",
                 $"{governor} of {PlaceName(profile.Port)} honoured your voyage with {MendozaRescueReward:N0} pesos and a lasting debt of gratitude.",
             ],
             partnerId: profile.Id);
 
-        Note(LogKind.Name, $"You defeated {MendozaName} aboard the {vessel.Name} and rescued {profile.Name}! {MendozaRescueReward:N0} pesos rewarded.");
+        Note(LogKind.Name, $"{profile.Name} is safe. {MendozaRescueReward:N0} pesos paid to the chest. Reunite at {PlaceName(profile.Port)}.");
         RecordFame();
         return true;
     }
 
     private void TendAdventure()
     {
-        // Only trigger organically while sailing at sea so ashore partner conversations are never interrupted unexpectedly.
+        if (ActiveKidnapping is { ShoreUntil: > 0 } waiting && waiting.ShoreUntil <= Day && MendozaVessel is { Lying: true } ship)
+            DepartRescuePort(ship, waiting);
+        // Begin abductions at sea, outside shore conversations.
         if (!AtSea || ActiveKidnapping is not null) return;
         var rng = new SimRandom(State.Luck ^ (ulong)State.Calendar * 0x9E3779B97F4A7C15UL ^ 0xA1B2C3D4E5F60718UL);
         foreach (var profile in Rules.Data.Partners)
@@ -433,7 +464,7 @@ public sealed partial class Career
         Nation? nation = null, int? rank = null, string? partnerId = null)
     {
         var record = new CeremonyRecord(
-            State.NextCeremony++, kind, title, officiant, place, Day, lines, nation, rank, partnerId);
+            State.NextCeremony++, kind, title, officiant, place, Day, lines, nation, rank, partnerId, State.Captain);
         State.Ceremonies.Add(record);
         LatestCeremony = record;
         return record;
@@ -524,7 +555,8 @@ public sealed partial class Career
                 city.Informants.Any(string.IsNullOrWhiteSpace) ||
                 city.Informants.Distinct().Count() != city.Informants.Count ||
                 !double.IsFinite(city.DiscoveredDay) || city.DiscoveredDay < 0 || city.DiscoveredDay > Day ||
-                city.Discovered && !city.Complete)
+                city.SearchedApproaches.Any(key => !marks.TryGetValue(key, out var spot) || spot.Offshore() || key == city.Mark) ||
+                city.Discovered && city.Pieces.Count < 2)
                 throw new InvalidDataException("A lost-city map record is invalid.");
         }
 
@@ -539,16 +571,20 @@ public sealed partial class Career
                 string.IsNullOrWhiteSpace(k.CaptorName) || string.IsNullOrWhiteSpace(k.VesselName) ||
                 !IsPort(k.FromPort) || !IsPort(k.ToPort) ||
                 !double.IsFinite(k.StartedDay) || k.StartedDay < 0 || k.StartedDay > Day ||
-                !double.IsFinite(k.RescuedDay) || k.RescuedDay < 0 || k.RescuedDay > Day)
+                !double.IsFinite(k.RescuedDay) || k.RescuedDay < 0 || k.RescuedDay > Day || !double.IsFinite(k.ShoreUntil) || k.ShoreUntil < 0)
                 throw new InvalidDataException("The kidnapping record is invalid.");
             if (k.Rescued)
             {
                 if (k.RescuedDay < k.StartedDay || !State.RescuedPartners.Contains(k.PartnerId))
                     throw new InvalidDataException("A resolved kidnapping record is inconsistent.");
             }
-            else if (State.Vessels.Find(v => v.Id == k.VesselId) is not { Lying: false })
-                throw new InvalidDataException("Colonel Mendoza’s vessel is missing from the sea.");
+            else if (State.Vessels.Find(v => v.Id == k.VesselId) is not { } ship ||
+                ship.Lying != (k.ShoreUntil > 0) || ship.Lying && (ship.From != k.ToPort || ship.SailsOn != k.ShoreUntil))
+                throw new InvalidDataException("The rescue vessel does not match the reported whereabouts.");
         }
+
+        if (!State.PartnerReunions.IsSubsetOf(State.RescuedPartners))
+            throw new InvalidDataException("A reunion record has no corresponding rescue.");
 
         var seenCeremonies = new HashSet<int>();
         foreach (var c in State.Ceremonies)
