@@ -43,6 +43,19 @@ public sealed partial class Career
         ? [.. convoy.Stops]
         : convoy.GatheringPort == convoy.DeparturePort ? [convoy.DeparturePort] : [convoy.GatheringPort, convoy.DeparturePort];
 
+    private int ConvoyStopIndex(SilverConvoy convoy, string[] stops) =>
+        convoy.Stops.Count == 0 && convoy.Leg == SilverConvoyLeg.Coasting && stops.Length > 1
+            ? stops.Length - 1
+            : Math.Clamp(convoy.StopIndex, 0, stops.Length - 1);
+
+    private void UpgradeSilverConvoy()
+    {
+        if (State.SilverConvoy is not { Stops.Count: 0 } convoy) return;
+        convoy.Stops.AddRange(ConvoyStops(convoy));
+        if (convoy.Leg == SilverConvoyLeg.Coasting && convoy.Stops.Count > 1)
+            convoy.StopIndex = convoy.Stops.Count - 1;
+    }
+
     private bool IsSilverConvoyShip(Vessel vessel) => State.SilverConvoy?.Includes(vessel.Id) == true;
 
     internal bool ConvoyWaitingToDepart(Vessel vessel) =>
@@ -75,7 +88,7 @@ public sealed partial class Career
     private SilverConvoyLead MakeSilverLead(SilverConvoy convoy, int ships, string source)
     {
         var stops = ConvoyStops(convoy);
-        var idx = Math.Clamp(convoy.StopIndex, 0, stops.Length - 1);
+        var idx = ConvoyStopIndex(convoy, stops);
         var (from, to) = convoy.Leg switch
         {
             SilverConvoyLeg.Gathering => (stops[0], stops[0]),
@@ -110,7 +123,7 @@ public sealed partial class Career
     private string SilverDestination(SilverConvoy convoy)
     {
         var stops = ConvoyStops(convoy);
-        var idx = Math.Clamp(convoy.StopIndex, 0, stops.Length - 1);
+        var idx = ConvoyStopIndex(convoy, stops);
         return convoy.Leg switch
         {
             SilverConvoyLeg.Gathering => stops[0],

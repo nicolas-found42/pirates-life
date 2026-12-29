@@ -558,6 +558,7 @@ public sealed partial class Career
             UpgradeHistory();
             UpgradeLegacy();
         }
+        UpgradeSilverConvoy();
         if (!ValidHistory() || !ValidSilverConvoy() || !ValidLegacy()) throw new InvalidDataException("The chronicle or captain’s record is invalid.");
         ApplyCaptainEffects();
         trackingFame = true;

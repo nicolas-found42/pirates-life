@@ -356,6 +356,16 @@ public sealed class AutonomousWorldTests
         c.Pass(1);
         Assert.Equal(1692, c.State.SilverConvoy!.Year);
 
+        // Legacy pre-Stage-13 save with Coasting convoy, empty Stops, and StopIndex=0 preserves DeparturePort destination on load.
+        var legacyBranch = Career.Load(GameData.Rules, c.Save(), "legacy-convoy-src");
+        var legConvoy = legacyBranch.State.SilverConvoy!;
+        legConvoy.Leg = SilverConvoyLeg.Coasting;
+        legConvoy.Stops.Clear();
+        legConvoy.StopIndex = 0;
+        var migrated = Career.Load(GameData.Rules, legacyBranch.Save(), "legacy-convoy-migrated");
+        Assert.Equal([legConvoy.GatheringPort, legConvoy.DeparturePort], migrated.State.SilverConvoy!.Stops);
+        Assert.Equal(1, migrated.State.SilverConvoy.StopIndex);
+
         // Once the prior convoy clears in April 1693, the consecutive 1693 Treasure Fleet spawns cleanly!
         c.State.SilverConvoy = null;
         for (var i = 0; i < fleet.Length; i++)
