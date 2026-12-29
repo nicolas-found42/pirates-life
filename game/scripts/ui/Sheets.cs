@@ -55,10 +55,7 @@ public partial class Sheets : CanvasLayer
         else if (Input.IsActionJustPressed("tab_left")) top.Turn(-1);
         else if (Input.IsActionJustPressed("tab_right")) top.Turn(1);
         else if (Input.IsActionJustPressed("detail") && !top.Typing)
-        {
-            Options.Change(o => o.Figures = !o.Figures);
-            top.Refresh();
-        }
+            top.Detail();
     }
 }
 
@@ -163,6 +160,12 @@ public abstract partial class Sheet : Control
 
     /// <summary>Goes to the next or the last page, on sheets that have several.</summary>
     public virtual void Turn(int by) { }
+
+    public virtual void Detail()
+    {
+        Options.Change(o => o.Figures = !o.Figures);
+        Refresh();
+    }
 
     /// <summary>Shows an answer at the foot of the sheet, with a sound to match, and builds the sheet again.</summary>
     protected void Say(Reply answer, string sound = "coins")

@@ -58,7 +58,7 @@ public class PortTests
             {
                 var quote = career.Ask(port, good);
                 Assert.Matches("^(Almost none left|Running short|About the usual store|Plenty in store|More than they can use)\\. .+\\.$", quote.Why);
-                if (quote.Buy > quote.Usual * 1.3) Assert.Matches("^(Almost none|Running short)", quote.Why);
+                if (quote.Buy > quote.Usual * 1.3) Assert.Matches("^(Almost none|Running short)|Wartime demand|Storm damage|Raided shipping", quote.Why);
             }
     }
 
@@ -92,7 +92,7 @@ public class PortTests
             career.Player.MoveTo(career.Rules.Chart.Places[key], 0, 0);
             Assert.Equal(key, career.Offing);
             var reply = career.EnterPort();
-            Assert.Equal(town.Haven, reply.Done);
+            Assert.Equal(town.Haven || town.Independent, reply.Done);
             if (reply.Done) career.LeavePort();
         }
     }

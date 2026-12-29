@@ -33,8 +33,8 @@ public class FightTests
     public void Shallows_help_you_lose_a_deeper_pursuer()
     {
         // Straight across a bank, against the same course in open water beside it.
-        var bank = GameData.Chart.Map.Banks.First(b => b.Name == "Formigas Bank");
-        double Run(double aside) => Hunted(0.3, new Vec2(bank.X + aside, bank.Z + bank.Radius + 30), 0, "merchantman", 90);
+        var bank = GameData.Chart.Map.Banks.First(b => b.Name == "Campeche Bank");
+        double Run(double aside) => Hunted(0.3, new Vec2(bank.X + aside, bank.Z + bank.Radius - 58), 0, "merchantman", 65);
         var (across, beside) = (Run(0), Run(260));
         Assert.True(across < beside - 10, $"{across:0} s across the bank against {beside:0} s beside it");
     }
@@ -119,6 +119,8 @@ public class FightTests
         career.State.Vessels.RemoveAll(v => v != merchant);
         TrafficTests.Lay(career, merchant, new Vec2(-900, 0), new Vec2(0, 90));
         var ship = career.World.Find(merchant.Ship)!;
+        // Rake the target from astern, well inside the range of round shot.
+        ship.MoveTo(career.Player.Position + new Vec2(0, 90), 180, 0);
         ship.Fit(hull: 0.001);
         career.Step(new Command.CutClock(true), new Command.Engage(ship.Id, false));
         var standing = career.State.Standing[Nation.Spain];
@@ -245,6 +247,8 @@ public class FightTests
         TrafficTests.Lay(career, prey, new Vec2(-900, 0), new Vec2(60, 0));
         var her = career.World.Find(prey.Ship)!;
         career.Player.Fit(crew: mine);
+        // Match morale so this checks boarding odds without a random surrender at contact.
+        her.Morale = career.Player.Morale;
         her.Fit(hull: hull, crew: hers, guns: 12);
         career.Step(new Command.CutClock(true), new Command.Engage(her.Id, false));
         her.MoveTo(career.Player.Position + new Vec2(5, 0), career.Player.Heading, 5);

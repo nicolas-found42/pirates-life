@@ -4,7 +4,17 @@
     "port": "tortuga",
     "ship": "sloop",
     "shipName": "Good Intent",
-    "captain": "Tom Blackwood", "otherNames": ["Mary Harker", "Josiah Flood", "Anne Callow", "Ezekiel Marsh", "Robin Tregarth", "Isabel Drummond", "Nathaniel Pike", "Judith Vane"],
+    "captain": "Tom Blackwood",
+    "otherNames": [
+      "Mary Harker",
+      "Josiah Flood",
+      "Anne Callow",
+      "Ezekiel Marsh",
+      "Robin Tregarth",
+      "Isabel Drummond",
+      "Nathaniel Pike",
+      "Judith Vane"
+    ],
     "crew": 40,
     "fortune": 700,
     "provisions": 10,
@@ -26,30 +36,38 @@
     "pays": 0.88,
     "purseDays": 120,
     "menDays": 90,
+    "boatPremium": 1.45,
+    "stormPrice": 1.5,
+    "raidPrice": 1.18,
+    "warPrice": 1.35,
     "visitDays": 3
   },
   "traffic": {
     "merchants": {
-      "england": 5,
-      "france": 4,
-      "spain": 5
+      "england": 36,
+      "france": 34,
+      "spain": 58,
+      "netherlands": 40
     },
     "warships": {
-      "england": 2,
-      "france": 2,
-      "spain": 2,
-      "pirates": 3
+      "england": 6,
+      "france": 6,
+      "spain": 12,
+      "netherlands": 4,
+      "pirates": 10
     },
     "fleets": {
       "merchant": {
         "england": { "pinnace": 8, "sloop": 15, "coastal_barque": 9, "barque": 9, "ocean_barque": 7, "brigantine": 14, "brig": 3, "fluyt": 6, "large_fluyt": 4, "west_indiaman": 4, "merchantman": 12, "large_merchantman": 6, "east_indiaman": 3 },
         "france": { "pinnace": 8, "sloop": 14, "coastal_barque": 10, "barque": 12, "ocean_barque": 8, "brigantine": 14, "brig": 3, "fluyt": 9, "large_fluyt": 5, "west_indiaman": 3, "merchantman": 10, "large_merchantman": 4 },
-        "spain": { "pinnace": 8, "sloop": 8, "coastal_barque": 12, "barque": 12, "ocean_barque": 6, "brigantine": 9, "fluyt": 5, "merchantman": 10, "trade_galleon": 17, "royal_galleon": 8, "treasure_galleon": 5 }
+        "spain": { "pinnace": 8, "sloop": 8, "coastal_barque": 12, "barque": 12, "ocean_barque": 6, "brigantine": 9, "fluyt": 5, "merchantman": 10, "trade_galleon": 17, "royal_galleon": 8, "treasure_galleon": 5 },
+        "netherlands": { "pinnace": 5, "sloop": 18, "brigantine": 12, "fluyt": 30, "large_fluyt": 17, "west_indiaman": 12, "merchantman": 10, "east_indiaman": 5 }
       },
       "warship": {
         "england": { "mail_runner": 8, "sloop": 10, "sloop_of_war": 18, "royal_sloop": 11, "brigantine": 19, "brig": 14, "brig_of_war": 8, "frigate": 8, "large_frigate": 3, "ship_of_the_line": 1 },
         "france": { "mail_runner": 7, "sloop": 12, "sloop_of_war": 15, "royal_sloop": 6, "brigantine": 22, "brig": 16, "brig_of_war": 9, "frigate": 9, "large_frigate": 3, "ship_of_the_line": 1 },
-        "spain": { "mail_runner": 8, "sloop": 10, "sloop_of_war": 12, "brigantine": 20, "brig": 14, "brig_of_war": 5, "fast_galleon": 17, "war_galleon": 9, "flag_galleon": 5 }
+        "spain": { "mail_runner": 8, "sloop": 10, "sloop_of_war": 12, "brigantine": 20, "brig": 14, "brig_of_war": 5, "fast_galleon": 17, "war_galleon": 9, "flag_galleon": 5 },
+        "netherlands": { "mail_runner": 12, "sloop_of_war": 16, "brigantine": 15, "brig_of_war": 8, "frigate": 10, "large_frigate": 2 }
       },
       "pirate": {
         "pirates": { "war_canoe": 9, "pinnace": 12, "mail_runner": 9, "sloop": 26, "sloop_of_war": 12, "royal_sloop": 4, "brigantine": 17, "brig": 7, "merchantman": 4 }
@@ -60,7 +78,7 @@
     "near": 950,
     "far": 1250,
     "layover": 18,
-    "abroad": 45,
+    "abroad": 16,
     "replaceDays": 100,
     "meetRange": 170,
     "meetChance": 0.08,
@@ -121,11 +139,21 @@
     "sugar": { "name": "Sugar", "price": 30, "abroadCosts": 0, "abroadPays": 1.25 },
     "tobacco": { "name": "Tobacco", "price": 45, "abroadCosts": 0, "abroadPays": 1.2 },
     "cloth": { "name": "Cloth and tools", "price": 70, "abroadCosts": 0.7, "abroadPays": 0 },
-    "luxuries": { "name": "Luxuries", "price": 160, "abroadCosts": 0.75, "abroadPays": 0 }
+    "luxuries": { "name": "Luxuries", "price": 160, "abroadCosts": 0.75, "abroadPays": 0 },
+    "hides": { "name": "Hides", "price": 18, "abroadCosts": 0, "abroadPays": 1.25 },
+    "logwood": { "name": "Logwood", "price": 25, "abroadCosts": 0, "abroadPays": 1.35 },
+    "cocoa": { "name": "Cocoa", "price": 60, "abroadCosts": 0, "abroadPays": 1.3 },
+    "munitions": { "name": "Munitions", "price": 90, "abroadCosts": 0.72, "abroadPays": 0 }
   },
   "wars": [
-    ["england", "france"],
-    ["spain", "france"]
+    [
+      "england",
+      "france"
+    ],
+    [
+      "spain",
+      "france"
+    ]
   ],
   "towns": {
     "portRoyal": {
@@ -141,10 +169,15 @@
       "stores": {
         "provisions": { "usual": 220, "makes": 1.6, "uses": 2.4 },
         "sugar": { "usual": 260, "makes": 3.4, "uses": 0.8 },
-        "tobacco": { "usual": 120, "makes": 0.2, "uses": 0.7 },
+        "tobacco": { "usual": 120, "makes": 0.04, "uses": 0.9 },
         "cloth": { "usual": 150, "makes": 0, "uses": 1.3 },
-        "luxuries": { "usual": 60, "makes": 0, "uses": 0.5 }
-      }
+        "luxuries": { "usual": 60, "makes": 0, "uses": 0.5 },
+        "hides": { "usual": 116, "makes": 0, "uses": 0.4 },
+        "logwood": { "usual": 85, "makes": 0, "uses": 0.184 },
+        "cocoa": { "usual": 68, "makes": 0, "uses": 0.22 },
+        "munitions": { "usual": 86, "makes": 0, "uses": 0.34 }
+      },
+      "population": 5200
     },
     "santiago": {
       "nation": "spain",
@@ -161,8 +194,13 @@
         "sugar": { "usual": 140, "makes": 0.9, "uses": 0.7 },
         "tobacco": { "usual": 200, "makes": 2.4, "uses": 0.4 },
         "cloth": { "usual": 120, "makes": 0, "uses": 1.0 },
-        "luxuries": { "usual": 45, "makes": 0, "uses": 0.35 }
-      }
+        "luxuries": { "usual": 45, "makes": 0, "uses": 0.35 },
+        "hides": { "usual": 102, "makes": 1.8, "uses": 0.3 },
+        "logwood": { "usual": 75, "makes": 0, "uses": 0.138 },
+        "cocoa": { "usual": 58, "makes": 0, "uses": 0.165 },
+        "munitions": { "usual": 74, "makes": 0, "uses": 0.255 }
+      },
+      "population": 6650
     },
     "baracoa": {
       "nation": "spain",
@@ -179,8 +217,13 @@
         "sugar": { "usual": 50, "makes": 0.2, "uses": 0.2 },
         "tobacco": { "usual": 90, "makes": 0.9, "uses": 0.1 },
         "cloth": { "usual": 45, "makes": 0, "uses": 0.45 },
-        "luxuries": { "usual": 12, "makes": 0, "uses": 0.08 }
-      }
+        "luxuries": { "usual": 12, "makes": 0, "uses": 0.08 },
+        "hides": { "usual": 74, "makes": 1.8, "uses": 0.1 },
+        "logwood": { "usual": 55, "makes": 0, "uses": 0.046 },
+        "cocoa": { "usual": 38, "makes": 0, "uses": 0.055 },
+        "munitions": { "usual": 50, "makes": 0, "uses": 0.085 }
+      },
+      "population": 1350
     },
     "petitGoave": {
       "nation": "france",
@@ -197,8 +240,13 @@
         "sugar": { "usual": 180, "makes": 2.2, "uses": 0.3 },
         "tobacco": { "usual": 110, "makes": 0.9, "uses": 0.4 },
         "cloth": { "usual": 90, "makes": 0, "uses": 0.8 },
-        "luxuries": { "usual": 30, "makes": 0, "uses": 0.25 }
-      }
+        "luxuries": { "usual": 30, "makes": 0, "uses": 0.25 },
+        "hides": { "usual": 88, "makes": 1.8, "uses": 0.2 },
+        "logwood": { "usual": 65, "makes": 0, "uses": 0.092 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.11 },
+        "munitions": { "usual": 62, "makes": 0, "uses": 0.17 }
+      },
+      "population": 4800
     },
     "portDePaix": {
       "nation": "france",
@@ -215,8 +263,13 @@
         "sugar": { "usual": 90, "makes": 0.8, "uses": 0.2 },
         "tobacco": { "usual": 120, "makes": 1.2, "uses": 0.3 },
         "cloth": { "usual": 65, "makes": 0, "uses": 0.55 },
-        "luxuries": { "usual": 18, "makes": 0, "uses": 0.12 }
-      }
+        "luxuries": { "usual": 18, "makes": 0, "uses": 0.12 },
+        "hides": { "usual": 88, "makes": 1.8, "uses": 0.2 },
+        "logwood": { "usual": 65, "makes": 0, "uses": 0.092 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.11 },
+        "munitions": { "usual": 62, "makes": 0, "uses": 0.17 }
+      },
+      "population": 2480
     },
     "tortuga": {
       "nation": "pirates",
@@ -233,8 +286,1094 @@
         "sugar": { "usual": 70, "makes": 0.2, "uses": 0.4 },
         "tobacco": { "usual": 70, "makes": 0.2, "uses": 0.6 },
         "cloth": { "usual": 60, "makes": 0, "uses": 0.5 },
-        "luxuries": { "usual": 35, "makes": 0, "uses": 0.35 }
-      }
+        "luxuries": { "usual": 35, "makes": 0, "uses": 0.35 },
+        "hides": { "usual": 88, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 65, "makes": 0, "uses": 0.092 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.11 },
+        "munitions": { "usual": 62, "makes": 0, "uses": 0.17 }
+      },
+      "population": 2190
+    },
+    "havana": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Carpenters caulk the silver fleet under the guns of the Morro.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "Las Dos Anclas",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 235, "makes": 3.995, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 11300
+    },
+    "trinidad": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Hides come down the road from the farms of Cuba.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Arriero",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 126, "makes": 2.35, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3670
+    },
+    "principe": {
+      "nation": "spain",
+      "haven": false,
+      "story": "At the north landing, cattlemen bargain with skippers from the islands.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Estrella",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 126, "makes": 2.35, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2520
+    },
+    "santoDomingo": {
+      "nation": "spain",
+      "haven": false,
+      "story": "The cathedral rises above a river crowded with tobacco barges.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Río",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 214, "makes": 3.995, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 9370
+    },
+    "sanJuan": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Stone walls command the eastern approach to the great islands.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Garita",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 252, "makes": 3.995, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 6990
+    },
+    "augustine": {
+      "nation": "spain",
+      "haven": false,
+      "story": "A garrison at the far end of the Florida Current always needs powder.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Vigía",
+      "stores": {
+        "provisions": { "usual": 218, "makes": 3.7, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2240
+    },
+    "veracruz": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Silver, dispatches and hungry mouths come down the road from Mexico.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Camino Real",
+      "stores": {
+        "provisions": { "usual": 371, "makes": 6.29, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 8700
+    },
+    "campeche": {
+      "nation": "spain",
+      "haven": false,
+      "story": "The dyewood stains the hands of every porter on the quay.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Tinte",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 204, "makes": 7.99, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 6400
+    },
+    "villahermosa": {
+      "nation": "spain",
+      "haven": false,
+      "story": "River boats bring logwood down from Villa Hermosa.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Cedro",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 120, "makes": 4.7, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 5120
+    },
+    "trujillo": {
+      "nation": "spain",
+      "haven": false,
+      "story": "The woodcutters watch the bay for a buyer with an empty hold.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Hacha",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 120, "makes": 4.7, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3960
+    },
+    "granada": {
+      "nation": "spain",
+      "haven": false,
+      "story": "The San Juan river boats carry trade inland to Gran Granada.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "Las Aguas",
+      "stores": {
+        "provisions": { "usual": 218, "makes": 3.7, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2810
+    },
+    "portobelo": {
+      "nation": "spain",
+      "haven": false,
+      "story": "The mule road across Panama ends here among silver scales and counting houses.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Feria",
+      "stores": {
+        "provisions": { "usual": 371, "makes": 6.29, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 9960
+    },
+    "nombre": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Fishermen mend nets on the old fair ground.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 0,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Red",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.281 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 1430
+    },
+    "cartagena": {
+      "nation": "spain",
+      "haven": false,
+      "story": "The fleet buys its stores behind a double line of forts.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Galeón",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 235, "makes": 3.995, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 5210
+    },
+    "santaMarta": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Mountain paths carry leaf and fresh provisions to the beach.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Pico",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 138, "makes": 2.35, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 4540
+    },
+    "hacha": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Pearl dealers and leaf merchants share the breezy waterfront.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Perla",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 126, "makes": 2.35, "uses": 0.2 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3390
+    },
+    "maracaibo": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Lighters from the lake wait for the wind to ease at the bar.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Laguna",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 108, "makes": 2.35, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2240
+    },
+    "coro": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Tobacco bales and coarse salt crowd the harbour.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Salero",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 126, "makes": 2.35, "uses": 0.2 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 4250
+    },
+    "cabello": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Cocoa dries on mats beside the sheltered harbour.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Cuerda",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 108, "makes": 2.35, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3100
+    },
+    "caracas": {
+      "nation": "spain",
+      "haven": false,
+      "story": "A steep road climbs from the cocoa sheds to Caracas.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Montaña",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 184, "makes": 3.995, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 10560
+    },
+    "cumana": {
+      "nation": "spain",
+      "haven": false,
+      "story": "A low fort guards the river landing and the planters’ warehouses.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Barril",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 108, "makes": 2.35, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3960
+    },
+    "margarita": {
+      "nation": "spain",
+      "haven": false,
+      "story": "The pearl boats have turned to fishing for the towns on the Main.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Delfín",
+      "stores": {
+        "provisions": { "usual": 218, "makes": 3.7, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2810
+    },
+    "puertoEspana": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Dispatches for the Main change ships at Puerto de España.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "Las Bocas",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 108, "makes": 2.35, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 4830
+    },
+    "nassau": {
+      "nation": "england",
+      "haven": false,
+      "story": "The roadstead of Charles Town on New Providence gives shelter to traders.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "The Crown’s deputy",
+      "office": "Governor",
+      "tavern": "The Conch",
+      "stores": {
+        "provisions": { "usual": 218, "makes": 3.7, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3670
+    },
+    "eleuthera": {
+      "nation": "england",
+      "haven": false,
+      "story": "Farmers send fruit and greens to the passing ships.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 0,
+      "governor": "The Crown’s deputy",
+      "office": "Governor",
+      "tavern": "The Pineapple",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.281 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 980
+    },
+    "antigua": {
+      "nation": "england",
+      "haven": false,
+      "story": "Boiling houses send a sweet smoke out over the bay.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "The Crown’s deputy",
+      "office": "Governor",
+      "tavern": "The Kettle",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 148, "makes": 2.35, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 4540
+    },
+    "barbados": {
+      "nation": "england",
+      "haven": false,
+      "story": "First landfall for many a ship out of London. Sugar fills the return holds.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "The Crown’s deputy",
+      "office": "Governor",
+      "tavern": "The Flying Fish",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 252, "makes": 3.995, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 6990
+    },
+    "montserrat": {
+      "nation": "england",
+      "haven": false,
+      "story": "A green mountain shelters the cane fields on Montserrat.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "The Crown’s deputy",
+      "office": "Governor",
+      "tavern": "The Harp",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 148, "makes": 2.35, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2240
+    },
+    "nevis": {
+      "nation": "england",
+      "haven": false,
+      "story": "The Nevis roadstead is lined with punts loading sugar.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "The Crown’s deputy",
+      "office": "Governor",
+      "tavern": "The Copper Pot",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 148, "makes": 2.35, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 4250
+    },
+    "kitts": {
+      "nation": "england",
+      "haven": false,
+      "story": "Patrols keep an uneasy watch on the divided island of St Kitts.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "The Crown’s deputy",
+      "office": "Governor",
+      "tavern": "The Two Crowns",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 148, "makes": 2.35, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3100
+    },
+    "leogane": {
+      "nation": "france",
+      "haven": false,
+      "story": "Cattle graze on the plain between the cane fields and the sea.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "Le commandant",
+      "office": "Commandant",
+      "tavern": "Le Taureau",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 126, "makes": 2.35, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 5120
+    },
+    "cap": {
+      "nation": "france",
+      "haven": false,
+      "story": "A busy waterfront looks north to the Bahamas.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "Le commandant",
+      "office": "Commandant",
+      "tavern": "La Boussole",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 252, "makes": 3.995, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 8180
+    },
+    "guadeloupe": {
+      "nation": "france",
+      "haven": false,
+      "story": "Ferries thread the channels of Guadeloupe with casks of sugar.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "Le commandant",
+      "office": "Commandant",
+      "tavern": "Le Moulin",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 148, "makes": 2.35, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2810
+    },
+    "martinique": {
+      "nation": "france",
+      "haven": false,
+      "story": "The factors of Martinique compete for the first cargoes from Europe.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "Le commandant",
+      "office": "Commandant",
+      "tavern": "La Rade",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 252, "makes": 3.995, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 9960
+    },
+    "grenada": {
+      "nation": "france",
+      "haven": false,
+      "story": "The fort commands a narrow harbour at the foot of Grenada.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "Le commandant",
+      "office": "Commandant",
+      "tavern": "Le Fort",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 138, "makes": 2.35, "uses": 0.26 },
+        "tobacco": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3670
+    },
+    "martin": {
+      "nation": "france",
+      "haven": false,
+      "story": "Salt and fresh water draw small traders to Saint Martin.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "Le commandant",
+      "office": "Commandant",
+      "tavern": "Le Héron",
+      "stores": {
+        "provisions": { "usual": 218, "makes": 3.7, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2520
+    },
+    "curacao": {
+      "nation": "netherlands",
+      "haven": false,
+      "story": "Deep warehouses open straight onto the channel at Curaçao.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "The company factor",
+      "office": "Director",
+      "tavern": "De Waag",
+      "stores": {
+        "provisions": { "usual": 371, "makes": 6.29, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 133, "makes": 0.0, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 9370
+    },
+    "eustatius": {
+      "nation": "netherlands",
+      "haven": false,
+      "story": "Agents on St Eustatius buy for ships of every flag.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "The company factor",
+      "office": "Director",
+      "tavern": "Het Anker",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 148, "makes": 2.35, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 48, "makes": 0, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 3390
+    },
+    "bonaire": {
+      "nation": "netherlands",
+      "haven": false,
+      "story": "Salt workers trade fish for tools and cloth.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 0,
+      "governor": "The company factor",
+      "office": "Director",
+      "tavern": "De Zoutpan",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.281 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 870
+    },
+    "saba": {
+      "nation": "netherlands",
+      "haven": false,
+      "story": "Everything landed here must be carried up the cliff path.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 0,
+      "governor": "The company factor",
+      "office": "Director",
+      "tavern": "De Trap",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.281 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 1660
+    },
+    "keys": {
+      "nation": "pirates",
+      "haven": true,
+      "story": "Wreckers guide small craft through a maze of reefs.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 1.25,
+      "governor": "The harbour pilot",
+      "office": "Go-between",
+      "tavern": "The Broken Bell",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.281 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 1210
+    },
+    "catalina": {
+      "nation": "pirates",
+      "haven": true,
+      "story": "Lookouts on the ridge signal every strange sail.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 1.25,
+      "governor": "The harbour pilot",
+      "office": "Go-between",
+      "tavern": "The Hidden Cup",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.281 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 1990
+    },
+    "bahama": {
+      "nation": "pirates",
+      "haven": true,
+      "story": "A backwater for crews who pass by Florida without papers.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 1.25,
+      "governor": "The harbour pilot",
+      "office": "Go-between",
+      "tavern": "The Last Watch",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.281 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 1550
+    },
+    "kalinago": {
+      "nation": "kalinago",
+      "haven": false,
+      "story": "Canoe crews offer fish and cassava for tools. The community keeps its landing independent.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 0,
+      "governor": "Head of the canoe crews",
+      "office": "Community speaker",
+      "tavern": "Canoe landing",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.473 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 1090
+    },
+    "miskitu": {
+      "nation": "miskitu",
+      "haven": false,
+      "story": "Coastal pilots trade provisions for cloth and iron and protect their access to the sea.",
+      "purse": 1250,
+      "men": 10,
+      "yard": 0,
+      "governor": "The coastal headman",
+      "office": "Community speaker",
+      "tavern": "Trading beach",
+      "stores": {
+        "provisions": { "usual": 120, "makes": 2.035, "uses": 0.781 },
+        "sugar": { "usual": 48, "makes": 0.0, "uses": 0.143 },
+        "tobacco": { "usual": 43, "makes": 0.0, "uses": 0.143 },
+        "cloth": { "usual": 53, "makes": 0.0, "uses": 0.473 },
+        "luxuries": { "usual": 24, "makes": 0.0, "uses": 0.061 },
+        "hides": { "usual": 36, "makes": 0.0, "uses": 0.055 },
+        "logwood": { "usual": 33, "makes": 0.0, "uses": 0.03 },
+        "cocoa": { "usual": 26, "makes": 0.0, "uses": 0.039 },
+        "munitions": { "usual": 32, "makes": 0.0, "uses": 0.127 }
+      },
+      "population": 1880
+    },
+    "panama": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Goods reach the Pacific town by mule across the isthmus. Anchor on the Caribbean side.",
+      "purse": 6600,
+      "men": 45,
+      "yard": 0.95,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "El Istmo",
+      "stores": {
+        "provisions": { "usual": 269, "makes": 2.125, "uses": 2.414 },
+        "sugar": { "usual": 150, "makes": 0.0, "uses": 0.442 },
+        "tobacco": { "usual": 235, "makes": 3.995, "uses": 0.442 },
+        "cloth": { "usual": 163, "makes": 0.0, "uses": 0.867 },
+        "luxuries": { "usual": 73, "makes": 0.0, "uses": 0.561 },
+        "hides": { "usual": 112, "makes": 0.0, "uses": 0.51 },
+        "logwood": { "usual": 102, "makes": 0.0, "uses": 0.281 },
+        "cocoa": { "usual": 82, "makes": 0.0, "uses": 0.357 },
+        "munitions": { "usual": 99, "makes": 0.0, "uses": 0.391 }
+      },
+      "population": 7580
+    },
+    "gibraltar": {
+      "nation": "spain",
+      "haven": false,
+      "story": "Cocoa and hides cross the lake under sail from this southern landing.",
+      "purse": 3200,
+      "men": 24,
+      "yard": 1.1,
+      "governor": "El alcalde",
+      "office": "Alcalde",
+      "tavern": "La Barca",
+      "stores": {
+        "provisions": { "usual": 158, "makes": 1.25, "uses": 1.42 },
+        "sugar": { "usual": 88, "makes": 0, "uses": 0.26 },
+        "tobacco": { "usual": 78, "makes": 0, "uses": 0.26 },
+        "cloth": { "usual": 96, "makes": 0, "uses": 0.51 },
+        "luxuries": { "usual": 43, "makes": 0, "uses": 0.22 },
+        "hides": { "usual": 66, "makes": 0, "uses": 0.2 },
+        "logwood": { "usual": 60, "makes": 0, "uses": 0.11 },
+        "cocoa": { "usual": 108, "makes": 2.35, "uses": 0.14 },
+        "munitions": { "usual": 58, "makes": 0, "uses": 0.23 }
+      },
+      "population": 2520
     }
   },
   "shipNames": {
@@ -315,6 +1454,46 @@
       "Sudden Death",
       "Good Fortune",
       "Young Devil"
+    ],
+    "netherlands": [
+      "De Hoop",
+      "Walvis",
+      "Gouden Leeuw",
+      "Zeven Provinciën",
+      "Dageraad",
+      "Eendracht",
+      "Dolfijn",
+      "Goede Reis",
+      "Batavia",
+      "Delft",
+      "Zeeland",
+      "De Spiegel",
+      "Valk",
+      "Veere",
+      "Kroon",
+      "Witte Raaf",
+      "Vrijheid",
+      "Haarlem",
+      "Liefde",
+      "Zeepaard",
+      "De Windhond",
+      "Trouw",
+      "Oranje",
+      "De Zwaan",
+      "Ster",
+      "Hoorn",
+      "Eenhoorn",
+      "De Zon",
+      "De Maan",
+      "Texel",
+      "Arend",
+      "Reiger",
+      "Roos",
+      "Fortuin",
+      "Gouda",
+      "Bever",
+      "Leiden",
+      "De Brug"
     ]
   }
 }

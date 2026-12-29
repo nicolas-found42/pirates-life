@@ -111,7 +111,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
         if (Chasing) (Chasing, closest, sinceGained) = (false, double.MaxValue, 0);
 
         // Less sail in a storm, and in narrow waters, where she needs to turn in less room.
-        Ship.Sail = world.Weather?.HarmAt(Ship.Position) > 0.2 || world.Sea.Chart?.FromShoal(Ship.Position) < Ship.Class.Length * 1.3 ? Sail.Reduced : Sail.Full;
+        Ship.Sail = world.Weather?.HarmAt(Ship.Position) > 0.2 || world.Sea.Chart?.FromShoal(Ship.Position) < Ship.Class.Length ? Sail.Reduced : Sail.Full;
         if (opponent || sulking > 20)
         {
             Steer(world, toPlayer.Bearing + 180, seconds);
@@ -249,11 +249,11 @@ public static partial class Seamanship
     {
         // A ship that stalls even at the second wind sample needs enough speed to complete a tack.
         // The simpler fixed-distance arc below would have her reverse the helm halfway through it.
-        if (ship.Class.WindShare(ShipClass.CurveAngles[1]) < 0) return Beat(world, chart, ship, bound);
+        if (ship.Class.WindShare(ShipClass.CurveAngles[1]) < 0) return Beat(world, chart, ship, bound, nerve);
 
         var (best, bestScore) = (ship.Heading, double.MinValue);
         var here = chart.StillToSail(bound, ship.Position);
-        var reach = (chart.Places[bound] - ship.Position).Length;
+        var reach = (chart.Aim(bound) - ship.Position).Length;
         var run = Math.Clamp(reach, 30, 140);
         for (var heading = 0; heading < 360; heading += 6)
         {
@@ -269,7 +269,7 @@ public static partial class Seamanship
 
     // Broad square rigs lose way in a tack. Estimate the next few seconds of the
     // turn, including the time the bow will spend across the wind.
-    private static double Beat(World world, Chart chart, Ship ship, string bound)
+    private static double Beat(World world, Chart chart, Ship ship, string bound, double nerve)
     {
         var tuning = world.Tuning.Sailing;
         var agility = tuning.TravelAgility + (1 - tuning.TravelAgility) * world.BattlePace;
@@ -289,10 +289,11 @@ public static partial class Seamanship
         var quick = step * agility;
         var answer = 1 - Math.Exp(-quick * 2 / type.HelmSeconds);
         var gather = 1 - Math.Exp(-quick * 2 / type.SpeedSeconds);
-        var to = chart.Places[bound];
+        var to = chart.Aim(bound);
         for (var offset = -180; offset < 180; offset += 12)
         {
-            if (Math.Abs(offset) < 48) continue;
+            // When a long tack has stalled, bear away and gather way before trying again.
+            if (Math.Abs(offset) < 48 + (ship.Speed < drive * .42 ? nerve * 24 : 0)) continue;
             var aim = Angles.Wrap360(wind + offset);
             var at = ship.Position;
             var way = ship.Heading;
@@ -315,7 +316,8 @@ public static partial class Seamanship
             }
 
             // Prefer a long tack with speed in hand to a series of small, costly reversals.
-            var score = -chart.StillToSail(bound, at) - danger - Angles.Between(ship.Heading, aim) * 0.12
+            var left = chart.StillToSail(bound, at);
+            var score = ((at - to).Length < 48 ? 1000 : -left) - danger - Angles.Between(ship.Heading, aim) * 0.12
                 - Angles.Between(way, aim) * 0.08 + speed * 1.5;
             if (score > bestScore) (best, bestScore) = (aim, score);
         }

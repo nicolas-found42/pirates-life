@@ -43,7 +43,7 @@ public abstract record Command
 /// The game's rules. It advances in fixed ticks, takes commands in and exposes state. The same seed,
 /// tuning and commands always give the same result.
 /// </summary>
-public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning? weather = null)
+public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning? weather = null, int? startYear = null)
 {
     public const int TicksPerSecond = 60;
     public const double TickSeconds = 1.0 / TicksPerSecond;
@@ -160,15 +160,15 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
             * Math.Pow(Tuning.Clock.EngagementSecondsPerDay / Tuning.Clock.TravelSecondsPerDay, BattlePace));
 
         rest = Math.Max(0, rest - TickSeconds);
-        Weather?.Step(random, Wind, Sea, ships.Count > 0 ? ships[0].Position : default, SpeedScale, TickSeconds);
+        AdvanceWeather(TickSeconds);
         foreach (var captain in captains)
             if (captain.Decide(this, TickSeconds)) Engage(captain.Ship, captain.Ship, withGunfire: false);
 
         var agility = Tuning.Sailing.TravelAgility + (1 - Tuning.Sailing.TravelAgility) * BattlePace;
-        Wind.Step(Tuning.Wind, random, ships.Count > 0 ? ships[0].Position : default, SpeedScale, TickSeconds);
         foreach (var ship in ships)
         {
-            ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), SpeedScale, agility, TickSeconds);
+            ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), SpeedScale, agility, TickSeconds,
+                startYear.HasValue && Sea.Chart is { } chart ? Passage.Current(chart, ship.Position) : default);
             if (Weather is null || Weather.HarmAt(ship.Position) is not (> 0 and var harm)) continue;
             harm *= (Weather.Tuning.ReducedSailHarm + (1 - Weather.Tuning.ReducedSailHarm) * ship.SailSet) * Flow * TickSeconds;
             ship.Batter(Weather.Tuning.SailsPerSecond * harm, Weather.Tuning.HullPerSecond * harm);
@@ -282,7 +282,20 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     }
 
     /// <summary>Moves the calendar on while the ships wait, for a stay in port.</summary>
-    internal void Skip(double days) => Day += days;
+    internal void Skip(double days)
+    {
+        Day += days;
+        if (startYear.HasValue) AdvanceWeather(days * Tuning.Clock.TravelSecondsPerDay);
+    }
+
+    private void AdvanceWeather(double seconds)
+    {
+        var centre = ships.Count > 0 ? ships[0].Position : default;
+        var date = startYear is int year ? new DateOnly(year, 3, 1).AddDays((int)Day) : default;
+        Weather?.Step(random, Wind, Sea, centre, SpeedScale, seconds, startYear.HasValue && Passage.HurricaneSeason(date));
+        Wind.Step(Tuning.Wind, random, centre, SpeedScale, seconds, startYear.HasValue ? Passage.TradeShift(date) : 0,
+            startYear.HasValue ? Passage.Norther(date, centre) : 0);
+    }
 
     private void Apply(Command command)
     {

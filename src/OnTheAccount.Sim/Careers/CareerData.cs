@@ -1,8 +1,8 @@
 namespace OnTheAccount.Sim;
 
-public enum Good { Provisions, Sugar, Tobacco, Cloth, Luxuries }
+public enum Good { Provisions, Sugar, Tobacco, Cloth, Luxuries, Hides, Logwood, Cocoa, Munitions }
 
-public enum Nation { England, France, Spain, Pirates }
+public enum Nation { England, France, Spain, Pirates, Netherlands, Kalinago, Miskitu }
 
 /// <summary>How a career works away from the guns. Loaded from game/data/career.json.</summary>
 public sealed record CareerData
@@ -80,6 +80,11 @@ public sealed record GoodData
 
 public sealed record TradeTuning
 {
+    [Limits(1, 3)] public required double BoatPremium { get; init; }
+    [Limits(1, 3)] public required double StormPrice { get; init; }
+    [Limits(1, 3)] public required double RaidPrice { get; init; }
+    [Limits(1, 3)] public required double WarPrice { get; init; }
+
     /// <summary>Price = ordinary price × (usual store ÷ present store) to this power, kept between the limits.</summary>
     [Limits(0.05, 2)] public required double Steepness { get; init; }
     [Limits(0.05, 1)] public required double Lowest { get; init; }
@@ -232,8 +237,11 @@ public sealed record StoreData
 public sealed record TownData
 {
     public required Nation Nation { get; init; }
+    [Limits(1, 1000000)] public required int Population { get; init; }
 
     /// <summary>Takes in anyone, whoever is hunting them.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Independent => Nation is Nation.Kalinago or Nation.Miskitu;
     public required bool Haven { get; init; }
 
     /// <summary>One line on what sort of place it is.</summary>

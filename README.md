@@ -3,11 +3,12 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Stage 2 guide to the Caribbean, trade and news](docs/playtests/stage-2.md)
 - [Stage 1 playtest guide](docs/playtests/stage-1.md)
 - [Stage 0 playtest guide](docs/playtests/stage-0.md)
 - [Work in progress](https://github.com/nicolas-found42/pirates-life/issues)
 
-Choose **New career** to leave Tortuga with a sloop, 40 men and 700 pesos. Trade at six ports, take prizes, change flagships and divide the plunder. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
+Choose **New career** to leave Tortuga with a sloop, 40 men and 700 pesos. Trade nine goods at 53 ports, take prizes, change flagships and divide the plunder. At sea, press **M** for the chart, **I** to browse 200 landmarks and **Enter** to set a course. Press **H** to let the pilot steer. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
 
 ## Set up (macOS, Apple Silicon)
 

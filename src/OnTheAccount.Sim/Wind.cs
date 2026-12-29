@@ -83,7 +83,7 @@ public sealed class Wind
     }
 
     /// <param name="around">Gusts are kept near this point, so there is always something to ride.</param>
-    internal void Step(WindTuning tuning, SimRandom random, Vec2 around, double speedScale, double seconds)
+    internal void Step(WindTuning tuning, SimRandom random, Vec2 around, double speedScale, double seconds, double shift = 0, double north = 0)
     {
         if (!Held)
         {
@@ -95,9 +95,11 @@ public sealed class Wind
                 targetStrength = random.Range(tuning.MinStrength, tuning.MaxStrength);
             }
 
-            var ease = 1 - Math.Exp(-seconds * 2 / tuning.ShiftSeconds);
-            From = Angles.Wrap360(From + Angles.Wrap180(targetFrom - From) * ease);
-            Strength += (targetStrength - Strength) * ease;
+            var ease = 1 - Math.Exp(-seconds * (2 + north * 12) / tuning.ShiftSeconds);
+            var trades = targetFrom + shift;
+            var towards = trades + Angles.Wrap180(-trades) * north;
+            From = Angles.Wrap360(From + Angles.Wrap180(towards - From) * ease);
+            Strength += (targetStrength + north * 0.45 - Strength) * ease;
         }
 
         var travel = Vec2.FromBearing(From + 180, 5 * Strength * speedScale * seconds);

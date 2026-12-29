@@ -13,27 +13,37 @@ public sealed partial class Career
         var trade = Rules.Data.Trade;
         foreach (var (key, port) in State.Ports)
         {
+            TendSettlement(key, port);
             foreach (var (good, store) in Town(key).Stores)
             {
                 var full = port.Stores[good] / store.Usual;
 
                 // A town with full stores works less, and one that runs short learns to do without.
                 var made = store.Makes * Math.Clamp(2.2 - full, 0, 1.3);
-                var used = store.Uses * Math.Clamp(0.25 + 0.75 * full, 0.25, 1.4);
+                // When stores run out households ration what is left.
+                var used = store.Uses * Math.Min(full, 1.4)
+                    * (good is Good.Cocoa or Good.Luxuries ? port.Wealth / Town(key).Purse : (double)port.Population / Town(key).Population);
                 port.Stores[good] = Math.Max(0, port.Stores[good] + made - used);
             }
 
-            port.Purse += (Town(key).Purse - port.Purse) / trade.PurseDays;
+            port.Purse += (port.Wealth - port.Purse) / trade.PurseDays;
             port.Men += (Town(key).Men - port.Men) / trade.MenDays;
         }
     }
+
+    private bool AtWar(string key) => Rules.Data.Wars.Any(pair => pair.Contains(Town(key).Nation));
 
     /// <summary>What a ton costs with this much in store.</summary>
     public double PriceAt(string port, Good good, double stock)
     {
         var trade = Rules.Data.Trade;
         var share = Math.Pow(Town(port).Stores[good].Usual / Math.Max(0.5, stock), trade.Steepness);
-        return Rules.Data.Goods[good].Price * Math.Clamp(share, trade.Lowest, trade.Highest);
+        var market = State.Ports[port];
+        if (market.RaidUntil.GetValueOrDefault(good) > Day) share *= trade.RaidPrice;
+        if (market.StormUntil > Day && good == Good.Provisions) share *= trade.StormPrice;
+        if (good == Good.Munitions && AtWar(port)) share *= trade.WarPrice;
+        var duty = market.TreatyUntil > Day ? .96 : 1;
+        return Rules.Data.Goods[good].Price * Math.Clamp(share, trade.Lowest, trade.Highest) * duty;
     }
 
     // Filling the sea
@@ -48,7 +58,7 @@ public sealed partial class Career
 
     private string[] Homes(Nation nation) => [.. Rules.Data.Towns.Where(t => t.Value.Nation == nation).Select(t => t.Key)];
 
-    /// <summary>A new ship. The first ones start out in port, and later ones come in from beyond the map.</summary>
+    /// <summary>The opening fleet includes laden ships due in from Europe. Replacements also sail in from abroad.</summary>
     private void Launch(Nation nation, Trade trade, bool first)
     {
         var names = Rules.Data.ShipNames[nation];
@@ -60,7 +70,8 @@ public sealed partial class Career
         var shipClass = Rules.Ships[kind];
         double Aboard(double most) => most * luck.Range(Rules.Temperaments[temper].Manned, 1);
         var home = Pick(Homes(nation));
-        var from = first || nation == Nation.Pirates ? home : Pick([.. Rules.Chart.Map.Passages.Keys]);
+        var from = nation == Nation.Pirates || first && (trade != Trade.Merchant || !luck.Chance(0.32))
+            ? home : Pick([.. Rules.Chart.Map.Passages.Keys]);
         var vessel = new Vessel
         {
             Id = State.NextVessel++, Name = free.Length > 0 ? Pick(free) : $"{Pick(names)} {State.NextVessel}", Kind = kind, Nation = nation, Trade = trade, Temper = temper,
@@ -95,6 +106,16 @@ public sealed partial class Career
             Launch(due.Nation, due.Trade, first: false);
         }
 
+        incoming.Clear();
+        var summer = Passage.HurricaneSeason(Date);
+        foreach (var ship in State.Vessels)
+        {
+            if (ship.Lying) continue;
+            Book(ship);
+            // Only faraway ships use the daily storm roll. Nearby rigging is hit by the actual squall.
+            if (ship.Ship < 0 && luck.Chance(summer ? .0024 : .00025))
+                ship.Sails *= .8;
+        }
         foreach (var vessel in State.Vessels.Where(v => v.Lying && v.SailsOn <= Day).ToArray()) SetOut(vessel);
         MeetAtSea();
     }
@@ -102,8 +123,9 @@ public sealed partial class Career
     /// <summary>Takes a ship off the sea for good. Another takes her place in time.</summary>
     internal void Lose(Vessel vessel)
     {
+        if (!State.Vessels.Remove(vessel)) return;
+        Missed(vessel);
         if (vessel.Ship >= 0) near.Remove(vessel.Ship);
-        State.Vessels.Remove(vessel);
         State.Replacements.Add(new Replacement(Day + Rules.Data.Traffic.ReplaceDays * luck.Range(0.34, 1), vessel.Nation, vessel.Trade));
     }
 
@@ -138,26 +160,16 @@ public sealed partial class Career
         return vessel.Way[^1];
     }
 
-    /// <summary>Metres a day a ship makes good on a bearing, tacking when she has to.</summary>
-    private double MadeGood(ShipClass kind, double bearing, double sails)
-    {
-        var off = Angles.Between(bearing, World.Wind.From);
-        var best = 0.0;
-        for (var tack = 0; tack <= 50; tack += 10)
-        {
-            var share = kind.WindShare(Math.Min(180, off + tack)) * Math.Cos(tack * Math.PI / 180);
-            best = Math.Max(best, share);
-        }
-
-        return kind.Speed * Rules.Tuning.Sailing.TravelSpeed * Rules.Tuning.Clock.TravelSecondsPerDay * Math.Max(0.15, best) * 0.85 * (0.25 + 0.75 * sails);
-    }
-
     private void SailTraffic(double days)
     {
+        var date = Date;
+        var trades = Rules.Tuning.Wind.UsualFrom + Passage.TradeShift(date);
         foreach (var vessel in State.Vessels.ToArray())
         {
             if (vessel.Lying || vessel.Ship >= 0) continue;
-            vessel.Along += MadeGood(Rules.Ships[vessel.Kind], Heading(vessel), vessel.Sails) * days;
+            vessel.Along += Passage.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[vessel.Kind],
+                vessel.Position, Heading(vessel), vessel.Sails, date, World.Wind.Held ? World.Wind.From : trades,
+                World.Wind.Held ? World.Wind.Strength : 1, World.Wind.Held) * days;
             vessel.Position = Reached(vessel, out var there);
             if (there) Arrive(vessel);
         }
@@ -181,6 +193,7 @@ public sealed partial class Career
         if (IsPort(vessel.To))
         {
             var port = State.Ports[vessel.To];
+            Deliver(vessel, port);
             List<string> landed = [];
             foreach (var (good, tons) in vessel.Cargo)
             {
@@ -188,7 +201,7 @@ public sealed partial class Career
                 var before = PriceAt(vessel.To, good, port.Stores[good]);
                 port.Stores[good] += tons;
                 port.Landings[good] = new Landing(Day, vessel.Name, Math.Round(tons));
-                landed.Add($"{tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
+                if (seen) landed.Add($"{tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
             }
 
             if (seen && landed.Count > 0) Note(LogKind.Trade, $"The {vessel.Name} unloads at {PlaceName(vessel.To)}: {string.Join(", ", landed)}.");
@@ -196,6 +209,7 @@ public sealed partial class Career
 
         // A yard, or whatever lies beyond the map, puts her right again.
         vessel.Cargo.Clear();
+        vessel.Dispatch = null;
         var kind = Rules.Ships[vessel.Kind];
         (vessel.Hull, vessel.Sails) = (1, 1);
         vessel.Crew = Math.Max(vessel.Crew, Math.Round(FullCrew(vessel.Trade, kind) * Math.Max(0.5, Rules.Temperaments[vessel.Temper].Manned)));
@@ -208,7 +222,10 @@ public sealed partial class Career
     {
         if (vessel.Trade == Trade.Merchant) ChooseCargo(vessel);
         else Patrol(vessel);
-        vessel.Way = [.. Rules.Chart.Route(vessel.From, vessel.To)];
+        SealOrders(vessel);
+        var start = Rules.Chart.Places[vessel.From];
+        vessel.Way = (Rules.Chart.Places[vessel.To] - start).Length < 3000 ? [.. Rules.Chart.Route(vessel.From, vessel.To)] :
+            [.. Plot(vessel.From, start, vessel.To, Rules.Ships[vessel.Kind], vessel.Sails, local: false).Way];
         (vessel.Along, vessel.Position, vessel.Lying) = (0, vessel.Way[0], false);
     }
 
@@ -221,67 +238,87 @@ public sealed partial class Career
         while (vessel.To == vessel.From);
     }
 
-    /// <summary>
-    /// Finds the voyage that pays best for each day it takes, with some luck and hearsay in the judging, and loads
-    /// what sells there.
-    /// </summary>
+    // Freight already promised to a destination matters: otherwise every merchant
+    // chases the same shortage, and the next ship arrives to find a glutted market.
+    private readonly Dictionary<(string, Good), double> incoming = [];
+
+    private void Book(Vessel vessel)
+    {
+        foreach (var (good, tons) in vessel.Cargo)
+        {
+            var key = (vessel.To, good);
+            incoming[key] = incoming.GetValueOrDefault(key) + tons;
+        }
+    }
+
     private void ChooseCargo(Vessel vessel)
     {
         var hold = Rules.Ships[vessel.Kind].Hold;
-        var (bestScore, bestPlace) = (double.MinValue, "");
-        foreach (var to in Rules.Chart.Places.Keys)
+        var from = vessel.From;
+        var origin = Rules.Chart.Places[from];
+        var best = double.NegativeInfinity;
+        var local = IsPort(from);
+        Span<double> spare = stackalloc double[Goods.Length];
+        Span<double> costs = stackalloc double[Goods.Length];
+        foreach (var good in Goods)
         {
-            if (to == vessel.From || IsPort(to) && !Welcome(vessel.Nation, to)) continue;
-            if (!IsPort(vessel.From) && !IsPort(to)) continue;
-            var gain = Load(vessel.From, to, hold, null);
-            var way = Rules.Chart.Route(vessel.From, to);
-            var days = 12 + way.Zip(way.Skip(1), (a, b) => (b - a).Length / MadeGood(Rules.Ships[vessel.Kind], (b - a).Bearing, 1)).Sum();
-            var score = (gain + 150) / days * luck.Range(0.5, 1.5);
-            if (score > bestScore) (bestScore, bestPlace) = (score, to);
+            var info = Rules.Data.Goods[good];
+            var stock = local ? State.Ports[from].Stores[good] : 0;
+            spare[(int)good] = local ? Math.Max(0, stock - Town(from).Stores[good].Usual * Rules.Data.Traffic.Reserve)
+                : info.AbroadCosts > 0 ? hold * .6 : 0;
+            costs[(int)good] = local ? PriceAt(from, good, stock) : info.Price * info.AbroadCosts;
         }
 
-        vessel.To = bestPlace;
-        Load(vessel.From, bestPlace, hold, vessel);
-    }
-
-    private bool Welcome(Nation nation, string port) => Town(port).Haven || !Rules.AtWar(Town(port).Nation, nation);
-
-    /// <summary>What a hold full of the best goods would earn between two places. Loads them too when given a ship.</summary>
-    private double Load(string from, string to, double hold, Vessel? vessel)
-    {
-        double Costs(Good good) => IsPort(from) ? PriceAt(from, good, State.Ports[from].Stores[good]) : Rules.Data.Goods[good].Price * Rules.Data.Goods[good].AbroadCosts;
-        double Pays(Good good, double more) => IsPort(to) ? PriceAt(to, good, State.Ports[to].Stores[good] + more) : Rules.Data.Goods[good].Price * Rules.Data.Goods[good].AbroadPays;
-        double Spare(Good good) => IsPort(from) ? Math.Max(0, State.Ports[from].Stores[good] - Town(from).Stores[good].Usual * Rules.Data.Traffic.Reserve)
-            : Rules.Data.Goods[good].AbroadCosts > 0 ? hold * 0.6 : 0;
-
-        // A few tons at a time, always of whatever pays best next, because each ton landed brings its price down.
-        var (gain, part) = (0.0, Math.Max(2, Math.Round(hold / 10)));
-        var loaded = Goods.ToDictionary(g => g, _ => 0.0);
-        while (hold >= part)
+        // A quartermaster pays a premium to fill empty warehouses. Price the cargo
+        // against the stock expected after the voyage, including other ships under way.
+        double Pays(string to, Good good, double more)
         {
-            var (best, profit) = (Good.Provisions, 0.0);
+            if (!IsPort(to)) return Rules.Data.Goods[good].Price * Rules.Data.Goods[good].AbroadPays;
+            var store = Town(to).Stores[good];
+            var expected = State.Ports[to].Stores[good] + incoming.GetValueOrDefault((to, good)) + more;
+            var daily = Math.Max(0, store.Uses - store.Makes);
+            var need = Math.Max(0, 1 - expected / (store.Usual * .62));
+            return PriceAt(to, good, Math.Max(store.Usual * .1, expected - daily * 60)) + 440 * need * need;
+        }
+
+        foreach (var (to, position) in Rules.Chart.Places)
+        {
+            if (to == from || (IsPort(to) ? !Welcome(vessel.Nation, to) : !local)) continue;
+            var gain = 0.0;
             foreach (var good in Goods)
             {
-                if (Spare(good) - loaded[good] < part) continue;
-                var margin = Pays(good, loaded[good] + part) - Costs(good) * 1.1;
-                if (margin > profit) (best, profit) = (good, margin);
+                var tons = Math.Min(hold, spare[(int)good]);
+                if (tons < 1) continue;
+                var margin = Pays(to, good, Math.Min(tons, 8)) - costs[(int)good] * 1.1;
+                if (margin > 0) gain += margin * Math.Min(tons, hold * .35);
+            }
+            // A distance estimate shortlists the route. Only the winner needs a full manifest.
+            var score = (gain + (IsPort(to) ? 120 : 2850)) / (4000 + (position - origin).Length) * luck.Range(.65, 1.35);
+            if (score > best) (best, vessel.To) = (score, to);
+        }
+
+        var part = Math.Max(1, Math.Round(hold / 14.0));
+        for (var room = (double)hold; room >= 1;)
+        {
+            var (choice, profit, take) = (Good.Provisions, 0.0, 0.0);
+            foreach (var good in Goods)
+            {
+                var loaded = vessel.Cargo.GetValueOrDefault(good);
+                var tons = Math.Floor(Math.Min(Math.Min(room, part), spare[(int)good] - loaded));
+                if (tons < 1) continue;
+                var margin = Pays(vessel.To, good, loaded + tons) - costs[(int)good] * 1.1;
+                if (margin > profit) (choice, profit, take) = (good, margin, tons);
             }
 
-            if (profit <= 0) break;
-            loaded[best] += part;
-            hold -= part;
-            gain += part * profit;
+            if (take == 0) break;
+            vessel.Cargo[choice] = vessel.Cargo.GetValueOrDefault(choice) + take;
+            if (local) State.Ports[from].Stores[choice] -= take;
+            room -= take;
         }
-
-        if (vessel is null) return gain;
-        foreach (var (good, tons) in loaded.Where(l => l.Value > 0))
-        {
-            vessel.Cargo[good] = tons;
-            if (IsPort(from)) State.Ports[from].Stores[good] -= tons;
-        }
-
-        return gain;
+        Book(vessel);
     }
+
+    private bool Welcome(Nation nation, string port) => Town(port).Haven || !Rules.AtWar(Town(port).Nation, nation) || State.Ports[port].TreatyUntil > Day;
 
     // Meetings far from the player
 
@@ -291,7 +328,7 @@ public sealed partial class Career
         foreach (var hunter in State.Vessels.Where(v => v.Trade != Trade.Merchant && v is { Lying: false, Ship: < 0 }).ToArray())
         {
             if (!State.Vessels.Contains(hunter)) continue;
-            var prey = State.Vessels.Where(v => v is { Lying: false, Ship: < 0 } && Rules.AtWar(v.Nation, hunter.Nation) && (v.Position - hunter.Position).Length < traffic.MeetRange)
+            var prey = State.Vessels.Where(v => v is { Lying: false, Ship: < 0 } && (v.Position - hunter.Position).Length < traffic.MeetRange && Rules.AtWar(v.Nation, hunter.Nation))
                 .MinBy(v => (v.Position - hunter.Position).Length);
             if (prey is null || !luck.Chance(traffic.MeetChance)) continue;
 

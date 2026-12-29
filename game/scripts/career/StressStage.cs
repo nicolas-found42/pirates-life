@@ -47,7 +47,7 @@ public partial class StressStage() : CareerStage(Gather())
         var career = new Career(Session.Rules, 12);
         career.Stand(new Vec2(900, -760), 270);
         // Sail at battle pace so that the convoy stays together for the whole measurement.
-        career.Muster(16, 135);
+        career.Muster(21, 135);
         career.Step(new Command.CutClock(true), new Command.SetClock(ClockSpeed.Engagement),
             new Command.SetHour(0.66), new Command.Brew(career.Player.Position, 900, 3600));
         career.Step([.. career.World.Ships.Select(s => new Command.SetSail(s.Id, Sail.Reduced))]);

@@ -56,7 +56,7 @@ public class TrafficTests
             career.Step();
         }
 
-        Assert.True(merchant.Lying, "she never got in");
+        Assert.True(merchant.Lying, $"{merchant.Kind} from {merchant.From} to {merchant.To} stopped at {merchant.Position}, bound for {career.Rules.Chart.Places[merchant.To]}, afloat {career.State.Vessels.Contains(merchant)}, ship {merchant.Ship}");
         Assert.Equal(-1, merchant.Ship);
         Assert.Equal(tons, career.State.Ports[to].Landings[good].Tons, 0);
         Assert.Contains(career.Log, l => l.Kind == LogKind.Trade && l.Text.StartsWith($"The {merchant.Name} unloads at"));

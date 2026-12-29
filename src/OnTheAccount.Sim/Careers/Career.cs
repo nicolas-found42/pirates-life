@@ -21,7 +21,7 @@ public sealed partial class Career
     public Career(CareerRules rules, ulong seed, bool singleSave = false, string? captain = null)
     {
         Rules = rules;
-        World = new World(rules.Tuning, rules.Sea, seed, rules.Weather);
+        World = new World(rules.Tuning, rules.Sea, seed, rules.Weather, rules.Data.Start.Year);
         luck = new SimRandom(seed * 6364136223846793005 + 11);
         var start = rules.Data.Start;
         State = new CareerState
@@ -32,11 +32,8 @@ public sealed partial class Career
                 Chest = 0, Fortune = start.Fortune, Morale = 72, Began = 0, Shares = start.Crew, Pride = 0, Grief = 0, Hungry = 0, Repute = 1, Told = Mood.Content,
                 Cargo = Goods.ToDictionary(g => g, _ => 0.0),
             },
-            Standing = new() { [Nation.England] = 0, [Nation.France] = 0, [Nation.Spain] = 0 },
-            Ports = rules.Data.Towns.ToDictionary(t => t.Key, t => new Port
-            {
-                Stores = t.Value.Stores.ToDictionary(s => s.Key, s => s.Value.Usual * luck.Range(0.75, 1.25)), Purse = t.Value.Purse, Men = t.Value.Men, Landings = [], Charity = false,
-            }),
+            Standing = new() { [Nation.England] = 0, [Nation.France] = 0, [Nation.Spain] = 0, [Nation.Netherlands] = 0 },
+            Ports = rules.Data.Towns.ToDictionary(t => t.Key, t => Found(t.Value)),
             Vessels = [], Prizes = [], Replacements = [], Wrecks = [], Log = [], Wake = [], Peace = start.Grace, GrappleRest = 0, UntilLooked = 0,
             Deeds = new Deeds { Prizes = 0, Sunk = 0, Losses = 0, Voyages = 0, Plunder = 0 },
         };
@@ -47,6 +44,7 @@ public sealed partial class Career
         FillTheSea();
         SetSpirits();
         State.InPort = start.Port;
+        CallOnContacts(start.Port);
         Note(LogKind.Port, $"{start.Year}. You have the {start.ShipName}, {start.Crew} men and {start.Fortune:0} pesos.");
     }
 
@@ -148,7 +146,7 @@ public sealed partial class Career
     }
 
     public static string Of(Nation nation) => nation switch { Nation.Pirates => "Pirates", _ => nation.ToString() };
-    public static string Adjective(Nation nation) => nation switch { Nation.England => "English", Nation.France => "French", Nation.Spain => "Spanish", _ => "Pirate" };
+    public static string Adjective(Nation nation) => nation switch { Nation.England => "English", Nation.France => "French", Nation.Spain => "Spanish", Nation.Netherlands => "Dutch", Nation.Pirates => "Pirate", _ => Of(nation) };
 
     /// <summary>"an English sloop"</summary>
     public string Sort(Vessel vessel) =>
@@ -159,7 +157,8 @@ public sealed partial class Career
 
     private string NearestHarbour(Vec2 at) => Rules.Chart.Map.Harbours.MinBy(h => (h.Value.Anchorage() - at).Length).Key;
 
-    public string PlaceName(string key) => Rules.Chart.Map.Harbours.TryGetValue(key, out var harbour) ? harbour.Name : Rules.Chart.Map.Passages[key].Name;
+    public string PlaceName(string key) => Rules.Chart.Map.Harbours.TryGetValue(key, out var harbour) ? harbour.Name :
+        Rules.Chart.Marks.TryGetValue(key, out var mark) ? mark.Name : Rules.Chart.Map.Passages[key].Name;
 
     // The ships nearby
 
@@ -316,7 +315,7 @@ public sealed partial class Career
 
     // Saving
 
-    public static readonly int SaveVersion = 1;
+    public static readonly int SaveVersion = 2;
 
     public string Save()
     {
@@ -330,7 +329,7 @@ public sealed partial class Career
         Rules = rules;
         State = file.Career;
         luck = new SimRandom(State.Luck);
-        World = new World(rules.Tuning, rules.Sea, 0, rules.Weather);
+        World = new World(rules.Tuning, rules.Sea, 0, rules.Weather, rules.Data.Start.Year);
         World.Restore(file.World, rules.Ships, rules.Temperaments);
         // JSON can be intact while a referenced port, cargo entry or ship is missing.
         // Check links before a damaged career can reach the display or replace an autosave.
@@ -341,17 +340,29 @@ public sealed partial class Career
         if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - new DateOnly(rules.Data.Start.Year, 3, 1).DayNumber ||
             State.Calendar != (long)Day || State.InPort is { } port && !rules.Data.Towns.ContainsKey(port))
             throw new InvalidDataException("The date or port is invalid.");
+        if (file.Version == 1) ExpandChart();
         if (!rules.Data.Towns.Keys.ToHashSet().SetEquals(State.Ports.Keys) ||
-            State.Ports.Values.Any(p => Goods.Any(g => !p.Stores.ContainsKey(g))) ||
+            State.Ports.Values.Any(p => p.Population < 1 || p.Governor.Length == 0 || Goods.Any(g => !p.Stores.ContainsKey(g))) ||
             Goods.Any(g => !Company.Cargo.ContainsKey(g)) ||
-            !State.Standing.Keys.ToHashSet().SetEquals([Nation.England, Nation.France, Nation.Spain]))
+            !State.Standing.Keys.ToHashSet().SetEquals([Nation.England, Nation.France, Nation.Spain, Nation.Netherlands]))
             throw new InvalidDataException("Port, cargo or nation records are missing.");
+
+        if (State.Ports.Values.Any(p => p.Inspection < 0 || p.Fort is < 0 or > 100 || p.Garrison < 0 || p.Wealth < 0 ||
+                p.Expected.Any(l => l.Day < 0 || l.Goods.Any(g => !Enum.IsDefined(g))) ||
+                p.RaidUntil.Keys.Any(g => !Enum.IsDefined(g))))
+            throw new InvalidDataException("A harbour has invalid records.");
+
+        bool Valid(Report r) => IsPort(r.Origin) && r.Day >= 0 && r.Day <= Day && Goods.All(r.Prices.ContainsKey);
+        foreach (var book in State.Ports.Values.Select(p => p.Post).Append(State.Notebook))
+            if (book.Any(pair => pair.Key != pair.Value.Origin || !Valid(pair.Value)))
+                throw new InvalidDataException("A letter is missing its origin, date or prices.");
 
         bool Exists(int id, string kind) => rules.Ships.ContainsKey(kind) &&
             (id == -1 || World.Captains.Any(c => c.Ship.Id == id && c.Ship.Kind == kind));
         foreach (var vessel in State.Vessels)
         {
-            if (!Exists(vessel.Ship, vessel.Kind) || !rules.Temperaments.ContainsKey(vessel.Temper) ||
+            if (vessel.Dispatch is { } mail && (!IsPort(mail.Destination) || !Enum.IsDefined(mail.Purpose) || mail.Letter is { } letter && !Valid(letter)) ||
+                !Exists(vessel.Ship, vessel.Kind) || !rules.Temperaments.ContainsKey(vessel.Temper) ||
                 !rules.Chart.Places.ContainsKey(vessel.To) || !rules.Chart.Places.ContainsKey(vessel.From) ||
                 !vessel.Lying && vessel.Way.Length == 0)
                 throw new InvalidDataException("A ship has no valid captain or route.");

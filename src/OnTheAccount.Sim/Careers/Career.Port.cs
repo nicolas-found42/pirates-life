@@ -41,6 +41,7 @@ public sealed partial class Career
         Player.Helm = 0;
         Note(LogKind.Port, $"You anchor at {harbour.Name}.");
         Pass(Rules.Data.Trade.VisitDays);
+        CallOnContacts(port);
         Desert();
         return Reply.Yes(harbour.Name);
     }
@@ -49,6 +50,7 @@ public sealed partial class Career
     {
         if (State.InPort is not { } port) return Reply.No("You are at sea.");
         if (Laden > Hold + 0.01) return Reply.No($"You have {Laden - Hold:0} tons more than your ships can carry. Sell some first.");
+        Keep(State.Notebook, WriteReport(port, "Your own visit"));
         State.InPort = null;
         var harbour = Rules.Chart.Map.Harbours[port];
         Player.MoveTo(harbour.Anchorage(), harbour.Seaward, Flagship.Speed * 0.3);
@@ -82,7 +84,11 @@ public sealed partial class Career
         var news = landing is null ? store.Makes > store.Uses ? "It is made here" : "No ship has brought any lately"
             : Day - landing.Day > 90 ? $"Nothing has come in for {(Day - landing.Day) / 30.4:0} months"
             : $"The {landing.Ship} landed {landing.Tons:0} tons {Math.Max(1, Day - landing.Day):0} days ago";
-        return new Quote(price, price * Rules.Data.Trade.Pays, Rules.Data.Goods[good].Price, port.Stores[good], store.Usual, $"{plenty}. {news}.");
+        if (port.StormUntil > Day && good == Good.Provisions) news += ". Storm damage";
+        if (port.RaidUntil.GetValueOrDefault(good) > Day) news += ". Raided shipping";
+        if (port.TreatyUntil > Day) news += ". Lower duties under treaty";
+        if (good == Good.Munitions && AtWar(key)) news += ". Wartime demand";
+        return new Quote(price, Bid(key, good, port.Stores[good] + 1), Rules.Data.Goods[good].Price, port.Stores[good], store.Usual, $"{plenty}. {news}.");
     }
 
     /// <summary>Everything you can spend: the chest first, then your own fortune.</summary>
@@ -124,6 +130,15 @@ public sealed partial class Career
         return Reply.No(Room < 1 ? "Your hold is full." : port.Stores[good] < 1 ? "There is none left." : "You can't pay for it.");
     }
 
+    // Bid at stock after landing, the exact inverse of removing the same ton.
+    // Even the narrower treaty spread must leave buying back unprofitable.
+    private double Bid(string key, Good good, double stock)
+    {
+        var pays = Rules.Data.Trade.Pays;
+        if (State.Ports[key].TreatyUntil > Day) pays += (1 - pays) * .6;
+        return PriceAt(key, good, stock) * pays;
+    }
+
     public Reply Sell(Good good, double tons)
     {
         if (State.InPort is not { } key) return Reply.No("You are at sea.");
@@ -131,8 +146,8 @@ public sealed partial class Career
         var (sold, got) = (0.0, 0.0);
         while (sold < tons && Company.Cargo[good] >= 0.05)
         {
-            var part = Math.Min(1, Company.Cargo[good]);
-            var price = PriceAt(key, good, port.Stores[good]) * Rules.Data.Trade.Pays * part;
+            var part = Math.Min(1, Math.Min(tons - sold, Company.Cargo[good]));
+            var price = Bid(key, good, port.Stores[good] + part) * part;
             if (price > port.Purse) break;
             port.Purse -= price;
             port.Stores[good] += part;
@@ -194,24 +209,6 @@ public sealed partial class Career
         Note(LogKind.Crew, $"Crew: better. You stood them a night at {Here!.Tavern} for {DrinksCost:0} pesos of your own.", $"morale {Company.Morale:0}");
         SetSpirits();
         return Reply.Yes("They drink your health until dawn.");
-    }
-
-    /// <summary>What people are saying. All of it is true today.</summary>
-    public IReadOnlyList<string> Rumours()
-    {
-        List<string> heard = [];
-        var here = State.InPort;
-        var dear = Rules.Data.Towns.Keys.Where(k => k != here && Refusal(k) is null).SelectMany(k => Goods.Select(g => (Port: k, Good: g, Ratio: Ask(k, g).Buy / Rules.Data.Goods[g].Price)))
-            .OrderByDescending(p => p.Ratio).Where(p => p.Ratio > 1.3).Take(2);
-        heard.AddRange(dear.Select(p => $"{Rules.Data.Goods[p.Good].Name} are fetching {p.Ratio:0.0} times the usual price in {PlaceName(p.Port)}."));
-        var rich = State.Vessels.Where(v => v is { Trade: Trade.Merchant, Lying: false } && v.Laden > 10 && v.Nation != Here?.Nation).OrderByDescending(v => Worth(v.Cargo) + v.Gold).Take(2);
-        heard.AddRange(rich.Select(v => $"The {Adjective(v.Nation)} {Rules.Ships[v.Kind].Called} {v.Name} is bound for {PlaceName(v.To)} with {Rules.Data.Goods[v.Cargo.MaxBy(c => c.Value).Key].Name.ToLowerInvariant()}. She was last seen off {Nearest(v.Position)}."));
-        if (State.Vessels.Where(v => v is { Trade: Trade.Pirate, Lying: false }).MinBy(v => (v.Position - Player.Position).Length) is { } pirate)
-            heard.Add($"The pirate {pirate.Name} is prowling off {Nearest(pirate.Position)}.");
-        var hunters = State.Vessels.Where(v => v.Trade == Trade.Warship && State.Standing[v.Nation] <= Rules.Data.Standing.Hostile && !v.Lying).Take(1);
-        heard.AddRange(hunters.Select(v => $"The {Adjective(v.Nation)} {v.Name} has orders to find you. She is off {Nearest(v.Position)}."));
-        if (heard.Count == 0) heard.Add("Nothing worth repeating. It has been a quiet month.");
-        return heard;
     }
 
     // The shipwright

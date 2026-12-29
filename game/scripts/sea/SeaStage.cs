@@ -12,7 +12,10 @@ public abstract partial class SeaStage : Node3D
     private readonly ShaderMaterial water = new() { Shader = GD.Load<Shader>("res://shaders/sea.gdshader") };
     private readonly Dictionary<int, ShipView> views = [];
     private readonly List<Command> pending = [];
-    private readonly List<Town> towns = [];
+    private readonly Dictionary<string, Town> towns = [];
+    private Land? land;
+    private Func<string, Nation>? flag;
+    private Vec2? lastSurvey;
     private (string Look, Livery Livery)[] looks = [];
     private MeshInstance3D sea = null!;
     private Vector2 windOffset;
@@ -74,22 +77,38 @@ public abstract partial class SeaStage : Node3D
     /// <summary>Raises the land of a chart, builds its towns and colours the water by its depths.</summary>
     protected void Raise(Chart chart, Func<string, Nation> nation)
     {
-        var depths = Image.CreateEmpty(chart.Columns, chart.Rows, false, Image.Format.Rgf);
-        for (var r = 0; r < chart.Rows; r++)
-            for (var c = 0; c < chart.Columns; c++)
-                depths.SetPixel(c, r, new Color(chart.Shore[r * chart.Columns + c], chart.Shoal[r * chart.Columns + c], 0));
+        var pixels = new byte[chart.Columns * chart.Rows * 2 * sizeof(float)];
+        var values = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(pixels.AsSpan());
+        for (var i = 0; i < chart.Shore.Length; i++)
+            (values[2 * i], values[2 * i + 1]) = (chart.Shore[i], chart.Shoal[i]);
+        var depths = Image.CreateFromData(chart.Columns, chart.Rows, false, Image.Format.Rgf, pixels);
         water.SetShaderParameter("chart", ImageTexture.CreateFromImage(depths));
         water.SetShaderParameter("chart_origin", new Vector2((float)chart.Left, (float)chart.Top));
         water.SetShaderParameter("chart_cell", Chart.Cell);
         water.SetShaderParameter("charted", true);
 
-        var land = new Land(chart);
+        land = new Land(chart, World);
+        flag = nation;
         AddChild(land);
         AddChild(new Wildlife(chart, World, Sky));
+        SurveyTowns();
+    }
+
+    // The furthest visible buildings are 1,500 m away. Keep an extra band loaded
+    // so doubling back across a boundary never rebuilds the town every frame.
+    private void SurveyTowns()
+    {
+        if (land is null || flag is null || World.Sea.Chart is not { } chart) return;
+        var at = Player.Position;
+        if (lastSurvey is { } last && (at - last).Length < 64) return;
+        lastSurvey = at;
         foreach (var (key, harbour) in chart.Map.Harbours)
         {
-            var town = new Town(harbour, nation(key), chart, land);
-            towns.Add(town);
+            var range = (harbour.Town() - at).Length;
+            if (range > 2600 && towns.Remove(key, out var gone)) gone.QueueFree();
+            if (range > 2100 || towns.ContainsKey(key)) continue;
+            var town = new Town(harbour, flag(key), chart, land);
+            towns.Add(key, town);
             AddChild(town);
         }
     }
@@ -120,11 +139,13 @@ public abstract partial class SeaStage : Node3D
         }
     }
 
+    protected virtual int TravelPace => 1;
+
     public override void _Process(double delta)
     {
         if (Leaving()) return;
         ReadInput((float)delta);
-        if (!Frozen) unspent = Math.Min(unspent + delta, 0.1);
+        if (!Frozen) unspent = Math.Min(unspent + delta * TravelPace, 0.15);
         else unspent = 0;
         while (unspent >= Sim.World.TickSeconds)
         {
@@ -155,7 +176,8 @@ public abstract partial class SeaStage : Node3D
         // Move the water in whole cells so its corners never swim under the camera.
         sea.Position = new Vector3(Mathf.Snapped(focus.X, 60), 0, Mathf.Snapped(focus.Z, 60));
         Sky.Show((float)(World.Weather?.Hour ?? 0.32), (float)(World.Weather?.Darkness ?? 0), fury, (float)World.Clearness, focus, frame);
-        foreach (var town in towns) town.Fly(World.Wind.From, Clock);
+        SurveyTowns();
+        foreach (var town in towns.Values) town.Fly(World.Wind.From, Clock, Player.Position);
         ShowWater(frame);
         ShowHud(frame);
     }

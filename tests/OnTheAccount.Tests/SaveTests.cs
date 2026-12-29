@@ -70,9 +70,40 @@ public sealed class SaveTests : IDisposable
     public void Saves_carry_a_version_and_newer_ones_are_refused_politely()
     {
         var json = new Career(GameData.Rules, 1).Save();
-        Assert.StartsWith("{\"version\":1,", json);
-        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":1,", "\"version\":99,"), "Later"));
+        Assert.StartsWith("{\"version\":2,", json);
+        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":2,", "\"version\":99,"), "Later"));
         Assert.Contains("newer version of the game", error.Message);
+    }
+
+    [Fact]
+    public void An_old_career_keeps_its_berth_hold_and_market_on_the_larger_chart()
+    {
+        var file = SaveFile.Read(new Career(GameData.Rules, 3).Save(), "Tortuga") with { Version = 1 };
+        var state = file.Career;
+        string[] ports = ["portRoyal", "santiago", "baracoa", "petitGoave", "portDePaix", "tortuga"];
+        foreach (var key in state.Ports.Keys.Except(ports).ToArray()) state.Ports.Remove(key);
+        state.Standing.Remove(Nation.Netherlands);
+        state.Notebook.Clear();
+        state.Vessels.Clear();
+        foreach (var good in new[] { Good.Hides, Good.Logwood, Good.Cocoa, Good.Munitions })
+        {
+            state.Company.Cargo.Remove(good);
+            foreach (var port in state.Ports.Values) port.Stores.Remove(good);
+        }
+        state.Company.Cargo[Good.Sugar] = 7;
+        state.Ports["tortuga"].Stores[Good.Cloth] = 23;
+        var expanded = Career.Load(GameData.Rules, DataFile.Write(file), "Tortuga");
+        Assert.Equal("tortuga", expanded.State.InPort);
+        Assert.Equal(GameData.Chart.Places["tortuga"], expanded.Player.Position);
+        Assert.Equal(53, expanded.State.Ports.Count);
+        Assert.Equal(7, expanded.Company.Cargo[Good.Sugar]);
+        Assert.Equal(0, expanded.Company.Cargo[Good.Cocoa]);
+        Assert.Equal(23, expanded.State.Ports["tortuga"].Stores[Good.Cloth]);
+        var json = expanded.Save();
+        Assert.Equal(json, Career.Load(GameData.Rules, json, "Caribbean").Save());
+
+        state.Ports.Remove("santiago");
+        Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, DataFile.Write(file), "Incomplete"));
     }
 
     [Fact]

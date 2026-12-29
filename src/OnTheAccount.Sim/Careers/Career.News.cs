@@ -1,0 +1,194 @@
+namespace OnTheAccount.Sim;
+
+public enum Consignment { None, Governor, Settlers, Soldiers, Treaty, Supplies }
+
+/// <summary>A letter is written at departure. No reference into the living market may escape with it.</summary>
+public sealed record Report(string Origin, string Source, int Day, int Population, int Garrison, int Fort,
+    int Wealth, string Governor, string Event, Dictionary<Good, int> Prices, bool Approximate = false);
+public sealed record Overdue(double Day, string Ship, string Purpose, Good[] Goods);
+public sealed record Dispatch(string Destination, Consignment Purpose, Report? Letter);
+
+public sealed partial class Career
+{
+    private Port Found(TownData town)
+    {
+        var port = new Port
+        {
+            Population = town.Population, Wealth = town.Purse, Governor = town.Governor,
+            Garrison = town.Independent ? 0 : (int)(town.Purse / 26), Fort = town.Independent ? 0 : (int)(town.Purse / 100),
+            Stores = town.Stores.ToDictionary(s => s.Key, s => s.Value.Usual * luck.Range(0.75, 1.25)),
+            Purse = town.Purse, Men = town.Men, Landings = [], Charity = false,
+        };
+        return port;
+    }
+
+    private Report WriteReport(string key, string source)
+    {
+        var port = State.Ports[key];
+        return new Report(key, source, (int)Day, port.Population, port.Garrison, port.Fort, (int)port.Wealth, port.Governor,
+            port.TidingsUntil > Day ? port.Tidings : "", Goods.ToDictionary(g => g, g => (int)Math.Round(PriceAt(key, g, port.Stores[g]))));
+    }
+
+    private static void Keep(Dictionary<string, Report> book, Report letter)
+    {
+        if (!book.TryGetValue(letter.Origin, out var old) || letter.Day > old.Day ||
+            letter.Day == old.Day && (!letter.Approximate || old.Approximate)) book[letter.Origin] = letter;
+    }
+
+    public Report? Knows(string key) => State.InPort == key ? WriteReport(key, "Your own visit") : State.Notebook.GetValueOrDefault(key);
+    public DateOnly ReportDate(Report letter) => new DateOnly(Rules.Data.Start.Year, 3, 1).AddDays(letter.Day);
+    public bool Stale(Report letter) => Day - letter.Day > 90;
+
+    private void CallOnContacts(string key)
+    {
+        var port = State.Ports[key];
+        port.Visits++;
+        Keep(State.Notebook, WriteReport(key, "Your own visit"));
+        // A stranger hears one story. Regular visitors see more of the newest shipping letters.
+        foreach (var report in port.Post.Values.OrderByDescending(r => r.Day).Take(Math.Min(6, port.Visits)))
+            Keep(State.Notebook, port.Visits > 1 ? report : report with
+            {
+                Approximate = true,
+                Prices = report.Prices.ToDictionary(p => p.Key, p => Math.Max(5, (int)Math.Round(p.Value / 5.0) * 5)),
+            });
+    }
+
+    public string Purpose(Vessel ship) => ship.Dispatch?.Purpose switch
+    {
+        Consignment.Governor => "new governor",
+        Consignment.Settlers => "settlers",
+        Consignment.Soldiers => "reinforcements",
+        Consignment.Treaty => "trade treaty",
+        Consignment.Supplies => "relief stores",
+        _ => ship.Trade == Trade.Pirate ? "raiding" : ship.Trade == Trade.Warship ? "patrol" : "merchant",
+    };
+
+    private void SealOrders(Vessel vessel)
+    {
+        if (!IsPort(vessel.To) || vessel.Trade == Trade.Pirate) return;
+        var target = Town(vessel.To);
+        var purpose = Consignment.None;
+        if (vessel.Trade == Trade.Warship && target.Nation == vessel.Nation)
+        {
+            purpose = luck.NextDouble() switch
+            {
+                < .08 => Consignment.Governor,
+                < .28 => Consignment.Soldiers,
+                < .42 => Consignment.Treaty,
+                < .60 => Consignment.Settlers,
+                _ => Consignment.None,
+            };
+        }
+        else
+        {
+            bool Relief(Good good) => vessel.Cargo.GetValueOrDefault(good) >= 5 &&
+                State.Ports[vessel.To].Stores[good] < target.Stores[good].Usual * .7;
+            if (Relief(Good.Provisions) || Relief(Good.Munitions)) purpose = Consignment.Supplies;
+        }
+        vessel.Dispatch = new Dispatch(vessel.To, purpose, IsPort(vessel.From) ? WriteReport(vessel.From, vessel.Name) : null);
+    }
+
+    private void Deliver(Vessel vessel, Port port)
+    {
+        if (vessel.Dispatch is not { } mail || mail.Destination != vessel.To) return;
+        if (mail.Letter is { } letter)
+        {
+            Keep(port.Post, letter);
+            if (State.InPort == vessel.To && port.Visits > 1) Keep(State.Notebook, letter);
+        }
+        var town = Town(vessel.To);
+        switch (mail.Purpose)
+        {
+            case Consignment.Governor:
+                port.Governor = $"The new {town.Office.ToLowerInvariant()} ({Date.Year})";
+                port.Wealth = Math.Min(town.Purse * 2, port.Wealth + 250);
+                break;
+            case Consignment.Settlers:
+                port.Population = Math.Min(town.Population * 2, port.Population + 110);
+                port.Men += 5;
+                break;
+            case Consignment.Soldiers:
+                port.Garrison = Math.Min((int)town.Purse / 8, port.Garrison + 45);
+                port.Fort = Math.Min(100, port.Fort + 4);
+                break;
+            case Consignment.Treaty:
+                port.TreatyUntil = Day + 120;
+                break;
+            case Consignment.Supplies:
+                if (vessel.Cargo.GetValueOrDefault(Good.Provisions) + vessel.Cargo.GetValueOrDefault(Good.Munitions) < 1) return;
+                port.Wealth = Math.Min(town.Purse * 2, port.Wealth + vessel.Laden);
+                break;
+            default: return;
+        }
+        port.Deliveries++;
+        if (mail.Purpose != Consignment.Supplies || port.TidingsUntil <= Day)
+            Record(port, $"{vessel.Name} brought {Purpose(vessel)}");
+        if (State.InPort == vessel.To)
+            Note(LogKind.Port, $"The {vessel.Name} brought {Purpose(vessel)} to {PlaceName(vessel.To)}.");
+    }
+
+    private void Record(Port port, string news)
+    {
+        port.Tidings = news;
+        port.TidingsUntil = Day + 60;
+    }
+
+    // An intercepted letter never arrives. The port can only tell that a ship
+    // is overdue once she would have had time to finish the crossing.
+    private void Missed(Vessel ship)
+    {
+        if (ship.Lying || !State.Ports.TryGetValue(ship.To, out var port)) return;
+        var lost = ship.Cargo.Where(c => c.Value >= .5).Select(c => c.Key).ToArray();
+        var errand = ship.Dispatch is { Purpose: not Consignment.None };
+        if (!errand && lost.Length == 0) return;
+        var metres = Rules.Chart.StillToSail(ship.To, ship.Position);
+        var speed = Passage.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[ship.Kind], ship.Position,
+            Heading(ship), ship.Sails, Date, World.Wind.From, World.Wind.Strength, World.Wind.Held);
+        var what = errand ? Purpose(ship) : "cargo";
+        port.Expected.Add(new Overdue(Day + Math.Clamp(metres / speed, 2, 365), ship.Name, what, lost));
+        if (ship.Ship >= 0) Note(LogKind.Sea, $"The {ship.Name} will never bring {what} to {PlaceName(ship.To)}.");
+    }
+
+    private void TendSettlement(string key, Port port)
+    {
+        var town = Town(key);
+        port.Inspection = Math.Max(0, port.Inspection - .75);
+        for (var i = port.Expected.Count - 1; i >= 0; i--)
+        {
+            var late = port.Expected[i];
+            if (Day < late.Day) continue;
+            port.Expected.RemoveAt(i);
+            foreach (var good in late.Goods) port.RaidUntil[good] = Day + 25;
+            Record(port, $"The {late.Ship} is overdue with {late.Purpose}");
+        }
+        var hungry = port.Stores[Good.Provisions] < town.Stores[Good.Provisions].Usual * 0.25;
+        var target = town.Purse * (hungry ? 0.58 : 1);
+        port.Wealth += (target - port.Wealth) / 200;
+        if (State.Calendar % 30 == 0)
+        {
+            port.Population += (int)((town.Population * (hungry ? .58 : 1) - port.Population) / 26);
+            if (hungry && port.Garrison > 15) port.Garrison -= Math.Max(1, port.Garrison / 50);
+        }
+        var at = Rules.Chart.Places[key];
+        // Distant ports face the same seasonal risk even outside the local weather simulation.
+        if (Day < port.StormUntil || !(World.Weather!.HarmAt(at) > 0.6 || luck.Chance(Passage.HurricaneSeason(Date) ? 0.0016 : 0.0002))) return;
+        port.StormUntil = Day + 35;
+        port.Stores[Good.Provisions] *= 0.52;
+        port.Wealth *= 0.88;
+        port.Fort = Math.Max(0, port.Fort - 4);
+        Record(port, "Storm damage on the quays");
+    }
+
+    public IReadOnlyList<string> Rumours()
+    {
+        List<string> heard = [];
+        foreach (var r in State.Notebook.Values.Where(r => r.Origin != State.InPort && r.Source != "Your own visit").OrderByDescending(r => r.Day).Take(4))
+        {
+            var best = Goods.MaxBy(g => r.Prices[g] / Rules.Data.Goods[g].Price);
+            var eventText = r.Event.Length > 0 ? $" {r.Event}." : "";
+            heard.Add($"{r.Source}, {ReportDate(r):d MMM yyyy}{(Stale(r) ? " (old news)" : "")}. {PlaceName(r.Origin)} asked {(r.Approximate ? "about " : "")}{r.Prices[best]} pesos a ton for {Rules.Data.Goods[best].Name.ToLowerInvariant()}.{eventText}");
+        }
+        if (heard.Count == 0) heard.Add("No letters yet. Call again and the regulars will share more news.");
+        return heard;
+    }
+}

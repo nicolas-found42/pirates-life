@@ -20,7 +20,9 @@ SHIP_PAINTS = {"planks", "band", "trim", "deck", "spar", "sail", "iron", "glass"
 TOWNS = """house_english house_spanish house_french shack tavern warehouse church_english church_spanish chapel_french fort_star
 fort_round governor_house dock crane palm palm_clump tree_clump windmill lighthouse hut_market rocks beached_hulk small_boat buoy
 cart well garden cottage_english cottage_spanish cottage_french cottage_pirate grove_far banana mangrove bush cactus grass sea_grape
-stack driftwood rock_arch skull_rock waterfall idol cabin dead_tree gull dolphin""".split()
+stack driftwood rock_arch skull_rock waterfall idol cabin dead_tree gull dolphin
+horseshoe anvil knife monolith geyser totem gibbet inca_temple old_temple small_temple temple_stair temple_wall bare_tree
+boarded_shack painted_rock""".split()
 SCENES = """port_english port_spanish port_french port_pirate merchant tavern shipwright governor divide prize jail marooned
 chart_paper title""".split()
 PORTRAITS = """governor_english governor_spanish governor_french governor_pirate merchant tavern_contact shipwright captain_proud

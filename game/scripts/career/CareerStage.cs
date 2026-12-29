@@ -81,7 +81,37 @@ public partial class CareerStage(Career career) : SeaStage
 
     protected override float SeenFrom(Ship ship) => ship == Player || Gap(ship) < Sight * 1.1 ? 1 : 0;
 
-    protected override void Advance(Command[] commands) => career.Step(commands);
+    private PassagePilot? pilot;
+    public bool Following => pilot is not null;
+    protected override int TravelPace => pilot?.Pace(World) ?? 1;
+
+    protected override void Advance(Command[] commands)
+    {
+        if (pilot is null)
+        {
+            career.Step(commands);
+            return;
+        }
+        if (!career.AtSea || pilot.Destination != Course || pilot.Stop(World) is not null)
+        {
+            pilot = null;
+            career.Step(commands);
+            return;
+        }
+        var (helm, sail) = pilot.Orders(World);
+        career.Step(helm, sail);
+        if (!career.AtSea || pilot.Stop(World) is { } || World.Captains.Any(c => c.Behaviour == Behaviour.Raider && Gap(c.Ship) < 400))
+        {
+            var message = pilot.Stop(World) ?? "Take the helm";
+            if (career.AtSea && World.Engagement is null && pilot.Arrived(World))
+            {
+                Halted = Frozen = true;
+                Course = null;
+            }
+            pilot = null;
+            hud!.Tell(message, 2);
+        }
+    }
 
     // The menu is on the way out, so leaving is always a choice made there.
     protected override bool Leaving() => false;
@@ -154,6 +184,25 @@ public partial class CareerStage(Career career) : SeaStage
 
         if (Input.IsActionJustPressed("halt")) Halted = !Halted;
         if (Sheets.Any || wait > 0) return;
+        if (Input.IsActionJustPressed("passage") && World.Engagement is null)
+        {
+            if (pilot is not null) pilot = null;
+            else if (Course is { } destination)
+            {
+                var requested = new PassagePilot(destination, career.Plot(destination).Via);
+                if (requested.Stop(World) is { } reason) hud!.Tell(reason, 2);
+                else
+                {
+                    Halted = false;
+                    pilot = requested;
+                }
+            }
+            else hud!.Tell("Choose a harbour on the chart first", 2);
+        }
+        if (Math.Abs(Input.GetAxis("helm_port", "helm_starboard")) > .1f ||
+            Input.IsActionJustPressed("sail_reduced") || Input.IsActionJustPressed("sail_full") ||
+            Input.IsActionJustPressed("attack") || Input.IsActionJustPressed("fire") || Input.IsActionJustPressed("port"))
+            pilot = null;
         base.ReadInput(delta);
         if (Input.IsActionJustPressed("sail_full") && Player.Sail != Sail.Full) Sound.Play("sail_set", 0.8f);
         if (Input.IsActionJustPressed("sail_reduced") && Player.Sail != Sail.Reduced) Sound.Play("sail_reef", 0.8f);
@@ -234,9 +283,15 @@ public partial class CareerStage(Career career) : SeaStage
     private void PutIn()
     {
         var port = career.Offing;
+        if (career.ClosedHarbour is not null)
+        {
+            Sheets.Open(new SmugglingSheet(this));
+            return;
+        }
         var reply = career.EnterPort();
         if (reply.Done)
         {
+            Halted = false;
             Sound.Play("ship_bell");
             Learn("port");
             return;
