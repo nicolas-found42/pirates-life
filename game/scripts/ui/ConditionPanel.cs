@@ -21,22 +21,31 @@ public partial class ConditionPanel : VBoxContainer
     public ConditionPanel()
     {
         AddThemeConstantOverride("separation", 4);
-        title = this.Text(size: 21);
+        var headBand = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        headBand.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color("e5d3ae", 0.44f),
+            BorderColor = new Color(Ui.Ink, 0.28f),
+            BorderWidthBottom = 1,
+            ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 2, ContentMarginBottom = 3,
+        });
+        AddChild(headBand);
+        title = headBand.Text(size: 21);
         title.AddThemeFontOverride("font", Ui.Heading);
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        AddChild(new ColorRect { Color = new Color(Ui.Ink, 0.18f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        AddChild(new ColorRect { Color = new Color(Ui.Gold, 0.42f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
 
         foreach (var (part, icon) in Parts)
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 7);
             AddChild(row);
-            row.Glyph(icon, 14f, new Color(Ui.Soft, 0.85f));
+            row.Glyph(icon, 18f);
             var label = row.Text(part, 13, Ui.Faded);
             label.AddThemeFontOverride("font", Ui.SmallCaps);
             label.CustomMinimumSize = new Vector2(46, 0) * Ui.Scale;
             label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            var bar = new EngravedGauge(158f, 12f, Ui.Green);
+            var bar = new EngravedGauge(164f, 14f, Ui.Green);
             row.AddChild(bar);
             var figure = row.Text(size: 15);
             figure.HorizontalAlignment = HorizontalAlignment.Right;

@@ -148,31 +148,49 @@ public partial class InkButton : Button
             {
                 var strip = Art.Picture(focused || hovered || pressed ? "ui/btn_primary_focus_strip.png" : "ui/btn_primary_strip.png");
                 DrawUnstretchedStrip(strip, rect.GrowIndividual(4, 2, 4, 2), 42f);
-                // Delicate single archival gold-cream inner rule so the organic oil-bristle ends breathe
-                var inset = new Rect2(20, 12, Size.X - 40, Size.Y - 24);
-                DrawRect(inset, new Color(PrimarySoft, focused || hovered ? 0.56f : 0.34f), false, 1.0f);
+                // Dynamic antique-gold vertical end borders & corner diamond rosettes matching the continuous gilded strip rails
+                var gold = new Color("e8c066", focused || hovered ? 0.92f : 0.72f);
+                var goldSoft = new Color("cfa04a", focused || hovered ? 0.62f : 0.42f);
+                var lx = 12f;
+                var rx = Size.X - 12f;
+                var ty = 9.5f;
+                var by = Size.Y - 9.5f;
+                DrawLine(new Vector2(lx, ty), new Vector2(lx, by), gold, 1.5f, true);
+                DrawLine(new Vector2(rx, ty), new Vector2(rx, by), gold, 1.5f, true);
+                DrawLine(new Vector2(lx + 4f, ty + 3.5f), new Vector2(lx + 4f, by - 3.5f), goldSoft, 1.0f, true);
+                DrawLine(new Vector2(rx - 4f, ty + 3.5f), new Vector2(rx - 4f, by - 3.5f), goldSoft, 1.0f, true);
+                foreach (var cx in new[] { lx + 2f, rx - 2f })
+                    foreach (var cy in new[] { ty + 2f, by - 2f })
+                        Diamond(new Vector2(cx, cy), 3.2f, gold);
             }
         }
         else if (IsTab)
         {
+            var tabRect = new Rect2(2, 2, Size.X - 4, Size.Y - 5);
             if (ActiveTab || focused)
             {
                 var wash = Art.Picture(ActiveTab ? "ui/brush_focus.png" : "ui/brush_hover.png");
-                DrawUnstretchedStrip(wash, new Rect2(2, 2, Size.X - 4, Size.Y - 6), 22f);
+                DrawUnstretchedStrip(wash, tabRect, 22f);
             }
             else if (hovered && !disabled)
             {
-                DrawUnstretchedStrip(Art.Picture("ui/brush_hover.png"), new Rect2(2, 2, Size.X - 4, Size.Y - 6), 22f);
+                DrawUnstretchedStrip(Art.Picture("ui/brush_hover.png"), tabRect, 22f);
             }
+            else
+            {
+                DrawRect(tabRect, new Color("eadcc0", 0.34f));
+            }
+            DrawRect(tabRect, new Color(Ui.Ink, ActiveTab ? 0.36f : 0.16f), false, 1.0f);
 
             if (ActiveTab)
             {
-                DrawLine(new Vector2(6, Size.Y - 4.5f), new Vector2(Size.X - 6, Size.Y - 4.5f), Ui.Red, 2.2f, true);
-                DrawLine(new Vector2(10, Size.Y - 1.5f), new Vector2(Size.X - 10, Size.Y - 1.5f), new Color(Ui.Red, 0.42f), 1.0f, true);
+                DrawLine(new Vector2(5, Size.Y - 4.5f), new Vector2(Size.X - 5, Size.Y - 4.5f), Ui.Red, 2.3f, true);
+                DrawLine(new Vector2(9, Size.Y - 1.5f), new Vector2(Size.X - 9, Size.Y - 1.5f), Ui.Gold, 1.2f, true);
+                Diamond(new Vector2(Size.X * 0.5f, Size.Y - 4.5f), 3.4f, Ui.Red);
             }
             else if (focused)
             {
-                DrawLine(new Vector2(8, Size.Y - 3.5f), new Vector2(Size.X - 8, Size.Y - 3.5f), new Color(Ui.Gold, 0.85f), 1.8f, true);
+                DrawLine(new Vector2(7, Size.Y - 3.5f), new Vector2(Size.X - 7, Size.Y - 3.5f), new Color(Ui.Gold, 0.90f), 1.9f, true);
             }
             else
             {
@@ -181,45 +199,57 @@ public partial class InkButton : Button
         }
         else if (centred)
         {
-            // Compact ledger chip (steppers, merchant quantities, chart zoom/layers)
+            // Compact beveled ivory/bone engraved chip (steppers, merchant quantities, command keypad, zoom)
+            var chip = new Rect2(1.5f, 1.5f, Size.X - 3f, Size.Y - 4.5f);
             if (!disabled && (focused || selected) && !pressed)
             {
-                DrawUnstretchedStrip(Art.Picture("ui/brush_focus.png"), new Rect2(0, 1, Size.X, Size.Y - 4), 16f);
-                DrawLine(new Vector2(8, Size.Y - 4.5f), new Vector2(Size.X - 8, Size.Y - 4.5f), Ui.Red, 2.0f, true);
+                DrawRect(chip, new Color("f7ecd4", 0.92f));
+                DrawUnstretchedStrip(Art.Picture("ui/brush_focus.png"), chip, 16f);
+                DrawRect(chip, new Color(Ui.Red, 0.65f), false, 1.3f);
+                DrawLine(new Vector2(6, Size.Y - 4.0f), new Vector2(Size.X - 6, Size.Y - 4.0f), Ui.Red, 2.0f, true);
             }
             else if (!disabled && (hovered || selected || pressed))
             {
-                DrawUnstretchedStrip(Art.Picture("ui/brush_hover.png"), new Rect2(0, 1, Size.X, Size.Y - 4), 16f);
-                DrawLine(new Vector2(8, Size.Y - 4.5f), new Vector2(Size.X - 8, Size.Y - 4.5f), new Color(Ui.Ink, 0.42f), 1.2f, true);
+                DrawRect(chip, new Color("f4e6c8", 0.85f));
+                DrawUnstretchedStrip(Art.Picture("ui/brush_hover.png"), chip, 16f);
+                DrawRect(chip, new Color(Ui.Ink, 0.44f), false, 1.1f);
+                DrawLine(new Vector2(6, Size.Y - 4.0f), new Vector2(Size.X - 6, Size.Y - 4.0f), new Color(Ui.Gold, 0.72f), 1.4f, true);
             }
             else if (!disabled)
             {
-                DrawLine(new Vector2(8, Size.Y - 4.5f), new Vector2(Size.X - 8, Size.Y - 4.5f), new Color(Ui.Ink, 0.20f), 1.0f, true);
+                DrawRect(chip, new Color("efe1c1", 0.56f));
+                DrawLine(new Vector2(chip.Position.X + 1, chip.Position.Y + 1), new Vector2(chip.End.X - 1, chip.Position.Y + 1), new Color(Ui.PaperLight, 0.85f), 1.0f);
+                DrawRect(chip, new Color(Ui.Ink, 0.28f), false, 1.0f);
+                DrawLine(new Vector2(6, Size.Y - 3.5f), new Vector2(Size.X - 6, Size.Y - 3.5f), new Color(Ui.Ink, 0.22f), 1.0f, true);
+            }
+            else
+            {
+                DrawRect(chip, new Color("e9dab7", 0.28f));
+                DrawRect(chip, new Color(Ui.Ink, 0.14f), false, 1.0f);
             }
         }
         else
         {
-            // Standard ledger entry: unstretched watercolor brush wash + integrated AniCraft vermilion bookmark ribbon
+            // Standard ledger entry: unstretched watercolor brush wash + gold-stitched AniCraft vermilion bookmark ribbon
             var washRect = new Rect2(10, 0, Math.Max(20f, Size.X - 12), Size.Y);
             if (selected || focused)
             {
                 DrawUnstretchedStrip(Art.Picture("ui/brush_focus.png"), washRect, 34f);
-                // Crisp AniCraft hand-brushed vermilion ribbon integrated smoothly into the left margin
                 var ribbon = Art.Picture("ui/ribbon_mark.png");
-                var rh = Math.Clamp(Size.Y - 12f, 22f, 52f);
+                var rh = Math.Clamp(Size.Y - 10f, 24f, 56f);
                 var rw = rh * (ribbon.GetWidth() / (float)ribbon.GetHeight());
-                DrawTextureRect(ribbon, new Rect2(2f, (Size.Y - rh) * 0.5f, rw, rh), false);
-                // Subtle warm iron-gall baseline under the focused row
-                DrawLine(new Vector2(34, Size.Y - 2.0f), new Vector2(Size.X - 16, Size.Y - 2.0f), new Color(Ui.Ink, 0.32f), 1.1f, true);
+                DrawTextureRect(ribbon, new Rect2(1f, (Size.Y - rh) * 0.5f, rw, rh), false);
+                DrawLine(new Vector2(36, Size.Y - 2.0f), new Vector2(Size.X - 16, Size.Y - 2.0f), new Color(Ui.Ink, 0.36f), 1.2f, true);
+                DrawLine(new Vector2(36, Size.Y - 0.5f), new Vector2(Size.X - 16, Size.Y - 0.5f), new Color(Ui.Gold, 0.32f), 0.9f, true);
             }
             else if (hovered && !disabled)
             {
                 DrawUnstretchedStrip(Art.Picture("ui/brush_hover.png"), washRect, 34f);
-                DrawLine(new Vector2(34, Size.Y - 1.5f), new Vector2(Size.X - 16, Size.Y - 1.5f), new Color(Ui.Ink, 0.22f), 1.0f, true);
+                DrawLine(new Vector2(36, Size.Y - 1.5f), new Vector2(Size.X - 16, Size.Y - 1.5f), new Color(Ui.Ink, 0.24f), 1.0f, true);
             }
             else if (!disabled)
             {
-                DrawLine(new Vector2(34, Size.Y - 1.5f), new Vector2(Size.X - 14, Size.Y - 1.5f), new Color(Ui.Ink, 0.14f), 0.95f, true);
+                DrawLine(new Vector2(36, Size.Y - 1.5f), new Vector2(Size.X - 14, Size.Y - 1.5f), new Color(Ui.Ink, 0.16f), 0.95f, true);
             }
         }
 
@@ -246,7 +276,7 @@ public partial class InkButton : Button
             soft = focused || hovered ? Ui.Soft : Ui.Faded;
         }
 
-        var padL = Prominent ? 28f : (centred || IsTab) ? 10f : 36f;
+        var padL = Prominent ? 46f : (centred || IsTab) ? 10f : 40f;
         var padR = Prominent ? 28f : (centred || IsTab) ? 10f : 16f;
         var badgeReserve = 0f;
         var badgeSize = Math.Max(14, Mathf.RoundToInt(pt * 0.74f));
@@ -267,22 +297,36 @@ public partial class InkButton : Button
         var total = firstBlock.Y + gap + restBlock.Y;
         var top = Math.Max(3f, (Size.Y - total) * 0.5f - (Prominent ? 2.5f : 0f)) + (pressed && !ToggleMode ? 1.0f : 0f);
 
-        // --- LEFT MARGIN MARKER (ordinary ledger rows only) ---
-        if (!Prominent && !centred && !IsTab)
+        // --- LEFT MARGIN MARKER (17th-century printer's manicule on focused rows, faceted gold diamond at rest) ---
+        if (Prominent && !disabled)
+        {
+            var emblem = Art.Picture("ui/icons/sec_ship.png");
+            var es = Math.Clamp(pt * 0.95f, 18f, 26f);
+            DrawTextureRect(emblem, new Rect2(20f, (Size.Y - es) * 0.5f - 1f, es, es), false, new Color("f7e4b2", 0.92f));
+        }
+        else if (!Prominent && !centred && !IsTab)
         {
             var markerY = top + firstBlock.Y * 0.52f;
-            var marker = new Vector2(21f, markerY);
             if (focused || selected)
             {
-                Diamond(marker, 4.1f, Ui.Red);
-                OutlineDiamond(marker, 4.1f, new Color(Ui.Ink, 0.7f), 0.9f);
+                var hand = Art.Picture("ui/icons/manicule.png");
+                var ms = Math.Clamp(pt * 0.92f, 16f, 22f);
+                DrawTextureRect(hand, new Rect2(14f, markerY - ms * 0.52f, ms, ms), false);
             }
             else if (hovered)
-                Diamond(marker, 3.8f, Ui.Gold);
+            {
+                var marker = new Vector2(23f, markerY);
+                Diamond(marker, 4.2f, Ui.Gold);
+                OutlineDiamond(marker, 4.2f, new Color(Ui.Ink, 0.72f), 0.95f);
+            }
             else if (!disabled)
-                Diamond(marker, 2.7f, new Color(Ui.Gold, 0.65f));
+            {
+                var marker = new Vector2(23f, markerY);
+                Diamond(marker, 3.2f, new Color("dfb864", 0.85f));
+                OutlineDiamond(marker, 3.2f, new Color(Ui.Ink, 0.45f), 0.85f);
+            }
             else
-                Diamond(marker, 2.3f, new Color(Ui.Faded, 0.34f));
+                Diamond(new Vector2(23f, markerY), 2.5f, new Color(Ui.Faded, 0.36f));
         }
 
         // --- TEXT ---

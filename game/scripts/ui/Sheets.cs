@@ -150,7 +150,7 @@ public abstract partial class Sheet : Control
         var head = new HBoxContainer();
         head.AddThemeConstantOverride("separation", 16);
         column.AddChild(head);
-        portraitFrame = Ui.PortraitMedallion(out portrait, 96, 114);
+        portraitFrame = Ui.PortraitMedallion(out portrait, 108, 114);
         head.AddChild(portraitFrame);
         var names = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
         names.AddThemeConstantOverride("separation", 2);
@@ -161,7 +161,7 @@ public abstract partial class Sheet : Control
         subtitle.AddThemeFontOverride("font", Ui.Italic);
         subtitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
-        flourish = new TextureRect { Texture = Art.Picture("ui/divider.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(0, 24), MouseFilter = MouseFilterEnum.Ignore };
+        flourish = new TextureRect { Texture = Art.Picture("ui/divider.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(0, 34), MouseFilter = MouseFilterEnum.Ignore };
         column.AddChild(flourish);
 
         // ScrollContainer wrapped with subtle top/bottom paper fade curtains so rows never slice harshly.
@@ -297,7 +297,7 @@ public abstract partial class Sheet : Control
         (paper.AnchorLeft, paper.AnchorRight) = (Mathf.Max(0.02f, left), Mathf.Min(0.985f, right));
         foreach (var (label, size) in new[] { (title, 38), (subtitle, 18), (reply, 18), (Foot, 15), (taking, 14), (takingRight, 13) }) label.AddThemeFontSizeOverride("font_size", Ui.Points(size));
         Foot.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        flourish.CustomMinimumSize = new Vector2(0, Ui.Points(28));
+        flourish.CustomMinimumSize = new Vector2(0, Ui.Points(34));
     }
 
     /// <summary>What has the focus when the sheet opens.</summary>
@@ -329,20 +329,37 @@ public abstract partial class Sheet : Control
         return button;
     }
 
-    /// <summary>A small hand-lettered heading with an engraved diamond and trailing hairline.</summary>
+    /// <summary>An illuminated section header with a bespoke woodcut emblem and double trailing rule.</summary>
     protected void Section(string label)
     {
-        Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+        Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 7) });
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
         Body.AddChild(row);
-        var size = MathF.Max(5, MathF.Round(5.2f * Ui.Scale));
-        var diamond = new ColorRect { Color = Ui.Red, CustomMinimumSize = new Vector2(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter, PivotOffset = new Vector2(size, size) * 0.5f, Rotation = Mathf.Pi * 0.25f };
-        row.AddChild(diamond);
+        row.Glyph(SectionIcon(label), 18f);
         var heading = row.Text(label, 15, Ui.Red);
         heading.AddThemeFontOverride("font", Ui.SmallCaps);
-        var line = new ColorRect { Color = new Color(Ui.Red, 0.28f), CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        row.AddChild(line);
+        var rules = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        rules.AddThemeConstantOverride("separation", 2);
+        rules.AddChild(new ColorRect { Color = new Color(Ui.Red, 0.36f), CustomMinimumSize = new Vector2(0, 1.2f), MouseFilter = MouseFilterEnum.Ignore });
+        rules.AddChild(new ColorRect { Color = new Color(Ui.Gold, 0.42f), CustomMinimumSize = new Vector2(0, 1f), MouseFilter = MouseFilterEnum.Ignore });
+        row.AddChild(rules);
+        var pipSize = MathF.Max(4.5f, MathF.Round(4.6f * Ui.Scale));
+        row.AddChild(new ColorRect { Color = Ui.Gold, CustomMinimumSize = new Vector2(pipSize, pipSize), SizeFlagsVertical = SizeFlags.ShrinkCenter, PivotOffset = new Vector2(pipSize, pipSize) * 0.5f, Rotation = Mathf.Pi * 0.25f, MouseFilter = MouseFilterEnum.Ignore });
+    }
+
+    private static string SectionIcon(string label)
+    {
+        var lo = label.ToLowerInvariant();
+        if (lo.Contains("ashore") || lo.Contains("harbour") || lo.Contains("port") || lo.Contains("town")) return "sec_ashore";
+        if (lo.Contains("ship") || lo.Contains("fleet") || lo.Contains("flagship") || lo.Contains("prize") || lo.Contains("voyage") || lo.Contains("sail")) return "sec_ship";
+        if (lo.Contains("chart") || lo.Contains("overlay") || lo.Contains("view") || lo.Contains("course") || lo.Contains("landmark") || lo.Contains("chronicle")) return "sec_charts";
+        if (lo.Contains("cargo") || lo.Contains("trade") || lo.Contains("goods") || lo.Contains("provisions") || lo.Contains("plunder") || lo.Contains("gold")) return "trade";
+        if (lo.Contains("gun") || lo.Contains("cannon") || lo.Contains("battle") || lo.Contains("fight") || lo.Contains("rival")) return "battle";
+        if (lo.Contains("crew") || lo.Contains("captain") || lo.Contains("officer") || lo.Contains("people")) return "crew";
+        if (lo.Contains("nation") || lo.Contains("standing") || lo.Contains("rank") || lo.Contains("governor")) return "nation";
+        if (lo.Contains("audio") || lo.Contains("display") || lo.Contains("control") || lo.Contains("log") || lo.Contains("article") || lo.Contains("categor")) return "note";
+        return "sec_arms";
     }
 
     protected HBoxContainer Row(int gap = 8)

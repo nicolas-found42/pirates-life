@@ -17,22 +17,28 @@ Storytold source files and live captures.
 drawn in screen space (`game/shaders/paper.gdshader`, `PaperPanel.cs`), completely eliminating
 nine-patch tiling seams. Surfaces differentiate by paper stock rather than floating card chrome:
 
-- **Four archival stocks:** `Ledger` (full-height modal folios with double inner borders and
-  deckle waves), `Slip` (compact sea HUD instruments), `Dispatch` (sleek horizontal news and
-  prompt banners) and `Slate` (dark maritime accent panels).
-- **Unstretched brushwork & one dry-brush ribbon:** Focused and hovered rows crop 1:1 from wide
-  1024 px PhotoCraft watercolour strips (`brush_focus.png`, `brush_hover.png`) with an AniCraft
-  dry-brush vermilion ribbon (`ribbon_mark.png`) in the left margin.
-- **Bespoke maritime instruments:** The wind dial mounts a CADCraft-drafted, MaterialCraft-textured,
-  PhotoCraft-bevelled brass binnacle (`binnacle_bezel.png`) topped by an EffectCraft domed watch
-  glass (`binnacle_glass.png`) over an ivory Blaeu compass card. Condition bars use hand-ruled
-  copperplate `EngravedGauge` meters; Options sliders use gold-inlaid `NotchMeter` diamond pips.
-- **Copperplate marks & bookplate portraits:** 17 bespoke VectorCraft maritime icons
-  (`game/art/ui/icons/*.png`) replace raw Unicode fallback symbols across HUD readouts, log lines,
-  gunnery selectors and port work badges. Character portraits sit inside a bevelled copperplate
-  medallion (`portrait_frame.png`).
-- **One crimson action:** Primary commitments (`Make sail`, `Set sail`) use an unstretched
-  PhotoCraft crimson oil-bristle strip (`btn_primary_strip.png`) pinned outside scrolling content.
+- **Four archival stocks with Blaeu borders & brass hardware:** `Ledger` (full-height modal folios
+  with alternating Willem Blaeu latitude-longitude scale borders, faint Dutch paper-mill compass
+  watermark, bound-spine crease and PhotoCraft chiseled brass corner clasps), `Slip` (compact sea
+  HUD instruments with riveted brass corner mounts and engraved header bands), `Dispatch` (sleek
+  Admiralty banners with curled brass scroll finials) and `Slate` (dark maritime accent panels).
+- **Unstretched brushwork & illuminated rubrication:** Focused and hovered rows crop 1:1 from wide
+  1024 px PhotoCraft watercolour strips (`brush_focus.png`, `brush_hover.png`) paired with a
+  gold-stitched AniCraft crimson ribbon (`ribbon_mark.png`) and a hand-tinted 17th-century
+  printer's pointing manicule (`icons/manicule.png`).
+- **Bespoke maritime instruments:** The wind dial mounts a CADCraft 72-knurl 4-lug gimbaled bezel
+  clad in MaterialCraft antique brass (`binnacle_bezel.png`), topped by an EffectCraft convex watch
+  glass (`binnacle_glass.png`) over a rotating 32-point Blaeu mariner's card (`compass_card.png`).
+  Condition bars use brass-capped crosshatched `EngravedGauge` sight-glasses; Options sliders use
+  4-facet antique-gold `NotchMeter` studs on double brass rails.
+- **22 hand-tinted woodcut icons & rope-twist bookplate portraits:** Multi-tone VectorCraft woodcut
+  icons (`game/art/ui/icons/*.png`) cover condition meters, shot types, log events, section headers
+  and rubricated badges. Character portraits sit inside a rope-twist gilded bookplate cartouche
+  with a scallop-shell finial (`portrait_frame.png`).
+- **Gilded crimson morocco-leather command banners:** Primary commitments (`Make sail`, `Set sail`)
+  use pebbled MaterialCraft crimson morocco leather clipped into PhotoCraft oil-bristle strokes
+  with gold-leaf double border tooling (`btn_primary_strip.png`), corner diamond rosettes and a
+  gilded helm emblem.
 
 ### Palette
 
@@ -92,13 +98,13 @@ document was engineered in software using Storytold’s Craft suite:
 
 | Tool | Repository | What it made |
 |---|---|---|
-| **MaterialCraft** | [storytold/materialcraft](https://github.com/storytold/materialcraft) | `sources/materials/{laid_paper,antique_brass,sealing_wax,ink_slate}.{sbs,mcmat}`: procedural PBR graphs for laid cotton paper (horizontal laid wires + vertical chain lines), antique brushed brass, sealing wax and ink slate |
-| **LightCraft** | [storytold/lightcraft](https://github.com/storytold/lightcraft) | Archival tone, clarity, highlights/shadows and organic film grain grading on all 4 material maps (`game/art/ui/laid_paper.png` and `sources/materials/*-graded.png`) |
-| **CADCraft** | [storytold/cadcraft](https://github.com/storytold/cadcraft) | `sources/cad/binnacle_bezel.{dxf,svg}`: precision 360° compass binnacle ring, degree ticks, cardinal notches and rivet layout |
-| **VectorCraft** | [storytold/vectorcraft](https://github.com/storytold/vectorcraft) | `sources/vectors/*.vectorcraft` and crisp 2× transparent PNGs: centered hourglass crest, Blaeu 16-point compass rose, calligraphic fleuron divider, mitered corner clasp, bookplate portrait medallion frame, wax seal die and 17 maritime icons (`game/art/ui/icons/`) |
-| **PhotoCraft** | [storytold/photocraft](https://github.com/storytold/photocraft) | `sources/{seal,binnacle_bezel,brush_focus,brush_hover,btn_primary_strip,btn_primary_focus_strip}.pcraft`: wet-media watercolour washes, crimson oil-bristle banners, bevel-and-emboss Venetian wax seal and riveted antique-brass binnacle bezel |
-| **EffectCraft** | [storytold/effectcraft](https://github.com/storytold/effectcraft) | `sources/binnacle_glass.ecproj` → `game/art/ui/binnacle_glass.png`: domed watch-glass specular sweep and Fresnel rim glaze |
-| **AniCraft** | [storytold/anicraft](https://github.com/storytold/anicraft) | `sources/ribbon_mark.anicraft` → `game/art/ui/ribbon_mark.png`: dry-brush calligraphic vermilion margin ribbon |
+| **MaterialCraft** | [storytold/materialcraft](https://github.com/storytold/materialcraft) | `sources/materials/{laid_paper,antique_brass,sealing_wax,morocco_leather,ink_slate}.{sbs,mcmat}`: procedural PBR graphs for laid cotton rag paper (laid wires, chain lines & foxing), brushed antique brass, sealing wax, pebbled crimson morocco leather and ink slate |
+| **LightCraft** | [storytold/lightcraft](https://github.com/storytold/lightcraft) | Archival tone, clarity, highlights/shadows and organic film grain grading on all 5 material maps (`game/art/ui/laid_paper.png` and `sources/materials/*-graded.png`) |
+| **CADCraft** | [storytold/cadcraft](https://github.com/storytold/cadcraft) | `sources/cad/binnacle_bezel.{dxf,svg}`: precision 360° 72-knurl 4-lug gimbaled binnacle housing, degree ticks, diamond indexes, rivets and slotted screws |
+| **VectorCraft** | [storytold/vectorcraft](https://github.com/storytold/vectorcraft) | `sources/vectors/*.vectorcraft` and crisp 2× transparent PNGs: royal hourglass & cutlass crest, 32-point Blaeu compass rose, rotating mariner's card, paper-mill watermark, illuminated fleuron, rope-twist portrait cartouche, brass hardware masks, 44-pearl seal die and 22 hand-tinted woodcut icons (`game/art/ui/icons/`) |
+| **PhotoCraft** | [storytold/photocraft](https://github.com/storytold/photocraft) | `sources/{seal,binnacle_bezel,corner_ledger,corner_slip,dispatch_finial,brush_focus,brush_hover,btn_primary_strip,btn_primary_focus_strip}.pcraft`: wet-media watercolour washes, gilded morocco-leather banners, molten wax seal with gold-trimmed silk ribbons, riveted brass binnacle and chiseled brass corner hardware |
+| **EffectCraft** | [storytold/effectcraft](https://github.com/storytold/effectcraft) | `sources/binnacle_glass.ecproj` → `game/art/ui/binnacle_glass.png`: convex optical watch-glass specular crescent, rim depth shadow and caustic glaze |
+| **AniCraft** | [storytold/anicraft](https://github.com/storytold/anicraft) | `sources/ribbon_mark.anicraft` → `game/art/ui/ribbon_mark.png`: dry-brush crimson bookmark ribbon with antique-gold embroidery stitch |
 | **FigCraft** | [storytold/figcraft](https://github.com/storytold/figcraft) | `sources/{title,port,sea_hud}.figcraft` and 1440 × 900 `mockups/*.jpg` |
 | **DesignCraft** | [storytold/designcraft](https://github.com/storytold/designcraft) | `field-guide.designcraft` and `field-guide.pdf` |
 | **craft-fonts** | [storytold/craft-fonts](https://github.com/storytold/craft-fonts) | Noto Sans Symbols 2 fallback font |

@@ -49,12 +49,10 @@ public partial class CareerHud(CareerStage stage) : Control
 
         // Top-left: Captain's voyage slip
         var voyage = Column(this.Panel(LayoutPreset.TopLeft, 18, PaperStyle.Slip, 7), 3);
-        var dated = new HBoxContainer();
-        dated.AddThemeConstantOverride("separation", 10);
-        voyage.AddChild(dated);
-        myFlag = dated.Icon(Flags.Yours, 21);
+        var dated = HeaderBand(voyage);
+        myFlag = dated.Icon(Flags.Yours, 22);
         date = dated.Text(size: 24);
-        voyage.AddChild(new ColorRect { Color = new Color(Ui.Ink, 0.18f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        voyage.AddChild(new ColorRect { Color = new Color(Ui.Gold, 0.42f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
         purse = voyage.Text(size: 17);
         food = voyage.Text(size: 17);
 
@@ -95,8 +93,9 @@ public partial class CareerHud(CareerStage stage) : Control
         row.AddChild(sailWrap);
         sailing = sailWrap.Text(size: 17);
         sailing.AddThemeConstantOverride("line_spacing", 2);
-        dial.CustomMinimumSize = new Vector2(198, 198);
-        Wrap(sailing, Math.Min(196, 168 * Ui.Scale));
+        var dialSize = Ui.Scale > 1.25f ? 174f : 214f;
+        dial.CustomMinimumSize = new Vector2(dialSize, dialSize);
+        Wrap(sailing, Ui.Scale > 1.25f ? 148f : Math.Min(196, 168 * Ui.Scale));
 
         // Center-bottom: Dispatch prompts, gunnery slip & optional command keypad
         var middle = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
@@ -126,7 +125,7 @@ public partial class CareerHud(CareerStage stage) : Control
             var cell = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
             cell.AddThemeConstantOverride("separation", 6);
             kinds.AddChild(cell);
-            shotIcons[idx] = cell.Glyph(shotGlyphs[idx], 16f);
+            shotIcons[idx] = cell.Glyph(shotGlyphs[idx], 19f);
             var item = cell.Hint("", "", 17);
             shotNames[idx] = item;
             item.AutowrapMode = TextServer.AutowrapMode.Off;
@@ -172,13 +171,11 @@ public partial class CareerHud(CareerStage stage) : Control
 
         herPanel = Boxed(right, out var herColumn, SizeFlags.ShrinkEnd, PaperStyle.Slip, 7);
         herColumn.AddThemeConstantOverride("separation", 4);
-        var title = new HBoxContainer();
-        title.AddThemeConstantOverride("separation", 8);
-        herColumn.AddChild(title);
-        herFlag = title.Icon(Flags.White, 21);
+        var title = HeaderBand(herColumn);
+        herFlag = title.Icon(Flags.White, 22);
         herLead = title.Text("Another sail", 14, Ui.Red);
         herLead.AddThemeFontOverride("font", Ui.SmallCaps);
-        herColumn.AddChild(new ColorRect { Color = new Color(Ui.Ink, 0.18f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        herColumn.AddChild(new ColorRect { Color = new Color(Ui.Gold, 0.42f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
         herWhat = herColumn.Text(size: 17);
         Wrap(herWhat, SideWidth);
         herView = herColumn.Text(size: 17, colour: Ui.Soft);
@@ -187,9 +184,11 @@ public partial class CareerHud(CareerStage stage) : Control
         herColumn.AddChild(hers);
 
         sightPanel = Boxed(right, out var sightColumn, SizeFlags.ShrinkEnd, PaperStyle.Slip, 7);
-        var sightTitle = sightColumn.Text("In sight", 15, Ui.Red);
+        var sightHead = HeaderBand(sightColumn);
+        sightHead.Glyph("sec_charts", 15f);
+        var sightTitle = sightHead.Text("In sight", 15, Ui.Red);
         sightTitle.AddThemeFontOverride("font", Ui.SmallCaps);
-        sightColumn.AddChild(new ColorRect { Color = new Color(Ui.Ink, 0.16f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        sightColumn.AddChild(new ColorRect { Color = new Color(Ui.Gold, 0.42f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
         sights = Column(sightColumn, 3);
 
         // Center-top: Sleek horizontal dispatch strips for news & storm warnings
@@ -220,6 +219,23 @@ public partial class CareerHud(CareerStage stage) : Control
     {
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.CustomMinimumSize = new Vector2(width, 0);
+    }
+
+    private static HBoxContainer HeaderBand(Node parent)
+    {
+        var band = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        band.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color("e5d3ae", 0.44f),
+            BorderColor = new Color(Ui.Ink, 0.28f),
+            BorderWidthBottom = 1,
+            ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 2, ContentMarginBottom = 3,
+        });
+        parent.AddChild(band);
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 8);
+        band.AddChild(row);
+        return row;
     }
 
     private static VBoxContainer Column(Node parent, int gap)
@@ -260,7 +276,7 @@ public partial class CareerHud(CareerStage stage) : Control
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 7);
-        row.Glyph(LogIcon(line.Kind), 15f);
+        row.Glyph(LogIcon(line.Kind), 18f);
         var text = row.Text(Options.Now.Figures && line.Change is { } change ? $"{line.Text} ({change})" : line.Text, 16, Ui.Soft);
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -439,7 +455,7 @@ public partial class CareerHud(CareerStage stage) : Control
             var fitted = Player.CanLoad(shot);
             shotNames[idx].AddThemeColorOverride("font_color", active ? Ui.Red : fitted ? Ui.Ink : Ui.Faded);
             shotNames[idx].AddThemeFontOverride("font", active ? Ui.BodySemi : Ui.Body);
-            shotIcons[idx].Modulate = active ? Ui.Red : fitted ? new Color(Ui.Ink, 0.72f) : new Color(Ui.Faded, 0.42f);
+            shotIcons[idx].Modulate = active ? Colors.White : fitted ? new Color(1f, 1f, 1f, 0.88f) : new Color(0.68f, 0.62f, 0.56f, 0.42f);
             var name = fitted ? $"[shot_{shot.ToString().ToLowerInvariant()}] {shot}" : $"{shot} · unfitted";
             shotNames[idx].Say(name, name);
         }

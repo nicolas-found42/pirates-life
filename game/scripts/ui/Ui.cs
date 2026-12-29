@@ -118,24 +118,28 @@ public static class Ui
         var bar = scroll.GetVScrollBar();
         var track = new StyleBoxFlat
         {
-            BgColor = new Color(Ink, 0.06f),
-            CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2,
+            BgColor = new Color(Ink, 0.08f),
+            BorderColor = new Color(Ink, 0.24f),
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+            CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3,
             ContentMarginLeft = 2, ContentMarginRight = 2,
         };
         bar.AddThemeStyleboxOverride("scroll", track);
         bar.AddThemeStyleboxOverride("scroll_focus", track);
-        StyleGrabber(bar, "grabber", new Color(Soft, 0.36f));
-        StyleGrabber(bar, "grabber_highlight", new Color(Gold, 0.72f));
-        StyleGrabber(bar, "grabber_pressed", Red);
-        bar.CustomMinimumSize = new Vector2(7, 0);
+        StyleGrabber(bar, "grabber", new Color("b38534", 0.78f), new Color(Ink, 0.55f));
+        StyleGrabber(bar, "grabber_highlight", new Color("d4a74e", 0.94f), new Color(Ink, 0.72f));
+        StyleGrabber(bar, "grabber_pressed", Red, Ink);
+        bar.CustomMinimumSize = new Vector2(9, 0);
     }
 
-    private static void StyleGrabber(VScrollBar bar, string state, Color colour)
+    private static void StyleGrabber(VScrollBar bar, string state, Color colour, Color border)
     {
         var grab = new StyleBoxFlat
         {
             BgColor = colour,
-            CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2,
+            BorderColor = border,
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+            CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3,
             ContentMarginLeft = 2, ContentMarginRight = 2,
         };
         bar.AddThemeStyleboxOverride(state, grab);
@@ -285,7 +289,7 @@ public static class Ui
     }
 
     /// <summary>Wraps a character portrait or silhouette inside the engraved copperplate bookplate frame.</summary>
-    public static Control PortraitMedallion(out TextureRect portraitImg, float width = 98f, float height = 118f)
+    public static Control PortraitMedallion(out TextureRect portraitImg, float width = 108f, float height = 114f)
     {
         var box = new Control
         {
@@ -296,14 +300,14 @@ public static class Ui
         };
         var mat = new ColorRect
         {
-            Color = new Color("eadcc0", 0.65f),
-            AnchorLeft = 0.08f, AnchorRight = 0.92f, AnchorTop = 0.07f, AnchorBottom = 0.94f,
+            Color = new Color("e9dab6", 0.80f),
+            AnchorLeft = 0.09f, AnchorRight = 0.91f, AnchorTop = 0.11f, AnchorBottom = 0.92f,
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         box.AddChild(mat);
         portraitImg = new TextureRect
         {
-            AnchorLeft = 0.11f, AnchorRight = 0.89f, AnchorTop = 0.10f, AnchorBottom = 0.91f,
+            AnchorLeft = 0.12f, AnchorRight = 0.88f, AnchorTop = 0.13f, AnchorBottom = 0.90f,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -342,12 +346,15 @@ public partial class OrnamentRule : Control
         var mid = Size.X * 0.5f;
         var y = Size.Y * 0.5f;
         if (Size.X < 40) return;
-        DrawLine(new Vector2(2, y), new Vector2(mid - 14, y), Tint, 1.0f, true);
-        DrawLine(new Vector2(mid + 14, y), new Vector2(Size.X - 2, y), Tint, 1.0f, true);
-        FillDiamond(new Vector2(mid, y), 3.6f, Jewel);
-        OutlineDiamond(new Vector2(mid, y), 3.6f, new Color(Ui.Ink, 0.68f), 1.0f);
-        FillDiamond(new Vector2(mid - 10, y), 1.4f, Tint);
-        FillDiamond(new Vector2(mid + 10, y), 1.4f, Tint);
+        DrawLine(new Vector2(2, y), new Vector2(mid - 20, y), Tint, 1.1f, true);
+        DrawLine(new Vector2(mid + 20, y), new Vector2(Size.X - 2, y), Tint, 1.1f, true);
+        DrawLine(new Vector2(22, y + 2.0f), new Vector2(mid - 26, y + 2.0f), new Color(Ui.Gold, 0.34f), 0.8f, true);
+        DrawLine(new Vector2(mid + 26, y + 2.0f), new Vector2(Size.X - 22, y + 2.0f), new Color(Ui.Gold, 0.34f), 0.8f, true);
+        FillDiamond(new Vector2(mid, y), 4.6f, Jewel);
+        OutlineDiamond(new Vector2(mid, y), 4.6f, new Color(Ui.Ink, 0.78f), 1.05f);
+        FillDiamond(new Vector2(mid, y), 2.1f, Ui.Red);
+        FillDiamond(new Vector2(mid - 12, y), 2.1f, Ui.Gold);
+        FillDiamond(new Vector2(mid + 12, y), 2.1f, Ui.Gold);
     }
 
     private void FillDiamond(Vector2 at, float r, Color colour) =>

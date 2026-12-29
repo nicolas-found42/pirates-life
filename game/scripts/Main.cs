@@ -61,7 +61,7 @@ public partial class Main : Control
 
         var crest = new TextureRect
         {
-            Texture = Art.Picture("ui/crest.png"), CustomMinimumSize = new Vector2(236, 132), Visible = roomy,
+            Texture = Art.Picture("ui/crest.png"), CustomMinimumSize = new Vector2(264, 144), Visible = roomy,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore,
         };
@@ -179,8 +179,8 @@ public partial class Main : Control
 
     private void AddEntry(Node parent, string text, Action pressed)
     {
-        var entry = parent.Button(text, pressed, 26);
-        entry.CustomMinimumSize = new Vector2(0, 47);
+        var entry = parent.Button(text, pressed, 25);
+        entry.CustomMinimumSize = new Vector2(0, 42);
         menu.Add(entry);
     }
 
@@ -213,7 +213,7 @@ public partial class Main : Control
     }
 }
 
-/// <summary>Draws delicate VectorCraft folio corner brackets and the molded PhotoCraft Venetian wax seal seated cleanly on the title page.</summary>
+/// <summary>Draws the molded PhotoCraft Venetian wax seal with gold-trimmed silk ribbons seated on the title folio.</summary>
 public partial class TitleOrnaments(Control placard, bool showSeal) : Control
 {
     public override void _Ready()
@@ -227,38 +227,14 @@ public partial class TitleOrnaments(Control placard, bool showSeal) : Control
 
     public override void _Draw()
     {
-        if (!IsInstanceValid(placard) || placard.Size.X < 60) return;
+        if (!IsInstanceValid(placard) || placard.Size.X < 60 || !showSeal) return;
         var pos = placard.Position;
         var sz = placard.Size;
 
-        // Delicate copperplate corner brackets tucked accurately inside all four folio corners via DrawSetTransform
-        var corner = Art.Picture("ui/corner.png");
-        const float cs = 36f;
-        const float inset = 22f;
-        var tint = new Color(1, 1, 1, 0.72f);
-        var box = new Rect2(Vector2.Zero, new Vector2(cs, cs));
-
-        DrawSetTransform(pos + new Vector2(inset, inset), 0f, Vector2.One);
-        DrawTextureRect(corner, box, false, tint);
-
-        DrawSetTransform(pos + new Vector2(sz.X - inset, inset), Mathf.Pi * 0.5f, Vector2.One);
-        DrawTextureRect(corner, box, false, tint);
-
-        DrawSetTransform(pos + new Vector2(sz.X - inset, sz.Y - inset), Mathf.Pi, Vector2.One);
-        DrawTextureRect(corner, box, false, tint);
-
-        DrawSetTransform(pos + new Vector2(inset, sz.Y - inset), -Mathf.Pi * 0.5f, Vector2.One);
-        DrawTextureRect(corner, box, false, tint);
-
-        DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
-
-        // Molded Venetian wax seal with crimson silk ribbon seated gracefully in the lower-right footer margin of the title folio
-        if (showSeal)
-        {
-            var seal = Art.Picture("ui/seal.png");
-            const float s = 86f;
-            var at = pos + new Vector2(sz.X - s - 22f, sz.Y - s - 46f);
-            DrawTextureRect(seal, new Rect2(at, new Vector2(s, s)), false);
-        }
+        // Molded Venetian wax seal with crimson silk ribbons seated gracefully in the lower-right footer margin of the title folio
+        var seal = Art.Picture("ui/seal.png");
+        const float s = 104f;
+        var at = pos + new Vector2(sz.X - s - 24f, sz.Y - s - 38f);
+        DrawTextureRect(seal, new Rect2(at, new Vector2(s, s)), false);
     }
 }

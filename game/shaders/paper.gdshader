@@ -1,10 +1,11 @@
 shader_type canvas_item;
 
-// Seamless pixel-space laid rag paper surface with organic hand-cut deckle,
-// subtle edge patina, engraved double hairline folio rules, optional bound-book
-// spine shadow, and soft cast drop shadow. Zero 9-patch tile seams at any size.
+// Seamless pixel-space laid cotton rag paper with hand-cut deckle silhouette,
+// tea/handling edge patina, Willem Blaeu alternating latitude-longitude atlas
+// border rules, Dutch paper-mill watermark, bound-spine crease, and cast shadow.
 
 uniform sampler2D paper_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D watermark_tex : filter_linear_mipmap;
 uniform vec2 rect_size = vec2(600.0, 800.0);
 // 0 = Ledger (full folio), 1 = Slip (compact HUD instrument card),
 // 2 = Dispatch (sleek horizontal banner/notice strip), 3 = Slate (dark ink header)
@@ -16,13 +17,14 @@ float rounded_box_sdf(vec2 p, vec2 b, float r) {
     return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// Smooth organic hand-cut deckle displacement along the edge in pixels.
+// Organic hand-cut deckle edge displacement in pixels.
 float deckle_wave(vec2 px, float seed) {
     float s = seed * 3.7;
     float w = 0.0;
-    w += sin(px.x * 0.023 + s) * 0.55 + cos(px.y * 0.021 - s * 0.7) * 0.55;
-    w += sin(px.x * 0.071 - px.y * 0.037 + s * 1.9) * 0.32;
-    w += cos(px.x * 0.149 + px.y * 0.113 - s * 2.3) * 0.16;
+    w += sin(px.x * 0.023 + s) * 0.58 + cos(px.y * 0.021 - s * 0.7) * 0.58;
+    w += sin(px.x * 0.071 - px.y * 0.037 + s * 1.9) * 0.36;
+    w += cos(px.x * 0.149 + px.y * 0.113 - s * 2.3) * 0.18;
+    w += sin((px.x + px.y) * 0.29 + s * 4.1) * 0.08;
     return w;
 }
 
@@ -30,89 +32,120 @@ void fragment() {
     vec2 px = UV * rect_size;
     vec2 center = rect_size * 0.5;
 
-    float pad = (variant == 0) ? 11.0 : (variant == 2) ? 7.0 : 8.5;
-    float radius = (variant == 0) ? 6.0 : (variant == 2) ? 4.0 : 5.0;
-    float deckle_amp = (variant == 0) ? 1.15 : (variant == 2) ? 0.65 : 0.85;
+    float pad = (variant == 0) ? 12.0 : (variant == 2) ? 7.5 : 9.0;
+    float radius = (variant == 0) ? 5.0 : (variant == 2) ? 4.0 : 4.5;
+    float deckle_amp = (variant == 0) ? 1.35 : (variant == 2) ? 0.70 : 0.95;
 
     vec2 half_ext = max(center - vec2(pad), vec2(4.0));
     float wave = deckle_wave(px, seed_offset) * deckle_amp;
     float d = rounded_box_sdf(px - center, half_ext, radius) + wave;
 
-    // Anti-aliased cut paper edge
     float mask = clamp(0.5 - d, 0.0, 1.0);
     float inside = max(-d, 0.0);
 
-    // Seamless pixel-space laid cotton rag sampling (1:1 at 512 px tile)
+    // Seamless pixel-space laid cotton rag sampling (1:1 at 512px tile + subtle cross-scale macro tint)
     vec2 paper_uv = (px + vec2(seed_offset * 173.0, seed_offset * 97.0)) / 512.0;
     vec3 paper = texture(paper_tex, paper_uv).rgb;
+    vec3 paper_macro = texture(paper_tex, paper_uv * 0.31 + vec2(0.41, 0.17)).rgb;
+    paper = mix(paper, paper * (0.94 + paper_macro * 0.12), 0.55);
 
-    // Gentle edge warmth (tea/handling patina near cut rim only, keeping middle luminous & archival)
-    float burn_width = (variant == 0) ? 38.0 : 20.0;
+    // Authentic tea/salt-air edge burnishing + luminous archival centre
+    float burn_width = (variant == 0) ? 56.0 : 28.0;
     float edge_warm = 1.0 - smoothstep(0.0, burn_width, inside);
-    float edge_tight = 1.0 - smoothstep(0.0, 7.0, inside);
-    vec3 rgb = paper * (1.0 - edge_warm * vec3(0.030, 0.058, 0.095));
-    rgb *= (1.0 - edge_tight * 0.055);
+    float edge_tight = 1.0 - smoothstep(0.0, 10.0, inside);
+    vec3 rgb = paper * (1.0 - edge_warm * vec3(0.045, 0.088, 0.145));
+    rgb *= (1.0 - edge_tight * 0.075);
 
-    // Subtle pale torn cotton-fibre deckle rim catchlight
-    float deckle_rim = exp(-pow((inside - 1.25) / 0.95, 2.0));
-    rgb = min(rgb + deckle_rim * vec3(0.075, 0.068, 0.045), vec3(1.0));
+    // Subtle sunlit top-left bevel & bottom-right edge shadow on the cut deckle lip
+    float deckle_rim = exp(-pow((inside - 1.35) / 0.95, 2.0));
+    float top_left_lit = smoothstep(0.3, -0.5, (px.x - center.x) / max(half_ext.x, 1.0) + (px.y - center.y) / max(half_ext.y, 1.0));
+    rgb = min(rgb + deckle_rim * mix(vec3(0.04, 0.035, 0.02), vec3(0.11, 0.10, 0.07), top_left_lit), vec3(1.0));
 
-    vec3 ink = vec3(0.137, 0.102, 0.071);
-    vec3 sepia = vec3(0.361, 0.278, 0.200);
-    vec3 vermilion = vec3(0.620, 0.180, 0.118);
-    vec3 brass = vec3(0.702, 0.522, 0.204);
+    vec3 ink = vec3(0.133, 0.086, 0.055);
+    vec3 sepia = vec3(0.369, 0.275, 0.192);
+    vec3 vermilion = vec3(0.620, 0.180, 0.114);
+    vec3 brass = vec3(0.686, 0.494, 0.165);
+    vec3 gold_pale = vec3(0.875, 0.722, 0.392);
 
     if (variant == 0) {
-        // Ledger folio: subtle bound-spine crease along left edge + fine double engraved folio border
-        float spine = exp(-max(px.x - pad, 0.0) / 18.0) * 0.075;
-        float crease = exp(-pow((px.x - (pad + 13.0)) / 1.4, 2.0)) * 0.045;
+        // Ledger folio: bound-book spine shadow & crease along left edge
+        float spine = exp(-max(px.x - pad, 0.0) / 22.0) * 0.115;
+        float crease = exp(-pow((px.x - (pad + 14.0)) / 1.5, 2.0)) * 0.065;
         rgb *= (1.0 - spine - crease);
 
-        // Outer & inner fine engraved folio rules (inset 7px & 11px from paper cut)
-        float r_outer = abs(inside - 7.0);
-        float r_inner = abs(inside - 11.0);
-        float line_o = (1.0 - smoothstep(0.35, 1.05, r_outer)) * 0.34;
-        float line_i = (1.0 - smoothstep(0.25, 0.85, r_inner)) * 0.16;
+        // Subtle Dutch rag-paper mill compass-and-rhumb watermark embedded in the stock
+        float wm_size = min(rect_size.x, rect_size.y) * 0.62;
+        vec2 wm_center = vec2(center.x + 12.0, center.y + rect_size.y * 0.06);
+        vec2 wm_uv = (px - wm_center) / max(wm_size, 1.0) + vec2(0.5);
+        if (wm_uv.x >= 0.0 && wm_uv.x <= 1.0 && wm_uv.y >= 0.0 && wm_uv.y <= 1.0) {
+            float wm_a = texture(watermark_tex, wm_uv).a;
+            rgb = mix(rgb, sepia * 0.85, wm_a * 0.058);
+        }
+
+        // Genuine 17th-century Blaeu alternating latitude-longitude cartographic scale border
+        float box_d = rounded_box_sdf(px - center, half_ext, 2.0);
+        float b_in = max(-box_d, 0.0);
+        float r_outer = abs(b_in - 6.5);
+        float r_mid = abs(b_in - 11.2);
+        float r_inner = abs(b_in - 14.8);
+        float line_o = (1.0 - smoothstep(0.35, 1.05, r_outer)) * 0.56;
+        float line_m = (1.0 - smoothstep(0.30, 0.95, r_mid)) * 0.44;
+        float line_i = (1.0 - smoothstep(0.25, 0.85, r_inner)) * 0.28;
+
+        // Alternating sepia & antique-gold degree blocks inside the 6.5..11.2px scale channel
+        float in_band = step(6.8, b_in) * step(b_in, 10.9);
+        vec2 q = abs(px - center);
+        float along = (q.x - half_ext.x > q.y - half_ext.y) ? px.y : px.x;
+        float seg = floor(along / 24.0);
+        float alt = mod(seg, 2.0);
+        // Fine cross-ticks every 12px along the scale channel
+        float tick = 1.0 - smoothstep(0.3, 1.0, abs(mod(along + 6.0, 12.0) - 6.0));
+        rgb = mix(rgb, mix(gold_pale, sepia, alt), in_band * mix(0.20, 0.26, alt));
+        rgb = mix(rgb, ink, in_band * tick * 0.24);
         rgb = mix(rgb, ink, line_o);
-        rgb = mix(rgb, sepia, line_i);
-    } else if (variant == 1) {
-        // Sea HUD instrument slip: crisp fine ink border + subtle warm brass inner hairline
-        float r_outer = abs(inside - 4.5);
-        float r_inner = abs(inside - 7.5);
-        float line_o = (1.0 - smoothstep(0.35, 1.05, r_outer)) * 0.42;
-        float line_i = (1.0 - smoothstep(0.25, 0.85, r_inner)) * 0.24;
-        rgb = mix(rgb, ink, line_o);
+        rgb = mix(rgb, ink, line_m);
         rgb = mix(rgb, brass, line_i);
-
-        // Subtle engraved corner pips (tiny brass dots at the four inner frame corners)
-        vec2 c_dist = abs(px - center) - (half_ext - vec2(7.5));
-        float pip = 1.0 - smoothstep(1.4, 2.4, length(c_dist));
-        rgb = mix(rgb, vermilion, pip * 0.55);
+    } else if (variant == 1) {
+        // Sea HUD instrument slip: double engraved ink & chased brass scale border
+        float box_d = rounded_box_sdf(px - center, half_ext, 2.0);
+        float b_in = max(-box_d, 0.0);
+        float r_outer = abs(b_in - 4.2);
+        float r_inner = abs(b_in - 7.8);
+        float in_band = step(4.5, b_in) * step(b_in, 7.5);
+        vec2 q = abs(px - center);
+        float along = (q.x - half_ext.x > q.y - half_ext.y) ? px.y : px.x;
+        float tick = 1.0 - smoothstep(0.3, 0.95, abs(mod(along, 16.0) - 8.0));
+        rgb = mix(rgb, gold_pale, in_band * 0.24);
+        rgb = mix(rgb, sepia, in_band * tick * 0.30);
+        rgb = mix(rgb, ink, (1.0 - smoothstep(0.35, 1.05, r_outer)) * 0.56);
+        rgb = mix(rgb, brass, (1.0 - smoothstep(0.30, 0.95, r_inner)) * 0.48);
     } else if (variant == 2) {
-        // Sleek horizontal dispatch strip: vermilion top/bottom accent hairlines + crisp ink edge
-        float r_outer = abs(inside - 3.5);
-        float line_o = (1.0 - smoothstep(0.35, 1.0, r_outer)) * 0.36;
-        rgb = mix(rgb, ink, line_o);
+        // Admiralty dispatch scroll strip: double ink rim + vermilion & gold horizontal filigree rules
+        float box_d = rounded_box_sdf(px - center, half_ext, 2.0);
+        float b_in = max(-box_d, 0.0);
+        rgb = mix(rgb, ink, (1.0 - smoothstep(0.35, 1.0, abs(b_in - 3.5))) * 0.50);
+        rgb = mix(rgb, brass, (1.0 - smoothstep(0.30, 0.95, abs(b_in - 6.0))) * 0.34);
 
-        float top_bar = (1.0 - smoothstep(0.3, 1.1, abs((px.y - pad) - 6.5))) * step(pad + 10.0, px.x) * step(px.x, rect_size.x - pad - 10.0);
-        float bot_bar = (1.0 - smoothstep(0.3, 1.1, abs((rect_size.y - pad - px.y) - 6.5))) * step(pad + 10.0, px.x) * step(px.x, rect_size.x - pad - 10.0);
-        rgb = mix(rgb, vermilion, (top_bar + bot_bar) * 0.45);
+        float x_in = step(pad + 14.0, px.x) * step(px.x, rect_size.x - pad - 14.0);
+        float top_bar = (1.0 - smoothstep(0.3, 1.15, abs((px.y - pad) - 7.5))) * x_in;
+        float bot_bar = (1.0 - smoothstep(0.3, 1.15, abs((rect_size.y - pad - px.y) - 7.5))) * x_in;
+        rgb = mix(rgb, vermilion, (top_bar + bot_bar) * 0.52);
     } else {
-        // Variant 3: deep iron-gall walnut header band with gilded hairline foot
-        rgb = mix(vec3(0.145, 0.106, 0.075), paper * 0.22, 0.45);
-        float gold_rule = (1.0 - smoothstep(0.3, 1.0, abs(inside - 3.5))) * 0.55;
-        rgb = mix(rgb, brass, gold_rule);
+        // Variant 3: deep iron-gall walnut header plate with gilded double hairline
+        rgb = mix(vec3(0.135, 0.095, 0.065), paper * 0.22, 0.45);
+        rgb = mix(rgb, brass, (1.0 - smoothstep(0.3, 1.0, abs(inside - 3.5))) * 0.65);
+        rgb = mix(rgb, gold_pale, (1.0 - smoothstep(0.25, 0.85, abs(inside - 6.0))) * 0.30);
     }
 
-    // Soft cast shadow + tight contact shadow (offset gently down-right)
-    vec2 sh_off = (variant == 0) ? vec2(1.5, 4.5) : vec2(1.0, 2.8);
+    // Deep multi-layer physical cast shadow + tight contact shadow
+    vec2 sh_off = (variant == 0) ? vec2(2.0, 5.5) : vec2(1.4, 3.4);
     float d_sh = rounded_box_sdf(px - center - sh_off, half_ext, radius);
-    float sh_blur = (variant == 0) ? 9.0 : 6.0;
-    float sh_far = (1.0 - smoothstep(-1.0, sh_blur, d_sh)) * ((variant == 0) ? 0.38 : 0.42);
-    float sh_near = (1.0 - smoothstep(-0.5, 2.4, d - 0.6)) * 0.30;
-    float sh_a = clamp(sh_far + sh_near * (1.0 - sh_far), 0.0, 0.62);
+    float sh_blur = (variant == 0) ? 10.5 : 7.0;
+    float sh_far = (1.0 - smoothstep(-1.0, sh_blur, d_sh)) * ((variant == 0) ? 0.44 : 0.48);
+    float sh_near = (1.0 - smoothstep(-0.5, 2.6, d - 0.6)) * 0.36;
+    float sh_a = clamp(sh_far + sh_near * (1.0 - sh_far), 0.0, 0.68);
 
-    vec3 sh_col = vec3(0.11, 0.075, 0.045);
+    vec3 sh_col = vec3(0.10, 0.065, 0.036);
     float out_a = mask + sh_a * (1.0 - mask);
     vec3 out_rgb = (rgb * mask + sh_col * sh_a * (1.0 - mask)) / max(out_a, 1e-5);
 

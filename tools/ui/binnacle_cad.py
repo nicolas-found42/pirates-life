@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""Draft the precision 360-degree navigator's binnacle bezel with Storytold's CADCraft.
+"""Draft a hyper-detailed 18th-century gimbaled brass ship's binnacle bezel in CADCraft.
 
-Produces:
-  - docs/design/ui/sources/cad/binnacle_bezel.dxf (editable CAD drawing)
-  - docs/design/ui/sources/cad/binnacle_bezel.svg (exact orthographic vector draft)
-  - docs/design/ui/sources/cad/binnacle_bezel_draft.png (reference CAD render)
-
-The exact geometric rings, degree graduations, cardinal lugs, and recessed brass
-screw heads feed directly into PhotoCraft for bevel, brass material, and glass compositing.
+Outputs:
+  - docs/design/ui/sources/cad/binnacle_bezel.dxf
+  - docs/design/ui/sources/cad/binnacle_bezel.svg
+  - docs/design/ui/sources/cad/binnacle_bezel_draft.png
 """
 from __future__ import annotations
 
@@ -20,95 +17,110 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CAD_DIR = ROOT / "docs" / "design" / "ui" / "sources" / "cad"
-CC = os.environ.get("CADCRAFT_CLI") or shutil.which("cadcraft-cli")
-if not CC:
-    raise SystemExit("cadcraft-cli not found on PATH")
+CC = os.environ.get("CADCRAFT_CLI") or shutil.which("cadcraft-cli") or "/opt/homebrew/bin/cadcraft-cli"
 
 
-def run_cad() -> None:
+def main() -> None:
     CAD_DIR.mkdir(parents=True, exist_ok=True)
-    dxf_out = CAD_DIR / "binnacle_bezel.dxf"
-    svg_out = CAD_DIR / "binnacle_bezel.svg"
-    png_out = CAD_DIR / "binnacle_bezel_draft.png"
+    dxf = CAD_DIR / "binnacle_bezel.dxf"
+    svg = CAD_DIR / "binnacle_bezel.svg"
+    png = CAD_DIR / "binnacle_bezel_draft.png"
 
     cmds: list[str] = ["--metric"]
 
     def cmd(name: str, params: dict) -> None:
         cmds.extend(["--cmd", f"{name} {json.dumps(params, separators=(',', ':'))}"])
 
-    # Concentric binnacle housing circles (millimetres; 240mm outer diameter)
-    for r in (112.0, 108.5, 100.0, 96.5, 92.0, 88.5, 82.0):
+    def seg(x0: float, y0: float, x1: float, y1: float) -> None:
+        cmd("line", {"points": [[round(x0, 4), round(y0, 4)], [round(x1, 4), round(y1, 4)]]})
+
+    # Concentric turned brass rings & chamfer channels (window -128..128 mm)
+    for r in (112.0, 108.5, 104.0, 101.8, 93.0, 84.5, 81.2, 78.0):
         cmd("circle", {"center": [0, 0], "radius": r})
 
-    # 72 precision 5-degree graduations on the brass chapter ring (R 88.5..96.5)
+    # 72 radial knurl serrations around outer grip collar (R=104.6..111.4)
     for deg in range(0, 360, 5):
-        rad = math.radians(90 - deg)
+        if deg % 90 in (0, 5, 355):
+            continue
+        a = math.radians(deg)
+        seg(104.6 * math.cos(a), 104.6 * math.sin(a), 111.4 * math.cos(a), 111.4 * math.sin(a))
+
+    # 72 fine 5-deg ticks, 24 bold 15-deg ticks, 8 45-deg diamond index pointers
+    for deg in range(0, 360, 5):
+        a = math.radians(deg)
         if deg % 90 == 0:
-            r0, r1 = 83.0, 99.5
+            r0, r1 = 81.5, 102.0
         elif deg % 45 == 0:
-            r0, r1 = 85.0, 96.5
+            r0, r1 = 83.2, 101.5
         elif deg % 15 == 0:
-            r0, r1 = 87.5, 95.8
+            r0, r1 = 86.2, 101.2
         else:
-            r0, r1 = 90.0, 95.0
-        p0 = [round(r0 * math.cos(rad), 4), round(r0 * math.sin(rad), 4)]
-        p1 = [round(r1 * math.cos(rad), 4), round(r1 * math.sin(rad), 4)]
-        cmd("line", {"points": [p0, p1]})
+            r0, r1 = 92.8, 100.8
+        seg(r0 * math.cos(a), r0 * math.sin(a), r1 * math.cos(a), r1 * math.sin(a))
+        if deg % 45 == 0 and deg % 90 != 0:
+            perp = a + math.pi / 2.0
+            cx, cy = 89.2 * math.cos(a), 89.2 * math.sin(a)
+            pts = [
+                (94.5 * math.cos(a), 94.5 * math.sin(a)),
+                (cx + 3.2 * math.cos(perp), cy + 3.2 * math.sin(perp)),
+                (83.8 * math.cos(a), 83.8 * math.sin(a)),
+                (cx - 3.2 * math.cos(perp), cy - 3.2 * math.sin(perp)),
+            ]
+            for i in range(4):
+                seg(pts[i][0], pts[i][1], pts[(i + 1) % 4][0], pts[(i + 1) % 4][1])
 
-    # 4 Cardinal notched brass lugs at N/E/S/W on outer flange
+    # 4 heavy gimbal mounting lugs at N, E, S, W with recessed slotted brass screws
     for deg in (0, 90, 180, 270):
-        rad = math.radians(90 - deg)
-        nx, ny = math.cos(rad), math.sin(rad)
-        tx, ty = -ny, nx
-        pts = [
-            [round(nx * 100.5 + tx * 6.5, 4), round(ny * 100.5 + ty * 6.5, 4)],
-            [round(nx * 116.0 + tx * 4.0, 4), round(ny * 116.0 + ty * 4.0, 4)],
-            [round(nx * 116.0 - tx * 4.0, 4), round(ny * 116.0 - ty * 4.0, 4)],
-            [round(nx * 100.5 - tx * 6.5, 4), round(ny * 100.5 - ty * 6.5, 4)],
-        ]
-        cmd("line", {"points": pts, "closed": True})
-        # Inner jewel sight index triangle at cardinal points
-        tip = [round(nx * 83.5, 4), round(ny * 83.5, 4)]
-        bl = [round(nx * 89.2 + tx * 2.8, 4), round(ny * 89.2 + ty * 2.8, 4)]
-        br = [round(nx * 89.2 - tx * 2.8, 4), round(ny * 89.2 - ty * 2.8, 4)]
-        cmd("line", {"points": [tip, bl, br], "closed": True})
+        a = math.radians(deg)
+        perp = a + math.pi / 2.0
+        for sign in (-1.0, 1.0):
+            ax, ay = 109.5 * math.cos(a) + sign * 11.5 * math.cos(perp), 109.5 * math.sin(a) + sign * 11.5 * math.sin(perp)
+            bx, by = 122.5 * math.cos(a) + sign * 7.5 * math.cos(perp), 122.5 * math.sin(a) + sign * 7.5 * math.sin(perp)
+            seg(ax, ay, bx, by)
+        seg(
+            122.5 * math.cos(a) - 7.5 * math.cos(perp), 122.5 * math.sin(a) - 7.5 * math.sin(perp),
+            122.5 * math.cos(a) + 7.5 * math.cos(perp), 122.5 * math.sin(a) + 7.5 * math.sin(perp),
+        )
+        sx, sy = 116.2 * math.cos(a), 116.2 * math.sin(a)
+        cmd("circle", {"center": [round(sx, 4), round(sy, 4)], "radius": 4.1})
+        cmd("circle", {"center": [round(sx, 4), round(sy, 4)], "radius": 2.7})
+        sa = a + 0.55
+        seg(sx - 2.6 * math.cos(sa), sy - 2.6 * math.sin(sa), sx + 2.6 * math.cos(sa), sy + 2.6 * math.sin(sa))
 
-    # 4 Slotted brass deck-mounting screws at intercardinals (45, 135, 225, 315)
-    for idx, deg in enumerate((45, 135, 225, 315)):
-        rad = math.radians(90 - deg)
-        cx, cy = round(104.2 * math.cos(rad), 4), round(104.2 * math.sin(rad), 4)
-        cmd("circle", {"center": [cx, cy], "radius": 3.4})
-        cmd("circle", {"center": [cx, cy], "radius": 2.4})
-        # Realistic slightly varied slot angles as hand-tightened screws have
-        slot_ang = math.radians(deg + [18, -27, 42, -11][idx])
-        sx, sy = math.cos(slot_ang) * 2.2, math.sin(slot_ang) * 2.2
-        cmd("line", {"points": [[round(cx - sx, 4), round(cy - sy, 4)], [round(cx + sx, 4), round(cy + sy, 4)]]})
+    # 8 recessed brass bezel rivets at 22.5° intervals
+    for deg in (22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5):
+        a = math.radians(deg)
+        cmd("circle", {"center": [round(107.8 * math.cos(a), 4), round(107.8 * math.sin(a), 4)], "radius": 2.2})
+
+    # Inner cardinal engraved triangular pointers
+    for deg in (0, 90, 180, 270):
+        a = math.radians(deg)
+        perp = a + math.pi / 2.0
+        tx, ty = 79.0 * math.cos(a), 79.0 * math.sin(a)
+        lx, ly = 87.5 * math.cos(a) - 4.4 * math.cos(perp), 87.5 * math.sin(a) - 4.4 * math.sin(perp)
+        rx, ry = 87.5 * math.cos(a) + 4.4 * math.cos(perp), 87.5 * math.sin(a) + 4.4 * math.sin(perp)
+        seg(lx, ly, tx, ty)
+        seg(rx, ry, tx, ty)
+        seg(lx, ly, rx, ry)
 
     cmds.extend([
-        "--window=-122,-122,122,122",
-        "--save", str(dxf_out),
-        "--export", str(svg_out),
+        "--window=-128,-128,128,128",
+        "--save", str(dxf),
+        "--export", str(svg),
     ])
-
     res = subprocess.run([CC, "run", *cmds], capture_output=True, text=True)
     if res.returncode != 0:
-        print(res.stdout[-1200:])
-        print(res.stderr[-1200:])
-        raise SystemExit("cadcraft-cli failed")
-
-    # Also convert DXF -> PNG draft proof
+        print(res.stdout[-800:], res.stderr[-800:])
+        raise SystemExit("cadcraft-cli run failed")
     res2 = subprocess.run(
-        [CC, "convert", "--window=-122,-122,122,122", str(dxf_out), str(png_out)],
-        capture_output=True,
-        text=True,
+        [CC, "convert", "--window=-128,-128,128,128", str(dxf), str(png)],
+        capture_output=True, text=True,
     )
     if res2.returncode != 0:
-        print(res2.stdout[-800:])
-        print(res2.stderr[-800:])
-        raise SystemExit("cadcraft-cli png export failed")
-
-    print(f"CADCraft drafted binnacle -> {dxf_out.name}, {svg_out.name}, {png_out.name}")
+        print(res2.stdout[-800:], res2.stderr[-800:])
+        raise SystemExit("cadcraft-cli convert failed")
+    print(f"CADCraft drafted hyper-detailed binnacle -> {dxf.name}, {svg.name}, {png.name} ({png.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":
-    run_cad()
+    main()

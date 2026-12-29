@@ -157,23 +157,23 @@ rect(1, 64, 430, 1126.55, 431, "Ink")
 txt(1, 64, 444, 400, 20, "WHAT CHANGED", "IM Fell English SC", "Regular", 14, "Vermilion", tracking=80)
 txt(
     1, 64, 472, 534, 280,
-    "•  Replaced 9-patch paper tiling with a pixel-space laid-rag shader (PaperPanel) supporting four distinct slip stocks: Ledger, Slip, Dispatch and Slate.\n"
-    "•  Painted 1024 px unstretched PhotoCraft watercolour washes and crimson banners paired with an AniCraft dry-brush vermilion ribbon.\n"
-    "•  Engineered a 360° brass binnacle compass combining CADCraft drafting, MaterialCraft antique brass, PhotoCraft bevels and EffectCraft domed watch glass.\n"
-    "•  Replaced flat bars, diamond strings and Unicode fallbacks with copperplate EngravedGauges, NotchMeters, bookplate portrait medallions and 17 bespoke VectorCraft maritime icons.",
-    "EB Garamond", "Regular", 16.5, "Ink", leading=23.5,
+    "•  Replaced 9-patch paper tiling with a pixel-space laid-rag shader (PaperPanel) featuring Willem Blaeu scale borders, paper-mill watermarks and PhotoCraft brass clasps.\n"
+    "•  Painted 1024 px PhotoCraft watercolour washes and pebbled morocco-leather gilded banners paired with a gold-stitched AniCraft crimson ribbon and printer’s manicule.\n"
+    "•  Engineered a 72-knurl 4-lug gimbaled brass binnacle combining CADCraft drafting, MaterialCraft brass, PhotoCraft bevels, EffectCraft glass and a rotating 32-pt Blaeu card.\n"
+    "•  Replaced flat bars, diamond strings and Unicode fallbacks with brass-capped crosshatched EngravedGauges, 4-facet NotchMeters, rope-twist bookplate medallions and 22 woodcut icons.",
+    "EB Garamond", "Regular", 16.0, "Ink", leading=22.5,
 )
 
 txt(1, 636, 444, 400, 20, "STORYTOLD CRAFT SUITE", "IM Fell English SC", "Regular", 14, "Vermilion", tracking=80)
 txt(
     1, 636, 472, 492, 240,
-    "MaterialCraft — procedural laid paper, brass, wax & slate (.sbs/.mcmat)\n"
+    "MaterialCraft — laid paper, antique brass, wax, morocco leather & slate\n"
     "LightCraft — archival tone, clarity & film-grain grading on surface maps\n"
-    "CADCraft — precision 360° compass binnacle bezel drafting (.dxf/.svg)\n"
-    "VectorCraft — crest, Blaeu rose, fleuron, corners, frame & 17 icons\n"
-    "PhotoCraft — wax seal, riveted brass bezel & watercolour brush strips\n"
-    "EffectCraft — optical domed watch-glass specular & Fresnel glaze\n"
-    "AniCraft — dry-brush calligraphic vermilion focus ribbon (.anicraft)\n"
+    "CADCraft — 72-knurl 4-lug gimbaled binnacle bezel drafting (.dxf/.svg)\n"
+    "VectorCraft — royal crest, 32-pt Blaeu rose, watermark, frame & 22 icons\n"
+    "PhotoCraft — wax seal, brass clasps & bezel, leather banners & washes\n"
+    "EffectCraft — convex optical watch-glass specular & Fresnel glaze\n"
+    "AniCraft — gold-stitched dry-brush vermilion focus ribbon (.anicraft)\n"
     "FigCraft — 1440 × 900 title, port & sea-HUD specification mock-ups\n"
     "DesignCraft — this field guide and its print-ready PDF (.designcraft)",
     "EB Garamond", "Regular", 15, "Ink", leading=23,

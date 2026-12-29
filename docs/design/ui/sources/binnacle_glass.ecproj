@@ -28,8 +28,8 @@
       "parent": null,
       "kind": {
         "type": "Comp",
-        "width": 480,
-        "height": 480,
+        "width": 640,
+        "height": 640,
         "pixel_aspect": 1.0,
         "frame_rate": {
           "num": 30,
@@ -212,8 +212,8 @@
                       "value": {
                         "t": "Vec3",
                         "v": [
-                          240.0,
-                          240.0,
+                          320.0,
+                          320.0,
                           0.0
                         ]
                       },
@@ -235,8 +235,8 @@
                       "value": {
                         "t": "Vec3",
                         "v": [
-                          240.0,
-                          240.0,
+                          320.0,
+                          320.0,
                           0.0
                         ]
                       },
@@ -637,10 +637,10 @@
       "parent": null,
       "kind": {
         "type": "Footage",
-        "path": "/var/folders/f_/7sw_z59s17qfpkf_0jzcs4hc0000gn/T/tmp2hbqdqsp/glass_crescent.png",
+        "path": "/var/folders/f_/7sw_z59s17qfpkf_0jzcs4hc0000gn/T/tmpq0pxg19w/glass_crescent.png",
         "kind": "Still",
-        "width": 480,
-        "height": 480,
+        "width": 640,
+        "height": 640,
         "pixel_aspect": 1.0,
         "frame_rate": {
           "num": 30,

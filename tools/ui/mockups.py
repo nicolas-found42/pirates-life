@@ -150,28 +150,30 @@ def build_title(cli: str) -> None:
     # Folio sheet on the left
     px, py, pw, ph = 54, 48, 524, 804
     add_img(steps, UI / "panel.png", px, py, pw, ph, "Laid Cotton Folio", mode="fill")
-    add_img(steps, UI / "corner.png", px + 18, py + 18, 22, 22, "Corner TL")
-    add_img(steps, UI / "crest.png", px + (pw - 180) / 2, py + 36, 180, 128, "Hourglass Crest")
-    add_text(steps, "On the Account", px + 44, py + 174, pw - 88, 56, "IM Fell English", INK, align="center")
-    add_text(steps, "The Caribbean · 1690 to 1722", px + 44, py + 244, pw - 88, 20, "EB Garamond", SOFT, style="Italic", align="center")
-    add_img(steps, UI / "divider.png", px + 60, py + 282, pw - 120, 26, "Fleuron Divider")
+    add_img(steps, UI / "watermark.png", px + 112, py + 240, 300, 300, "Dutch Mill Watermark", opacity=0.07)
+    add_img(steps, UI / "corner_ledger.png", px + 14, py + 14, 46, 46, "Brass Clasp TL")
+    add_img(steps, UI / "crest.png", px + (pw - 246) / 2, py + 32, 246, 152, "Royal Hydrographer Crest")
+    add_text(steps, "On the Account", px + 44, py + 190, pw - 88, 56, "IM Fell English", INK, align="center")
+    add_text(steps, "The Caribbean · 1690 to 1722", px + 44, py + 258, pw - 88, 20, "EB Garamond", SOFT, style="Italic", align="center")
+    add_img(steps, UI / "divider.png", px + 56, py + 292, pw - 112, 30, "Illuminated Fleuron Divider")
 
     items = ["New career", "Try a ship", "Pirate-o-pedia", "Options", "Stage 0 prototypes", "Retirement roll", "Quit"]
-    y = py + 324
+    y = py + 332
     for i, label in enumerate(items):
         if i == 0:
-            add_img(steps, UI / "brush_focus.png", px + 44, y - 4, pw - 88, 48, "Focus Watercolor Wash", mode="fill", opacity=0.92)
-            add_img(steps, UI / "ribbon_mark.png", px + 52, y + 6, 8, 28, "AniCraft Dry-Brush Ribbon")
-            add_rect(steps, px + 68, y + 40, pw - 116, 1.5, INK, "Focus Rule", opacity=0.42)
-            add_text(steps, label, px + 82, y + 5, pw - 140, 25, "EB Garamond", INK, weight=600, style="SemiBold")
+            add_img(steps, UI / "brush_focus.png", px + 44, y - 4, pw - 88, 46, "Focus Watercolor Wash", mode="fill", opacity=0.94)
+            add_img(steps, UI / "ribbon_mark.png", px + 48, y + 4, 10, 30, "AniCraft Gold-Stitched Ribbon")
+            add_img(steps, UI / "icons" / "manicule.png", px + 62, y + 9, 20, 20, "Printer Manicule")
+            add_rect(steps, px + 84, y + 38, pw - 132, 1.5, INK, "Focus Rule", opacity=0.42)
+            add_text(steps, label, px + 88, y + 5, pw - 144, 24, "EB Garamond", INK, weight=600, style="SemiBold")
         else:
-            add_rect(steps, px + 68, y + 40, pw - 116, 1.0, INK, f"Rule {label}", opacity=0.14)
-            add_text(steps, label, px + 82, y + 5, pw - 140, 25, "EB Garamond", INK, weight=500, style="Medium")
-        y += 52
+            add_rect(steps, px + 84, y + 38, pw - 132, 1.0, INK, f"Rule {label}", opacity=0.16)
+            add_text(steps, label, px + 88, y + 5, pw - 144, 24, "EB Garamond", INK, weight=500, style="Medium")
+        y += 48
 
     add_text(steps, "Arrows or mouse to choose   ·   Enter to confirm", px + 44, py + ph - 74, pw - 88, 15, "EB Garamond", FADED, style="Italic", align="center")
     add_text(steps, "VERSION 0.1.0", px + 44, py + ph - 48, pw - 88, 12, "IM Fell English SC", FADED, align="center", tracking=1.4)
-    add_img(steps, UI / "seal.png", px + pw - 96, py + ph - 98, 92, 92, "Venetian Wax Seal")
+    add_img(steps, UI / "seal.png", px + pw - 118, py + ph - 122, 104, 104, "Venetian Wax Seal")
 
     run_figcraft(cli, steps, SOURCES / "title.figcraft", MOCKUPS / "title.jpg")
 
@@ -185,19 +187,22 @@ def build_port(cli: str) -> None:
 
     px, py, pw, ph = 640, 32, 768, 836
     add_img(steps, UI / "panel.png", px, py, pw, ph, "Ledger Folio", mode="fill")
-    add_text(steps, "ON THE ACCOUNT", px + 36, py + 24, 300, 14, "IM Fell English SC", RED, tracking=1.2)
-    add_text(steps, "TORTUGA · 1 MARCH 1690", px + pw - 336, py + 24, 300, 14, "IM Fell English SC", SOFT, align="right", tracking=0.8)
-    add_rect(steps, px + 36, py + 48, pw - 72, 1.0, INK, "Header Rule", opacity=0.22)
+    add_img(steps, UI / "watermark.png", px + 210, py + 240, 360, 360, "Dutch Mill Watermark", opacity=0.06)
+    add_img(steps, UI / "corner_ledger.png", px + 14, py + 14, 46, 46, "Brass Clasp TL")
+    add_text(steps, "ON THE ACCOUNT", px + 48, py + 24, 300, 14, "IM Fell English SC", RED, tracking=1.2)
+    add_text(steps, "TORTUGA · 1 MARCH 1690", px + pw - 348, py + 24, 300, 14, "IM Fell English SC", SOFT, align="right", tracking=0.8)
+    add_rect(steps, px + 48, py + 48, pw - 96, 1.0, INK, "Header Rule", opacity=0.22)
 
-    add_text(steps, "Tortuga", px + 36, py + 62, pw - 72, 46, "IM Fell English", INK)
-    add_text(steps, "A pirate haven. French in name only. Nobody here asks where anything came from.", px + 36, py + 124, pw - 72, 18, "EB Garamond", SOFT, style="Italic")
-    add_img(steps, UI / "divider.png", px + 110, py + 158, pw - 220, 26, "Fleuron Divider")
+    add_text(steps, "Tortuga", px + 48, py + 62, pw - 96, 46, "IM Fell English", INK)
+    add_text(steps, "A pirate haven. French in name only. Nobody here asks where anything came from.", px + 48, py + 124, pw - 96, 18, "EB Garamond", SOFT, style="Italic")
+    add_img(steps, UI / "divider.png", px + 110, py + 158, pw - 220, 32, "Illuminated Fleuron Divider")
 
-    add_text(steps, "1 March 1690.   Chest 0, your own 700 pesos.", px + 36, py + 198, pw - 72, 18, "EB Garamond", INK)
-    add_text(steps, "40 men.   Hold 10 of 45 tons.   Food for 10 months.", px + 36, py + 228, pw - 72, 18, "EB Garamond", INK)
+    add_text(steps, "1 March 1690.   Chest 0, your own 700 pesos.", px + 48, py + 200, pw - 96, 18, "EB Garamond", INK)
+    add_text(steps, "40 men.   Hold 10 of 45 tons.   Food for 10 months.", px + 48, py + 230, pw - 96, 18, "EB Garamond", INK)
 
-    add_text(steps, "ASHORE", px + 36, py + 272, 220, 15, "IM Fell English SC", RED, tracking=1.2)
-    add_rect(steps, px + 130, py + 281, pw - 166, 1.0, RED, "Section Rule", opacity=0.28)
+    add_img(steps, UI / "icons" / "sec_ashore.png", px + 48, py + 271, 18, 18, "Ashore Emblem")
+    add_text(steps, "ASHORE", px + 72, py + 272, 220, 15, "IM Fell English SC", RED, tracking=1.2)
+    add_rect(steps, px + 162, py + 281, pw - 210, 1.0, RED, "Section Rule", opacity=0.32)
 
     entries = [
         ("The merchant", "Buy and sell cargo, provisions and cannon", True, True),
@@ -208,28 +213,31 @@ def build_port(cli: str) -> None:
     y = py + 306
     for title, desc, focused, badge in entries:
         if focused:
-            add_img(steps, UI / "brush_focus.png", px + 34, y - 4, pw - 68, 66, "Focused Entry Wash", mode="fill", opacity=0.92)
-            add_img(steps, UI / "ribbon_mark.png", px + 44, y + 8, 8, 38, "Focused Ribbon")
-            add_rect(steps, px + 60, y + 60, pw - 96, 1.5, INK, "Focused Rule", opacity=0.4)
+            add_img(steps, UI / "brush_focus.png", px + 44, y - 4, pw - 88, 66, "Focused Entry Wash", mode="fill", opacity=0.94)
+            add_img(steps, UI / "ribbon_mark.png", px + 48, y + 6, 10, 42, "Focused Ribbon")
+            add_img(steps, UI / "icons" / "manicule.png", px + 62, y + 10, 20, 20, "Manicule")
+            add_rect(steps, px + 84, y + 60, pw - 130, 1.5, INK, "Focused Rule", opacity=0.4)
         else:
-            add_rect(steps, px + 60, y + 60, pw - 96, 1.0, INK, f"Rule {title}", opacity=0.14)
-        add_text(steps, title, px + 72, y + 4, 420, 22, "EB Garamond", INK, weight=600, style="SemiBold")
-        add_text(steps, desc, px + 72, y + 32, 520, 16, "EB Garamond", SOFT, style="Italic")
+            add_rect(steps, px + 84, y + 60, pw - 130, 1.0, INK, f"Rule {title}", opacity=0.14)
+        add_text(steps, title, px + 88, y + 4, 420, 22, "EB Garamond", INK, weight=600, style="SemiBold")
+        add_text(steps, desc, px + 88, y + 32, 520, 16, "EB Garamond", SOFT, style="Italic")
         if badge:
-            add_img(steps, UI / "icons" / "star.png", px + pw - 160, y + 10, 15, 15, "Work Emblem")
-            add_text(steps, "work for you", px + pw - 140, y + 8, 102, 16, "EB Garamond", RED, style="Italic")
+            add_img(steps, UI / "icons" / "star.png", px + pw - 170, y + 10, 16, 16, "Work Emblem")
+            add_text(steps, "work for you", px + pw - 148, y + 8, 104, 16, "EB Garamond", RED, style="Italic")
         y += 74
 
-    add_text(steps, "SHIP & CREW", px + 36, y + 8, 220, 15, "IM Fell English SC", RED, tracking=1.2)
-    add_rect(steps, px + 162, y + 17, pw - 198, 1.0, RED, "Section Rule 2", opacity=0.28)
-    add_text(steps, "Divide the plunder", px + 72, y + 40, 420, 22, "EB Garamond", INK, weight=600, style="SemiBold")
-    add_text(steps, "Pay the crew and start afresh", px + 72, y + 68, 420, 16, "EB Garamond", SOFT, style="Italic")
+    add_img(steps, UI / "icons" / "sec_ship.png", px + 48, y + 7, 18, 18, "Ship Emblem")
+    add_text(steps, "SHIP & CREW", px + 72, y + 8, 220, 15, "IM Fell English SC", RED, tracking=1.2)
+    add_rect(steps, px + 194, y + 17, pw - 242, 1.0, RED, "Section Rule 2", opacity=0.32)
+    add_text(steps, "Divide the plunder", px + 88, y + 40, 420, 22, "EB Garamond", INK, weight=600, style="SemiBold")
+    add_text(steps, "Pay the crew and start afresh", px + 88, y + 68, 420, 16, "EB Garamond", SOFT, style="Italic")
 
-    # Pinned crimson footer CTA
+    # Pinned crimson Morocco leather gilded footer CTA
     by = py + ph - 82
-    add_img(steps, UI / "btn_primary_strip.png", px + 32, by, pw - 64, 52, "Make Sail Brush Strip", mode="fill")
-    add_text(steps, "Make sail", px + 64, by + 11, 240, 24, "EB Garamond", PAPER_LIGHT, weight=600, style="SemiBold")
-    add_text(steps, "Put to sea  →", px + pw - 240, by + 15, 180, 17, "EB Garamond", PAPER_LIGHT, style="Italic", align="right")
+    add_img(steps, UI / "btn_primary_strip.png", px + 40, by, pw - 80, 52, "Make Sail Morocco Leather Strip", mode="fill")
+    add_img(steps, UI / "icons" / "sec_ship.png", px + 62, by + 15, 22, 22, "Helm Icon")
+    add_text(steps, "Make sail", px + 92, by + 11, 240, 24, "EB Garamond", PAPER_LIGHT, weight=600, style="SemiBold")
+    add_text(steps, "Put to sea  →", px + pw - 248, by + 15, 180, 17, "EB Garamond", PAPER_LIGHT, style="Italic", align="right")
 
     run_figcraft(cli, steps, SOURCES / "port.figcraft", MOCKUPS / "port.jpg")
 
@@ -250,31 +258,41 @@ def build_sea_hud(cli: str) -> None:
     add_text(steps, "The Brass Binnacle & Hydrographer's Slips", 168, 128, 920, 44, "IM Fell English", INK)
     add_rect(steps, 168, 188, 1104, 1.0, INK, "Header Rule", opacity=0.25)
 
-    # Left: Brass binnacle breakdown
-    add_img(steps, UI / "binnacle_bezel.png", 196, 224, 240, 240, "CADCraft + MaterialCraft + PhotoCraft Bezel")
+    # Left: Brass binnacle breakdown (rotating Blaeu card + 72-knurl bezel + optical glass)
+    add_img(steps, UI / "compass_card.png", 232, 260, 168, 168, "Rotating Blaeu Compass Card")
     add_img(steps, UI / "binnacle_glass.png", 196, 224, 240, 240, "EffectCraft Domed Watch Glass")
+    add_img(steps, UI / "binnacle_bezel.png", 196, 224, 240, 240, "CADCraft + MaterialCraft + PhotoCraft Bezel")
     add_text(steps, "NAVIGATOR'S BINNACLE", 196, 482, 260, 14, "IM Fell English SC", RED, tracking=1.1)
-    add_text(steps, "CADCraft 360° graduated bezel\nMaterialCraft antique brass PBR\nPhotoCraft bevels & rivets\nEffectCraft optical glass sheen", 196, 508, 280, 16, "EB Garamond", SOFT)
+    add_text(steps, "CADCraft 72-knurl 4-lug bezel\nMaterialCraft antique brass PBR\nPhotoCraft bevels & slotted screws\nEffectCraft convex watch glass", 196, 508, 280, 16, "EB Garamond", SOFT)
 
-    # Middle: Compass rose + icons specimen
-    add_img(steps, UI / "compass_rose.png", 530, 226, 210, 210, "VectorCraft Blaeu Compass Rose")
-    add_text(steps, "CARTOGRAPHIC MARKS", 530, 482, 260, 14, "IM Fell English SC", RED, tracking=1.1)
-    icon_names = ["hull", "sails", "guns", "hands", "shot_round", "shot_chain", "shot_grape", "star", "battle", "port", "nation", "skull"]
+    # Middle: Compass rose + 18 woodcut icons specimen
+    add_img(steps, UI / "compass_rose.png", 522, 224, 214, 214, "VectorCraft 32-Point Blaeu Rose")
+    add_text(steps, "WOODCUT MARITIME MARKS", 522, 456, 280, 14, "IM Fell English SC", RED, tracking=1.1)
+    icon_names = [
+        "hull", "sails", "guns", "hands", "shot_round", "shot_chain",
+        "shot_grape", "star", "battle", "port", "nation", "trade",
+        "skull", "note", "manicule", "sec_ashore", "sec_ship", "sec_charts",
+    ]
     for i, name in enumerate(icon_names):
-        ix = 530 + (i % 6) * 42
-        iy = 514 + (i // 6) * 42
-        add_img(steps, UI / "icons" / f"{name}.png", ix, iy, 24, 24, f"Icon {name}")
+        ix = 522 + (i % 6) * 44
+        iy = 486 + (i // 6) * 42
+        add_img(steps, UI / "icons" / f"{name}.png", ix, iy, 28, 28, f"Icon {name}")
 
-    # Right: Portrait medallion, wax seal & brush strokes
+    # Right: Portrait medallion, wax seal, brass hardware & leather banners
     add_img(steps, ART / "portraits" / "career_man_0.png", 884, 240, 92, 92, "Captain Portrait")
-    add_img(steps, UI / "portrait_frame.png", 870, 226, 120, 120, "Bookplate Medallion Frame")
-    add_img(steps, UI / "seal.png", 1044, 232, 114, 114, "Venetian Wax Seal")
-    add_text(steps, "BOOKPLATE & RUBRICATION", 870, 368, 340, 14, "IM Fell English SC", RED, tracking=1.1)
+    add_img(steps, UI / "portrait_frame.png", 870, 224, 120, 124, "Rope-Twist Bookplate Frame")
+    add_img(steps, UI / "seal.png", 1020, 226, 122, 122, "Venetian Wax Seal")
+    add_img(steps, UI / "corner_ledger.png", 1166, 232, 64, 64, "Brass Folio Clasp")
+    add_img(steps, UI / "corner_slip.png", 1172, 304, 42, 42, "Brass HUD Bracket")
+    add_img(steps, UI / "dispatch_finial.png", 1220, 288, 28, 56, "Brass Dispatch Finial")
+    add_text(steps, "BOOKPLATE, HARDWARE & RUBRICATION", 870, 368, 370, 14, "IM Fell English SC", RED, tracking=1.1)
     add_img(steps, UI / "brush_focus.png", 870, 398, 360, 46, "PhotoCraft Watercolor Focus Wash", mode="fill")
-    add_img(steps, UI / "ribbon_mark.png", 878, 406, 8, 30, "AniCraft Dry-Brush Ribbon")
-    add_text(steps, "Focused ledger entry", 898, 408, 280, 20, "EB Garamond", INK, weight=600, style="SemiBold")
-    add_img(steps, UI / "btn_primary_strip.png", 870, 462, 360, 46, "PhotoCraft Primary Crimson Strip", mode="fill")
-    add_text(steps, "Make sail", 894, 472, 160, 20, "EB Garamond", PAPER_LIGHT, weight=600, style="SemiBold")
+    add_img(steps, UI / "ribbon_mark.png", 876, 404, 10, 34, "AniCraft Gold-Stitched Ribbon")
+    add_img(steps, UI / "icons" / "manicule.png", 890, 410, 20, 20, "Printer Manicule")
+    add_text(steps, "Focused ledger entry", 916, 408, 280, 20, "EB Garamond", INK, weight=600, style="SemiBold")
+    add_img(steps, UI / "btn_primary_strip.png", 870, 462, 360, 46, "PhotoCraft Morocco Leather Banner", mode="fill")
+    add_img(steps, UI / "icons" / "sec_ship.png", 888, 474, 20, 20, "Ship Wheel Emblem")
+    add_text(steps, "Make sail", 916, 472, 160, 20, "EB Garamond", PAPER_LIGHT, weight=600, style="SemiBold")
     add_text(steps, "Put to sea →", 1080, 475, 124, 15, "EB Garamond", PAPER_LIGHT, style="Italic", align="right")
 
     # Engraved gauge specimen bar at bottom
