@@ -3,7 +3,15 @@ namespace OnTheAccount.Sim;
 /// <summary>Merchants, warships and pirates going about their business, and the stores they fill and empty.</summary>
 public sealed partial class Career
 {
-    private TownData Town(string key) => Rules.Data.Towns[key];
+    public Nation RulerOf(string key) => State.Ports[key].Ruler ?? Rules.Data.Towns[key].Nation;
+
+    public TownData Town(string key)
+    {
+        var town = Rules.Data.Towns[key];
+        return State.Ports[key].Ruler is { } ruler
+            ? town with { Nation = ruler, Office = $"Governor of {PlaceName(key)}", Governor = State.Ports[key].Governor }
+            : town;
+    }
     private bool IsPort(string key) => Rules.Data.Towns.ContainsKey(key);
 
     // Towns
@@ -56,7 +64,7 @@ public sealed partial class Career
             for (var i = 0; i < count; i++) Launch(nation, nation == Nation.Pirates ? Trade.Pirate : Trade.Warship, first: true);
     }
 
-    private string[] Homes(Nation nation) => [.. Rules.Data.Towns.Where(t => t.Value.Nation == nation).Select(t => t.Key)];
+    private string[] Homes(Nation nation) => [.. Rules.Data.Towns.Keys.Where(key => RulerOf(key) == nation)];
 
     /// <summary>The opening fleet includes laden ships due in from Europe. Replacements also sail in from abroad.</summary>
     private void Launch(Nation nation, Trade trade, bool first)
@@ -81,6 +89,7 @@ public sealed partial class Career
             SailsOn = Day + (first ? luck.Range(0, 20) : 0), Lying = true, Ship = -1,
         };
         State.Vessels.Add(vessel);
+        if (!first && trade == Trade.Pirate) FillRivalBerths(opening: false);
     }
 
     /// <summary>How much it takes before a crew is sure that something is wrong.</summary>
@@ -118,14 +127,17 @@ public sealed partial class Career
             if (ship.Ship < 0 && luck.Chance(summer ? .0024 : .00025))
                 ship.Sails *= .8;
         }
-        foreach (var vessel in State.Vessels.Where(v => v.Lying && v.SailsOn <= Day && !Waiting(v) && !Blockaded(v.From)).ToArray()) SetOut(vessel);
+        foreach (var vessel in State.Vessels.Where(v => v.Lying && v.Id != State.Consort?.Vessel && v.SailsOn <= Day && !Waiting(v) && !Blockaded(v.From) && !RivalStaysInPort(v)).ToArray()) SetOut(vessel);
         MeetAtSea();
     }
 
     /// <summary>Takes a ship off the sea for good. Another takes her place in time.</summary>
     internal void Lose(Vessel vessel, bool byPlayer = false)
     {
-        if (!State.Vessels.Remove(vessel)) return;
+        var index = State.Vessels.IndexOf(vessel);
+        if (index < 0) return;
+        RivalGone(vessel);
+        State.Vessels.RemoveAt(index);
         ExpireInterceptionOffer(vessel);
         Missed(vessel);
         Accounted(vessel, byPlayer);
@@ -198,6 +210,9 @@ public sealed partial class Career
         (vessel.From, vessel.Lying, vessel.Way, vessel.Along) = (vessel.To, true, [], 0);
         (vessel.Harried, vessel.Spared) = (false, false);
         vessel.Position = Rules.Chart.Places[vessel.To];
+        // A frightened ship can run to shelter before reaching her orders' destination.
+        // Pay and military stores stay aboard for the second leg, even if partly looted.
+        var reliefInTransit = IsPort(vessel.To) && vessel.Dispatch is { Purpose: Consignment.Supplies } relief && relief.Destination != vessel.To;
         if (IsPort(vessel.To))
         {
             var port = State.Ports[vessel.To];
@@ -206,6 +221,7 @@ public sealed partial class Career
             List<string> landed = [];
             foreach (var (good, tons) in vessel.Cargo)
             {
+                if (reliefInTransit && good is Good.Provisions or Good.Munitions) continue;
                 if (tons < 0.5) continue;
                 var before = PriceAt(vessel.To, good, port.Stores[good]);
                 port.Stores[good] += tons;
@@ -216,15 +232,27 @@ public sealed partial class Career
             if (seen && landed.Count > 0) Note(LogKind.Trade, $"The {vessel.Name} unloads at {PlaceName(vessel.To)}: {string.Join(", ", landed)}.");
         }
 
+        // A rival has to live on the proceeds of the voyage and pay for repairs.
+        if (ArriveRival(vessel))
+        {
+            vessel.Cargo.Clear();
+            vessel.Dispatch = null;
+            return;
+        }
         // A yard, or whatever lies beyond the map, puts her right again.
-        vessel.Cargo.Clear();
+        if (reliefInTransit)
+        {
+            foreach (var good in Goods)
+                if (good is not (Good.Provisions or Good.Munitions)) vessel.Cargo.Remove(good);
+        }
+        else vessel.Cargo.Clear();
         if (vessel.Dispatch is { } mail && mail.Destination == vessel.To || !IsPort(vessel.To)) vessel.Dispatch = null;
-        else if (vessel.Dispatch is { Purpose: Consignment.None or Consignment.Supplies }) vessel.Dispatch = null;
+        else if (vessel.Dispatch is { Purpose: Consignment.None }) vessel.Dispatch = null;
         var kind = Rules.Ships[vessel.Kind];
         (vessel.Hull, vessel.Sails) = (1, 1);
         vessel.Crew = Math.Max(vessel.Crew, Math.Round(FullCrew(vessel.Trade, kind) * Math.Max(0.5, Rules.Temperaments[vessel.Temper].Manned)));
         vessel.Guns = Math.Max(vessel.Guns, (int)Math.Ceiling(kind.Guns * Rules.Temperaments[vessel.Temper].Manned / 2) * 2);
-        vessel.Gold = Gold(vessel.Trade, vessel.Kind);
+        if (vessel.Dispatch?.Purpose != Consignment.Payroll) vessel.Gold = Gold(vessel.Trade, vessel.Kind);
         vessel.SailsOn = Day + (IsPort(vessel.To) ? traffic.Layover : traffic.Abroad) * luck.Range(0.34, 1);
         // She ran in for shelter with orders still to carry out, or found nobody and wants news.
         if (vessel.Dispatch is not null || Concerning(vessel) is { Kind: Errand.Escort }) vessel.SailsOn = Day + 2;
@@ -237,7 +265,7 @@ public sealed partial class Career
         vessel.Dispatch = orders ?? vessel.Dispatch;
         to ??= vessel.Dispatch?.Destination ?? (Concerning(vessel) is { Kind: Errand.Escort } promise ? promise.To
             : vessel.Hunting && With(vessel.Nation).Seen is { } seen ? Lair(vessel.Nation, seen.At, vessel.From) : null);
-        if (vessel.Trade == Trade.Merchant) ChooseCargo(vessel, to);
+        if (vessel.Trade == Trade.Merchant && vessel.Dispatch?.Purpose != Consignment.Supplies) ChooseCargo(vessel, to);
         else if (to is null) Patrol(vessel);
         else vessel.To = to;
         SealOrders(vessel);
@@ -250,6 +278,7 @@ public sealed partial class Career
     /// <summary>Warships and pirates go between their own ports and out to the passages, where the merchants come in.</summary>
     private void Patrol(Vessel vessel)
     {
+        if (SetRivalCourse(vessel)) return;
         var homes = Homes(vessel.Nation);
         string[] places = [.. homes, .. homes, .. Rules.Chart.Map.Passages.Keys];
         do vessel.To = Pick(places);
@@ -358,12 +387,13 @@ public sealed partial class Career
                 continue;
             }
 
-            var prey = State.Vessels.Where(v => v is { Lying: false, Ship: < 0 } && (v.Position - hunter.Position).Length < traffic.MeetRange && AtWar(v.Nation, hunter.Nation) && v.Id != State.Consort?.Vessel)
-                .MinBy(v => (v.Position - hunter.Position).Length);
+            var prey = State.Vessels.Where(v => v != hunter && v is { Lying: false, Ship: < 0 } && (v.Position - hunter.Position).Length < traffic.MeetRange && RivalMayAttack(hunter, v) && v.Id != State.Consort?.Vessel)
+                .MinBy(v => RivalPrizePriority(hunter, v));
             if (prey is null || !luck.Chance(traffic.MeetChance) || RouteGuarded(prey, hunter)) continue;
 
-            static double Might(Vessel v) => (v.Crew * 0.5 + v.Guns * 3) * v.Hull * (v.Trade == Trade.Merchant ? 0.55 : 1);
+            double Might(Vessel v) => (v.Crew * 0.5 + v.Guns * 3) * v.Hull * (v.Trade == Trade.Merchant ? 0.55 : 1) * RivalBattleFactor(v);
             var chance = Odds.FromRatio(Might(hunter) / Might(prey));
+            if (TryRivalIntimidation(hunter, prey, chance)) continue;
             if (luck.Chance(chance * 0.6)) Taken(hunter, prey);
             else if (prey.Trade != Trade.Merchant && luck.Chance((1 - chance) * 0.6)) Taken(prey, hunter);
             else foreach (var hurt in (Vessel[])[hunter, prey]) (hurt.Hull, hurt.Sails) = (hurt.Hull * luck.Range(0.7, 1), hurt.Sails * luck.Range(0.7, 1));
@@ -372,6 +402,7 @@ public sealed partial class Career
 
     private void Taken(Vessel by, Vessel prey)
     {
+        RivalTaken(by, prey);
         Strand(prey);
         Lose(prey);
         by.Prey = null;

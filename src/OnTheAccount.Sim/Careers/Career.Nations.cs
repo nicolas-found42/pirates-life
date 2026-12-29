@@ -121,7 +121,7 @@ public sealed partial class Career
         var ships = State.Vessels.Where(v => v.Trade == Trade.Warship && v.Nation == decree.By && Idle(v) && v.From != to).ToArray();
         var ship = decree.Local > 0 ? ships.FirstOrDefault(v => IsPort(v.From)) : ships.FirstOrDefault(v => !IsPort(v.From));
         if (ship is null) return false;
-        SetOut(ship, to, new Dispatch(to, decree.War ? Consignment.War : Consignment.Peace, IsPort(ship.From) ? WriteReport(ship.From, ship.Name) : null, decree));
+        SetOut(ship, to, new Dispatch(to, decree.War ? Consignment.War : Consignment.Peace, IsPort(ship.From) ? WriteReport(ship.From, ship.Name) : null, decree, Recipient: RulerOf(to)));
         return true;
     }
 
@@ -470,7 +470,7 @@ public sealed partial class Career
         var ship = State.Vessels.Where(v => v.Nation == nation && v.Trade == Trade.Warship && Idle(v) && v.From != port && IsPort(v.From)).MinBy(v => (v.Position - Player.Position).Length);
         if (ship is null) return Reply.No("There is no ship to carry him. Ask again in a week or two.");
         With(nation).NameAfter = Day + Rules.Data.Service.NameDays;
-        SetOut(ship, port, new Dispatch(port, Consignment.Governor, WriteReport(ship.From, ship.Name), null, leaning));
+        SetOut(ship, port, new Dispatch(port, Consignment.Governor, WriteReport(ship.From, ship.Name), null, leaning, Recipient: nation));
         Note(LogKind.Nation, $"Your choice for {PlaceName(port)} sails from {PlaceName(ship.From)} in the {ship.Name}.");
         return Reply.Yes($"The {ship.Name} sails for {PlaceName(port)} with your governor.");
     }

@@ -27,6 +27,7 @@ public sealed partial class Career
             return "She has no hands left to carry out an order.";
         if (!Enum.IsDefined(order)) return "That isn't a fleet order.";
         if (target is null) return null;
+        if (target.IsBattery && order == FleetOrder.Board) return "A battery has no deck to board. Use Attack with round shot.";
         if (order is not (FleetOrder.Attack or FleetOrder.Board))
             return "Only attack and board take a chosen target.";
         return World.Engagement?.Opponents.Contains(target) == true && ValidFleetTarget(target, order)
@@ -109,7 +110,8 @@ public sealed partial class Career
     }
 
     private static bool ValidFleetTarget(Ship target, FleetOrder order) =>
-        target.Fate == Fate.Afloat || order == FleetOrder.Board && target.Fate == Fate.Struck;
+        (target.Fate == Fate.Afloat || order == FleetOrder.Board && target.Fate == Fate.Struck)
+        && !(target.IsBattery && order == FleetOrder.Board);
 
     private Ship? FleetTarget(Prize prize, Ship ship, FleetOrder order, Engagement fight, int skill, double boarding)
     {
@@ -191,9 +193,9 @@ public sealed partial class Career
     }
 
     // Boarding an afloat target needs both a damaged ship and an advantage in men. A struck ship can be secured.
-    internal static bool MayStorm(Ship target, Ship by, int skill, double boarding) => target.Fate == Fate.Struck
+    internal static bool MayStorm(Ship target, Ship by, int skill, double boarding) => !target.IsBattery && (target.Fate == Fate.Struck
         || target.Fate == Fate.Afloat && (target.Sails <= 0.55 || target.Hull <= 0.55 || target.CrewShare <= 0.5)
-        && by.Crew * boarding * (1 + (skill - 1) * 0.15) >= target.Crew * 1.2;
+        && by.Crew * boarding * (1 + (skill - 1) * 0.15) >= target.Crew * 1.2);
 
     private bool FleetContact(Ship one, Ship other) => StormFrom(one, other) || StormFrom(other, one);
 

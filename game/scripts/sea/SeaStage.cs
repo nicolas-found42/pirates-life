@@ -132,6 +132,7 @@ public abstract partial class SeaStage : Node3D
 
         foreach (var ship in World.Ships)
         {
+            if (ship.IsBattery) continue; // The fixed emplacement has its own shore model.
             if (views.TryGetValue(ship.Id, out var known) && known.Ship == ship) continue;
             known?.QueueFree();
             var (look, livery) = LookOf(ship);
@@ -178,7 +179,7 @@ public abstract partial class SeaStage : Node3D
         Sky.Show((float)(World.Weather?.Hour ?? 0.32), (float)(World.Weather?.Darkness ?? 0), fury, (float)World.Clearness, focus, frame);
         Rig.Horizon(Sky.FogEnd);
         SurveyTowns();
-        foreach (var town in towns.Values) town.Fly(World.Wind.From, Clock, Player.Position);
+        foreach (var (key, town) in towns) town.Fly(World.Wind.From, Clock, Player.Position, flag!(key));
         ShowWater(frame);
         ShowHud(frame);
     }

@@ -32,6 +32,7 @@ public sealed partial class Career
     /// <summary>Acts on what happened at sea during the latest tick.</summary>
     private void FollowUp()
     {
+        TendBattery();
         if (World.Engagement?.Opponents.FirstOrDefault(o => o.Fate == Fate.Afloat) is { } enemy) foe = enemy;
         State.GrappleRest = Math.Max(0, State.GrappleRest - World.TickSeconds);
         // Resolve the whole volley before choosing a rescue ship. Defeat can otherwise bring
@@ -40,7 +41,7 @@ public sealed partial class Career
         foreach (var happened in events)
         {
             if (happened is WorldEvent.BallHit { Killed: > 0 } hit) RecordGunfire(hit);
-            else if (happened is WorldEvent.ShipSunk e && e.Ship != Player) Sunk(e.Ship, e.WasOpponent);
+            else if (happened is WorldEvent.ShipSunk e && e.Ship != Player && !e.Ship.IsBattery) Sunk(e.Ship, e.WasOpponent);
         }
         if (Player.Fate == Fate.Sunk)
         {
@@ -69,7 +70,7 @@ public sealed partial class Career
             if (!AtSea) return;
         }
 
-        if (Spoils is null && Scene is null && struck.TryDequeue(out var next)) OpenSpoils(next);
+        if (Spoils is null && Scene is null && struck.TryDequeue(out var next)) TrySpoils(next);
     }
 
     private void Begun(Engagement fight)
@@ -82,8 +83,9 @@ public sealed partial class Career
             var place = Nearest(ship.Position);
             if (fight.StartedBy == Player)
             {
+                RivalWasAttacked(vessel);
                 Note(LogKind.Battle, $"You go after the {vessel.Name}, {Sort(vessel)}, off {place}.");
-                if (ConsortShip?.Nation == vessel.Nation) Dismiss();
+                if (ConsortShip is { } ally && (ally == vessel || ally.Nation == vessel.Nation && IsCrown(ally.Nation))) Dismiss();
                 Offend(vessel, Rules.Data.Standing.Attack, $"You attacked the {vessel.Name} off {place}", stale: vessel.Harried);
                 vessel.Harried = true;
             }
@@ -95,20 +97,23 @@ public sealed partial class Career
     private void TakeSides(Engagement fight)
     {
         var foe = fight.Opponents.FirstOrDefault(o => o.Fate == Fate.Afloat);
-        if (foe is null || VesselOf(foe) is not { } enemy) return;
+        if (foe is null) return;
+        var defender = foe.IsBattery && Bombarding is { } port ? RulerOf(port) : VesselOf(foe)?.Nation;
+        if (defender is not { } enemy) return;
         foreach (var vessel in near.Values.ToArray())
         {
             var ship = World.Find(vessel.Ship)!;
             var gap = (ship.Position - Player.Position).Length;
             if (ship.Fate != Fate.Afloat || gap > Rules.Data.Meeting.HelpRange * World.Clearness || fight.Opponents.Contains(ship) || fight.Allies.Contains(ship)) continue;
             var captain = World.Captains.First(c => c.Ship == ship);
-            if (vessel.Id != State.Consort?.Vessel && vessel.Trade != Trade.Merchant && vessel.Nation == enemy.Nation && vessel.Nation != Nation.Pirates && fight.Opponents.Count(o => o.Fate == Fate.Afloat) < 2)
+            if (vessel.Id != State.Consort?.Vessel && vessel.Trade != Trade.Merchant && vessel.Nation == enemy && vessel.Nation != Nation.Pirates && fight.Opponents.Count(o => o.Fate == Fate.Afloat) < 2)
             {
                 World.Join(captain, Player);
                 Impress(captain);
-                Note(LogKind.Battle, $"The {vessel.Name} answers the {enemy.Name}'s call for help.");
+                Note(LogKind.Battle, $"The {vessel.Name} answers the {NameOf(foe)}'s call for help.");
             }
-            else if (vessel.Trade == Trade.Warship && (vessel.Id == State.Consort?.Vessel || AtWar(vessel.Nation, enemy.Nation) && State.Standing[vessel.Nation] >= 5 && !Outlawed) && fight.Allies.Count == 0)
+            else if (vessel.Id == State.Consort?.Vessel && fight.Allies.Count < Engagement.MostAllies ||
+                     vessel.Trade == Trade.Warship && AtWar(vessel.Nation, enemy) && State.Standing[vessel.Nation] >= 5 && !Outlawed && fight.Allies.Count == 0)
             {
                 World.Join(captain, foe);
                 Note(LogKind.Battle, $"The {Adjective(vessel.Nation)} {vessel.Name} joins in on your side.");
@@ -145,12 +150,19 @@ public sealed partial class Career
             Cheer(Rules.Data.Crew.Victory * 0.4);
         }
 
+        var witness = wasOpponent || (ship.Position - Player.Position).Length < Rules.Weather.Sight * World.Clearness;
+        if (witness && RivalOf(vessel) is { } rival)
+        {
+            EndRival(rival, RivalStatus.Lost, $"{Profile(rival).Name} went down with the {vessel.Name} off {Nearest(ship.Position)}.");
+            ReportRival(rival, ship.Position, "You saw the ship go down");
+        }
         Strand(vessel);
         Lose(vessel, wasOpponent);
     }
 
     private void Ended(Engagement fight)
     {
+        EndBombardment(fight);
         EndFleetBattle(fight);
         CountTheDead();
         foreach (var ship in fight.Opponents)
@@ -222,6 +234,7 @@ public sealed partial class Career
         scene.Choose(choice);
         if (scene.Now is not null) return;
         Scene = null;
+        if (FinishRivalFaceOff(scene)) return;
         switch (scene)
         {
             case Boarding boarding: Settle(boarding.Result!); break;
@@ -281,12 +294,18 @@ public sealed partial class Career
             Ended(fight);
         }
 
-        OpenSpoils(ship, share);
+        TrySpoils(ship, share);
+    }
+
+    private void TrySpoils(Ship ship, double share = 1)
+    {
+        if (!OpenRivalFaceOff(ship, share)) OpenSpoils(ship, share);
     }
 
     private void OpenSpoils(Ship ship, double share = 1)
     {
         if (VesselOf(ship) is not { } vessel) return;
+        SpokeToPrizeCrew(vessel);
         if (vessel.Dispatch?.Letter is { } letter) Keep(State.Notebook, letter);
         var gold = Math.Round(vessel.Gold * share);
         var kept = Math.Round(vessel.Gold) - gold;
@@ -356,6 +375,7 @@ public sealed partial class Career
         if (spoils.Held > 0 && fate != PrizeFate.NoQuarter) GiveWord(Repute.TermsKept, $"You kept your terms with the {vessel.Name}");
         if (fate == PrizeFate.LetGo)
         {
+            if (vessel.Dispatch?.Purpose == Consignment.Payroll) vessel.Gold = spoils.Held;
             ship.Fate = Fate.Afloat;
             Note(LogKind.Sea, $"You let the {vessel.Name} go on her way.");
             // It is a good story once.

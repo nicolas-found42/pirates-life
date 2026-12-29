@@ -1,12 +1,13 @@
 namespace OnTheAccount.Sim;
 
-public enum Consignment { None, Governor, Settlers, Soldiers, Treaty, Supplies, War, Peace, Envoy }
+public enum Consignment { None, Governor, Settlers, Soldiers, Treaty, Supplies, War, Peace, Envoy, Payroll }
 
 /// <summary>A letter is written at departure. No reference into the living market may escape with it.</summary>
 public sealed record Report(string Origin, string Source, int Day, int Population, int Garrison, int Fort,
     int Wealth, string Governor, string Event, Dictionary<Good, int> Prices, bool Approximate = false);
-public sealed record Overdue(double Day, string Ship, string Purpose, Good[] Goods);
-public sealed record Dispatch(string Destination, Consignment Purpose, Report? Letter, Decree? Decree = null, Leaning Leaning = Leaning.None);
+public sealed record Overdue(double Day, string Ship, string Purpose, Good[] Goods, Consignment Defence = Consignment.None, Nation? Recipient = null);
+public sealed record Dispatch(string Destination, Consignment Purpose, Report? Letter, Decree? Decree = null, Leaning Leaning = Leaning.None,
+    Nation? Recipient = null, double Payroll = 0);
 
 public sealed partial class Career
 {
@@ -64,6 +65,7 @@ public sealed partial class Career
         Consignment.War => "declaration of war",
         Consignment.Peace => "peace terms",
         Consignment.Envoy => "your envoy",
+        Consignment.Payroll => "the garrison's payroll",
         _ => ship.Hunting ? "hunting" : ship.Trade == Trade.Pirate ? "raiding" : ship.Trade == Trade.Warship ? "patrol" : "merchant",
     };
 
@@ -80,6 +82,7 @@ public sealed partial class Career
                 < .28 => Consignment.Soldiers,
                 < .42 => Consignment.Treaty,
                 < .60 => Consignment.Settlers,
+                < .73 => Consignment.Payroll,
                 _ => Consignment.None,
             };
         }
@@ -89,8 +92,16 @@ public sealed partial class Career
                 State.Ports[vessel.To].Stores[good] < target.Stores[good].Usual * .7;
             if (Relief(Good.Provisions) || Relief(Good.Munitions)) purpose = Consignment.Supplies;
         }
-        vessel.Dispatch = new Dispatch(vessel.To, purpose, IsPort(vessel.From) ? WriteReport(vessel.From, vessel.Name) : null);
+        var payroll = purpose == Consignment.Payroll ? Math.Round(Math.Clamp(target.Purse * .12, 240, 1200)) : 0;
+        vessel.Gold += payroll;
+        vessel.Dispatch = new Dispatch(vessel.To, purpose, IsPort(vessel.From) ? WriteReport(vessel.From, vessel.Name) : null,
+            Recipient: purpose == Consignment.None ? null : target.Nation, Payroll: payroll);
     }
+
+    /// <summary>Older orders were addressed to the port's original ruler.</summary>
+    private Nation? DispatchRecipient(Dispatch mail) => mail.Recipient ?? (mail.Decree is { } decree
+        ? decree.Local > 0 ? decree.With : decree.By
+        : mail.Purpose == Consignment.None ? null : Rules.Data.Towns[mail.Destination].Nation);
 
     private void Deliver(Vessel vessel, Port port)
     {
@@ -101,6 +112,15 @@ public sealed partial class Career
             if (State.InPort == vessel.To && port.Visits > 1) Keep(State.Notebook, letter);
         }
         var town = Town(vessel.To);
+        if (DispatchRecipient(mail) is { } recipient && recipient != town.Nation)
+        {
+            if (mail.Decree is { } oldOrders) Astray(oldOrders);
+            if (mail.Purpose == Consignment.Envoy && IsCrown(recipient)) With(recipient).Envoy = false;
+            if (State.InPort == vessel.To)
+                Note(LogKind.Port, $"The {vessel.Name} came with orders for the old governor. The new one would not receive them.");
+            return;
+        }
+
         switch (mail.Purpose)
         {
             case Consignment.Governor:
@@ -117,13 +137,32 @@ public sealed partial class Career
             case Consignment.Soldiers:
                 port.Garrison = Math.Min((int)town.Purse / 8, port.Garrison + 45);
                 port.Fort = Math.Min(100, port.Fort + 4);
+                RestoreDefence(port, DefenceWeight(mail.Purpose));
                 break;
             case Consignment.Treaty:
                 port.TreatyUntil = Day + 120;
                 break;
             case Consignment.Supplies:
-                if (vessel.Cargo.GetValueOrDefault(Good.Provisions) + vessel.Cargo.GetValueOrDefault(Good.Munitions) < 1) return;
+                if (vessel.Cargo.GetValueOrDefault(Good.Provisions) + vessel.Cargo.GetValueOrDefault(Good.Munitions) < 1)
+                {
+                    MissDefence(port, mail.Purpose);
+                    Record(port, $"The {vessel.Name} arrived without the relief stores");
+                    return;
+                }
                 port.Wealth = Math.Min(town.Purse * 2, port.Wealth + vessel.Laden);
+                RestoreDefence(port, DefenceWeight(mail.Purpose));
+                break;
+            case Consignment.Payroll:
+                var paid = Math.Min(mail.Payroll, vessel.Gold);
+                var share = mail.Payroll > 0 ? paid / mail.Payroll : 0;
+                port.Purse += Math.Min(paid, Math.Max(0, town.Purse * 2 - port.Purse));
+                RestoreDefence(port, DefenceWeight(mail.Purpose) * share);
+                if (share < 1)
+                {
+                    MissDefence(port, mail.Purpose, 1 - share);
+                    Record(port, $"The {vessel.Name} arrived short of pay for the garrison");
+                    return;
+                }
                 break;
             case Consignment.War or Consignment.Peace when mail.Decree is { } decree:
                 Proclaim(decree);
@@ -152,35 +191,43 @@ public sealed partial class Career
     // is overdue once she would have had time to finish the crossing.
     private void Missed(Vessel ship)
     {
-        if (ship.Lying || !State.Ports.TryGetValue(ship.To, out var port)) return;
-        var target = Town(ship.To);
-        var lost = ship.Cargo.Where(c => c.Value >= .5).Select(c => c.Key).ToArray();
         var errand = ship.Dispatch is { Purpose: not Consignment.None };
+        var destination = errand ? ship.Dispatch!.Destination : ship.To;
+        if (ship.Lying || !State.Ports.TryGetValue(destination, out var port)) return;
+        var lost = ship.Cargo.Where(c => c.Value >= .5).Select(c => c.Key).ToArray();
+        var recipient = ship.Dispatch is { } mail ? DispatchRecipient(mail) : null;
         if (ship.Dispatch?.Decree is { } decree) Astray(decree);
-        if (ship.Dispatch?.Purpose == Consignment.Envoy)
+        if (ship.Dispatch?.Purpose == Consignment.Envoy && recipient is { } envoyTo && IsCrown(envoyTo))
         {
-            With(target.Nation).Envoy = false;
-            Note(LogKind.Nation, $"Your envoy to {Of(target.Nation)} was lost with the {ship.Name}.");
+            With(envoyTo).Envoy = false;
+            Note(LogKind.Nation, $"Your envoy to {Of(envoyTo)} was lost with the {ship.Name}.");
         }
         if (!errand && lost.Length == 0) return;
-        var metres = Rules.Chart.StillToSail(ship.To, ship.Position);
+        var metres = Rules.Chart.StillToSail(destination, ship.Position);
         var speed = Passage.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[ship.Kind], ship.Position,
             Heading(ship), ship.Sails, Date, World.Wind.From, World.Wind.Strength, World.Wind.Held);
         var what = errand ? Purpose(ship) : "cargo";
-        port.Expected.Add(new Overdue(Day + Math.Clamp(metres / speed, 2, 365), ship.Name, what, lost));
-        if (ship.Ship >= 0) Note(LogKind.Sea, $"The {ship.Name} will never bring {what} to {PlaceName(ship.To)}.");
+        var dueIn = Math.Clamp(metres / speed, 2, 365);
+        var defence = ship.Dispatch?.Purpose is { } purpose && DefenceWeight(purpose) > 0 ? purpose : Consignment.None;
+        port.Expected.Add(new Overdue(Day + dueIn, ship.Name, what, lost, defence, recipient));
+        if (ship.Ship >= 0)
+            Note(LogKind.Sea, $"The {ship.Name} will never bring {what} to {PlaceName(destination)}."
+                + (DefenceWeight(defence) > 0 ? $" The garrison expects her in {Math.Ceiling(dueIn):0} days." : ""));
     }
 
     private void TendSettlement(string key, Port port)
     {
         var town = Town(key);
         port.Inspection = Math.Max(0, port.Inspection - .75);
+        RestoreDefence(port, DailyDefenceRecovery);
         for (var i = port.Expected.Count - 1; i >= 0; i--)
         {
             var late = port.Expected[i];
             if (Day < late.Day) continue;
             port.Expected.RemoveAt(i);
+            if (late.Recipient is { } recipient && recipient != town.Nation) continue;
             foreach (var good in late.Goods) port.RaidUntil[good] = Day + 25;
+            MissDefence(port, late.Defence);
             Record(port, $"The {late.Ship} is overdue with {late.Purpose}");
         }
         var hungry = port.Stores[Good.Provisions] < town.Stores[Good.Provisions].Usual * 0.25;

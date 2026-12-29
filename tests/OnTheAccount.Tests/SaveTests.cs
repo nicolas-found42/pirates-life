@@ -52,7 +52,7 @@ public sealed class SaveTests : IDisposable
         var harbour = original.Rules.Chart.Places["portRoyal"];
         var offing = harbour + new Vec2(0, 160);
         var pair = original.State.Vessels.Where(v => v.Nation == Nation.England).Take(2).ToArray();
-        original.State.Vessels.RemoveAll(v => !pair.Contains(v));
+        GameData.RemoveTraffic(original, v => !pair.Contains(v));
         foreach (var vessel in pair) vessel.Lying = true;
         // They came into sight in the opposite order to the list in the save.
         TrafficTests.Lay(original, pair[1], offing, new Vec2(90, 0));
@@ -70,8 +70,8 @@ public sealed class SaveTests : IDisposable
     public void Saves_carry_a_version_and_newer_ones_are_refused_politely()
     {
         var json = new Career(GameData.Rules, 1).Save();
-        Assert.StartsWith("{\"version\":4,", json);
-        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":4,", "\"version\":99,"), "Later"));
+        Assert.StartsWith("{\"version\":5,", json);
+        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":5,", "\"version\":99,"), "Later"));
         Assert.Contains("newer version of the game", error.Message);
     }
 
@@ -85,6 +85,9 @@ public sealed class SaveTests : IDisposable
         state.Standing.Remove(Nation.Netherlands);
         state.Notebook.Clear();
         state.Vessels.Clear();
+        state.Rivals.Clear();
+        state.RivalChronicle.Clear();
+        state.RivalLuck = 0;
         foreach (var good in new[] { Good.Hides, Good.Logwood, Good.Cocoa, Good.Munitions })
         {
             state.Company.Cargo.Remove(good);
@@ -104,6 +107,31 @@ public sealed class SaveTests : IDisposable
 
         state.Ports.Remove("santiago");
         Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, DataFile.Write(file), "Incomplete"));
+    }
+
+    [Fact]
+    public void A_stage_four_command_keeps_its_captain_and_sails_on_after_rivals_arrive()
+    {
+        using var file = new System.IO.Compression.GZipStream(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "saves", "stage-4.career.gz")), System.IO.Compression.CompressionMode.Decompress);
+        var json = new StreamReader(file).ReadToEnd();
+        var old = SaveFile.Read(json, "Tide Runner");
+        Assert.Equal(4, old.Version);
+        var career = Career.Load(GameData.Rules, json, "Tide Runner");
+        Assert.Equal("portRoyal", career.State.InPort);
+        var detached = Assert.Single(career.State.Cruises);
+        Assert.Equal("Tide Runner", detached.Prize.Name);
+        Assert.Equal("Mary Blake", career.Skipper(detached.Prize)!.Name);
+        Assert.Equal(old.Career.Vessels.Count, career.State.Vessels.Count);
+        Assert.NotEmpty(career.State.Rivals);
+        Assert.All(career.State.Ports, p => Assert.Equal(GameData.Rules.Data.Towns[p.Key].Nation, career.RulerOf(p.Key)));
+        var replay = Career.Load(GameData.Rules, career.Save(), "Converted");
+        Assert.True(career.LeavePort().Done && replay.LeavePort().Done);
+        for (var i = 0; i < 500; i++)
+        {
+            career.Step();
+            replay.Step();
+        }
+        Assert.Equal(career.Save(), replay.Save());
     }
 
     [Fact]
@@ -151,7 +179,7 @@ public sealed class SaveTests : IDisposable
         if (career.Date < made) Assert.True(career.AtWar(Nation.England, Nation.France));
         Assert.Equal(career.AtWar(Nation.England, Nation.France), career.ThoughtAtWar(Nation.England, Nation.France));
         var saved = career.Save();
-        Assert.StartsWith("{\"version\":4,", saved);
+        Assert.StartsWith("{\"version\":5,", saved);
         Assert.Equal(saved, Career.Load(GameData.Rules, saved, "After").Save());
         new CareerBot(career, raids: true) { Serves = Nation.England, Spares = [Nation.England] }.Play(365);
     }
@@ -163,19 +191,34 @@ public sealed class SaveTests : IDisposable
         var original = new Career(GameData.Rules, 11);
         var bot = Captain(original);
         bot.Play(300);
-        for (var i = 0; i < 400_000 && !(original.CanSave && original.AtSea && original.Orders.Any()); i++)
+        bool Active(Mission m) => m.For == nation && m.State == Progress.Taken;
+        bool Ready() => original.AtSea && original.CanSave && original.Orders.Any(Active);
+        // Make a real port call if the unscripted voyage has not found an active contract.
+        bool CallForWork()
         {
-            // After heavy losses the raider refuses armed work. At a real port call a skeleton
-            // crew can still carry freight for the same patron and leave with an active contract.
-            if (original.Here is not null && !original.Orders.Any() && original.Player.Crew < original.Flagship.Crew * .4 &&
-                original.Offers.FirstOrDefault(m => m.For == nation && m.Kind == Errand.Freight && original.CannotTake(m) is null) is { } cargo)
+            if (!original.CanSave || original.Orders.Any(Active)) return false;
+            var ports = original.State.Ports.Keys
+                .Where(p => original.RulerOf(p) == nation && original.Refusal(p) is null)
+                .OrderBy(p => original.Rules.Chart.StillToSail(p, original.Player.Position)).ToArray();
+            foreach (var port in ports)
             {
-                Assert.True(original.Accept(cargo).Done);
+                if (original.State.InPort is not null && !original.LeavePort().Done) return false;
+                if (!NationTests.Call(original, port).Done) continue;
+                var offer = original.Offers.Where(m => m.For == nation && original.CannotTake(m) is null)
+                    .OrderBy(m => m.Kind == Errand.Freight ? 0 : 1).FirstOrDefault();
+                if (offer is null || !original.Accept(offer).Done) continue;
                 Assert.True(original.LeavePort().Done);
+                return true;
             }
-            else bot.Turn();
+            return false;
         }
-        Assert.True(original.AtSea && original.CanSave && original.Orders.Any(m => m.For == nation), $"No active work for {nation} at sea");
+
+        for (var i = 0; i < 400_000 && !Ready(); i++)
+        {
+            if (i % 15_000 == 0 && CallForWork()) break;
+            bot.Turn();
+        }
+        Assert.True(original.AtSea && original.CanSave && original.Orders.Any(Active), $"No active work for {nation} at sea");
         var loaded = Career.Load(GameData.Rules, original.Save(), "test");
         var (one, other) = (Captain(original), Captain(loaded));
         one.Play(500);
@@ -261,11 +304,18 @@ public sealed class SaveTests : IDisposable
         var captain = new CareerBot(career, raids: true) { Divides = false };
         // Take over in port as soon as the raider has brought home a saleable prize.
         Prize? prize = null;
+        string? lastPort = null;
+        var lastDockTick = -1L;
+        var returns = 0;
         for (var turn = 0; turn < 400_000 && prize is null; turn++)
         {
             captain.Turn();
-            if (career.State.InPort is not null)
-                prize = career.State.Prizes.FirstOrDefault(p => career.CannotSell(p) is null);
+            var port = career.State.InPort;
+            if (port is null) continue;
+            prize = career.State.Prizes.FirstOrDefault(p => career.CannotSell(p) is null);
+            returns = port == lastPort && career.World.Tick - lastDockTick < World.TicksPerSecond ? returns + 1 : 0;
+            Assert.True(returns < 4, $"The raider stopped making sailing progress at {career.PlaceName(port)}. {career.MonthsOfFood:0.##} months of food, hull {career.Player.Hull:P0}, {career.Purse:N0} pesos.");
+            (lastPort, lastDockTick) = (port, career.World.Tick);
         }
 
         Assert.True(career.State.Deeds.Prizes > 0);

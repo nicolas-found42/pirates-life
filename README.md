@@ -3,6 +3,7 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Stage 5 guide to rival captains, forts and taking towns](docs/playtests/stage-5.md)
 - [Stage 4 guide to officers, fleet orders and fittings](docs/playtests/stage-4.md)
 - [Stage 3 guide to nations, rank, work and flags](docs/playtests/stage-3.md)
 - [Stage 2 guide to the Caribbean, trade and news](docs/playtests/stage-2.md)
@@ -13,6 +14,8 @@ An original single-player age-of-sail game set in the Caribbean of 1690 to 1722,
 Choose **New career** to leave Tortuga with a sloop, 40 men and 700 pesos. Trade nine goods at 53 ports, take prizes, change flagships and divide the plunder. Serve one of four nations at war, take work from governors, merchants and taverns, or raise the black flag and make a name of your own. At sea, press **M** for the chart, **I** to browse 200 landmarks and **Enter** to set a course. Press **H** to let the pilot steer and **K** to choose a flag. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
 
 Visit a tavern to hire an officer. Open **Fleet** in port or press **L** at sea. Give a prize a captain to keep it when you divide the plunder. The officer leaves their post on your flagship and can take the prize into battle or sail independently.
+
+Ask about a rival in the tavern or get close enough to recognise their ship. Press **N** at sea for reports, agreements and the last sighting on the chart. Near a crown harbour press **U** to survey the battery, buy plans or prepare an assault. The survey is safe to open. Firing on the town is a separate decision.
 
 ## Set up (macOS, Apple Silicon)
 

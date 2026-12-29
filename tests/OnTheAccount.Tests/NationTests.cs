@@ -44,16 +44,19 @@ public class NationTests
     [Fact]
     public void A_peace_made_in_Europe_waits_for_the_ship_that_carries_it()
     {
-        var career = Start(3);
-        var signed = new DateOnly(1697, 9, 20);
-        career.Pass(signed.DayNumber - career.Date.DayNumber - 1);
-        career.PactOf(Nation.England, Nation.France)!.Local = null;
+        var order = GameData.Rules.Data.Diplomacy.History.Single(act =>
+            act.Date == new DateOnly(1697, 9, 20) && act.By == Nation.England && act.With == Nation.France && !act.War);
+        var career = WithHistory(order);
+        career.Pass(order.Date.DayNumber - career.Date.DayNumber - 1);
+        var couriers = ReadyRoyalCouriers(career, 2);
+
         Assert.True(career.AtWar(Nation.England, Nation.France));
-        career.Pass(3);
+        Assert.Null(RoyalPeaceCourier(career));
+        career.Pass(1);
+        Assert.Equal(order.Date, career.Date);
         Assert.True(career.AtWar(Nation.England, Nation.France), "nobody here can know yet");
-        Vessel? Courier() => career.State.Vessels.Find(v => v.Dispatch is { Decree: { By: Nation.England, With: Nation.France, War: false } } && !v.Lying);
-        for (var i = 0; i < 120 && Courier() is null; i++) career.Pass(1);
-        var courier = Courier()!;
+        var courier = Assert.IsType<Vessel>(RoyalPeaceCourier(career));
+        Assert.Same(couriers[0], courier);
         Assert.Equal(career.Capital(Nation.England), courier.To);
         Assert.Equal("peace terms", career.Purpose(courier));
 
@@ -61,8 +64,10 @@ public class NationTests
         career.Lose(courier);
         career.Pass(20);
         Assert.True(career.AtWar(Nation.England, Nation.France));
-        for (var i = 0; i < 500 && career.AtWar(Nation.England, Nation.France); i++) career.Pass(1);
-        Assert.False(career.AtWar(Nation.England, Nation.France));
+        Assert.Null(RoyalPeaceCourier(career));
+        var replacement = AwaitRoyalPeaceCourier(career, 1);
+        Assert.Same(couriers[1], replacement);
+        FinishRoyalVoyage(career, replacement);
     }
 
     [Fact]
@@ -70,27 +75,63 @@ public class NationTests
     {
         var signed = new DateOnly(1690, 3, 2);
         var career = WithHistory(new CrownAct { Date = signed, By = Nation.England, With = Nation.France, War = false });
-        StageCourier(career, Nation.England);
+        ReadyRoyalCouriers(career, 5);
 
-        Vessel? Courier() => career.State.Vessels.Find(v => v.Dispatch?.Decree is { By: Nation.England, With: Nation.France, War: false, Local: 0 });
         for (var attempt = 0; attempt < 4; attempt++)
         {
-            for (var days = 0; days < 500 && Courier() is null && career.AtWar(Nation.England, Nation.France); days++) career.Pass(1);
-            Assert.True(career.AtWar(Nation.England, Nation.France), $"No courier arrived after {attempt} interceptions.");
-            var intercepted = Assert.IsType<Vessel>(Courier());
-            Assert.False(intercepted.Lying);
-            Assert.Equal(attempt, intercepted.Dispatch!.Decree!.Lost);
+            var intercepted = AwaitRoyalPeaceCourier(career, attempt);
             career.Lose(intercepted, byPlayer: true);
         }
 
         // The written order and retry survive a save between voyages.
         career = Career.Load(career.Rules, career.Save(), "waiting for peace");
-        for (var days = 0; days < 500 && Courier() is null && career.AtWar(Nation.England, Nation.France); days++) career.Pass(1);
+        FinishRoyalVoyage(career, AwaitRoyalPeaceCourier(career, 4));
+    }
+
+    private static Vessel? RoyalPeaceCourier(Career career) => career.State.Vessels.Find(v => v is
+        { Lying: false, Dispatch.Decree: { By: Nation.England, With: Nation.France, War: false, Local: 0 } });
+
+    private static Vessel AwaitRoyalPeaceCourier(Career career, int losses)
+    {
+        var daysToRetry = Math.Ceiling(career.Rules.Data.Diplomacy.RetryDays * 1.4) + 2;
+        for (var days = 0; days < daysToRetry && RoyalPeaceCourier(career) is null && career.AtWar(Nation.England, Nation.France); days++)
+            career.Pass(1);
+        Assert.True(career.AtWar(Nation.England, Nation.France), $"No courier arrived after {losses} interceptions.");
+        var courier = Assert.IsType<Vessel>(RoyalPeaceCourier(career));
+        Assert.Equal(losses, courier.Dispatch!.Decree!.Lost);
+        Assert.Equal(career.Capital(Nation.England), courier.To);
+        return courier;
+    }
+
+    private static Vessel[] ReadyRoyalCouriers(Career career, int count)
+    {
+        // Reserve real English warships at the passage so departures do not depend on traffic.
+        var fleet = career.State.Vessels.Where(v => v.Trade == Trade.Warship && v.Nation == Nation.England).Take(count).ToArray();
+        Assert.Equal(count, fleet.Length);
+        career.State.Missions.Clear();
+        career.State.Rivals.Clear();
+        career.State.RivalChronicle.Clear();
+        career.State.Replacements.Clear();
+        career.State.Vessels.RemoveAll(v => !fleet.Contains(v));
+        var passage = career.Rules.Chart.Map.Passages.Keys.First();
+        foreach (var courier in fleet)
+        {
+            (courier.Lying, courier.Hunting, courier.Dispatch, courier.Prey) = (true, false, null, null);
+            (courier.From, courier.To, courier.Position, courier.SailsOn) = (passage, passage, career.Rules.Chart.Places[passage], double.MaxValue);
+            (courier.Way, courier.Along) = ([], 0);
+        }
+        return fleet;
+    }
+
+    private static void FinishRoyalVoyage(Career career, Vessel courier)
+    {
+        // Move to the end of the charted route and let normal traffic process the arrival.
+        courier.Along = courier.Way.Zip(courier.Way.Skip(1), (a, b) => (b - a).Length).Sum();
+        courier.Position = courier.Way[^1];
         Assert.True(career.AtWar(Nation.England, Nation.France));
-        var survivor = Assert.IsType<Vessel>(Courier());
-        for (var days = 0; days < 180 && !survivor.Lying && career.State.Vessels.Contains(survivor); days++) career.Pass(1);
-        Assert.True(survivor.Lying);
-        Assert.Equal(career.Capital(Nation.England), survivor.From);
+        career.Pass(.5);
+        Assert.True(courier.Lying);
+        Assert.Equal(career.Capital(Nation.England), courier.From);
         Assert.False(career.AtWar(Nation.England, Nation.France));
     }
 
@@ -285,7 +326,20 @@ public class NationTests
         }
 
         Assert.NotNull(career.World.Engagement);
+        // Use a winning exchange for the bounty fixture. Escape and defeat have separate tests.
+        if (career.RivalOf(prey) is not null)
+        {
+            career.Roll();
+            career.Roll();
+        }
         career.Take(career.World.Find(prey.Ship)!);
+        // Some bounties are now named captains. Settle their challenge before taking the prize.
+        while (career.Scene is FaceOff face)
+        {
+            var moves = face.Now!.Choices;
+            career.Choose(face.Won == 2 ? "capture" : moves.Any(m => m.Chance.HasValue)
+                ? moves.MaxBy(m => m.Chance)!.Key : (face.Won + face.Lost) % 2 == 0 ? "bargain" : "bluff");
+        }
         Assert.True(career.DecidePrize(fate).Done);
         return prey;
     }

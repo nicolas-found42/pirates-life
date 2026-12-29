@@ -273,11 +273,12 @@ public sealed record TownData
 public sealed class CareerRules(CareerData data, Tuning tuning, WeatherTuning weather, IReadOnlyDictionary<string, ShipClass> ships,
     IReadOnlyDictionary<string, Temperament> temperaments, BoardingTuning boarding, Chart chart)
 {
-    public CareerData Data { get; } = Checked(data);
-    private static CareerData Checked(CareerData data)
+    public CareerData Data { get; } = Checked(data, ships);
+    private static CareerData Checked(CareerData data, IReadOnlyDictionary<string, ShipClass> ships)
     {
         data.Officers.Validate(data.Towns);
         data.Fittings.Validate(data.Towns);
+        data.Rivals.Validate(data.Towns, ships);
         return data;
     }
     public WeatherTuning Weather { get; } = weather;

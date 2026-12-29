@@ -231,8 +231,8 @@ public sealed partial class Career
 
     private Mission? BlockadeFor(string port, Nation nation)
     {
-        var to = Rules.Data.Towns.Where(t => IsCrown(t.Value.Nation) && AtWar(t.Value.Nation, nation) && !Bound(t.Value.Nation) && Metres(port, t.Key) < Work.Reach)
-            .Select(t => t.Key).MinBy(k => Metres(port, k) - Town(k).Purse * 0.2);
+        var to = State.Ports.Keys.Where(k => IsCrown(RulerOf(k)) && AtWar(RulerOf(k), nation) && !Bound(RulerOf(k)) && Metres(port, k) < Work.Reach)
+            .MinBy(k => Metres(port, k) - Town(k).Purse * 0.2);
         if (to is null) return null;
         var metres = Sailing(port, to);
         return new Mission
@@ -371,7 +371,7 @@ public sealed partial class Career
         foreach (var mission in State.Missions.Where(m => m is { State: Progress.Taken, Kind: Errand.Escort } && m.From == port))
             if (ShipOf(mission) is { Lying: true } ship && ship.From == port)
             {
-                SetOut(ship, mission.To, mission.Decree is { } decree ? new Dispatch(mission.To, decree.War ? Consignment.War : Consignment.Peace, WriteReport(port, ship.Name), decree) : null);
+                SetOut(ship, mission.To, mission.Decree is { } decree ? new Dispatch(mission.To, decree.War ? Consignment.War : Consignment.Peace, WriteReport(port, ship.Name), decree, Recipient: RulerOf(mission.To)) : null);
                 // She goes out first, so the two hulls don't start on top of each other.
                 ship.Along = 80 * ++ahead;
                 ship.Position = Reached(ship, out _);
@@ -709,7 +709,7 @@ public sealed partial class Career
     public string Destination(Mission m)
     {
         var home = m.State == Progress.Done || m is { Kind: Errand.Rescue, Along: >= 1 };
-        if (home) return Rules.Data.Towns.Where(t => m.For == Nation.Pirates ? t.Value.Haven : t.Value.Nation == m.For).MinBy(t => Rules.Chart.StillToSail(t.Key, Player.Position)).Key;
+        if (home) return State.Ports.Keys.Where(k => m.For == Nation.Pirates ? Town(k).Haven : RulerOf(k) == m.For).MinBy(k => Rules.Chart.StillToSail(k, Player.Position))!;
         if (m.Kind != Errand.Hunt) return m.To;
         var at = Mark(m);
         return Rules.Data.Towns.Keys.Concat(Rules.Chart.Marks.Keys).MinBy(k => (Rules.Chart.Aim(k) - at).Length)!;

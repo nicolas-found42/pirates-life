@@ -26,6 +26,7 @@ public sealed partial class Career
     public Reply EnterPort()
     {
         if (!AtSea || Offing is not { } port) return Reply.No("There is no harbour here.");
+        if (Bombarding is not null) return Reply.No("Break off the bombardment before dropping anchor.");
         if (Refusal(port) is { } why) return Reply.No(why);
         if (World.Engagement is { } fight)
         {

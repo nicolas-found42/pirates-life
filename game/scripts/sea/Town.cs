@@ -7,6 +7,7 @@ namespace OnTheAccount.Game;
 public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land land) : Node3D
 {
     private readonly List<Node3D> flags = [];
+    private Sprite3D banner = null!;
     private Node3D? arms;
 
     /// <summary>What stands where: metres to the right along the shore, metres inland, and degrees turned.</summary>
@@ -117,7 +118,7 @@ public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land 
             Text = harbour.Inland is null ? harbour.Name : $"{harbour.Name} · landing", Position = harbour.Town().ToScene(58), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, NoDepthTest = true,
             PixelSize = 0.0008f, FontSize = 46, OutlineSize = 16, Modulate = Ui.Paper, OutlineModulate = Ui.Ink, Font = Ui.Heading, VisibilityRangeEnd = 1300,
         });
-        AddChild(new Sprite3D
+        AddChild(banner = new Sprite3D
         {
             Texture = Flags.Of(nation), Position = harbour.Town().ToScene(58), Offset = new Vector2(0, 84), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true,
             NoDepthTest = true, PixelSize = 0.00034f, VisibilityRangeEnd = 1300,
@@ -136,9 +137,15 @@ public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land 
         Art.Repaint(flag, "flag", m => (m.AlbedoTexture, m.AlbedoColor, m.VertexColorUseAsAlbedo) = (Flags.Of(nation), Colors.White, false));
     }
 
-    public void Fly(double windFrom, float clock, Vec2 player)
+    public void Fly(double windFrom, float clock, Vec2 player, Nation ruler)
     {
         if ((player - harbour.Town()).Length > 1850) return;
+        if (ruler != nation)
+        {
+            nation = ruler;
+            banner.Texture = Flags.Of(ruler);
+            foreach (var flag in flags) Art.Repaint(flag, "flag", m => m.AlbedoTexture = banner.Texture);
+        }
         if (arms is not null && !Options.Now.CalmCamera) arms.Rotation = new Vector3(0, 0, clock * 0.36f);
         foreach (var flag in flags) flag.GlobalRotation = new Vector3(0, Mathf.DegToRad((float)-(windFrom + 180)) + Mathf.Sin(clock * 5 + flag.GlobalPosition.X) * 0.1f, 0);
     }

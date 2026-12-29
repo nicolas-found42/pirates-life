@@ -155,6 +155,7 @@ internal sealed class Gunnery
     /// <summary>True when a broadside fired now would go towards some part of the target.</summary>
     public static bool Bears(Ship by, Ship at, GunneryTuning tuning)
     {
+        if (by.Battery is { } site) return site.Covers(at.Position);
         var beam = Beam(by, Facing(by, at));
         foreach (var along in (ReadOnlySpan<double>)[0, -0.4, 0.4])
             if (Angles.Between((Lead(by.Position, at, along, tuning.Shots[by.Shot].Speed) - by.Position).Bearing, beam) <= tuning.AimHelp + 1) return true;
@@ -166,17 +167,19 @@ internal sealed class Gunnery
     public bool Fire(Ship by, Ship at, GunneryTuning tuning, SimRandom random, List<WorldEvent> events)
     {
         if (by.Fate != Fate.Afloat || at.Fate == Fate.Sunk || by.Broadside == 0) return false;
-        var side = Facing(by, at);
+        if (by.Battery is { } fort && !fort.Covers(at.Position)) return false;
+        var side = by.IsBattery ? Side.Port : Facing(by, at);
         var beam = Beam(by, side);
         var data = tuning.Shots[by.Shot];
+        var range = by.Battery?.Range ?? data.Range;
         var balls = by.Broadside;
         for (var gun = 0; gun < balls; gun++)
         {
             var from = by.Position + Vec2.FromBearing(by.Heading, ((gun + 0.5) / balls - 0.5) * by.Class.Length * 0.67);
             var to = Lead(from, at, 0, data.Speed) - from;
-            var aimed = Angles.Between(to.Bearing, beam) <= tuning.AimHelp && random.Range(0, 1) < by.AimedShare;
+            var aimed = by.IsBattery || Angles.Between(to.Bearing, beam) <= tuning.AimHelp && random.Range(0, 1) < by.AimedShare;
             var error = random.Range(-1, 1) * (aimed ? tuning.Spread : tuning.UnaimedSpread / (by.Morale * (0.5 + by.Hull)));
-            var carries = Math.Clamp(to.Length, Math.Min(tuning.LeastRange, data.Range), data.Range) + random.Range(-1, 1) * tuning.FlightError * data.Speed;
+            var carries = Math.Clamp(to.Length, Math.Min(tuning.LeastRange, range), range) + random.Range(-1, 1) * tuning.FlightError * data.Speed;
             this.balls.Add(new Ball(by, at, by.Shot, from, Vec2.FromBearing((aimed ? to.Bearing : beam) + error, data.Speed), carries));
         }
 
@@ -187,13 +190,20 @@ internal sealed class Gunnery
         return true;
     }
 
-    public void Step(IReadOnlyList<Ship> ships, GunneryTuning tuning, SimRandom random, List<WorldEvent> events, double seconds)
+    public void Step(IReadOnlyList<Ship> ships, GunneryTuning tuning, SimRandom random, List<WorldEvent> events, double seconds, Chart? chart)
     {
         for (var i = balls.Count - 1; i >= 0; i--)
         {
             var ball = balls[i];
             ball.Fly(seconds);
-            var struck = ball.Left > tuning.ComingDown ? null : ships.FirstOrDefault(s => s != ball.By && s.Fate != Fate.Sunk && s.Covers(ball.Position));
+            if ((ball.By.Battery ?? ball.At.Battery) is { } fort && chart?.FromShore(ball.Position) < 0
+                && (ball.Position - fort.Position).Length > BatteryPlan.WallDepth)
+            {
+                balls.RemoveAt(i);
+                events.Add(new WorldEvent.BallSplashed(ball));
+                continue;
+            }
+            var struck = ball.Left > tuning.ComingDown ? null : ships.FirstOrDefault(s => s != ball.By && s.Fate != Fate.Sunk && (!s.IsBattery || s == ball.At) && s.Covers(ball.Position));
             if (struck is not null)
             {
                 if (random.Range(0, 1) >= 2 * seconds / Math.Max(1e-6, ball.Left)) struck = null;

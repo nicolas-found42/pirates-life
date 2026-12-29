@@ -343,7 +343,7 @@ public partial class CareerHud(CareerStage stage) : Control
     private void ShowOthers(float delta)
     {
         herPanel.Visible = stage.Target is not null;
-        if (stage.Target is { } her)
+        if (stage.Target is { } her && !TryShowBattery(her))
         {
             var vessel = Career.VesselOf(her);
             var temper = Options.Now.Figures && vessel is not null ? $", {Career.Rules.Temperaments[vessel.Temper].Name.ToLowerInvariant()} captain" : "";
@@ -353,6 +353,8 @@ public partial class CareerHud(CareerStage stage) : Control
                 + $"{Career.Of(vessel.Nation)}: {hostile}.  {stage.Gap(her):0} m off{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
             if (vessel is not null && stage.Gap(her) < 350 && World.Engagement is null)
                 herWhat.Text += $"\n{Career.PlaceName(vessel.From)} → {Career.PlaceName(vessel.To)}";
+            if (stage.TargetRival is { } rival)
+                herWhat.Text = $"{Career.Profile(rival).Name} · {her.Class.Called}\n{stage.Gap(her):0} m off · {(Controls.Pad ? "Papers › Rivals" : "N for the dossier")}";
             ShowView(vessel, her);
             hers.Show(World.Engagement is null ? Career.NameOf(her) : $"{Career.NameOf(her)} · {(int)her.Loaded}/{her.Guns} loaded", her);
         }
@@ -383,7 +385,7 @@ public partial class CareerHud(CareerStage stage) : Control
     private void ShowPrompt()
     {
         var text = "";
-        if (Career.Offing is { } port)
+        if (Career.Bombarding is null && Career.Offing is { } port)
             text = Career.ClosedHarbour is not null ? $"[port]  Smuggle goods into {Career.PlaceName(port)}" : Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";
         else if (World.Engagement is null && stage.Target is { } her && Career.VesselOf(her) is { } vessel)
         {
@@ -391,6 +393,8 @@ public partial class CareerHud(CareerStage stage) : Control
             text = stage.Gap(her) < reach ? $"[attack]  {(Career.Concerning(vessel) is { Kind: Errand.Escort } ? "Turn on" : "Go after")} the {vessel.Name}" : "";
         }
 
+        var fort = FortHint(stage);
+        if (fort != "") text = text == "" ? fort : $"{text}     {fort}";
         if (stage.Halted && text == "") text = "[halt]  Resume sailing";
         if (text == "" && stage.Course is not null && World.Engagement is null)
             text = stage.Following ? "[passage]  Take the helm" : "[passage]  Follow chart course";
@@ -405,6 +409,7 @@ public partial class CareerHud(CareerStage stage) : Control
         if (Mathf.Abs(Input.GetAxis("helm_port", "helm_starboard")) > 0.5f && !learnt.Contains("steer") && World.Tick > 240) stage.Learn("steer");
         if (Player.Sail == Sail.Reduced && !learnt.Contains("sail")) stage.Learn("sail");
         var text = !Options.Now.Teaching ? ""
+            : Career.Bombarding is not null ? "Round shot breaks the battery. The dashed edge marks its reach. Keep clear of the shoals."
             : World.Engagement is not null ? learnt.Contains("fight") ? "" : "[fire] fires a broadside. Chain hits sails, grape hits crew. Touch hulls to board."
             : !learnt.Contains("steer") ? "[helm_port] and [helm_starboard] steer. The green lobe on the dial shows which headings are fast in this wind"
             : !learnt.Contains("chart") ? "[chart] opens the chart. Choose somewhere to go, and the gold mark on the dial points the way"

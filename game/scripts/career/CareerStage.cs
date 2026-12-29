@@ -47,7 +47,7 @@ public partial class CareerStage(Career career) : SeaStage
     {
         base._Ready();
         Open(career.World);
-        Raise(career.Rules.Chart, key => career.Rules.Data.Towns[key].Nation);
+        Raise(career.Rules.Chart, career.RulerOf);
         AddChild(smoke);
         AddChild(arcs);
         AddChild(shots);
@@ -181,6 +181,8 @@ public partial class CareerStage(Career career) : SeaStage
         if (Sheets.TakesInput) return;
         if (Input.IsActionJustPressed("back")) Sheets.Open(new PauseSheet(this));
         else if (Input.IsActionJustPressed("chart")) Sheets.Open(new ChartSheet(this));
+        else if (Input.IsActionJustPressed("fort") && OpenFortSheet()) pilot = null;
+        else if (Input.IsActionJustPressed("rivals")) Sheets.Open(new RivalsSheet(this, TargetRival));
         else if (Input.IsActionJustPressed("fleet") || Controls.Pad && Input.IsActionJustPressed("papers") && (HasBattleCaptains || DistressInSight is not null))
             Sheets.Open(new FleetSheet(this, DistressInSight is not null && World.Engagement is null ? 2 : 0));
         else if (Input.IsActionJustPressed("papers")) Sheets.Open(new PapersSheet(this));
@@ -230,6 +232,9 @@ public partial class CareerStage(Career career) : SeaStage
         if (Input.IsActionJustPressed("fire")) Fire();
         if (Input.IsActionJustPressed("port")) PutIn();
     }
+
+    internal Rival? TargetRival => Target is { } ship && career.VesselOf(ship) is { } vessel &&
+        career.RivalOf(vessel) is { } rival && career.RivalIntel(rival) is not null ? rival : null;
 
     private void NextTarget()
     {
@@ -286,7 +291,7 @@ public partial class CareerStage(Career career) : SeaStage
         }
 
         if (Player.Broadside == 0) hud!.Tell("Still loading", 1);
-        else Send(new Command.Fire());
+        else Send(new Command.Fire(Target is { } target && World.Engagement?.Opponents.Contains(target) == true ? target.Id : null));
     }
 
     private void PutIn()
@@ -320,7 +325,9 @@ public partial class CareerStage(Career career) : SeaStage
                 sinceShot = 0;
                 var out_ = Vec2.FromBearing(fired.By.Heading + (fired.Side == Sim.Side.Port ? -90 : 90)).ToScene();
                 var along = Vec2.FromBearing(fired.By.Heading).ToScene();
-                var from = fired.By.Position.ToScene(4);
+                var from = fired.By.Battery is { } battery
+                    ? (battery.Position + Vec2.FromBearing(battery.Heading, 19)).ToScene(12)
+                    : fired.By.Position.ToScene(4);
                 for (var i = -1; i <= 1; i++) smoke.Burst(from + out_ * 6 + along * i * 7, out_, 3);
                 if (fired.By == Player)
                 {
@@ -349,6 +356,9 @@ public partial class CareerStage(Career career) : SeaStage
                 hud!.Tell($"The {career.NameOf(change.Captain.Ship)} {change.Goal switch { Goal.Flee => "turns to run", Goal.Board => "means to board you", _ => "turns to fight" }}", 2);
                 break;
             case WorldEvent.ShipStruck struck when struck.Ship != Player: hud!.Tell("She strikes her colours! Come alongside to take her", 3); break;
+            case WorldEvent.ShipSunk { Ship.IsBattery: true }:
+                hud!.Tell("The battery falls silent", 3);
+                break;
             case WorldEvent.ShipSunk sunk:
                 Sound.Play("sink", Sound.From(Gap(sunk.Ship)));
                 hud!.Tell(sunk.Ship == Player ? "Your ship is going down" : $"The {career.NameOf(sunk.Ship)} is going down", 4);
@@ -478,6 +488,7 @@ public partial class CareerStage(Career career) : SeaStage
         arcs.Visible = World.Engagement is not null || Target is not null && Gap(Target) < 260;
         if (arcs.Visible) arcs.Show(ViewOf(Player), World.Tuning.Gunnery, Target is not null && World.Bears(Player, Target) && Gap(Target) < World.Tuning.Gunnery.Shots[Player.Shot].Range);
 
+        ShowFort();
         ShowNames();
 
         if (hud!.Visible) hud!.Show(delta);
@@ -493,6 +504,7 @@ public partial class CareerStage(Career career) : SeaStage
         var scale = screen.Size.Y / 900f;
         foreach (var ship in World.Ships.OrderBy(s => s == Target ? 0 : Hunting(s) ? 1 : 2))
         {
+            if (ship.IsBattery) continue;
             var view = ViewOf(ship);
             view.Livery = LookOf(ship).Livery;
             var vessel = career.VesselOf(ship);
@@ -507,6 +519,8 @@ public partial class CareerStage(Career career) : SeaStage
             var name = vessel is null ? prize?.Name ?? career.NameOf(ship) : (hunting ? "▲ " : ship == Target ? "◆ " : career.Concerning(vessel) is not null ? "★ " : "") + vessel.Name;
             var detail = vessel is null ? prize is not null && career.Skipper(prize) is { } captain ? $"Capt. {captain.Name}" : "your prize" : crowded && !hunting && ship != Target && ship.Fate == Fate.Afloat ? ""
                 : $"{(vessel.Trade == Trade.Pirate ? "Pirate" : $"{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}")}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? World.Captains.Any(c => c.Ship == ship && c.Goal == Goal.Flee) ? ", running from you" : ", after you" : World.Captains.Any(c => c.Ship == ship && c.Quarry is not null) ? ", after your convoy" : "")}";
+            if (vessel is not null && career.RivalOf(vessel) is { } rival && career.RivalIntel(rival) is not null)
+                detail = $"{career.Profile(rival).Name}{(hunting ? " · pursuing" : "")}";
             var size = new Vector2(24 + 11 * Math.Max(name.Length, detail.Length), detail.Length == 0 ? 32 : 59) * scale;
             var box = new Rect2(Rig.OnScreen(view.TagPosition) - size / 2, size);
             if (prize is not null && (!screen.Encloses(box) || hud!.Covers(box)) || labels.Exists(other => other.Intersects(box)))

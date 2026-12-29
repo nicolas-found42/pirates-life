@@ -52,6 +52,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
     {
         var (me, kind) = (Career.Player, Career.Flagship);
         Choice("Fleet\nGive orders to ships and officers", () => Pile.Open(new FleetSheet(Stage)));
+        Choice("Rivals\nCaptains, sightings and stories", () => Pile.Open(new RivalsSheet(Stage)));
         Rule();
         Write($"The {Career.State.Flagship}, your flagship", 24);
         Write($"{kind.Name}. {kind.Draught switch { Draught.Shallow => "She draws little water and can cross the shallows", Draught.Medium => "The shallows slow her", _ => "The shallows slow her badly and hurt her" }}. Holds {kind.Hold:0} tons and {Career.BerthLimit} men, and needs {kind.MinCrew} to sail.", 17);

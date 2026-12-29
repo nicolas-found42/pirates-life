@@ -93,6 +93,7 @@ public sealed partial class Ship
     /// <returns>True when it raked the ship from end to end.</returns>
     internal bool Take(Ball ball, GunneryTuning tuning, SimRandom random)
     {
+        if (IsBattery) return HitBattery(ball, random);
         var data = tuning.Shots[ball.Shot];
         var came = Angles.Between(ball.Velocity.Bearing, Heading);
         var raking = Math.Min(came, 180 - came) <= tuning.RakeAngle;

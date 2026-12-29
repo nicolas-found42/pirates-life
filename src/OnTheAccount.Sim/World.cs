@@ -27,7 +27,7 @@ public abstract record Command
     public sealed record PrepareGuns(int Ship, Shot Shot) : Command;
 
     /// <summary>The player fires every loaded gun on the side that faces the nearest opponent.</summary>
-    public sealed record Fire : Command;
+    public sealed record Fire(int? Target = null) : Command;
 
     /// <summary>Jump between travel and battle pace instead of easing, for a view that fades between them.</summary>
     public sealed record CutClock(bool Cut) : Command;
@@ -102,9 +102,15 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     /// <summary>How many times faster than battle pace ships cover ground right now.</summary>
     public double SpeedScale => Tuning.Sailing.TravelSpeed + (1 - Tuning.Sailing.TravelSpeed) * BattlePace;
 
-    public Ship AddShip(ShipClass shipClass, Vec2 position, double heading, string kind = "")
+    public Ship AddShip(ShipClass shipClass, Vec2 position, double heading, string kind = "") =>
+        AddShip(shipClass, position, heading, kind, null);
+
+    internal Ship AddShip(ShipClass shipClass, Vec2 position, double heading, BatteryPlan battery) =>
+        AddShip(shipClass, position, heading, "", battery);
+
+    private Ship AddShip(ShipClass shipClass, Vec2 position, double heading, string kind, BatteryPlan? battery)
     {
-        var ship = new Ship(nextId++, shipClass, position, heading) { Kind = kind };
+        var ship = new Ship(nextId++, shipClass, position, heading) { Kind = kind, Battery = battery };
         ships.Add(ship);
         return ship;
     }
@@ -168,6 +174,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         var agility = Tuning.Sailing.TravelAgility + (1 - Tuning.Sailing.TravelAgility) * BattlePace;
         foreach (var ship in ships)
         {
+            if (ship.IsBattery) continue;
             ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), SpeedScale, agility, TickSeconds,
                 startYear.HasValue && Sea.Chart is { } chart ? Passage.Current(chart, ship.Position) : default);
             if (Weather is null || Weather.HarmAt(ship.Position) is not (> 0 and var harm)) continue;
@@ -209,12 +216,28 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         events.Add(new WorldEvent.ReachedShelter(ship, anchorage));
     }
 
-    /// <summary>True when a broadside fired now would go towards the other ship.</summary>
-    public bool Bears(Ship by, Ship at) => Gunnery.Bears(by, at, Tuning.Gunnery);
+    internal bool CanStartBatteryEngagement => Engagement is null && rest <= 0 && Player.Fate == Fate.Afloat;
+
+    // Begun is handled synchronously by the career, which owns the political decision to start.
+    internal Engagement StartBatteryEngagement(Ship fort)
+    {
+        if (!CanStartBatteryEngagement || !fort.IsBattery || !ships.Contains(fort))
+            throw new InvalidOperationException("Cannot start the harbour battle.");
+        Engagement = new Engagement(Player, withGunfire: true);
+        Engagement.Join(fort);
+        Clock = ClockSpeed.Engagement;
+        return Engagement;
+    }
+
+    /// <summary>True when a broadside fired now would go towards the target.</summary>
+    public bool Bears(Ship by, Ship at) => ClearOfLand(by, at) && Gunnery.Bears(by, at, Tuning.Gunnery);
+
+    private bool ClearOfLand(Ship by, Ship at) =>
+        (by.Battery?.HasLine(Sea.Chart, at.Position) ?? true) && (at.Battery?.HasLine(Sea.Chart, by.Position) ?? true);
 
     internal SimRandom Random => random;
 
-    internal bool Fire(Ship by, Ship at) => gunnery.Fire(by, at, Tuning.Gunnery, random, events);
+    internal bool Fire(Ship by, Ship at) => ClearOfLand(by, at) && gunnery.Fire(by, at, Tuning.Gunnery, random, events);
 
     internal void Report(WorldEvent happened) => events.Add(happened);
 
@@ -222,11 +245,12 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     {
         for (var i = 0; i < ships.Count; i++)
             for (var j = i + 1; j < ships.Count; j++)
-                if (ships[i].Fate != Fate.Sunk && ships[j].Fate != Fate.Sunk && Ship.Fend(ships[i], ships[j], TickSeconds))
+                if (!ships[i].IsBattery && !ships[j].IsBattery && ships[i].Fate != Fate.Sunk && ships[j].Fate != Fate.Sunk && Ship.Fend(ships[i], ships[j], TickSeconds))
                     events.Add(new WorldEvent.ShipsTouched(ships[i], ships[j]));
 
         foreach (var ship in ships) ship.Reload(Tuning.Gunnery, TickSeconds);
-        gunnery.Step(ships, Tuning.Gunnery, random, events, TickSeconds);
+        FireBatteries();
+        gunnery.Step(ships, Tuning.Gunnery, random, events, TickSeconds, Sea.Chart);
         foreach (var ship in ships)
         {
             if (ship.Fate == Fate.Sunk || ship.Hull > 1e-9) continue;
@@ -236,9 +260,27 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         }
     }
 
+    private void FireBatteries()
+    {
+        if (Engagement is not { } fight) return;
+        foreach (var fort in fight.Opponents)
+        {
+            if (fort.Battery is not { } site || fort.Fate != Fate.Afloat || !fort.Ready) continue;
+            var target = site.Covers(Player.Position) && ClearOfLand(fort, Player) ? Player : null;
+            var reach = target is null ? double.MaxValue : (target.Position - site.Position).Length * 0.8;
+            foreach (var ally in fight.Allies)
+            {
+                if (ally.Fate != Fate.Afloat || !site.Covers(ally.Position) || !ClearOfLand(fort, ally)) continue;
+                var gap = (ally.Position - site.Position).Length;
+                if (gap < reach) (target, reach) = (ally, gap);
+            }
+            if (target is not null) Fire(fort, target);
+        }
+    }
+
     internal void Strike(Ship ship)
     {
-        if (ship.Fate != Fate.Afloat) return;
+        if (ship.IsBattery || ship.Fate != Fate.Afloat) return;
         ship.Fate = Fate.Struck;
         ship.Helm = 0;
         events.Add(new WorldEvent.ShipStruck(ship));
@@ -250,7 +292,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     private void Engage(Ship by, Ship opponent, bool withGunfire)
     {
         var reach = withGunfire ? Tuning.Engagement.FireRange : Tuning.Engagement.CommitRange * Clearness;
-        if ((opponent.Position - ships[0].Position).Length > reach || opponent == Player
+        if ((opponent.Position - ships[0].Position).Length > reach || opponent == Player || opponent.IsBattery
             || captains.Any(c => c.Ship == opponent && c.Behaviour == Behaviour.Follower)
             || Engagement?.Allies.Contains(opponent) == true) return;
         if (Engagement is null)
@@ -315,7 +357,10 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
             case Command.Engage c: if (Find(c.Target) is { } prey) Engage(ships[0], prey, c.WithGunfire); break;
             case Command.LoadShot c: Find(c.Ship)!.Shot = c.Shot; break;
             case Command.PrepareGuns c: Find(c.Ship)!.Prepare(c.Shot); break;
-            case Command.Fire: if (NearestOpponent() is { } target) Fire(ships[0], target); break;
+            case Command.Fire c:
+                var target = c.Target is int id ? Engagement?.Opponents.FirstOrDefault(s => s.Id == id && s.Fate != Fate.Sunk) : NearestOpponent();
+                if (target is not null) Fire(Player, target);
+                break;
             case Command.CutClock c: cut = c.Cut; break;
             case Command.SetTuning c: Tuning = c.Tuning; break;
             case Command.Refit c: Find(c.Ship)!.Class = c.Class with { Guns = Find(c.Ship)!.Class.Guns, Crew = Find(c.Ship)!.Class.Crew }; break;

@@ -14,7 +14,7 @@ public class RenownTests
         (career.State.Renown.Fear, career.State.Renown.Word) = (fear, word);
         career.Player.Fit(crew: mine);
         var her = career.State.Vessels.First(v => v.Trade == trade && v.Nation == nation);
-        career.State.Vessels.RemoveAll(v => v != her);
+        GameData.RemoveTraffic(career, v => v != her);
         her.Temper = "cautious";
         career.State.Flag = new Ensign(flag, flag == Colours.Nation ? Nation.England : Nation.Pirates);
         TrafficTests.Lay(career, her, Sea, new Vec2(apart, 0));

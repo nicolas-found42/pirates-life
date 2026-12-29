@@ -6,8 +6,8 @@ public enum Trade { Merchant, Warship, Pirate }
 public sealed class Vessel
 {
     public required int Id { get; init; }
-    public required string Name { get; init; }
-    public required string Kind { get; init; }
+    public required string Name { get; set; }
+    public required string Kind { get; set; }
     public required Nation Nation { get; init; }
     public required Trade Trade { get; init; }
     public required string Temper { get; set; }
@@ -58,6 +58,12 @@ public sealed class Vessel
 /// <summary>The changing side of a town.</summary>
 public sealed class Port
 {
+    /// <summary>Only changes of flag belong in the save. The opening charter lives on the chart.</summary>
+    public Nation? Ruler { get; set; }
+    public bool AssaultPlans { get; set; }
+    public double AssaultUntil { get; set; }
+    public double AssaultAlarmUntil { get; set; }
+    public double DefenceLoss { get; set; }
     public int Population { get; set; }
     public int Garrison { get; set; }
     public int Fort { get; set; }

@@ -130,7 +130,7 @@ public sealed partial class Career
         var ship = Bearer(nation)!;
         var to = Capital(nation);
         With(nation).Envoy = true;
-        SetOut(ship, to, new Dispatch(to, Consignment.Envoy, WriteReport(ship.From, ship.Name)));
+        SetOut(ship, to, new Dispatch(to, Consignment.Envoy, WriteReport(ship.From, ship.Name), Recipient: nation));
         Note(LogKind.Nation, $"Your envoy sails for {PlaceName(to)} in the {ship.Name}.");
         return Reply.Yes($"The {ship.Name} takes him to {PlaceName(to)}. Everything depends on her getting there.");
     }
