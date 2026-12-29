@@ -43,6 +43,12 @@ public sealed class Service
     /// <summary>0 without a commission, and otherwise a place in the list of ranks counted from 1.</summary>
     public int Rank { get; set; }
 
+    /// <summary>Highest rank ever reached with this crown so land grants are awarded once per step.</summary>
+    public int HighestRank { get; set; }
+
+    /// <summary>Landed estate granted by this crown, in units of 50 acres (CROWN-01).</summary>
+    public int LandAcres { get; set; }
+
     /// <summary>What last changed its mind about you.</summary>
     public string Why { get; set; } = "";
 

@@ -274,7 +274,7 @@ internal static class RivalsLedger
             career.RivalReportedDestination(rival), report.EstimatedGold);
     }
 
-    public static DateOnly Date(Career career, double day) => new DateOnly(career.Rules.Data.Start.Year, 3, 1).AddDays((int)day);
+    public static DateOnly Date(Career career, double day) => career.ReportDay(day);
 
     private static string Outcome(RivalStatus status) => status switch
     {

@@ -4,6 +4,10 @@ namespace OnTheAccount.Sim;
 public sealed record CareerEnding(string Title, string[] Lines, double Score, int Age, DateOnly Date, bool Automatic)
 {
     public string? Occupation { get; init; }
+    public string? Residence { get; init; }
+    public string[]? Companions { get; init; }
+    public int LandAcres { get; init; }
+    public double ProtectedSavings { get; init; }
 }
 public sealed record FameLine(string Source, double Earned, double Weight);
 
@@ -94,8 +98,8 @@ public sealed partial class Career
             credit.Progress = progress;
         }
 
-        // Personal money counts only after the crew has received its share.
-        Credit(fame.Wealth, (Company.Fortune - Rules.Data.Start.Fortune) / 30000, 20);
+        // Personal money and granted land estate count together toward wealth & retirement score (END-06).
+        Credit(fame.Wealth, (Company.Fortune - StartingFortune + LandEstateValue) / 30000, 20);
         if (fame.Story.Progress < 1)
             Credit(fame.Story, (AccountPages + (Book.Ending == AccountEnding.Unfinished ? 0 : 1)) / (Signatories.Length + 1.0), 20);
         if (fame.Rank.Progress < 1)
@@ -149,6 +153,9 @@ public sealed partial class Career
         return Epilogue is not { } ending || (!string.IsNullOrWhiteSpace(ending.Title)
             && ending.Lines is { Length: > 0 } && ending.Lines.All(line => !string.IsNullOrWhiteSpace(line))
             && (ending.Occupation is null || !string.IsNullOrWhiteSpace(ending.Occupation))
+            && (ending.Residence is null || !string.IsNullOrWhiteSpace(ending.Residence))
+            && (ending.Companions is null || ending.Companions.All(c => !string.IsNullOrWhiteSpace(c)))
+            && ending.LandAcres >= 0 && ending.LandAcres % LandGrantUnit == 0 && double.IsFinite(ending.ProtectedSavings) && ending.ProtectedSavings >= 0
             && ending.Score == total && ending.Age == Age && ending.Date == Date);
     }
 
@@ -224,16 +231,35 @@ public sealed partial class Career
             if (rescued.Length > 0)
                 lines.Add($"You hunted down {MendozaName} at sea and brought {string.Join(" and ", rescued)} safely home.");
         }
+        var residence = State.InPort is { } retirePort ? PlaceName(retirePort)
+            : VisitingSettlement is { } retireSettlement ? retireSettlement.Name
+            : VisitingHideout && HomeCove is { } retireCove ? retireCove.Name
+            : Nearest(Player.Position);
         var bond = State.Partners.MaxBy(Bond);
         if (bond is not null && Bond(bond) >= .8 && Rules.Data.Partners.FirstOrDefault(p => p.Id == bond.Id) is { } companion)
-            lines.Add(bond.Relationship == Relationship.Married ? $"You settled in {PlaceName(companion.Port)} with your spouse, {companion.Name}."
+            lines.Add(bond.Relationship == Relationship.Married ? $"You settled in {residence} with your spouse, {companion.Name}."
                 : $"You kept in touch with {companion.Name} in {PlaceName(companion.Port)}.");
         var loyal = State.Officers.Where(officer => officer.Quest == OfficerQuest.Fulfilled)
             .MaxBy(officer => officer.Loyalty) ?? State.Officers.Where(officer => officer.Loyalty >= 70).MaxBy(officer => officer.Loyalty);
         if (loyal is not null) lines.Add($"{loyal.Name} stayed with your company to the end.");
         if (HomeCove is { } cove) lines.Add($"You left the crew an anchorage at {cove.Name}.");
         var voyages = State.Deeds.Voyages;
-        lines.Add($"You ended your career with {Company.Fortune:N0} pesos in your own purse and {voyages} completed {(voyages == 1 ? "voyage" : "voyages")}.");
+        var companions = new List<string>();
+        if (bond is not null && Bond(bond) >= .8 && Rules.Data.Partners.FirstOrDefault(p => p.Id == bond.Id) is { } spouseOrPartner)
+            companions.Add($"{spouseOrPartner.Name} ({(bond.Relationship == Relationship.Married ? "spouse" : "partner")})");
+        foreach (var officer in State.Officers.OrderByDescending(o => o.Quest == OfficerQuest.Fulfilled).ThenByDescending(o => o.Loyalty).Take(2))
+            if (officer.Loyalty >= 50 || officer.Quest == OfficerQuest.Fulfilled)
+                companions.Add($"{officer.Name} ({Duty(officer.Job).ToLowerInvariant()})");
+        if (companions.Count == 0)
+            companions.Add($"veteran shipmates of the {State.Flagship}");
+
+        if (TotalLandAcres > 0)
+            lines.Add($"You held {TotalLandAcres:N0} acres of granted land (valued at {LandEstateValue:N0} pesos toward your retirement).");
+        var savingsDetail = Company.ProtectedSavings >= 1
+            ? $" ({Company.ProtectedSavings:N0} pesos locked in protected retirement savings)"
+            : "";
+        lines.Add($"You ended your career with {Company.Fortune:N0} pesos in your own purse{savingsDetail} and {voyages} completed {(voyages == 1 ? "voyage" : "voyages")}.");
+        lines.Add($"You took up residence in {residence} alongside {string.Join(", ", companions)}.");
 
         var strongest = sources.MaxBy(line => line.Credit.Earned).Label;
         var life = AshoreLife(strongest, score, Book.Ending);
@@ -251,6 +277,10 @@ public sealed partial class Career
         State.Epilogue = new CareerEnding(heading, lines.ToArray(), score, Age, Date, automatic)
         {
             Occupation = life.Occupation,
+            Residence = residence,
+            Companions = companions.ToArray(),
+            LandAcres = TotalLandAcres,
+            ProtectedSavings = Company.ProtectedSavings,
         };
     }
 

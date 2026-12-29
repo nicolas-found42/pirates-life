@@ -85,9 +85,9 @@ public sealed partial class Career
 
     private void FillRivalBerths(bool opening)
     {
-        var ready = RivalRules.Cast.Where(p => p.Value.Year <= Date.Year && State.Rivals.All(r => r.Id != p.Key))
+        var ready = RivalRules.Cast.Where(p => RivalArrivalYear(p.Value) <= Date.Year && State.Rivals.All(r => r.Id != p.Key))
             .OrderByDescending(p => p.Value.History)
-            .ThenBy(p => p.Value.Year)
+            .ThenBy(p => RivalArrivalYear(p.Value))
             .ToList();
         var templates = RivalRules.Cast.Where(p => !p.Value.History).ToArray();
         var ghosts = State.Rivals.Where(r => r.Status == RivalStatus.Active && RivalShip(r) is null).ToArray();

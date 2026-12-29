@@ -115,12 +115,27 @@ public sealed partial class Career
 
     public int FittingDays(Fitting kind) => FittingRules.Types[kind].Days;
 
+    /// <summary>Rank discount multiplier on shipyard fittings at a crown harbour (CROWN-03: cheaper for Knight/Vice-Admiral, free at top rank).</summary>
+    public double FittingDiscountRate
+    {
+        get
+        {
+            if (Here is not { Haven: false } town || !IsCrown(town.Nation)) return 1.0;
+            var rank = With(town.Nation).Rank;
+            var top = Rules.Data.Service.Ranks.Length;
+            if (rank >= top) return 0.0;
+            if (rank == top - 1) return 0.5;
+            if (rank == top - 2) return 0.75;
+            return 1.0;
+        }
+    }
+
     public double FittingCost(Fitting kind, Prize? prize = null)
     {
         if (Here is not { Yard: > 0 } yard || !FittingRules.Types.TryGetValue(kind, out var fitting)) return 0;
         var ship = Rules.Ships[prize?.Kind ?? Player.Kind];
-        // The Crown covers ordinary repairs. New fittings come out of the captain's purse.
-        return Math.Ceiling(yard.Yard * (fitting.Labour + ship.Price * fitting.Materials));
+        var full = Math.Ceiling(yard.Yard * (fitting.Labour + ship.Price * fitting.Materials));
+        return Math.Ceiling(full * FittingDiscountRate);
     }
 
     public string? CannotFit(Fitting kind, Prize? prize = null)
@@ -130,7 +145,7 @@ public sealed partial class Career
         if ((prize?.Fittings ?? State.Fittings).Contains(kind)) return "She already has this fitting.";
         if (!FittingOffers.Contains(kind)) return "The shipwright doesn't offer it here.";
         var cost = FittingCost(kind, prize);
-        return cost > Company.Fortune ? $"It costs {cost:N0} pesos. You have {Company.Fortune:N0} of your own." : null;
+        return cost > SpendableFortune ? $"It costs {cost:N0} pesos. You have {SpendableFortune:N0} spendable pesos of your own." : null;
     }
 
     public Reply FitShip(Fitting kind, Prize? prize = null)
@@ -145,8 +160,9 @@ public sealed partial class Career
         fittings.Add(kind);
         EquipFleet();
         Pass(days);
-        Note(LogKind.Port, $"The {ship} was fitted with {name} for {cost:0} pesos.");
-        return Reply.Yes($"{FittingName(kind)} fitted to the {ship} in {days} {(days == 1 ? "day" : "days")} for {cost:0} pesos.");
+        var priceText = cost < 1 ? "at the crown’s expense" : $"for {cost:0} pesos";
+        Note(LogKind.Port, $"The {ship} was fitted with {name} {priceText}.");
+        return Reply.Yes($"{FittingName(kind)} fitted to the {ship} in {days} {(days == 1 ? "day" : "days")} {priceText}.");
     }
 
     public bool Fitted(Fitting kind) => State.Fittings.Contains(kind);

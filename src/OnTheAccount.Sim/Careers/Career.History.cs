@@ -201,7 +201,7 @@ public sealed partial class Career
     private double HistoricalTradeWeight(string port)
     {
         if (port != PortRoyal) return 1;
-        var elapsed = (int)Day - (Earthquake.DayNumber - new DateOnly(Rules.Data.Start.Year, 3, 1).DayNumber);
+        var elapsed = Date.DayNumber - Earthquake.DayNumber;
         return elapsed is >= 0 and < 720 ? .35 + .65 * elapsed / 720 : 1;
     }
 

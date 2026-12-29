@@ -42,7 +42,7 @@ public sealed partial class Career
     }
 
     public Report? Knows(string key) => State.InPort == key ? WriteReport(key, "Your own visit") : State.Notebook.GetValueOrDefault(key);
-    public DateOnly ReportDate(Report letter) => new DateOnly(Rules.Data.Start.Year, 3, 1).AddDays(letter.Day);
+    public DateOnly ReportDate(Report letter) => new DateOnly(StartYear, 3, 1).AddDays(letter.Day);
     public bool Stale(Report letter) => Day - letter.Day > 90;
 
     private void CallOnContacts(string key)

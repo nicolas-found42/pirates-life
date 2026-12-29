@@ -126,6 +126,8 @@ public sealed class Company
     /// <summary>Undivided plunder, which belongs to everyone, and your own fortune from earlier divisions.</summary>
     public required double Chest { get; set; }
     public required double Fortune { get; set; }
+    /// <summary>Portion of personal fortune locked into unspendable retirement savings (END-02).</summary>
+    public double ProtectedSavings { get; set; }
     public required double Morale { get; set; }
 
     /// <summary>The day this voyage began.</summary>
@@ -170,6 +172,8 @@ public sealed partial class CareerState
     [Limits(0, 365)] public double Wound { get; set; }
     public required string Captain { get; init; }
     public required string Flagship { get; set; }
+    public int StartYear { get; init; }
+    public double StartingFortune { get; init; }
 
     /// <summary>True when the career keeps one save that updates by itself.</summary>
     public required bool SingleSave { get; init; }

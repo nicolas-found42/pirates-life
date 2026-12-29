@@ -39,10 +39,11 @@ public sealed partial class Career
 
     private void DrawUpPacts()
     {
+        var wars = FindEra(StartYear)?.Wars ?? Rules.Data.Wars;
         for (var i = 0; i < Crowns.Length; i++)
             for (var j = i + 1; j < Crowns.Length; j++)
             {
-                var war = Rules.Data.Wars.Any(w => w.Contains(Crowns[i]) && w.Contains(Crowns[j]));
+                var war = wars.Any(w => w.Contains(Crowns[i]) && w.Contains(Crowns[j]));
                 State.Pacts.Add(new Pact { A = Crowns[i], B = Crowns[j], Crown = war, Heard = war });
             }
 
@@ -198,7 +199,7 @@ public sealed partial class Career
         }
     }
 
-    public DateOnly ReportDay(double day) => new DateOnly(Rules.Data.Start.Year, 3, 1).AddDays((int)day);
+    public DateOnly ReportDay(double day) => new DateOnly(StartYear, 3, 1).AddDays((int)day);
 
     // Standing
 
@@ -362,14 +363,17 @@ public sealed partial class Career
         if (price > Purse) return Reply.No($"The letter costs {price:0} pesos, and you have {Purse:0}.");
         Spend(price);
         var service = With(nation);
+        if (service.HighestRank < service.Rank) service.HighestRank = service.Rank;
         service.Rank++;
+        var grantedAcres = AwardRankLand(service);
         var rank = RankOf(nation)!;
-        RecordPromotionCeremony(nation, service.Rank, rank, HerePort.Governor, State.InPort!);
-        Note(LogKind.Nation, $"{HerePort.Governor} makes you {rank.Title} of {The(nation)}. {rank.Benefit}.", $"rank {service.Rank} of {Rules.Data.Service.Ranks.Length}");
+        RecordPromotionCeremony(nation, service.Rank, rank, HerePort.Governor, State.InPort!, grantedAcres);
+        var landNote = grantedAcres > 0 ? $" Granted {grantedAcres} acres ({service.LandAcres:N0} acres total)." : "";
+        Note(LogKind.Nation, $"{HerePort.Governor} makes you {rank.Title} of {The(nation)}. {rank.Benefit}.{landNote}", $"rank {service.Rank} of {Rules.Data.Service.Ranks.Length}");
         if (service.Rank == Rules.Data.Service.Exclusive)
             foreach (var enemy in Crowns.Where(c => AtWar(c, nation) && With(c).Rank > Rules.Data.Service.Capped))
                 Reduce(enemy, $"You are {rank.Title} of {The(nation)}, its enemy");
-        return Reply.Yes($"You are {rank.Title} of {The(nation)}. {rank.Benefit}.");
+        return Reply.Yes($"You are {rank.Title} of {The(nation)}. {rank.Benefit}.{landNote}");
     }
 
     private void Reduce(Nation nation, string why)

@@ -160,7 +160,7 @@ public sealed partial class Career
                     : live?.Status == RivalStatus.Recruited ? "Recruited to your company"
                     : live?.Encounters.Allied == true ? "Allied"
                     : "Settled"
-                : live is null ? $"Expected from {profile.Year}"
+                : live is null ? $"Expected from {RivalArrivalYear(profile)}"
                 : live.Status switch
                 {
                     RivalStatus.Active => "At sea",
@@ -169,7 +169,7 @@ public sealed partial class Career
                     RivalStatus.Retired => "Retired",
                     _ => live.Status.ToString(),
                 };
-            slots.Add(new RivalProgressSlot(i + 1, id, profile.Name, profile.Ship, profile.Year,
+            slots.Add(new RivalProgressSlot(i + 1, id, profile.Name, profile.Ship, RivalArrivalYear(profile),
                 profile.HistoricalEra, defeated, status, standings.TryGetValue(id, out var rank) ? rank : null));
         }
         return slots;

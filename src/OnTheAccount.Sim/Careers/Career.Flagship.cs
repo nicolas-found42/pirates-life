@@ -18,7 +18,7 @@ public sealed partial class Career
 
     private void WoundCaptain(string how)
     {
-        var age = Math.Clamp((Date.Year - Rules.Data.Start.Year) / 32.0, 0, 1);
+        var age = Math.Clamp((Date.Year - StartYear) / 32.0, 0, 1);
         State.Wound = Math.Round(30 * (1 + age));
         Note(LogKind.Crew, $"You were wounded {how}. About {WoundDays} days to recover. {BoardingLeader?.Name ?? "A senior hand"} leads boardings for now.");
     }

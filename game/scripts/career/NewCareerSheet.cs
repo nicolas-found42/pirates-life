@@ -26,14 +26,17 @@ public partial class NewCareerSheet : Sheet
     private string captain = Session.FirstFreeName();
     private CaptainProfile profile = new(Gender.Man, 0, Nation.France, Specialty.Gunnery);
     private Difficulty difficulty = Difficulty.AbleSeaman;
+    private int eraYear = Session.Rules.Data.Start.Year;
     private int names;
     private bool single, homePort;
-    private string Departure => homePort ? Career.HomePort(Session.Rules, profile.Nation) : start.Port;
+    private string Departure => homePort ? Career.HomePort(Session.Rules, profile.Nation, eraYear) : start.Port;
+    private StartingKit Kit => Career.StartingKitFor(Session.Rules, profile.Nation, eraYear, difficulty, customSetup: true);
     private LineEdit? box;
 
     public override bool Typing => box?.HasFocus() == true;
     protected override string Title => "A new career";
-    protected override string Subtitle => $"{Session.Rules.Chart.Map.Harbours[Departure].Name}, {start.Year} · {start.Crew} hands and {start.Fortune:N0} pesos aboard the {start.ShipName}";
+    protected override string Subtitle =>
+        $"{Session.Rules.Chart.Map.Harbours[Departure].Name}, {eraYear} ({Career.EraFor(eraYear).Name}) · {Session.Rules.Ships[Kit.Ship].Name} ({Kit.Crew} hands, {Kit.Guns} guns, {Kit.Fortune:N0} pesos)";
     protected override string Portrait => CaptainPortrait.Key(profile);
     protected override (float Left, float Right) Place => (0.28f, 0.72f);
 
@@ -52,10 +55,14 @@ public partial class NewCareerSheet : Sheet
         Choice($"Gender · {profile.Gender}", () => Choose("Gender", profile.Gender,
             [(Gender.Man, "Man", ""), (Gender.Woman, "Woman", "")], gender => profile = profile with { Gender = gender }));
         Choice($"Portrait · {CaptainPortrait.Name(profile.Portrait)}", ChoosePortrait);
+        var era = Career.EraFor(eraYear);
+        var eras = Career.HistoricalEras.Select(e => (e.Year, $"{e.Year} — {e.Name}", e.Summary)).ToArray();
+        Choice($"Historical era · {era.Year} — {era.Name}\n{era.Summary}",
+            () => Choose("Historical era", eraYear, eras, year => eraYear = year));
         Choice($"Nation · {Nations.First(n => n.Value == profile.Nation).Name}",
             () => Choose("Nation", profile.Nation, Nations, nation => profile = profile with { Nation = nation }));
         var harbours = Session.Rules.Chart.Map.Harbours;
-        var home = Career.HomePort(Session.Rules, profile.Nation);
+        var home = Career.HomePort(Session.Rules, profile.Nation, eraYear);
         if (home != start.Port)
             Choice($"Departure · {harbours[Departure].Name}", () =>
                 Choose("Departure", homePort, new (bool, string, string)[]
@@ -63,6 +70,8 @@ public partial class NewCareerSheet : Sheet
                     (false, harbours[start.Port].Name, "Set out from the free port among privateers."),
                     (true, harbours[home].Name, $"Find local work and charts in this {Career.Adjective(profile.Nation)} harbour."),
                 }, value => homePort = value));
+        var kit = Kit;
+        Write($"Opening kit · {Session.Rules.Ships[kit.Ship].Name} · {kit.Crew} hands · {kit.Guns} guns · {kit.Fortune:N0} pesos{(difficulty == Difficulty.Landsman ? " (+500 Landsman bonus)" : "")}", 16, Ui.Green);
         var specialty = Specialties.First(s => s.Value == profile.Specialty);
         Choice($"Specialty · {specialty.Name}\n{specialty.Detail}",
             () => Choose("Specialty", profile.Specialty, Specialties, skill => profile = profile with { Specialty = skill }));
@@ -132,7 +141,7 @@ public partial class NewCareerSheet : Sheet
         else
         {
             var seed = DevCapture.Argument("seed") is { } given ? ulong.Parse(given) : (ulong)Time.GetUnixTimeFromSystem();
-            var career = new Career(Session.Rules, seed, single, name, profile, difficulty, homePort);
+            var career = new Career(Session.Rules, seed, single, name, profile, difficulty, homePort, eraYear);
             career.AssignCareerRecord();
             Prototypes.Show(GetTree(), new CareerStage(career));
         }

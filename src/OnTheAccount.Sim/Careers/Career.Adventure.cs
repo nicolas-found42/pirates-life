@@ -439,16 +439,19 @@ public sealed partial class Career
         return record;
     }
 
-    internal CeremonyRecord RecordPromotionCeremony(Nation nation, int rankLevel, RankData rank, string governor, string port)
+    internal CeremonyRecord RecordPromotionCeremony(Nation nation, int rankLevel, RankData rank, string governor, string port, int landGranted = 0)
     {
         var portName = PlaceName(port);
         var nationName = The(nation);
+        var landLine = landGranted > 0
+            ? $"By royal grant, {governor} also deeds you {landGranted:N0} acres of land ({With(nation).LandAcres:N0} acres held under {nationName})."
+            : $"Your officers raise their hats on the quay as the colours of {nationName} break at the masthead of the {State.Flagship}.";
         string[] lines =
         [
             $"The battery at {portName} fires a harbour salute as your boat pulls up to the governor’s steps.",
             $"{governor} unrolls the royal patent before the assembled captains and reads your commission aloud: {State.Captain} is hereby raised to {rank.Title} of {nationName}.",
             $"Receiving the insignia and ribbon of office, you accept the crown’s charge — {rank.Benefit}.",
-            $"Your officers raise their hats on the quay as the colours of {nationName} break at the masthead of the {State.Flagship}.",
+            landLine,
         ];
         return RecordCeremony(
             CeremonyKind.Promotion,

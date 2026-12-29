@@ -22,20 +22,24 @@ public sealed partial class Career
     private bool trackingFame;
 
     public Career(CareerRules rules, ulong seed, bool singleSave = false, string? captain = null,
-        CaptainProfile? profile = null, Difficulty difficulty = Difficulty.AbleSeaman, bool homePort = false)
+        CaptainProfile? profile = null, Difficulty difficulty = Difficulty.AbleSeaman, bool homePort = false, int? startYear = null)
     {
         if (!ValidCaptain(profile ?? CaptainProfile.Original, difficulty)) throw new ArgumentException("Invalid captain or difficulty.");
-        Rules = rules;
-        World = new World(rules.Tuning, rules.Sea, seed, rules.Weather, rules.Data.Start.Year) { DayLimit = LastInstant(rules) };
-        luck = new SimRandom(seed * 6364136223846793005 + 11);
         var start = rules.Data.Start;
+        var era = EraFor(startYear ?? start.Year);
+        var kit = StartingKitFor(rules, profile?.Nation ?? Nation.France, era.Year, difficulty,
+            customSetup: profile is not null || startYear is not null);
+        Rules = rules;
+        World = new World(rules.Tuning, rules.Sea, seed, rules.Weather, era.Year) { DayLimit = LastInstant(era.Year) };
+        luck = new SimRandom(seed * 6364136223846793005 + 11);
         State = new CareerState
         {
             Profile = profile ?? CaptainProfile.Original, Difficulty = difficulty,
+            StartYear = era.Year, StartingFortune = kit.Fortune,
             Captain = captain ?? start.Captain, Flagship = start.ShipName, SingleSave = singleSave, Luck = 0, NextVessel = 1, Calendar = 0, Moved = 0,
             Company = new Company
             {
-                Chest = 0, Fortune = start.Fortune, Morale = 72, Began = 0, Shares = start.Crew, Pride = 0, Grief = 0, Hungry = 0, Repute = 1, Told = Mood.Content,
+                Chest = 0, Fortune = kit.Fortune, ProtectedSavings = 0, Morale = 72, Began = 0, Shares = kit.Crew, Pride = 0, Grief = 0, Hungry = 0, Repute = 1, Told = Mood.Content,
                 Cargo = Goods.ToDictionary(g => g, _ => 0.0),
             },
             Standing = new() { [Nation.England] = 0, [Nation.France] = 0, [Nation.Spain] = 0, [Nation.Netherlands] = 0 },
@@ -43,13 +47,14 @@ public sealed partial class Career
             Vessels = [], Prizes = [], Replacements = [], Wrecks = [], Log = [], Wake = [], Peace = start.Grace, GrappleRest = 0, UntilLooked = 0,
             Deeds = new Deeds { Prizes = 0, Sunk = 0, Losses = 0, Voyages = 0, Plunder = 0 },
         };
+        ApplyHistoricalEra(era);
         if (profile is not null) State.Standing[profile.Nation] = 5;
         DrawUpPacts();
-        Company.Cargo[Good.Provisions] = start.Provisions;
-        var departure = homePort && profile is not null ? HomePort(rules, profile.Nation) : start.Port;
+        Company.Cargo[Good.Provisions] = kit.Provisions;
+        var departure = homePort && profile is not null ? HomePort(rules, profile.Nation, era.Year) : start.Port;
         var harbour = rules.Chart.Map.Harbours[departure];
-        var ship = World.AddShip(rules.Ships[start.Ship], harbour.Anchorage(), harbour.Seaward, start.Ship);
-        ship.Fit(crew: start.Crew);
+        var ship = World.AddShip(rules.Ships[kit.Ship], harbour.Anchorage(), harbour.Seaward, kit.Ship);
+        ship.Fit(crew: kit.Crew, guns: kit.Guns);
         FillTheSea();
         StartRivals(seed);
         DrawTreasures(seed, departure);
@@ -64,7 +69,7 @@ public sealed partial class Career
         FindWork(departure);
         trackingFame = true;
         if (profile is not null) Note(LogKind.Port, $"Your name still carries some weight in {The(profile.Nation)}.", "standing +5");
-        Note(LogKind.Port, $"{start.Year}. You have the {start.ShipName}, {start.Crew} men and {start.Fortune:0} pesos.");
+        Note(LogKind.Port, $"{era.Year} ({era.Name}). You have the {start.ShipName}, {kit.Crew} men, {kit.Guns} guns and {kit.Fortune:0} pesos.");
     }
 
     public CareerRules Rules { get; }
@@ -74,7 +79,7 @@ public sealed partial class Career
     public Ship Player => World.Player;
     public ShipClass Flagship => Rules.Ships[Player.Kind];
     public double Day => World.Day;
-    public DateOnly Date => new DateOnly(Rules.Data.Start.Year, 3, 1).AddDays((int)Day);
+    public DateOnly Date => new DateOnly(StartYear, 3, 1).AddDays((int)Day);
     public IReadOnlyList<LogLine> Log => State.Log;
 
     public static Good[] Goods { get; } = Enum.GetValues<Good>();
@@ -468,8 +473,10 @@ public sealed partial class Career
         if (State.Equipment is null || State.Equipment.Any(e => !Enum.IsDefined(e.Key) || e.Value is < 1 or > 2))
             throw new InvalidDataException("The captain’s equipment is invalid.");
         if (!ValidCaptain(State.Profile, State.Difficulty)) throw new InvalidDataException("The captain or difficulty is invalid.");
+        if (State.StartYear != 0 && FindEra(State.StartYear) is null)
+            throw new InvalidDataException("The career’s starting era is unsupported.");
         luck = new SimRandom(State.Luck);
-        World = new World(rules.Tuning, rules.Sea, 0, rules.Weather, rules.Data.Start.Year) { DayLimit = LastInstant(rules) };
+        World = new World(rules.Tuning, rules.Sea, 0, rules.Weather, StartYear) { DayLimit = LastInstant(StartYear) };
         World.Restore(file.World, rules.Ships, rules.Temperaments);
         // JSON can be intact while a referenced port, cargo entry or ship is missing.
         // Check links before a damaged career can reach the display or replace an autosave.
@@ -477,7 +484,7 @@ public sealed partial class Career
             World.Ships.Any(s => s.Id >= file.World.NextId || !Enum.IsDefined(s.Shot)) ||
             World.Captains.Any(c => c.Bound != "" && !rules.Chart.Places.ContainsKey(c.Bound)))
             throw new InvalidDataException("The ship list is incomplete.");
-        if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - new DateOnly(rules.Data.Start.Year, 3, 1).DayNumber ||
+        if (!double.IsFinite(Day) || Day < 0 || Day > DateOnly.MaxValue.DayNumber - new DateOnly(StartYear, 3, 1).DayNumber ||
             State.Calendar != (long)Day || State.InPort is { } port && !rules.Data.Towns.ContainsKey(port))
             throw new InvalidDataException("The date or port is invalid.");
         // Before version 3 the wars never changed.
@@ -557,6 +564,7 @@ public sealed partial class Career
         ValidateAutonomousWorld();
         UpgradeAdventure();
         ValidateAdventure();
+        ValidateHistorical();
         if (file.Version < 8)
         {
             UpgradeHistory();
