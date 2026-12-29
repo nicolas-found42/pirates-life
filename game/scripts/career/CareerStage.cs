@@ -267,7 +267,7 @@ public partial class CareerStage(Career career) : SeaStage
             }
             else hud!.Tell("Choose a harbour on the chart first", 2);
         }
-        if (Math.Abs(Input.GetAxis("helm_port", "helm_starboard")) > .1f ||
+        if (Math.Abs(Input.GetAxis("helm_port", "helm_starboard")) > .1f || Math.Abs(ExtraHelm) > .1f ||
             Input.IsActionJustPressed("sail_reduced") || Input.IsActionJustPressed("sail_full") ||
             Input.IsActionJustPressed("attack") || Input.IsActionJustPressed("fire") || Input.IsActionJustPressed("port"))
             pilot = null;
@@ -313,6 +313,12 @@ public partial class CareerStage(Career career) : SeaStage
 
     public void QuickLoad()
     {
+        if (career.State.SingleSave)
+        {
+            Sound.Play("ui_refuse", 0.7f);
+            hud?.Tell("This career keeps one save, which updates by itself.", 2);
+            return;
+        }
         try
         {
             if (Session.QuickLoad(career) is not { } loaded)

@@ -454,15 +454,17 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         SeaTitle("A T L A N T I C", new Vec2(5800, -4030), 15);
         SeaTitle("Panama countercurrent", new Vec2(-1960, 3970), 14);
 
+        void DrawClippedDashed(Vector2 a, Vector2 b, Color colour, float width, float dash)
+        {
+            if (ChartFilterState.ClipSegment(a.X, a.Y, b.X, b.Y, frame.Position.X, frame.Position.Y, frame.End.X, frame.End.Y) is { } clipped)
+                DrawDashedLine(new Vector2((float)clipped.X0, (float)clipped.Y0), new Vector2((float)clipped.X1, (float)clipped.Y1), colour, width, dash);
+        }
+
         if ((pointed ?? stage.Course) is { } going && going != Career.State.InPort)
         {
             Vec2[] way = [Career.Player.Position, .. Career.Plot(going).Way];
             for (var i = 1; i < way.Length; i++)
-            {
-                var a = On(way[i - 1]);
-                var b = On(way[i]);
-                if (frame.HasPoint(a) && frame.HasPoint(b)) DrawDashedLine(a, b, Ui.Red, 2.5f, 9);
-            }
+                DrawClippedDashed(On(way[i - 1]), On(way[i]), Ui.Red, 2.5f, 9);
         }
 
         var selected = pointed ?? stage.Course ?? Career.State.InPort;
@@ -512,10 +514,7 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
                 map.Harbours.TryGetValue(kidnap.FromPort, out var kFrom) &&
                 map.Harbours.TryGetValue(kidnap.ToPort, out var kTo))
             {
-                var pA = On(kFrom.Town());
-                var pB = On(kTo.Town());
-                if (frame.HasPoint(pA) && frame.HasPoint(pB))
-                    DrawDashedLine(pA, pB, romanceInk, 2.6f, 6);
+                DrawClippedDashed(On(kFrom.Town()), On(kTo.Town()), romanceInk, 2.6f, 6);
             }
         }
         foreach (var cruise in Career.State.Cruises)
@@ -525,12 +524,15 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         {
             var way = Chart.Route(expected.From, expected.To);
             for (var i = 1; i < way.Count; i++)
-                DrawDashedLine(On(way[i - 1]), On(way[i]), pursuitInk, 2, 5);
+                DrawClippedDashed(On(way[i - 1]), On(way[i]), pursuitInk, 2, 5);
             if (expected.Sighting is { } seen)
             {
                 var spot = On(seen.Position);
-                DrawCircle(spot, 7, pursuitInk, false, 2);
-                DrawCircle(spot, 2, pursuitInk);
+                if (frame.HasPoint(spot))
+                {
+                    DrawCircle(spot, 7, pursuitInk, false, 2);
+                    DrawCircle(spot, 2, pursuitInk);
+                }
             }
         }
 
@@ -672,7 +674,7 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
                     left -= (way[i] - way[i - 1]).Length;
                     if (left >= 0) continue;
                     var next = On(way[i]);
-                    DrawDashedLine(start, next, ink, 2, 7);
+                    DrawClippedDashed(start, next, ink, 2, 7);
                     start = next;
                 }
             }
@@ -700,9 +702,12 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
                 if (lead.Destination is { } dest && Chart.Places.TryGetValue(dest, out var destPos))
                 {
                     var destOn = On(destPos);
-                    DrawDashedLine(marker, destOn, Ui.Red, 2, 7);
-                    DrawArc(destOn, 9, 0, Mathf.Tau, 24, Ui.Red, 2.5f, true);
-                    LabelAt(destOn, $"→ {Career.PlaceName(dest)}", 15);
+                    DrawClippedDashed(marker, destOn, Ui.Red, 2, 7);
+                    if (frame.HasPoint(destOn))
+                    {
+                        DrawArc(destOn, 9, 0, Mathf.Tau, 24, Ui.Red, 2.5f, true);
+                        LabelAt(destOn, $"→ {Career.PlaceName(dest)}", 15);
+                    }
                 }
             }
         }

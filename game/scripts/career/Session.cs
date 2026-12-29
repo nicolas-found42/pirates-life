@@ -72,10 +72,12 @@ public static class Session
         return career;
     }
 
-    public static string? QuickSave(Career career) => Save(career, QuickSaveName(career));
+    public static string? QuickSave(Career career) =>
+        career.State.SingleSave ? "This career keeps one save, which updates by itself." : Save(career, QuickSaveName(career));
 
     public static Career? QuickLoad(Career career)
     {
+        if (career.State.SingleSave) return null;
         var slot = QuickSaveName(career);
         return Saves.Exists(slot) ? Open(slot) : null;
     }

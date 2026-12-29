@@ -372,4 +372,37 @@ public sealed class ChartFilterState
         PanX = Math.Clamp(PanX, -maxPan, maxPan);
         PanY = Math.Clamp(PanY, -maxPan, maxPan);
     }
+
+    /// <summary>Clips a 2D line segment to an axis-aligned rectangle using Liang-Barsky (UI-13).</summary>
+    public static (double X0, double Y0, double X1, double Y1)? ClipSegment(
+        double x0, double y0, double x1, double y1,
+        double minX, double minY, double maxX, double maxY)
+    {
+        var dx = x1 - x0;
+        var dy = y1 - y0;
+        double t0 = 0.0, t1 = 1.0;
+
+        bool Clip(double p, double q)
+        {
+            if (Math.Abs(p) < 1e-12) return q >= 0;
+            var r = q / p;
+            if (p < 0)
+            {
+                if (r > t1) return false;
+                if (r > t0) t0 = r;
+            }
+            else
+            {
+                if (r < t0) return false;
+                if (r < t1) t1 = r;
+            }
+            return true;
+        }
+
+        if (!Clip(-dx, x0 - minX) || !Clip(dx, maxX - x0) ||
+            !Clip(-dy, y0 - minY) || !Clip(dy, maxY - y0))
+            return null;
+
+        return (x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy);
+    }
 }

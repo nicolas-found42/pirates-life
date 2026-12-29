@@ -129,6 +129,23 @@ public class UsabilityPresentationTests
         Assert.Equal(1.0, state.Zoom);
         Assert.Equal(0.0, state.PanX);
         Assert.Equal(0.0, state.PanY);
+
+        // Segment clipping retains visible interior span when one or both endpoints lie outside the chart frame.
+        var clippedBothOutside = ChartFilterState.ClipSegment(-10, 50, 110, 50, 0, 0, 100, 100);
+        Assert.NotNull(clippedBothOutside);
+        Assert.Equal(0, clippedBothOutside!.Value.X0, 6);
+        Assert.Equal(50, clippedBothOutside.Value.Y0, 6);
+        Assert.Equal(100, clippedBothOutside.Value.X1, 6);
+        Assert.Equal(50, clippedBothOutside.Value.Y1, 6);
+
+        var clippedOneOutside = ChartFilterState.ClipSegment(50, 50, 150, 150, 0, 0, 100, 100);
+        Assert.NotNull(clippedOneOutside);
+        Assert.Equal(50, clippedOneOutside!.Value.X0, 6);
+        Assert.Equal(50, clippedOneOutside.Value.Y0, 6);
+        Assert.Equal(100, clippedOneOutside.Value.X1, 6);
+        Assert.Equal(100, clippedOneOutside.Value.Y1, 6);
+
+        Assert.Null(ChartFilterState.ClipSegment(-20, -20, -5, -10, 0, 0, 100, 100));
     }
 
     [Fact]
