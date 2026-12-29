@@ -103,6 +103,35 @@ public sealed class PirateCompetitionTests
         var kiddSlot = c.NineRivalsProgress().Single(s => s.Id == "kidd");
         Assert.False(kiddSlot.Defeated);
         Assert.Equal("Captured by another captain", kiddSlot.StatusText);
+
+        // After rival fame is capped at 5 settled captains, capturing and releasing a 6th classic rival keeps defeat credit across save/reload.
+        foreach (var id in new[] { "morgan", "teach", "lafitte", "roberts", "lolonnais" })
+            c.State.Fame.SettledCaptains.Add(id);
+        c.State.Fame.Rivals.Progress = 1;
+        c.State.Fame.Rivals.Earned = 15;
+        var rackham = new Rival
+        {
+            Id = "rackham",
+            Home = "keys",
+            Status = RivalStatus.Captured,
+            Started = c.Day,
+            Encounters = new RivalEncounters
+            {
+                Captive = true,
+                Intel = new RivalIntel(c.Player.Position, c.Day, "Your prisoner", null, "Taken alive at the rail.", RivalStatus.Captured),
+            },
+        };
+        c.State.Rivals.Add(rackham);
+        Assert.Equal(6, c.PiratesDefeatedCount);
+        Assert.True(c.ChooseRival(rackham, "release").Done);
+        Assert.False(rackham.Encounters.Captive);
+        Assert.Equal(RivalStatus.Retired, rackham.Status);
+        Assert.Equal(6, c.PiratesDefeatedCount);
+        Assert.True(c.NineRivalsProgress().Single(s => s.Id == "rackham").Defeated);
+
+        var reloaded = Career.Load(GameData.Rules, c.Save(), "sixth-rival-released");
+        Assert.Equal(6, reloaded.PiratesDefeatedCount);
+        Assert.True(reloaded.NineRivalsProgress().Single(s => s.Id == "rackham").Defeated);
     }
 
     [Fact]

@@ -239,6 +239,7 @@ public sealed partial class Career
             case "officers": return AskAboutRival(rival, RivalClueSource.Officers);
             case "prisoners": return AskAboutRival(rival, RivalClueSource.Prisoners);
             case "release":
+                RecordFame();
                 rival.Encounters.Captive = false;
                 EndRival(rival, RivalStatus.Retired);
                 ReportRival(rival, Player.Position, "Released by you");

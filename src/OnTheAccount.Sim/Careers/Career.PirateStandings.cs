@@ -39,7 +39,8 @@ public sealed partial class Career
     private static readonly string[] ClassicNineOrder =
         ["morgan", "teach", "kidd", "lafitte", "roberts", "lolonnais", "brasiliano", "rackham", "bonnet"];
 
-    public bool IsRivalDefeated(Rival rival) => SettledRival(rival);
+    public bool IsRivalDefeated(Rival rival) =>
+        SettledRival(rival) || State.Fame.SettledCaptains.Contains(rival.ProfileKey ?? rival.Id);
 
     /// <summary>Rounded tavern estimate of the gold currently carried aboard a rival's ship (excluding shore-banked fortune).</summary>
     public int EstimateRivalGold(Rival rival)
