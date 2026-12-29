@@ -151,8 +151,9 @@ public sealed partial class Career
         surprised.Clear();
         if (FalseColours)
         {
+            // She can believe the disguise and still be ready to fight the flag she sees.
             foreach (var ship in fight.Opponents)
-                if (VesselOf(ship) is { } vessel && Fooled(vessel))
+                if (VesselOf(ship) is { } vessel && Fooled(vessel) && !AtWar(State.Flag.Nation, vessel.Nation))
                 {
                     surprised.Add(ship.Id);
                     ship.Emptied(); // nobody had loaded for a friend

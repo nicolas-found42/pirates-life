@@ -101,6 +101,38 @@ public class RenownTests
     }
 
     [Fact]
+    public void A_warship_attacking_an_enemy_flag_already_has_her_guns_loaded()
+    {
+        var (career, her) = Meet(Colours.Nation, 20, 50, trade: Trade.Warship, hers: 90);
+        career.State.Flag = new Ensign(Colours.Nation, Nation.France);
+        career.State.Peace = career.State.UntilLooked = 0;
+        her.Wits = double.MaxValue;
+        var ship = career.World.Find(her.Ship)!;
+        Assert.True(career.AtWar(her.Nation, Nation.France));
+        Assert.True(career.Fooled(her));
+        Assert.True(ship.Ready);
+        for (var i = 0; i < World.TicksPerSecond && career.World.Engagement is null; i++) career.Step();
+        Assert.Same(ship, career.World.Engagement?.StartedBy);
+        Assert.True(ship.Ready);
+    }
+
+    [Theory, InlineData(Nation.England, true), InlineData(Nation.France, false)]
+    public void Only_a_flag_she_welcomes_allows_a_surprise_boarding_in_daylight(Nation flag, bool surprise)
+    {
+        var (career, her) = Meet(Colours.Nation, 20, 50, apart: 60, hers: 38, mine: 40);
+        career.State.Flag = new Ensign(Colours.Nation, flag);
+        her.Wits = double.MaxValue;
+        var ship = career.World.Find(her.Ship)!;
+        ship.Morale = career.Player.Morale;
+        career.Player.Fit(guns: 2); // She prefers to outgun us, so we get to choose how to board.
+        career.Step(new Command.SetHour(.4), new Command.CutClock(true), new Command.Engage(ship.Id, false));
+        ship.MoveTo(career.Player.Position + new Vec2(5, 0), career.Player.Heading, 5);
+        for (var i = 0; i < 200 && career.Scene is null; i++) career.Step();
+        var boarding = Assert.IsType<Boarding>(career.Scene);
+        Assert.Equal(surprise, boarding.Now!.Choices.Single(c => c.Key == "surprise").Closed is null);
+    }
+
+    [Fact]
     public void Flags_change_who_comes_for_you_and_who_runs()
     {
         // A Spanish warship wants you. Under a flag she trusts, she lets you by.

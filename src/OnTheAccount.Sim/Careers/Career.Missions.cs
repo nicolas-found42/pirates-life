@@ -20,7 +20,7 @@ public sealed partial class Career
         || Concerning(vessel) is { Kind: Errand.Hunt or Errand.Intercept } mission && IsCrown(mission.For);
 
     /// <summary>True while a commission or a pardon holds you to leave a nation alone, so nobody asks you to hurt it.</summary>
-    private bool Bound(Nation nation) => IsCrown(nation) && (With(nation).Rank > 0 || With(nation).PardonUntil > Day);
+    private bool Bound(Nation nation) => RankOf(nation) is not null || HasPardon(nation);
 
     private bool Promised(Vessel vessel) => vessel.Prey is not null || State.Missions.Any(m => m.Vessel == vessel.Id && m.State is Progress.Offered or Progress.Taken);
 

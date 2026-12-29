@@ -247,14 +247,15 @@ public partial class CareerHud(CareerStage stage) : Control
         doubt.Visible = false;
         if (vessel is not null)
         {
-            if (Career.Concerning(vessel) is { } mission) lines.Add(mission.Kind == Errand.Escort ? "★ She is in your care" : "★ The one you were sent for");
+            var mission = Career.Concerning(vessel);
+            if (mission is not null) lines.Add(mission.Kind == Errand.Escort ? "★ She is in your care" : "★ The one you were sent for");
             else if (Career.State.Consort?.Vessel == vessel.Id) lines.Add("She is at your orders");
             else if (vessel.Hunting) lines.Add("▲ She was sent to find you");
-            if (World.Engagement is null && Career.State.Consort?.Vessel != vessel.Id && Career.Concerning(vessel) is not { Kind: Errand.Escort } && stage.Gap(her) < 450)
+            if (World.Engagement is null && Career.State.Consort?.Vessel != vessel.Id && mission is not { Kind: Errand.Escort } && stage.Gap(her) < 450)
             {
                 var chance = Career.WouldStrike(her);
                 lines.Add($"{chance switch { <= 0 => "She would not strike to you unhurt", < 0.2 => "She might just strike to you unhurt", < 0.5 => "She may well strike to you", _ => "She would probably strike to you" }}{(Options.Now.Figures && chance > 0 ? $" ({chance:P0})" : "")}");
-                if (Career.Licence(vessel) is { } licence && Career.Concerning(vessel) is null) lines.Add(licence);
+                if ((mission is null || Career.HasPardon(vessel.Nation)) && Career.Licence(vessel) is { } licence) lines.Add(licence);
                 // Last, so that the bar comes right below it.
                 if (Career.FalseColours)
                 {

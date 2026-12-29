@@ -441,6 +441,32 @@ public class MissionTests
         Assert.True(career.State.Renown.Word < word - 5);
     }
 
+    [Theory, InlineData(Errand.Hunt), InlineData(Errand.Intercept)]
+    public void A_pardon_binds_you_even_against_a_ship_another_crown_sent_you_for(Errand kind)
+    {
+        var (career, mission) = Take(kind, m => m.For != Nation.Pirates && m.Against is { } target && Career.Crowns.Contains(target));
+        var ship = career.ShipOf(mission)!;
+        var nation = ship.Nation;
+        career.State.Standing[nation] = -70;
+        Assert.True(NationTests.Call(career, "tortuga").Done);
+        Assert.True(career.AcceptPardon(nation).Done);
+        Assert.Same(mission, career.Concerning(ship));
+        var warning = career.Licence(ship);
+        var service = career.With(nation);
+        var (next, word, standing) = (service.NextPardon, career.State.Renown.Word, career.State.Standing[nation]);
+
+        NationTests.Take(career, ship);
+
+        Assert.Equal(0, service.PardonUntil);
+        Assert.Equal(next, service.NextPardon);
+        Assert.Equal(word - career.Rules.Data.Renown.PardonBroken, career.State.Renown.Word);
+        var raid = career.Rules.Data.Standing.Attack + career.Rules.Data.Standing.Capture;
+        Assert.Equal(standing - raid - career.Rules.Data.Amends.Broken, career.State.Standing[nation]);
+        Assert.Equal(raid, service.Lawful);
+        Assert.Contains("promised", warning);
+        Assert.Equal(Progress.Done, mission.State);
+    }
+
     [Fact]
     public void Pirates_cannot_release_you_from_a_pardon()
     {

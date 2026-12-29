@@ -185,13 +185,16 @@ public sealed partial class Career
     /// <summary>True when some crown's commission covers an attack on this nation, as far as you had heard.</summary>
     public bool Lawful(Nation target) => !Outlawed && Crowns.Any(c => With(c).Rank > 0 && c != target && (AtWar(c, target) || ThoughtAtWar(c, target)));
 
+    /// <summary>A pardon binds you even if another crown has already sent you after one of these ships.</summary>
+    public bool HasPardon(Nation nation) => IsCrown(nation) && With(nation).PardonUntil > Day;
+
     /// <summary>What attacking a ship would mean for your promises. Null when you have made none that matter.</summary>
     public string? Licence(Vessel vessel)
     {
         if (vessel.Nation == Nation.Pirates) return null;
         if (Concerning(vessel) is { Kind: Errand.Escort }) return "In your care";
+        if (HasPardon(vessel.Nation)) return $"You promised {The(vessel.Nation)} to leave her alone";
         if (Wanted(vessel)) return "The one you were sent for";
-        if (IsCrown(vessel.Nation) && With(vessel.Nation).PardonUntil > Day) return $"You promised {The(vessel.Nation)} to leave her alone";
         if (!Crowns.Any(c => With(c).Rank > 0)) return null;
         return IsCrown(vessel.Nation) && With(vessel.Nation).Rank > 0 ? $"{Of(vessel.Nation)} counts on you to protect her"
             : Lawful(vessel.Nation) ? "Your commission covers her" : Outlawed ? "No commission covers this flag" : "Your commission doesn't cover her";
@@ -207,10 +210,12 @@ public sealed partial class Career
         if (!State.Standing.ContainsKey(nation)) return;
         var tuning = Rules.Data.Standing;
         var service = With(nation);
-        if (rewardEnemies && !wanted && service.PardonUntil > Day)
+        var loss = points;
+        if (rewardEnemies && HasPardon(nation))
         {
             service.PardonUntil = 0;
-            points += Rules.Data.Amends.Broken;
+            // Only the raid earns thanks from enemies or forgiveness when peace comes.
+            loss += Rules.Data.Amends.Broken;
             GiveWord(-Rules.Data.Renown.PardonBroken, $"You promised to leave {Adjective(nation)} ships alone");
         }
 
@@ -239,7 +244,7 @@ public sealed partial class Career
             }
 
         var thanks = pleased.Count == 0 ? "" : $" {string.Join(pleased.Count == 2 ? " and " : ", ", pleased)} {(pleased.Count == 1 ? "thinks" : "think")} better of you.";
-        Lower(nation, points, why, friend: true, aside: thanks, figures: string.Join(", ", figures));
+        Lower(nation, loss, why, friend: true, aside: thanks, figures: string.Join(", ", figures));
     }
 
     /// <param name="friend">True for real harm, which counts double against as much goodwill as there was.</param>
