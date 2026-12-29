@@ -42,9 +42,22 @@ The current columns show tons free with no crew beyond deck capacity, with 10 t 
 
 ## #125 · Seasonal wind · SEA-04
 
-The English encyclopedia in the local offline GOG release describes the June–November hurricane season under black clouds at lines 2233–2237. It also describes faster sailing at the edge of a storm. This confirms the season as documented, with no numerical frequency asserted by that source. The original battle tuning recovered in [the handling research](2004-handling-and-battle.md) applies an ordinary wind strength of 12 with endpoints 4 and 20. That is a strength control for battles and does not establish a calendar-dependent sailing direction.
+The English encyclopedia in the local offline GOG release describes the June–November hurricane season under black clouds at lines 2233–2237 and explains the increase in wind around a storm. This is evidence for the documented season. It supplies no measured storm rate.
 
-Search the local original encyclopedia and readme for norther, north wind, seasons and trade wind, then trace the campaign advance identified at 0x460480 in [the chart research](2004-chart-and-trade.md). The available reference evidence establishes neither a periodic regional norther nor the magnitude of a seasonal trade-wind shift. It has no matched winter/summer recordings with heading, location and elapsed calendar time controlled. Both findings remain open for the original edition. A decisive replay should record the compass wind offset and speed at the same northwest Caribbean and east Caribbean positions in January and July, keeping clear of visible clouds and tracking over several days. No date, direction or strength values from our game have been substituted into original results.
+The GOG 1.0.2.0 (30927) campaign direction update at `0x461e23–0x461ecc` moves one thirty-second of the angular difference toward an easterly target with difficulty-scaled variation. A damped random state supplies that variation. The calculation reads no calendar month or ship position. The equivalent decompilation is at local `all.c:172634–172642`. This is direct evidence against a seasonal direction shift or northwest norther in the inspected prevailing-wind update. The separate battle wind has a nominal 12 and a 4–20 band. [Battle handling research](2004-handling-and-battle.md)
+
+The campaign strength readout instead comes from `0x45fa70`. It divides 128,000 by 4,000 plus the least weighted distance to the three moving cloud centers. Each of the two secondary centers adds a 2,000-unit distance penalty before the minimum. The observed movement and replacement of those centers uses local positions and randomness in the campaign routine at `0x46355c–0x463979`. The inspected cloud and strength paths do not reference month. A seasonal change in dark-storm frequency remains unverified because these checks do not cover every weather-related event or sample a full season.
+
+Four local controlled GOG replays began from the same unmodified Journeyman 1660 `west-b` career. In disposable copies, set the ship and map cell off Havana (201, 193) or Guadeloupe (411, 105), and use the original tick 4,641 or tick 40,641 for the January and July pairs. Update both serialized clock fields and the display label for the July copies. All started with the same 270° course, raw starting speed 612 and the same ship and sails. The dates were visible on the live HUD. Read samples once the voyage clock began moving with no helm input. The direction and strength are the wind fields used by the HUD. Range endpoints may fall on different ticks within each run.
+
+| Location and start | Observed ticks after loading | Wind from | Strength |
+| --- | ---: | ---: | ---: |
+| Off Havana, 24 January 1660 | 49–389 | 89.98–90.02° | 9–10 knots |
+| Off Havana, 24 July 1660 | 36–544 | 90.06–90.63° | 7–8 knots |
+| Off Guadeloupe, 24 January 1660 | 46–920 | 91.17–91.92° | 9–11 knots |
+| Off Guadeloupe, 24 July 1660 | 15–870 | 91.31–92.01° | 13–18 knots |
+
+The controlled dates share location, course and ship, and each replay has its own live cloud positions and random state. For example, Havana recorded 10 knots at a weighted cloud distance of 8,725 units. The eastern July replay recorded 18 knots at 2,995 units. Both match the distance calculation. All four bearings stayed close to east. These short observations support the direction routine, provide actual strength readings and leave the seasonal occurrence of hurricanes open.
 
 Our own rules are deliberate. Campaign trade winds shift up to 16° either way over a year, regional winter northers apply in the northwest on a 19-day cycle, and June–November changes dark-storm rate and radius. The calculations are in `Passage.cs`, `World.AdvanceWeather` and `Weather.Step`.
 
@@ -134,6 +147,15 @@ The HUD gives the 60 m approach range for taking a struck ship. Reaching that di
 Source inspection of the original's firing routine at `all.c` lines 173950–174017 shows that it picks from four opposing-group battle records gated by their active bit. The collision loop at lines 10290–10323 also walks a fixed battle roster and checks active bits. The second opponent in a flotilla fits that roster. The inspected setup and collision code do not establish a political relationship or show an unrelated vessel being imported into a fight. No matched original save was available with a third-party vessel present, so allied or neutral hits and their standing consequences in that edition remain unverified.
 
 Our fixed fixture used a 76 m third party in front of the 95 m target. Both neutral and allied variants lost 6.66% hull at tick 90, with the target intact. This demonstrates collision eligibility. The fixture lacks a career standing ledger. An active enemy sinking receives opponent credit through the career path. It does not establish a standing penalty for a nonfatal third-party hit. Friendly prizes take casualty and damage accounting through their own crew path.
+
+A second test used a live career and ordinary round-shot damage distribution. Start seed 7 with peace events suppressed, leave port and retain the first Spanish merchant and the first English merchant. Set the flagship at (4300, 1230), heading 0, and place the Spanish merchant 95 m east and the English merchant 76 m east. Engage Spain with the clock cut and no wind. Run once with the English hull outside the fight and once with its captain joined against the target. Keep the bearings fixed and fire twelve guns at the Spanish ship with aiming set to 100. Read the hit events and all four standings for three seconds after firing.
+
+| English vessel | Player shot killing crew | Crew | Sail condition | Hull condition |
+| --- | ---: | --- | --- | --- |
+| Outside the fight | Tick 89 | 37 → 33 | 100% → 87.22% | 100% |
+| Allied with the player | Tick 104 | 37 → 33 | 100% → 95.95% | 100% |
+
+In both trials, the ledger just after engagement and at the end read England −0.5, France 1.75, Spain −5 and Netherlands −0.5. Later rounds reached the Spanish target in both. Neither observation establishes what an outright sinking or a later diplomatic event would do.
 
 ## #135 · Survivors and volunteers · SEA-36, SEA-44
 

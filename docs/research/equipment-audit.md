@@ -49,7 +49,7 @@ Prices below isolate the price rule from the rewards curve. The reference code c
 | Our major port, spyglass, Landsman or Terror | 240 pesos | 720 pesos |
 | Our minor port, spyglass, Landsman or Terror | 264 pesos | 792 pesos |
 
-For a controlled 1,200-unit first chest before other adjustments, the original shares at 5% and 50% are 60 and 600. Our 25% share is 300 on either difficulty before allocating protected savings. This is a normalized reward comparison, not live first-voyage earnings or an exchange rate. A recorded pair of matched voyages under controlled trade and prize workloads remains to be collected. Predictable equipment prices support planning against our time and morale costs. A settlement surcharge marks the convenience of buying along the way.
+For a controlled 1,200-unit first chest before other adjustments, the original shares at 5% and 50% are 60 and 600. Our 25% share is 300 on either difficulty before allocating protected savings. These figures put the rule on a common chest size. The observed early-voyage results below use different workloads and do not establish an exchange rate. Predictable equipment prices support planning against our time and morale costs. A settlement surcharge marks the convenience of buying along the way.
 
 ### Costs in two ports and early earnings
 
@@ -66,7 +66,9 @@ The English GOG checkpoints provide actual port-state inputs to the reference pr
 
 In our controlled seed 1 run, take the opening 300-peso freight commission at Tortuga, sail, pass 14 days, place the ship at the destination anchorage and dock. The first delivery paid 300 to the communal chest on each difficulty. The captain's forecast was 75. The observed starting personal purse of 1,200 on Landsman and 700 on Terror was independent of the delivery. The route used a simulated 14-day period and a controlled relocation to the intended port. It measures a single commission with the same workload, independent of route-handling skill.
 
-An observed GOG Journeyman division in `telemetry/macos-native/logs/playthrough-batch1/09-divide-screen.json` offered 10 gold to the captain, a 10% share. The early Apprentice `antigua` and `montserrat` checkpoints and the fresh English St. Kitts departure all show 600 gold before a verified paying action. Those are starting balances. The original Apprentice earnings from a comparable completed voyage remain to be measured.
+An observed GOG Journeyman division in `telemetry/macos-native/logs/playthrough-batch1/09-divide-screen.json` offered 10 gold to the captain, a 10% share. The untouched English Apprentice `antigua` checkpoint supplies a separate completed legal trade run. The merchant opened with 600 gold and 13 tons of food aboard. One ton of food cost seven gold and two tons sold for fourteen. One ton of sugar then cost six, leaving 601 gold. The ship sailed out and returned to Antigua. The ordinary arrival checkpoint advanced from tick 238 to 2089, confirmed Apprentice and retained the 601 gold and one ton of sugar. The returning merchant bought the sugar for six, leaving 607 gold. That's 20 gold in gross sales and 7 net on a coastal return trip. The sugar leg broke even. The seven gold came from selling one additional ton of the starting provisions.
+
+The reference comparison uses a trading loop for Apprentice and a captain’s division payout for Journeyman. A matched Apprentice division remains unmeasured. The city division choice opens after six career months on Apprentice and two on Journeyman. Use the earnings to ground the price scale and preserve fixed, advertised equipment quotes in our game.
 
 ## Matched voyages with lookout and weather gear
 

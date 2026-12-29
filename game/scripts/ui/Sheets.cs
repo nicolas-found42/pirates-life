@@ -42,7 +42,8 @@ public partial class Sheets : CanvasLayer
         pile.Push(sheet);
         AddChild(sheet);
         opened = Engine.GetProcessFrames();
-        Sound.Play("page", 0.5f);
+        // These introductions already sound as the sheet opens. Paper would mask the greeting.
+        if (sheet is not (BartenderSheet or BarmaidSheet or TavernTravelerSheet)) Sound.Play("page", 0.5f);
     }
 
     /// <summary>Takes this sheet off, and any on top of it.</summary>
