@@ -103,9 +103,10 @@ public sealed partial class Career
         string? sourceMark = null, string? targetMark = null, Nation? recipient = null)
     {
         if (origin == destination || !IsPort(origin) || !IsPort(destination)) return null;
-        var ship = State.Vessels.FirstOrDefault(v => v.Nation == nation && v.Trade == trade && v.Ship < 0 && Idle(v) && RivalOf(v) is null && v.From == origin && !Blockaded(origin))
-            ?? State.Vessels.FirstOrDefault(v => v.Nation == nation && v.Ship < 0 && Idle(v) && RivalOf(v) is null && v.From == origin && !Blockaded(origin))
-            ?? State.Vessels.FirstOrDefault(v => v.Nation == nation && v.Trade == trade && v.Ship < 0 && Idle(v) && RivalOf(v) is null && IsPort(v.From) && v.From != destination && !Blockaded(v.From));
+        bool Eligible(Vessel v) => v.Nation == nation && v.Ship < 0 && Idle(v) && !IsSilverConvoyShip(v) && RivalOf(v) is null;
+        var ship = State.Vessels.FirstOrDefault(v => Eligible(v) && v.Trade == trade && v.From == origin && !Blockaded(origin))
+            ?? State.Vessels.FirstOrDefault(v => Eligible(v) && v.From == origin && !Blockaded(origin))
+            ?? State.Vessels.FirstOrDefault(v => Eligible(v) && v.Trade == trade && IsPort(v.From) && v.From != destination && !Blockaded(v.From));
         if (ship is null) return null;
         var dispatch = new Dispatch(destination, purpose, WriteReport(ship.From, ship.Name),
             Recipient: recipient ?? RulerOf(destination), SourceMark: sourceMark, TargetMark: targetMark);
@@ -173,9 +174,9 @@ public sealed partial class Career
                 var defencePower = (port.Garrison + port.Fort * 1.5) * (1 - port.DefenceLoss);
                 if (attackPower >= defencePower || (port.Garrison <= 60 && port.Fort <= 25))
                 {
-                    ChangeRuler(vessel.To, vessel.Nation);
                     port.Garrison = Math.Max(20, (int)Math.Round(vessel.Crew * 0.6));
                     port.Fort = Math.Max(5, port.Fort / 2);
+                    ChangeRuler(vessel.To, vessel.Nation, playerLanding: false);
                     Record(port, $"A {Adjective(vessel.Nation)} invasion force ({vessel.Name}) captured {PlaceName(vessel.To)}");
                     Note(LogKind.Nation, $"{PlaceName(vessel.To)} fell to an autonomous {Adjective(vessel.Nation)} invasion force ({vessel.Name}).");
                 }

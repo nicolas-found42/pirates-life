@@ -224,6 +224,7 @@ public sealed class AutonomousWorldTests
         // France and Spain start at war in 1690.
         Assert.True(c.AtWar(Nation.France, Nation.Spain));
         var weakSpanishPort = c.Rules.Data.Towns.Keys.First(k => c.RulerOf(k) == Nation.Spain && c.CanChangeRuler(k));
+        c.State.Notebook.Remove(weakSpanishPort);
         c.State.Ports[weakSpanishPort].Garrison = 12;
         c.State.Ports[weakSpanishPort].Fort = 4;
 
@@ -234,6 +235,8 @@ public sealed class AutonomousWorldTests
         ForceArrival(c, invader!);
         Assert.Equal(Nation.France, c.RulerOf(weakSpanishPort));
         Assert.Contains("invasion", c.State.Ports[weakSpanishPort].Tidings, StringComparison.OrdinalIgnoreCase);
+        // Remote autonomous invasion must NOT fabricate a "Your own landing" notebook report.
+        Assert.Null(c.Knows(weakSpanishPort));
 
         // Ownership change survives save and reload.
         var reloaded = Career.Load(GameData.Rules, c.Save(), "post-invasion");
