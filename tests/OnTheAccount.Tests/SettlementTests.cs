@@ -168,6 +168,19 @@ public sealed class SettlementTests
         Assert.False(c.Buy(Good.Sugar, 1).Done); // Merchant refuses!
         Assert.NotNull(c.QuoteCannon().CannotSell); // Cannon counter also refuses!
 
+        // Emergency charity provisions stay reachable even while the merchant refuses normal trade.
+        var savedChest = c.Company.Chest;
+        var savedFortune = c.Company.Fortune;
+        c.Company.Chest = 0;
+        c.Company.Fortune = 0;
+        c.Company.Cargo[Good.Provisions] = 0;
+        Assert.True(c.CanRequestPortCharity);
+        Assert.True(c.Buy(Good.Provisions, 1).Done);
+        Assert.Equal(3, c.Company.Cargo[Good.Provisions]);
+        Assert.False(c.CanRequestPortCharity);
+        c.Company.Chest = savedChest;
+        c.Company.Fortune = savedFortune;
+
         // Wearing a disguise opens the counter immediately.
         c.State.Equipment[Gear.Disguise] = 1;
         Assert.Null(c.MerchantRefusal(portKey));

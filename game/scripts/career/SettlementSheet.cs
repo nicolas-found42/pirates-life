@@ -117,6 +117,8 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         Write("Local trade", 22);
         if (Career.SettlementTradeRefusal(settlement) is { } refused)
             Write(refused, 17, Ui.Red);
+        if (Career.CanRequestSettlementCharity(settlement))
+            Choice("Ask for charity provisions · 2 tons so your crew does not starve", () => Say(Career.BuyAtSettlement(Good.Provisions, 1), "stamp"));
 
         foreach (var good in new[] { Good.Provisions, settlement.Staple }.Distinct())
         {
@@ -125,7 +127,8 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             var name = Career.Rules.Data.Goods[good].Name;
             Write($"{name} · You have {held:0.#} t · {quote.Stock:0} t here · Buy {quote.Buy:0}, sell {quote.Sell:0}", 17);
             var row = Row();
-            AddTrade(row, "+1", quote.Refusal is null && quote.Stock >= 1, () => Career.BuyAtSettlement(good, 1));
+            var canCharity = good == Good.Provisions && Career.CanRequestSettlementCharity(settlement);
+            AddTrade(row, "+1", canCharity || quote.Refusal is null && quote.Stock >= 1, () => Career.BuyAtSettlement(good, 1));
             AddTrade(row, "+5", quote.Refusal is null && quote.Stock >= 1, () => Career.BuyAtSettlement(good, 5));
             AddTrade(row, "−1", quote.Refusal is null && held >= 1, () => Career.SellAtSettlement(good, 1));
             AddTrade(row, "−5", quote.Refusal is null && held >= 1, () => Career.SellAtSettlement(good, 5));

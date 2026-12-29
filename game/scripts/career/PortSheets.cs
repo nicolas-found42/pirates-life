@@ -152,6 +152,8 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         Write(Standing(), 17);
         var merchantRefused = Career.MerchantRefusal(Career.State.InPort!);
         if (merchantRefused is not null) Write(merchantRefused, 17, Ui.Red);
+        if (Career.CanRequestPortCharity)
+            Choice("Ask for charity provisions · 3 tons so your crew does not starve", () => Say(Career.Buy(Good.Provisions, 1), "stamp"));
         if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
         foreach (var good in Career.Goods)
         {
@@ -174,10 +176,11 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
 
             var surplus = good == Good.Provisions ? held - Career.EatenAMonth : held;
             var tradeOpen = merchantRefused is null;
+            var canCharity = good == Good.Provisions && Career.CanRequestPortCharity;
             Order(row, good == Good.Provisions ? "Spare" : "Sell all", tradeOpen && surplus >= .05, () => Career.Sell(good, surplus));
             Order(row, "−10", tradeOpen && held >= 0.5, () => Career.Sell(good, 10));
             Order(row, "−1", tradeOpen && held >= 0.5, () => Career.Sell(good, 1));
-            Order(row, "+1", tradeOpen && quote.Store >= 1, () => Career.Buy(good, 1));
+            Order(row, "+1", canCharity || tradeOpen && quote.Store >= 1, () => Career.Buy(good, 1));
             Order(row, "+10", tradeOpen && quote.Store >= 1, () => Career.Buy(good, 10));
             Write(Figures ? $"{quote.Why} {quote.Store:0} t in store, usually {quote.UsualStore:0}. Usual price {quote.Usual:0}." : quote.Why, 15, Ui.Faded);
         }

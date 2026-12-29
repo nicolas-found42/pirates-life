@@ -234,6 +234,15 @@ public sealed partial class Career
         return new SettlementQuote(good, buy, sell, available, SettlementTradeRefusal(s));
     }
 
+    public bool CanRequestSettlementCharity(Settlement s)
+    {
+        if (Company.Cargo[Good.Provisions] >= 2) return false;
+        var quote = QuoteSettlement(s, Good.Provisions);
+        return quote.Refusal is not null
+            ? Purse < quote.Buy
+            : s.Kind == SettlementKind.Mission && (Room < 1 || s.Provisions < 1 || Purse < quote.Buy);
+    }
+
     public Reply BuyAtSettlement(Good good, int tons = 1)
     {
         if (VisitingSettlement is not { } s) return Reply.No("Visit a settlement first.");

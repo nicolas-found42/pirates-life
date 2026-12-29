@@ -181,6 +181,9 @@ public sealed partial class Career
         return HasSpecialty(Specialty.Charm) ? price * (1 - (1 - BidShare(port, town, ruler)) * .25) : price;
     }
 
+    public bool CanRequestPortCharity => State.InPort is { } port && !State.Ports[port].Charity
+        && Company.Cargo[Good.Provisions] < 2 && Purse < BuyPrice(port, Good.Provisions);
+
     public Reply Buy(Good good, double tons)
     {
         if (State.InPort is not { } key) return Reply.No("You are at sea.");
