@@ -45,25 +45,28 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         Foot.Say("[tab_left] [tab_right]  turn the page      [detail]  show the figures      Esc  close", "[tab_left] [tab_right]  turn the page      [detail]  show the figures      {B}  close");
     }
 
-    protected override Control First(List<Control> all) => all[page];
+    // The fleet is the first action on Ships. Shoulder buttons still turn the pages.
+    protected override Control First(List<Control> all) => all[page == 0 ? Pages.Length : page];
 
     private void Ships()
     {
         var (me, kind) = (Career.Player, Career.Flagship);
+        Choice("Fleet\nGive orders to ships and officers", () => Pile.Open(new FleetSheet(Stage)));
+        Rule();
         Write($"The {Career.State.Flagship}, your flagship", 24);
-        Write($"{kind.Name}. {kind.Draught switch { Draught.Shallow => "She draws little water and can cross the shallows", Draught.Medium => "The shallows slow her", _ => "The shallows slow her badly and hurt her" }}. Holds {kind.Hold:0} tons and {kind.Crew} men, and needs {kind.MinCrew} to sail.", 17);
+        Write($"{kind.Name}. {kind.Draught switch { Draught.Shallow => "She draws little water and can cross the shallows", Draught.Medium => "The shallows slow her", _ => "The shallows slow her badly and hurt her" }}. Holds {kind.Hold:0} tons and {Career.BerthLimit} men, and needs {kind.MinCrew} to sail.", 17);
         Gauge("Hull", me.Hull, $"{me.Hull:P0}", me.Hull > 0.4 ? Ui.Green : Ui.Red);
         Gauge("Sails", me.Sails, $"{me.Sails:P0}", me.Sails > 0.4 ? Ui.Green : Ui.Red);
         Gauge("Guns", (double)me.Guns / kind.Guns, $"{me.Guns} of {kind.Guns}", Ui.Green);
-        Gauge("Crew", me.CrewShare, $"{me.Crew:0} of {kind.Crew}", Ui.Green);
+        Gauge("Crew", me.Crew / Career.BerthLimit, $"{me.Crew:0} of {Career.BerthLimit}", Ui.Green);
         Write("Hold:  " + (Career.Laden < 0.5 ? "empty" : string.Join(",  ", Career.Goods.Where(g => Career.Company.Cargo[g] >= 0.5).Select(g => $"{Career.Company.Cargo[g]:0} t {Career.Rules.Data.Goods[g].Name.ToLowerInvariant()}"))) + ".", 17);
         Rule();
         if (Career.State.Prizes.Count == 0) Write("You have no prizes with you.", 17, Ui.Faded);
         foreach (var prize in Career.State.Prizes.ToArray())
         {
             var prizeKind = Career.Rules.Ships[prize.Kind];
-            Write($"The {prize.Name}, prize. {prizeKind.Name}, hull {prize.Hull:P0}, sails {prize.Sails:P0}, {prize.Guns} guns. {prizeKind.MinCrew} of your men sail her.", 18);
-            YardSheet.Offer(this, Career, prize, Choice, Say);
+            Write($"The {prize.Name}, prize. {prizeKind.Name}, hull {prize.Hull:P0}, sails {prize.Sails:P0}, {prize.Guns} guns. {Career.PrizeCrew(prize):0} of your men sail her.", 18);
+            YardSheet.Offer(Career, prize, Choice, Say);
         }
 
         var deeds = Career.State.Deeds;
@@ -74,6 +77,9 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
     private void Crew()
     {
         var company = Career.Company;
+        Choice("Officers", () => Pile.Open(new FleetSheet(Stage, 1)));
+        if (Career.WoundDays > 0)
+            Write($"You are wounded. Allow {Career.WoundDays} more {(Career.WoundDays == 1 ? "day" : "days")} to recover.", 18, Ui.Red);
         Gauge("Morale", company.Morale / 100, $"{GovernorSheet.Capital(Career.Mood.ToString().ToLowerInvariant())}{(Career.MoraleTarget - company.Morale is > 4 ? ", and rising ▲" : Career.MoraleTarget - company.Morale < -4 ? ", and falling ▼" : ", and steady")}{(Figures ? $" ({company.Morale:0}, heading for {Career.MoraleTarget:0})" : "")}",
             company.Morale > 45 ? Ui.Green : Ui.Red);
         Write("What they are thinking", 22);

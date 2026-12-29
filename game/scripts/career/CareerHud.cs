@@ -23,7 +23,7 @@ public partial class CareerHud(CareerStage stage) : Control
     private readonly HintLabel[] shotNames = new HintLabel[3];
     private readonly ProgressBar load = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 12) };
     private Label date = null!, purse = null!, food = null!, crew = null!, share = null!, orders = null!, herView = null!, sailing = null!, loaded = null!, news = null!, herWhat = null!, warning = null!;
-    private HintLabel prompt = null!, lesson = null!;
+    private HintLabel prompt = null!, lesson = null!, fleet = null!;
     private Control guns = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!;
     private VBoxContainer sights = null!, feed = null!;
     private TextureRect herFlag = null!, myFlag = null!;
@@ -52,7 +52,8 @@ public partial class CareerHud(CareerStage stage) : Control
         share = voyage.Text(size: 17);
 
         orders = voyage.Text(size: 17);
-        foreach (var label in new[] { purse, food, crew, share, orders }) Wrap(label, SideWidth);
+        fleet = voyage.Hint("", "", 16, Ui.Green);
+        foreach (var label in new Label[] { purse, food, crew, share, orders, fleet }) Wrap(label, SideWidth);
 
         feedPanel = this.Panel(LayoutPreset.TopLeft);
         feed = Column(feedPanel, 4);
@@ -135,6 +136,14 @@ public partial class CareerHud(CareerStage stage) : Control
         warning.HorizontalAlignment = HorizontalAlignment.Center;
     }
 
+    internal bool Covers(Rect2 box)
+    {
+        if (!Visible) return false;
+        for (var i = 0; i < GetChildCount(); i++)
+            if (GetChild(i) is Control { Visible: true } panel && panel.GetGlobalRect().Intersects(box)) return true;
+        return false;
+    }
+
     private static void Wrap(Label text, float width)
     {
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -209,12 +218,12 @@ public partial class CareerHud(CareerStage stage) : Control
         ShowOthers(delta);
         ShowPrompt();
         ShowLesson();
-        mine.Show(Career.State.Flagship, Player);
+        mine.Show(Career.State.Flagship, Player, Career.BerthLimit);
 
         newsLeft -= delta;
         news.GetParent().GetParent<Control>().Visible = newsLeft > 0 || stage.Halted;
         if (stage.Halted) news.Text = "Paused";
-        var danger = Player.Fate == Fate.Afloat ? stage.Danger() : null;
+        var danger = Player.Fate == Fate.Afloat ? stage.Danger() ?? Career.NavigatorWarning : null;
         warning.Text = danger ?? "";
         warning.GetParent().GetParent<Control>().Visible = danger is not null;
 
@@ -233,6 +242,20 @@ public partial class CareerHud(CareerStage stage) : Control
     /// <summary>The promise that runs out first, or one that is ready to be paid for.</summary>
     private void ShowOrders()
     {
+        var captained = stage.HasBattleCaptains;
+        var distress = World.Engagement is null ? stage.DistressInSight : null;
+        fleet.Visible = captained || distress is not null;
+        if (captained) fleet.Say("[fleet]  Fleet orders", "[papers]  Fleet orders");
+        else if (distress is not null)
+            fleet.Say($"[fleet]  The {distress.Prize.Name} needs help", $"[papers]  The {distress.Prize.Name} needs help");
+        if (captained)
+        {
+            orders.Visible = true;
+            var nearby = Career.State.Prizes.Where(p => p.Ship >= 0 && World.Engagement!.Allies.Any(s => s.Id == p.Ship)).ToArray();
+            orders.Text = nearby.Length == 0 ? "No prize in the fight" : string.Join("\n", nearby.Select(p => $"{p.Name} · {Career.PrizeOrder(p)}"));
+            return;
+        }
+
         var next = World.Engagement is not null ? null : Career.Orders.OrderBy(m => m.State == Progress.Done ? 0 : 1).ThenBy(Career.Deadline).FirstOrDefault();
         orders.Visible = next is not null;
         if (next is null) return;

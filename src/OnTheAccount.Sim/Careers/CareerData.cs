@@ -5,7 +5,7 @@ public enum Good { Provisions, Sugar, Tobacco, Cloth, Luxuries, Hides, Logwood, 
 public enum Nation { England, France, Spain, Pirates, Netherlands, Kalinago, Miskitu }
 
 /// <summary>How a career works away from the guns. Loaded from game/data/career.json.</summary>
-public sealed record CareerData
+public sealed partial record CareerData
 {
     public required StartData Start { get; init; }
 
@@ -273,7 +273,13 @@ public sealed record TownData
 public sealed class CareerRules(CareerData data, Tuning tuning, WeatherTuning weather, IReadOnlyDictionary<string, ShipClass> ships,
     IReadOnlyDictionary<string, Temperament> temperaments, BoardingTuning boarding, Chart chart)
 {
-    public CareerData Data { get; } = data;
+    public CareerData Data { get; } = Checked(data);
+    private static CareerData Checked(CareerData data)
+    {
+        data.Officers.Validate(data.Towns);
+        data.Fittings.Validate(data.Towns);
+        return data;
+    }
     public WeatherTuning Weather { get; } = weather;
     public IReadOnlyDictionary<string, ShipClass> Ships { get; } = ships;
     public IReadOnlyDictionary<string, Temperament> Temperaments { get; } = temperaments;

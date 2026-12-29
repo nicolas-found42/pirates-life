@@ -9,7 +9,8 @@ public sealed partial class Career
     public IEnumerable<Mission> Offers => State.InPort is { } here ? State.Missions.Where(m => m.State == Progress.Offered && m.From == here && StillOffered(m)) : [];
     public IEnumerable<Mission> Orders => State.Missions.Where(m => m.State is Progress.Taken or Progress.Done);
 
-    private bool StillOffered(Mission mission) => mission.Kind switch
+    private bool StillOffered(Mission mission) =>
+        (mission.Giver != Giver.Officer || State.Officers.Any(o => o.Id == mission.Sponsor && IsAboard(o))) && mission.Kind switch
     {
         Errand.Intercept => ShipOf(mission) is { Lying: false } ship && ship.To == mission.To,
         Errand.Rescue => Day < Deadline(mission) && Ashore(mission) is not null,
@@ -44,6 +45,23 @@ public sealed partial class Career
     {
         State.Missions.RemoveAll(m => m.State == Progress.Offered || m.State == Progress.Failed);
         State.Castaways.RemoveAll(c => Day >= c.Day + Work.CastawayDays);
+        FindShoreWork(port);
+        if (State.Officers.FirstOrDefault(IsAboard) is not { } sponsor) return;
+
+        // A shipmate may have another lead, but never sell the same cargo or promise the same vessel twice.
+        var nation = Town(port).Nation;
+        List<Func<Mission?>> ideas = [() => Shortage(port, Giver.Officer), () => FreightFor(port)];
+        if (IsCrown(nation) || nation == Nation.Pirates)
+        {
+            ideas.Add(() => Rescue(port, nation));
+            ideas.Add(() => HuntFor(port, nation, pirates: true));
+            if (IsCrown(nation)) ideas.Add(() => Convoy(port, Giver.Officer));
+        }
+        Propose(Giver.Officer, ideas, sponsor);
+    }
+
+    private void FindShoreWork(string port)
+    {
         var town = Town(port);
         if (town.Haven)
         {
@@ -70,7 +88,7 @@ public sealed partial class Career
     }
 
     /// <summary>Tries the ideas in a random order until enough of them come to something.</summary>
-    private void Propose(Giver giver, List<Func<Mission?>> ideas)
+    private void Propose(Giver giver, List<Func<Mission?>> ideas, Officer? sponsor = null)
     {
         var found = 0;
         while (ideas.Count > 0 && found < (giver == Giver.Governor ? Work.Offers : 1))
@@ -78,6 +96,11 @@ public sealed partial class Career
             var idea = Pick(ideas);
             ideas.Remove(idea);
             if (idea() is not { } mission || State.Missions.Any(m => m.Kind == mission.Kind && m.To == mission.To && m.Vessel == mission.Vessel)) continue;
+            if (sponsor is not null)
+            {
+                mission.Giver = giver;
+                mission.Sponsor = sponsor.Id;
+            }
             State.Missions.Add(mission);
             found++;
         }
@@ -312,7 +335,13 @@ public sealed partial class Career
         }
 
         if (mission.Against is not null) mission.Spot ??= Rules.Chart.Aim(mission.To);
-        var whom = mission.Giver switch { Giver.Governor => LowerThe(HerePort.Governor), Giver.Merchant => $"the merchant of {PlaceName(mission.From)}", _ => $"a contact in {PlaceName(mission.From)}" };
+        var whom = mission.Giver switch
+        {
+            Giver.Governor => LowerThe(HerePort.Governor),
+            Giver.Merchant => $"the merchant of {PlaceName(mission.From)}",
+            Giver.Officer => Rules.Data.Officers.Roster[mission.Sponsor!].Name,
+            _ => $"a contact in {PlaceName(mission.From)}",
+        };
         var by = ReportDay(Deadline(mission));
         Note(LogKind.Nation, $"You promise {whom} to {LowerFirst(mission.Title)} by {by:d MMMM yyyy}.");
         return Reply.Yes($"{mission.Title}, by {by:d MMMM yyyy}.");
@@ -399,6 +428,7 @@ public sealed partial class Career
         Note(LogKind.Nation, $"{mission.Title}: {(blame > 0 ? "failed" : "no longer needed")}. {how}.");
         if (mission.Vessel is { } id) CallOffRaiders(id);
         if (blame <= 0) return;
+        OfficerPromised(kept: false);
         GiveWord(-Rules.Data.Renown.MissionBroken * blame, $"You promised to {LowerFirst(mission.Title)}");
         if (IsCrown(mission.For)) Lower(mission.For, Work.Dropped * blame, how);
     }
@@ -410,6 +440,7 @@ public sealed partial class Career
         Company.Chest += mission.Pay;
         State.Deeds.Plunder += mission.Pay;
         Note(LogKind.Nation, $"{how}. {mission.Pay:0} pesos go into the chest.");
+        OfficerPromised(kept: true);
         GiveWord(Rules.Data.Renown.MissionKept, $"You promised to {LowerFirst(mission.Title)}, and did");
         if (IsCrown(mission.For)) Please(mission.For, mission.Standing, how);
         else if (mission.For == Nation.Pirates) SpreadFear(2, "The brethren drink to you");
@@ -487,8 +518,12 @@ public sealed partial class Career
     private double EscortRange(Mission mission) =>
         Math.Floor(Math.Min(Math.Min(Work.Company, Rules.Data.Traffic.Near), Metres(mission.From, mission.To) / 3));
 
-    public string MissionBrief(Mission mission) => mission.Kind != Errand.Escort ? mission.Story
-        : $"{mission.Story} Keep within {EscortRange(mission):0} m for over half the trip and see her in, or earn {Work.WithoutYou:P0}.";
+    public string MissionBrief(Mission mission)
+    {
+        var lead = mission.Sponsor is { } id ? $"{Rules.Data.Officers.Roster[id].Name} brings word. " : "";
+        var escort = mission.Kind == Errand.Escort ? $" Keep within {EscortRange(mission):0} m for over half the trip and see her in, or earn {Work.WithoutYou:P0}." : "";
+        return lead + mission.Story + escort;
+    }
 
     /// <summary>Both chart and nearby ships cover ground. Time spent waiting doesn't count.</summary>
     private void MoveVessel(Vessel vessel, Vec2 position)
@@ -531,7 +566,7 @@ public sealed partial class Career
 
     private Mission ReducedPay(Mission m) => new()
     {
-        Id = m.Id, Kind = m.Kind, Giver = m.Giver, For = m.For, From = m.From, To = m.To, Title = m.Title, Story = m.Story, Vessel = m.Vessel, Ship = m.Ship, Decree = m.Decree,
+        Id = m.Id, Kind = m.Kind, Giver = m.Giver, Sponsor = m.Sponsor, For = m.For, From = m.From, To = m.To, Title = m.Title, Story = m.Story, Vessel = m.Vessel, Ship = m.Ship, Decree = m.Decree,
         Pay = Math.Round(m.Pay * Work.WithoutYou), Standing = m.Standing * Work.WithoutYou, Days = m.Days, Until = m.Until, State = m.State,
     };
 

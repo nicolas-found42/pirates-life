@@ -11,7 +11,7 @@ public sealed partial class Ship
     /// <summary>Share of the sails and rigging left.</summary>
     public double Sails { get; private set; } = 1;
     public double Crew { get; private set; } = shipClass.Crew;
-    public double CrewShare => Crew / Class.Crew;
+    public double CrewShare => Crew / (Effects.Berths > 0 ? Effects.Berths : Class.Crew);
     public Fate Fate { get; internal set; }
 
     /// <summary>All her sails are gone, and most of her speed with them.</summary>
@@ -47,10 +47,10 @@ public sealed partial class Ship
     public double Hands(GunneryTuning tuning) => Guns == 0 ? 1 : (Math.Min(Crew, Guns * tuning.MenPerGun) + 2) / (Guns * tuning.MenPerGun);
 
     /// <summary>Rough fighting power, for a captain weighing up the odds.</summary>
-    public double Strength(GunneryTuning tuning) => (Guns * Hands(tuning) + Crew * 0.1) * Class.Hull * Hull * (0.4 + 0.6 * Sails);
+    public double Strength(GunneryTuning tuning) => (Guns * Hands(tuning) + Crew * 0.1) * Class.Hull * Hull * Effects.HullGuard * (0.4 + 0.6 * Sails);
 
     /// <summary>The speed she could make with a fair wind, in the state she is in.</summary>
-    public double Pace(GunneryTuning tuning) => Class.Speed * Drive(tuning);
+    public double Pace(GunneryTuning tuning) => Class.Speed * Drive(tuning) * Effects.Sailing;
 
     /// <summary>True when a point is within the hull, seen from above.</summary>
     public bool Covers(Vec2 point)
@@ -63,7 +63,7 @@ public sealed partial class Ship
 
     internal void Reload(GunneryTuning tuning, double seconds)
     {
-        if (Fate == Fate.Afloat && !ChangingSail) loading = Math.Min(1, loading + seconds * Hands(tuning) / tuning.SecondsToLoad);
+        if (Fate == Fate.Afloat && !ChangingSail) loading = Math.Min(1, loading + seconds * Hands(tuning) / tuning.SecondsToLoad * Effects.Reloading);
     }
 
     internal void Emptied() => loading = 0;
@@ -112,7 +112,7 @@ public sealed partial class Ship
         if ((roll -= data.Nothing) < 0) return raking;
         if ((roll -= data.Sails) < 0)
         {
-            var lost = Math.Min(Sails, Harm(Class.Rigging, tuning.ReducedSailDamage + (1 - tuning.ReducedSailDamage) * SailSet));
+            var lost = Math.Min(Sails, Harm(Class.Rigging, tuning.ReducedSailDamage + (1 - tuning.ReducedSailDamage) * SailSet) * ball.Powder);
             Sails = Sails - lost < 1e-9 ? 0 : Sails - lost;
             tally.Sails += lost;
         }
@@ -120,6 +120,13 @@ public sealed partial class Ship
         {
             // Somebody is always left to haul down the colours.
             var lost = Math.Min(Crew - 1, Math.Round(force * (1 + Math.Floor(random.Range(0, tuning.MenPerHit + Crew * tuning.CrewPerHit)))));
+            // A surgeon can save a fraction of the wounded without taking fractional sailors off the roll.
+            if (lost > 0 && Effects.CasualtyShare < 1)
+            {
+                var treated = lost * (1 - Effects.CasualtyShare);
+                var certain = Math.Floor(treated);
+                lost -= certain + (random.Chance(treated - certain) ? 1 : 0);
+            }
             Crew -= lost;
             tally.Crew += lost;
             if (raking) tally.CrewByRaking += lost;
@@ -132,7 +139,7 @@ public sealed partial class Ship
         }
         else
         {
-            var lost = Math.Min(Hull, Harm(Class.Hull, 1));
+            var lost = Math.Min(Hull, Harm(Class.Hull, 1) * ball.Powder / Effects.HullGuard);
             Hull -= lost;
             tally.Hull += lost;
             if (raking) tally.HullByRaking += lost;

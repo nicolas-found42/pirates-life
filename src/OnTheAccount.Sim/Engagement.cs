@@ -28,6 +28,8 @@ public sealed record EngagementTuning
 /// <summary>A battle or close chase between the player and one or more opponents.</summary>
 public sealed class Engagement(Ship startedBy, bool withGunfire)
 {
+    public const int MostAllies = 3;
+
     private readonly List<Ship> opponents = [], allies = [];
 
     public Ship StartedBy { get; } = startedBy;
@@ -45,9 +47,11 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
         if (!opponents.Contains(ship)) opponents.Add(ship);
     }
 
-    internal void Help(Ship ship)
+    internal bool Help(Ship ship)
     {
-        if (!allies.Contains(ship)) allies.Add(ship);
+        if (allies.Count >= MostAllies || allies.Contains(ship) || opponents.Contains(ship)) return false;
+        allies.Add(ship);
+        return true;
     }
 
     internal void Leave(Ship ship)

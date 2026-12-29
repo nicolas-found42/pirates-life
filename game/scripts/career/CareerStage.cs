@@ -35,6 +35,11 @@ public partial class CareerStage(Career career) : SeaStage
 
     /// <summary>Other ships near enough to see, nearest first.</summary>
     public IEnumerable<Ship> InSight => World.Ships.Where(s => s != Player && s.Fate != Fate.Sunk && Gap(s) < Sight).OrderBy(Gap);
+    internal bool HasBattleCaptains => World.Engagement is not null && career.State.Prizes.Any(p => career.Skipper(p) is not null);
+
+    internal Cruise? DistressInSight => career.State.Cruises.Where(c => c.Phase == CruisePhase.Distress && c.Prize.Ship >= 0)
+        .FirstOrDefault(c => World.Find(c.Prize.Ship) is { } ship && Gap(ship) <= Sight);
+
     public double Gap(Ship ship) => (ship.Position - Player.Position).Length;
     public bool Hunting(Ship ship) => World.Engagement?.Opponents.Contains(ship) == true || career.VesselOf(ship) is not null && World.Captains.Any(c => c.Ship == ship && c.Behaviour == Behaviour.Raider);
 
@@ -78,7 +83,7 @@ public partial class CareerStage(Career career) : SeaStage
     }
 
     protected override (string Look, Livery Livery) LookOf(Ship ship) =>
-        (ship.Kind, ship == Player || career.PrizeOf(ship) is not null ? Livery.Yours with { Flag = Flags.Of(career.State.Flag) } : career.VesselOf(ship) is { } vessel ? Livery.Of(vessel.Nation) : Livery.Yours);
+        (ship.Kind, ship == Player || career.PrizeOf(ship) is not null || career.AwayPrize(ship) is not null ? Livery.Yours with { Flag = Flags.Of(career.State.Flag) } : career.VesselOf(ship) is { } vessel ? Livery.Of(vessel.Nation) : Livery.Yours);
 
     protected override float SeenFrom(Ship ship) => ship == Player || Gap(ship) < Sight * 1.1 ? 1 : 0;
 
@@ -176,6 +181,8 @@ public partial class CareerStage(Career career) : SeaStage
         if (Sheets.TakesInput) return;
         if (Input.IsActionJustPressed("back")) Sheets.Open(new PauseSheet(this));
         else if (Input.IsActionJustPressed("chart")) Sheets.Open(new ChartSheet(this));
+        else if (Input.IsActionJustPressed("fleet") || Controls.Pad && Input.IsActionJustPressed("papers") && (HasBattleCaptains || DistressInSight is not null))
+            Sheets.Open(new FleetSheet(this, DistressInSight is not null && World.Engagement is null ? 2 : 0));
         else if (Input.IsActionJustPressed("papers")) Sheets.Open(new PapersSheet(this));
         else if (Input.IsActionJustPressed("colours")) Sheets.Open(new ColoursSheet(this));
         if (Input.IsActionJustPressed("detail"))
@@ -226,7 +233,7 @@ public partial class CareerStage(Career career) : SeaStage
 
     private void NextTarget()
     {
-        var seen = InSight.Where(s => career.PrizeOf(s) is null).ToList();
+        var seen = InSight.Where(s => career.PrizeOf(s) is null && career.AwayPrize(s) is null).ToList();
         if (seen.Count == 0)
         {
             hud!.Tell("Nobody in sight", 1);
@@ -482,7 +489,8 @@ public partial class CareerStage(Career career) : SeaStage
         // Stable order within each group prevents names flickering when two ships cross.
         labels.Clear();
         var crowded = InSight.Skip(4).Any();
-        var scale = GetViewport().GetVisibleRect().Size.Y / 900f;
+        var screen = GetViewport().GetVisibleRect();
+        var scale = screen.Size.Y / 900f;
         foreach (var ship in World.Ships.OrderBy(s => s == Target ? 0 : Hunting(s) ? 1 : 2))
         {
             var view = ViewOf(ship);
@@ -495,12 +503,13 @@ public partial class CareerStage(Career career) : SeaStage
                 continue;
             }
 
-            var name = vessel is null ? career.NameOf(ship) : (hunting ? "▲ " : ship == Target ? "◆ " : career.Concerning(vessel) is not null ? "★ " : "") + vessel.Name;
-            var detail = vessel is null ? "your prize" : crowded && !hunting && ship != Target && ship.Fate == Fate.Afloat ? ""
+            var prize = career.PrizeOf(ship) ?? career.AwayPrize(ship);
+            var name = vessel is null ? prize?.Name ?? career.NameOf(ship) : (hunting ? "▲ " : ship == Target ? "◆ " : career.Concerning(vessel) is not null ? "★ " : "") + vessel.Name;
+            var detail = vessel is null ? prize is not null && career.Skipper(prize) is { } captain ? $"Capt. {captain.Name}" : "your prize" : crowded && !hunting && ship != Target && ship.Fate == Fate.Afloat ? ""
                 : $"{(vessel.Trade == Trade.Pirate ? "Pirate" : $"{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}")}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? World.Captains.Any(c => c.Ship == ship && c.Goal == Goal.Flee) ? ", running from you" : ", after you" : World.Captains.Any(c => c.Ship == ship && c.Quarry is not null) ? ", after your convoy" : "")}";
             var size = new Vector2(24 + 11 * Math.Max(name.Length, detail.Length), detail.Length == 0 ? 32 : 59) * scale;
             var box = new Rect2(Rig.OnScreen(view.TagPosition) - size / 2, size);
-            if (labels.Exists(other => other.Intersects(box)))
+            if (prize is not null && (!screen.Encloses(box) || hud!.Covers(box)) || labels.Exists(other => other.Intersects(box)))
             {
                 view.Tag = "";
                 continue;

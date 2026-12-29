@@ -27,7 +27,7 @@ public enum Errand
     Rescue,
 }
 
-public enum Giver { Governor, Merchant, Tavern }
+public enum Giver { Governor, Merchant, Tavern, Officer }
 
 public enum Progress { Offered, Taken, Done, Failed }
 
@@ -36,7 +36,8 @@ public sealed class Mission
 {
     public required int Id { get; init; }
     public required Errand Kind { get; init; }
-    public required Giver Giver { get; init; }
+    public required Giver Giver { get; set; }
+    public string? Sponsor { get; set; }
 
     /// <summary>Who thanks you for it. Pirates stand for the brethren in the havens.</summary>
     public required Nation For { get; init; }

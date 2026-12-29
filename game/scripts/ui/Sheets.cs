@@ -185,13 +185,19 @@ public abstract partial class Sheet : Control
     }
 
     /// <summary>Builds the sheet again and puts the focus back where it was.</summary>
-    public void Refresh()
+    public void Refresh() => Rebuild(keepFocus: true);
+
+    /// <summary>A different page has different actions. Focus its first control and start at the top.</summary>
+    protected void RefreshPage() => Rebuild(keepFocus: false);
+
+    private void Rebuild(bool keepFocus)
     {
         if (!IsInsideTree()) return;
         var held = GetViewport().GuiGetFocusOwner();
         var before = Focusable(Body).ToList();
         var place = held is null ? -1 : before.IndexOf(held);
         if (place < 0) place = kept;
+        if (!keepFocus) place = -1;
         kept = -1;
         foreach (var old in Body.GetChildren())
         {

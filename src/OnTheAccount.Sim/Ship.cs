@@ -108,6 +108,13 @@ public sealed record SailingTuning
     [Limits(0, 1)] public required double DeepShoalHarm { get; init; }
 }
 
+/// <summary>Modifiers derived from a ship's fittings and the officers serving aboard her.</summary>
+internal readonly record struct ShipEffects(double Sailing, double SailWork, double HullGuard,
+    double Reloading, double Powder, double CasualtyShare, int Berths)
+{
+    public static ShipEffects Ordinary { get; } = new(1, 1, 1, 1, 1, 1, 0);
+}
+
 public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, double heading)
 {
     /// <summary>The wind drives a ship back this many times faster when nobody is steering.</summary>
@@ -119,6 +126,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     public string Kind { get; init; } = "";
     public ShipClass Class { get; internal set; } = shipClass;
     public Vec2 Position { get; private set; } = position;
+    internal ShipEffects Effects { get; set; } = ShipEffects.Ordinary;
 
     /// <summary>Degrees clockwise from north.</summary>
     public double Heading { get; private set; } = Angles.Wrap360(heading);
@@ -161,7 +169,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
         var share = Class.WindShare(offWind);
         InIrons = share <= 0;
 
-        if (share > 0) share *= Math.Max(0, 1 + (windStrength - 1) * Class.WindResponse) * Drive(gunnery);
+        if (share > 0) share *= Math.Max(0, 1 + (windStrength - 1) * Class.WindResponse) * Drive(gunnery) * Effects.Sailing;
         else if (Helm == 0) share *= DrivenBackUnsteered;
 
         // 2004 has no wind lighter than a third of the ordinary, so below that let it die away to a calm.
@@ -196,7 +204,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     {
         if (Fate == Fate.Sunk) return;
         Sails = Math.Max(Math.Min(Sails, 0.12), Sails - sails);
-        Hull = Math.Max(Math.Min(Hull, 0.12), Hull - hull);
+        Hull = Math.Max(Math.Min(Hull, 0.12), Hull - hull / Effects.HullGuard);
     }
 
     /// <summary>Pulls a ship towards a point, for a prize that follows and must not be left behind.</summary>
@@ -212,7 +220,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     {
         var goal = Sail == Sail.Full ? 1.0 : 0;
         var work = (goal > SailSet ? tuning.SetSailWork : tuning.ReduceSailWork) * Class.MinCrew;
-        var step = work <= 0 ? 1 : seconds * (Crew + 1) / work;
+        var step = work <= 0 ? 1 : seconds * (Crew + 1) / work * Effects.SailWork;
         SailSet = goal > SailSet ? Math.Min(goal, SailSet + step) : Math.Max(goal, SailSet - step);
     }
 
