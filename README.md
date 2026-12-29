@@ -3,6 +3,7 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Stage 8 guide to captains, historical events, fame and retirement](docs/playtests/stage-8.md)
 - [Stage 7 guide to treasure, wrecks, legends and hideouts](docs/playtests/stage-7.md)
 - [Stage 6 guide to the Good Intent, shore contacts, fugitives and disguises](docs/playtests/stage-6.md)
 - [Stage 5 guide to rival captains, forts and taking towns](docs/playtests/stage-5.md)
@@ -13,15 +14,17 @@ An original single-player age-of-sail game set in the Caribbean of 1690 to 1722,
 - [Stage 0 playtest guide](docs/playtests/stage-0.md)
 - [Work in progress](https://github.com/nicolas-found42/pirates-life/issues)
 
-Choose **New career** to leave Tortuga with a sloop, 40 men and 700 pesos. Trade nine goods at 53 ports, take prizes, change flagships and divide the plunder. Serve one of four nations at war, take work from governors, merchants and taverns, or raise the black flag and make a name of your own. At sea, press **M** for the chart, **I** to browse 200 landmarks and **Enter** to set a course. Press **H** to let the pilot steer and **K** to choose a flag. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
+Choose **New career** to sail from Tortuga or a port of your home nation with a sloop, 40 men and 700 pesos. Trade nine goods at 53 ports, take prizes, change flagships and divide the plunder. Serve one of four nations at war, take work from governors, merchants and taverns, or raise the black flag and make a name of your own. At sea, press **M** for the chart, **I** to browse 200 landmarks and **Enter** to set a course. Press **H** to let the pilot steer and **K** to choose a flag. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
 
-Visit a tavern to hire an officer. Open **Fleet** in port or press **L** at sea. Give a prize a captain to keep it when you divide the plunder. The officer leaves their post on your flagship and can take the prize into battle or sail independently.
+Visit a tavern to hire an officer, meet a chart dealer or ask which way the silver convoy sailed. Open **Fleet** in port or press **L** at sea. Give a prize a captain to keep it when you divide the plunder. The officer leaves their post on your flagship and can take the prize into battle or sail independently.
 
 Ask about a rival in the tavern or get close enough to recognise their ship. Press **N** at sea for reports, agreements and the last sighting on the chart. Near a crown harbour press **U** to survey the battery, buy plans or prepare an assault. The survey is safe to open. Firing on the town is a separate decision.
 
-Open **Contacts and leads** in Tortuga to investigate the *Good Intent*, meet the mapmaker or ask about a warrant. At sea, press **J** to consult the ship’s papers. You can leave the story alone or keep sailing after any ending.
+Open **Contacts and leads** in Tortuga to investigate the *Good Intent*, meet the mapmaker or ask about a warrant. At sea, press **J** to consult the ship’s papers. You can leave the story alone or keep sailing after any of its three conclusions.
 
-Choose **Treasure and legends** under **Contacts and leads** to compare a torn chart with the coast. Match a landmark, plot a course and press **Enter** when you reach it. Recover a cache to open the four sea legends. Under **Hideout**, compare four coves and sail to the one you want to claim. Set aside 600 pesos of your own for the camp.
+Choose your captain’s specialty and national ties when you start. Read the **Caribbean chronicle** for warnings and salvage leads. The **Captain’s record** tracks seven sources of fame. Divide your plunder to retire early or keep sailing until the close of 1722. The **Retirement roll** on the title screen shows your twelve highest scores and each captain’s occupation ashore.
+
+Choose **Treasure and legends** under **Contacts and leads** to compare a torn chart with the coast. Match a landmark, plot a course and press **Enter** when you reach it. Try matching a rival’s cache with just one fragment, or visit the other sellers to assemble the chart. Your first recovery from a regular or rival chart opens the four sea legends. Under **Hideout**, compare four coves and sail to the one you want to claim. Set aside 600 pesos of your own for the camp.
 
 ## Set up (macOS, Apple Silicon)
 

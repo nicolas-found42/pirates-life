@@ -15,7 +15,9 @@ public sealed record FaceOffSituation(
     string? NoDeal = null,
     bool Subscriber = false,
     bool Proof = false,
-    bool LastChance = false);
+    bool LastChance = false,
+    double BluffBonus = 0,
+    double DifficultyPressure = 0);
 
 public sealed record FaceOffResult(
     FaceOffEnd End,
@@ -80,8 +82,11 @@ public sealed class FaceOff : IScene<FaceOffResult>
     {
         if (Proven(approach)) return 1;
         var edge = Edge(situation.Temperament, approach) switch { FaceOffEdge.Weak => .31, FaceOffEdge.Strong => .73, _ => .52 };
-        return Math.Clamp(edge + Math.Clamp(situation.Advantage, -.19, .19) - RepetitionCost(approach), .07, .95);
+        return Math.Clamp(edge + Math.Clamp(situation.Advantage, -.19, .19) - RepetitionCost(approach)
+            + BluffBonus(approach) - situation.DifficultyPressure, .07, .95);
     }
+
+    private double BluffBonus(FaceOffApproach approach) => approach == FaceOffApproach.Bluff ? situation.BluffBonus : 0;
 
     private SceneStep Exchange(string story)
     {
@@ -98,6 +103,8 @@ public sealed class FaceOff : IScene<FaceOffResult>
                 return new SceneChoice(approach.ToString().ToLowerInvariant(), label, "Your corroborating witness makes this certain.", 1, "Sworn proof overrides repetition.");
             if (repeat > 0) detail += " They are watching for that move now.";
             var workings = situation.Known ? $"{situation.Temperament} · {Edge(situation.Temperament, approach).ToString().ToLowerInvariant()} approach · position {situation.Advantage:+0%;-0%;0%} · repetition −{repeat:0%}." : null;
+            if (workings is not null && BluffBonus(approach) > 0) workings += $" Cunning +{BluffBonus(approach):0%}.";
+            if (workings is not null && situation.DifficultyPressure != 0) workings += $" Difficulty {-situation.DifficultyPressure:+0%;-0%;0%}.";
             return new SceneChoice(approach.ToString().ToLowerInvariant(), label, detail, situation.Known ? Chance(approach) : null, workings);
         }).ToArray();
         return new SceneStep($"Exchange {Won + Lost + 1} · {Won} to {Lost}", story, choices);

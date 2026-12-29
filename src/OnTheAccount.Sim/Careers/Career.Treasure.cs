@@ -5,11 +5,11 @@ public sealed partial class Career
     public const int LegendReward = 5000;
 
     // Use an independent stream. Looking at a sketch must never change the wind, traffic or next battle.
-    private void DrawTreasures(ulong seed)
+    private void DrawTreasures(ulong seed, string? departure = null)
     {
         var random = new SimRandom(seed ^ 0x8DCE319F4B27AC41UL);
         var chart = Rules.Chart;
-        var start = chart.Places[Rules.Data.Start.Port];
+        var start = chart.Places[departure ?? Rules.Data.Start.Port];
         var marks = chart.Marks;
         var left = marks.Keys.OrderBy(k => (chart.Aim(k) - start).Length).ToList();
         for (var i = 0; i < TreasureHunt.Count; i++)
@@ -30,7 +30,7 @@ public sealed partial class Career
     }
 
     // The three letters should be distinguishable by compass alone, even on a small screen.
-    private (string Reference, string[] Choices) SketchPoints(string mark)
+    private (string Reference, string[] Choices) SketchPoints(string mark, bool ashoreOnly = false)
     {
         var marks = Rules.Chart.Marks;
         Vec2 Spot(string key) => marks[key].Spot();
@@ -44,6 +44,7 @@ public sealed partial class Career
             var choices = new List<string> { mark };
             foreach (var key in nearby)
             {
+                if (ashoreOnly && marks[key].Offshore()) continue;
                 var ray = Spot(key) - origin;
                 if (ray.Length < span * .45 || ray.Length > span * 2.25 ||
                     choices.Any(other => Angles.Between((Spot(other) - origin).Bearing, ray.Bearing) < 34)) continue;
@@ -66,11 +67,16 @@ public sealed partial class Career
     private bool OwnsChart(TreasureHunt hunt) =>
         State.Treasures.ElementAtOrDefault(hunt.Id) == hunt;
 
+    public bool LegendsAvailable => State.Treasures.Any(h => h.Legend < 0 && h.Solved)
+        || RivalCaches.Any(cache => cache.Hunt.Solved);
+
     public bool HasChart(TreasureHunt hunt)
     {
+        if (IsHistoryWreck(hunt)) return AvailableWreck(hunt) is not null || hunt.Solved;
+        if (CacheFor(hunt) is { } cache) return cache.Fragments.Count > 0;
         if (!OwnsChart(hunt)) return false;
         if (hunt.Legend < 0) return hunt.Price == 0 || hunt.Bought;
-        return hunt.Chapter == 0 ? State.Treasures.Any(h => h.Legend < 0 && h.Solved) : State.Treasures[hunt.Id - 1].Solved;
+        return hunt.Chapter == 0 ? LegendsAvailable : State.Treasures[hunt.Id - 1].Solved;
     }
 
     public Reply BuyChart(TreasureHunt hunt)
@@ -98,8 +104,15 @@ public sealed partial class Career
 
     public Reply MatchTreasure(TreasureHunt hunt, string mark)
     {
-        if (!CanSave || !HasChart(hunt) || hunt.Matched || !hunt.Options.Contains(mark))
+        if (Retired || !CanSave || !HasChart(hunt) || hunt.Matched || !hunt.Options.Contains(mark))
             return Reply.No("That chart is closed.");
+        if (CacheFor(hunt) is { } cache && mark != hunt.Mark)
+        {
+            if (!cache.Rejected.Add(mark)) return Reply.No("You have already ruled out that shoreline.");
+            Pass(.25);
+            Note(LogKind.Name, $"Six hours with the coast books ruled out {PlaceName(mark)} for {hunt.Title}.");
+            return Reply.No("The shore does not fit. That candidate is crossed out in your book.");
+        }
         if (mark != hunt.Mark)
             return Reply.No(hunt.Misprint && !hunt.Corrected
                 ? "The ink runs across a fold. Ask a pilot in port to check this bearing."
@@ -113,18 +126,24 @@ public sealed partial class Career
     public bool AtTreasure(TreasureHunt hunt) => hunt.Matched && !hunt.Solved && CanSave && AtSea && Player.Fate == Fate.Afloat &&
         HasChart(hunt) && (Rules.Chart.Aim(hunt.Mark) - Player.Position).Length <= 90;
 
-    public IEnumerable<TreasureHunt> TreasureCourses => State.Treasures.Where(h => h.Matched && !h.Solved);
+    public IEnumerable<TreasureHunt> TreasureCourses => State.Treasures.Where(h => h.Matched && !h.Solved)
+        .Concat(State.RivalCaches.Select(cache => cache.Hunt).Where(h => h.Matched && !h.Solved))
+        .Concat(HistoryWrecks());
 
     internal Reply RecoverTreasure(TreasureHunt hunt)
     {
         if (!AtTreasure(hunt)) return Reply.No("There is nothing to recover here.");
+        var reward = TreasureValue(hunt);
+        var unlocksLegends = !IsHistoryWreck(hunt) && !LegendsAvailable;
+        if (IsHistoryWreck(hunt)) hunt.SalvagedPesos = reward;
         hunt.Solved = true;
-        Company.Chest += hunt.Reward;
-        State.Deeds.Plunder += hunt.Reward;
-        var next = hunt.Legend >= 0
-            ? hunt.Chapter == TreasureHunt.Chapters - 1 ? "Weigh the evidence in your journal." : "The next chart is in your journal."
-            : State.Treasures.Count(h => h.Solved) == 1 ? "Four sea legends have come to light." : "";
-        var text = $"{hunt.Title} · Recovered {hunt.Reward:N0} pesos at {PlaceName(hunt.Mark)}. {next}".TrimEnd();
+        Company.Chest += reward;
+        State.Deeds.Plunder += reward;
+        var cache = CacheFor(hunt);
+        if (cache is not null) CacheDiscovered(cache);
+        var next = unlocksLegends ? "Four sea legends have come to light." : hunt.Legend < 0 ? ""
+            : hunt.Chapter == TreasureHunt.Chapters - 1 ? "Weigh the evidence in your journal." : "The next chart is in your journal.";
+        var text = $"{hunt.Title} · Recovered {reward:N0} pesos at {PlaceName(hunt.Mark)}. {next}".TrimEnd();
         Note(LogKind.Name, text);
         return Reply.Yes(text);
     }
@@ -153,7 +172,7 @@ public sealed partial class Career
         for (var i = 0; i < State.Treasures.Count; i++)
         {
             var hunt = State.Treasures[i];
-            if (hunt.Id != i || !visited.Add(hunt.Mark) || !marks.TryGetValue(hunt.Mark, out var point) || point.Offshore() != hunt.AtSea ||
+            if (hunt.Id != i || hunt.CacheTitle is not null || hunt.SalvagedPesos is not null || !visited.Add(hunt.Mark) || !marks.TryGetValue(hunt.Mark, out var point) || point.Offshore() != hunt.AtSea ||
                 !marks.ContainsKey(hunt.Reference) || hunt.Options.Length != 3 || hunt.Options.Distinct().Count() != 3 ||
                 !hunt.Options.Contains(hunt.Mark) || hunt.Options.Any(k => k == hunt.Reference || !marks.ContainsKey(k)) ||
                 hunt.Bought && hunt.Price == 0 || hunt.Corrected && !hunt.Misprint || hunt.Solved && !hunt.Matched ||

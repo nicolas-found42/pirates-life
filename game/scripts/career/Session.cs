@@ -13,8 +13,11 @@ public static class Session
         : rules = new CareerRules(GameData.Load<CareerData>("career.json"), Feeling.Now.Tuning, GameData.Load<WeatherTuning>("weather.json"), Feeling.Now.Ships,
             GameData.Load<Dictionary<string, Temperament>>("temperaments.json"), GameData.Load<BoardingData>("boardings.json").Tuning, rules?.Chart ?? new Chart(GameData.Load<MapData>("map.json")));
 
-    /// <summary>A capture keeps its saves in a folder of its own.</summary>
-    public static SaveFolder Saves { get; } = new(DevCapture.Argument("saves") ?? Path.Combine(!DevCapture.Rehearsing ? OS.GetUserDataDir() : Path.Combine(Path.GetTempPath(), "on-the-account-capture"), "saves"));
+    // A capture keeps its saves and completed career records in a folder of its own.
+    private static readonly string SaveDirectory = DevCapture.Argument("saves") ?? Path.Combine(
+        !DevCapture.Rehearsing ? OS.GetUserDataDir() : Path.Combine(Path.GetTempPath(), "on-the-account-capture"), "saves");
+    public static SaveFolder Saves { get; } = new(SaveDirectory);
+    public static CareerRoll Roll { get; } = new(Path.Combine(SaveDirectory, "retirement-roll"));
 
     public static string AutomaticName(Career career) => career.State.SingleSave ? career.State.Captain : $"{career.State.Captain} - latest";
     public static string DatedName(Career career) => $"{career.State.Captain} - {career.Date:d MMMM yyyy}";
@@ -40,15 +43,37 @@ public static class Session
         if (!career.CanSave) return "You can't save in the middle of a fight or a scene.";
         try
         {
+            career.AssignCareerRecord();
             Saves.Write(name, career.Save());
-            return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return $"The save could not be written. {e.Message}";
         }
+
+        RememberRetirement(career);
+        return null;
     }
 
     /// <exception cref="DataFileException">The save is damaged. The message is fit to show.</exception>
-    public static Career Open(string name, bool previous = false) => Career.Load(Rules, Saves.Read(name, previous), name);
+    public static Career Open(string name, bool previous = false)
+    {
+        var career = Career.Load(Rules, Saves.Read(name, previous), name);
+        RememberRetirement(career);
+        return career;
+    }
+
+    private static void RememberRetirement(Career career)
+    {
+        if (!career.Retired) return;
+        try
+        {
+            Roll.Record(career);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A roll write can be retried when opening the finished career. Keep its playable backup intact.
+            GD.PushWarning($"The retirement roll could not record {career.State.Captain}. {e.Message}");
+        }
+    }
 }

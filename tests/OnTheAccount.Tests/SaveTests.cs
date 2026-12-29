@@ -70,8 +70,8 @@ public sealed class SaveTests : IDisposable
     public void Saves_carry_a_version_and_newer_ones_are_refused_politely()
     {
         var json = new Career(GameData.Rules, 1).Save();
-        Assert.StartsWith("{\"version\":7,", json);
-        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":7,", "\"version\":99,"), "Later"));
+        Assert.StartsWith("{\"version\":8,", json);
+        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":8,", "\"version\":99,"), "Later"));
         Assert.Contains("newer version of the game", error.Message);
     }
 
@@ -179,7 +179,7 @@ public sealed class SaveTests : IDisposable
         if (career.Date < made) Assert.True(career.AtWar(Nation.England, Nation.France));
         Assert.Equal(career.AtWar(Nation.England, Nation.France), career.ThoughtAtWar(Nation.England, Nation.France));
         var saved = career.Save();
-        Assert.StartsWith("{\"version\":7,", saved);
+        Assert.StartsWith("{\"version\":8,", saved);
         Assert.Equal(saved, Career.Load(GameData.Rules, saved, "After").Save());
         new CareerBot(career, raids: true) { Serves = Nation.England, Spares = [Nation.England] }.Play(365);
     }

@@ -299,7 +299,8 @@ public sealed partial class Career
             : encounters.Betrayed ? "They will make no more agreements with you." : encounters.Dealt ? "They have already made terms with you." : null;
         facingRival = (rival, ship, share);
         Scene = new FaceOff(new FaceOffSituation(Profile(rival).Name, temper, encounters.Intel?.Temperament is not null,
-            advantage, encounters.LastApproach, encounters.Repetitions, noDeal), luck.NextULong());
+            advantage, encounters.LastApproach, encounters.Repetitions, noDeal,
+            BluffBonus: HasSpecialty(Specialty.Cunning) ? .10 : 0, DifficultyPressure: DifficultyPressure), luck.NextULong());
         return true;
     }
 

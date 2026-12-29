@@ -14,7 +14,7 @@ public sealed partial class Career
         var at = Player.Position;
         var weather = World.Wind;
         var now = ((int)(at.X / 32), (int)(at.Z / 32), (int)Day, Player.Kind, (int)(Player.Sails * 20),
-            weather.Held, (int)(weather.From / 5), (int)(weather.Strength * 10), SailingFactor, Has(Job.Navigator));
+            weather.Held, (int)(weather.From / 5), (int)(weather.Strength * 10), SailingFactor, CanSurveyFine);
         if (survey != now)
         {
             plans.Clear();
@@ -28,6 +28,8 @@ public sealed partial class Career
 
     public double PassageDays(string destination) => Plot(destination).Days;
 
+    private bool CanSurveyFine => Has(Job.Navigator) || HasSpecialty(Specialty.Navigation);
+
     // Compare the direct channel with a few alternatives around the islands. Waypoints
     // are not ports. A ship passing one neither delivers letters nor trades there.
     private PassagePlan Plot(string? origin, Vec2 start, string destination, ShipClass kind, double sails, bool local)
@@ -38,7 +40,7 @@ public sealed partial class Career
         IReadOnlyList<Vec2> To(string target) => origin is null ? chart.RouteFrom(start, target) : chart.Route(origin, target);
 
         // A Navigator takes finer soundings and can plot closer to the wind.
-        var navigator = local && Has(Job.Navigator);
+        var navigator = local && CanSurveyFine;
         var speed = local ? SailingFactor : 1;
         double Days(IReadOnlyList<Vec2> way, double elapsed = 0)
         {

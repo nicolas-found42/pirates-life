@@ -1,0 +1,131 @@
+using Godot;
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+public partial class RivalCachesSheet(CareerStage stage) : CareerSheet(stage)
+{
+    protected override string Title => "Rival caches";
+    protected override string Subtitle => "Scattered charts and buried fortunes";
+    protected override string Picture => "scenes/tavern.jpg";
+    protected override (float Left, float Right) Place => (.36f, .975f);
+
+    protected override void Fill()
+    {
+        Write("Buy pieces from chart sellers or take one from the cache’s owner after a reckoning. A single piece may be enough to recognize the coast.");
+        foreach (var cache in Career.RivalCaches.Where(Career.CacheKnown))
+        {
+            var progress = cache.Hunt.Solved ? "Recovered" : cache.Hunt.Matched ? "Anchorage found"
+                : $"{cache.Fragments.Count} of 4 fragments";
+            Choice($"{cache.Hunt.Title} · {progress}", () => Pile.Open(new RivalCacheSheet(Stage, cache)));
+        }
+        Choice("Back", Back);
+    }
+}
+
+public partial class RivalCacheSheet(CareerStage stage, RivalCache cache) : CareerSheet(stage)
+{
+    private TreasureSketch? sketch;
+    private TreasureHunt Hunt => cache.Hunt;
+    protected override string Title => Hunt.Title;
+    protected override string Subtitle => $"{cache.Fragments.Count} of 4 fragments · Shore expedition";
+    protected override string Picture => "scenes/chart_paper.jpg";
+    protected override (float Left, float Right) Place => (.435f, .975f);
+    protected override bool Widens => false;
+
+    protected override void Decorate()
+    {
+        sketch = new TreasureSketch(Career, Hunt, cache)
+            { AnchorLeft = .019f, AnchorTop = .095f, AnchorRight = .427f, AnchorBottom = .905f };
+        AddChild(sketch);
+    }
+
+    protected override void Fill()
+    {
+        sketch!.RefreshFragments();
+        if (Hunt.Solved)
+        {
+            Write($"Recovered at {Career.PlaceName(Hunt.Mark)}. The crew put {Career.TreasureValue(Hunt):N0} pesos in the chest.", 20, Ui.Green);
+            Choice("Back to the journal", Back);
+            return;
+        }
+
+        if (Hunt.Matched)
+        {
+            Write($"You found the anchorage at {Career.PlaceName(Hunt.Mark)}.", 20, Ui.Green);
+            if (Career.AtTreasure(Hunt))
+                Choice("Land a shore party", () => Pile.Open(FieldChartSheet.Activity(Stage, Hunt)));
+            else
+                Choice($"Plot a course · {ChartSheet.TravelTime(Career, Hunt.Mark)}",
+                    () => Pile.Open(new ChartSheet(Stage, destination: Hunt.Mark)));
+        }
+        else if (cache.Fragments.Count > 0)
+        {
+            Write("Use the pieces you have to narrow the search. You can plot any candidate and check a likely match before the chart is complete.");
+            foreach (var (mark, index) in Hunt.Options.Select((mark, index) => (mark, index)))
+                Choice($"{(char)('A' + index)}  ·  {Career.PlaceName(mark)}",
+                    () => Pile.Open(new CacheLandmarkSheet(Stage, cache, mark)),
+                    cache.Rejected.Contains(mark) ? "Already ruled out." : null);
+        }
+        else
+        {
+            Write("Find a fragment to begin comparing possible anchorages.", 20);
+        }
+
+        Rule();
+        Write("Chart fragments", 21);
+        foreach (var piece in Career.CachePieces(cache))
+        {
+            var label = $"{piece.Index + 1}. {piece.Title}";
+            if (piece.Clue is { } clue)
+            {
+                Write($"{label}\n{clue}");
+                continue;
+            }
+
+            var blocked = Career.CannotReadCacheFragment(cache, piece.Index);
+            Choice($"{label} · {piece.Price:N0} pesos\nSeller at {Career.PlaceName(piece.Source)}",
+                () => KeepFragment(Career.ReadCacheFragment(cache, piece.Index)), blocked);
+        }
+        if (Career.CannotObtainCacheFromRival(cache) is null)
+            Choice("Claim a fragment from the rival", () => KeepFragment(Career.ObtainCacheFromRival(cache)));
+        Choice("Back to the journal", Back);
+    }
+
+    private void KeepFragment(Reply reply)
+    {
+        if (reply.Done) Stage.SaveNow();
+        Say(reply, "page");
+    }
+}
+
+public partial class CacheLandmarkSheet(CareerStage stage, RivalCache cache, string mark) : CareerSheet(stage)
+{
+    protected override string Title => Career.PlaceName(mark);
+    protected override string Subtitle => cache.Hunt.Title;
+    protected override (float Left, float Right) Place => (.31f, .69f);
+
+    protected override void Fill()
+    {
+        foreach (var piece in Career.CachePieces(cache))
+            if (piece.Clue is { } clue) Write(clue);
+        Rule();
+        if (cache.Fragments.Contains(1) || cache.Fragments.Contains(3))
+        {
+            var chart = Career.Rules.Chart;
+            var reference = cache.Hunt.Reference;
+            var offset = chart.Marks[mark].Spot() - chart.Marks[reference].Spot();
+            Write($"{offset.Length:N0} metres {CareerStage.Compass(offset.Bearing)} of {Career.PlaceName(reference)}", 18, Ui.Faded);
+        }
+        Choice($"Plot a course · {ChartSheet.TravelTime(Career, mark)}",
+            () => Pile.Open(new ChartSheet(Stage, destination: mark)));
+        Choice("Match this landmark", () =>
+        {
+            var reply = Career.MatchTreasure(cache.Hunt, mark);
+            if (reply.Done || cache.Rejected.Contains(mark)) Stage.SaveNow();
+            if (reply.Done) Back();
+            else Say(reply, "page");
+        }, cache.Rejected.Contains(mark) ? "Already ruled out." : null);
+        Choice("Back to the chart", Back);
+    }
+}

@@ -81,59 +81,6 @@ public partial class SavesSheet : Sheet
     }
 }
 
-public partial class NewCareerSheet : Sheet
-{
-    private readonly StartData start = Session.Rules.Data.Start;
-    private string captain = Session.FirstFreeName();
-    private int names;
-    private bool single;
-    private LineEdit box = null!;
-
-    public override bool Typing => box.HasFocus();
-    protected override string Title => "A new career";
-    protected override string Subtitle => $"{start.Year}. A sloop, {start.Crew} men and {start.Fortune:N0} pesos, in a harbour that asks no questions.";
-    protected override (float Left, float Right) Place => (0.28f, 0.72f);
-
-    protected override void Fill()
-    {
-        Write("Your captain's name", 19);
-        box = new LineEdit { Text = captain, MaxLength = 28 };
-        box.AddThemeFontSizeOverride("font_size", Ui.Points(24));
-        box.AddThemeFontOverride("font", Ui.Heading);
-        box.TextChanged += text => captain = text;
-        box.TextSubmitted += _ => Begin();
-        Body.AddChild(box);
-        Choice("Another name", () =>
-        {
-            captain = start.OtherNames[names++ % start.OtherNames.Length];
-            Refresh();
-        });
-        Choice($"Saving: {(single ? "one save that updates by itself" : "whenever you like")}\n{(single ? "What is done is done" : "At sea and in port, and by itself as well")}", () =>
-        {
-            single = !single;
-            Refresh();
-        });
-        Rule();
-        Choice("Begin", Begin);
-        Choice("Back", Back);
-        Foot.Say("Esc  back", "{B}  back");
-    }
-
-    protected override Control First(List<Control> all) => all.OfType<Button>().First(b => b.Text == "Begin");
-
-    private void Begin()
-    {
-        var name = string.Join(' ', captain.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        if (name == "") Say(Reply.No("A captain needs a name."));
-        else if (Session.Taken(name)) Say(Reply.No($"There is already a saved career for {name}. Choose another name, or delete that one first."));
-        else
-        {
-            var seed = DevCapture.Argument("seed") is { } given ? ulong.Parse(given) : (ulong)Time.GetUnixTimeFromSystem();
-            Prototypes.Show(GetTree(), new CareerStage(new Career(Session.Rules, seed, single, name)));
-        }
-    }
-}
-
 public partial class PrototypesSheet : Sheet
 {
     private bool sure;

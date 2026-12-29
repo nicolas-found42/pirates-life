@@ -75,7 +75,13 @@ public class RivalTests(ITestOutputHelper output)
         var from = career.Date;
         var midway = from.AddYears(16);
         var until = from.AddYears(32);
-        career.Pass(midway.DayNumber - career.Date.DayNumber);
+        // The in-game chronicle prunes old reports. Observe both halves of the career.
+        var evidence = new HashSet<RivalChronicle>();
+        while (career.Date < midway)
+        {
+            career.Pass(Math.Min(365, midway.DayNumber - career.Date.DayNumber));
+            evidence.UnionWith(career.State.RivalChronicle);
+        }
         var snapshot = career.Save();
         var restored = Career.Load(career.Rules, snapshot, "the rivals' chart");
         Assert.Equal(snapshot, restored.Save());
@@ -89,6 +95,7 @@ public class RivalTests(ITestOutputHelper output)
             var days = Math.Min(30, until.DayNumber - career.Date.DayNumber);
             career.Pass(days);
             restored.Pass(days);
+            evidence.UnionWith(career.State.RivalChronicle);
             var active = career.State.Rivals.Where(r => career.RivalShip(r) is not null).ToArray();
             least = Math.Min(least, active.Length);
             if (career.Date.Year > lastYear)
@@ -102,7 +109,6 @@ public class RivalTests(ITestOutputHelper output)
         Assert.Equal(until, career.Date);
         Assert.Equal(career.Save(), restored.Save());
         var ledger = career.State.Rivals;
-        var evidence = career.State.RivalChronicle;
         output.WriteLine($"Seed {seed}, {months} replayed months, minimum {least} active captains, {ledger.Count} total careers. Goals: {string.Join(", ", goals.Order())}.");
         output.WriteLine($"{ledger.Sum(r => r.Prizes)} prizes, {ledger.Sum(r => r.Refits)} refits, {ledger.Sum(r => r.Hires)} hires, {ledger.Count(r => r.Status == RivalStatus.Captured)} captures, {ledger.Count(r => r.Status == RivalStatus.Lost)} losses, {ledger.Count(r => r.Status == RivalStatus.Retired)} retirements.");
         foreach (var note in evidence.Where(e => e.Text.Contains("quarrelled") || e.Text.Contains("stand by") || e.Text.Contains("took the ") || e.Text.Contains("left the sea")).TakeLast(8))

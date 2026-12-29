@@ -19,14 +19,19 @@ public sealed partial class Career
     private readonly SortedDictionary<int, Vessel> near = [];
     private readonly List<Vessel> nearbySnapshot = [];
 
-    public Career(CareerRules rules, ulong seed, bool singleSave = false, string? captain = null)
+    private bool trackingFame;
+
+    public Career(CareerRules rules, ulong seed, bool singleSave = false, string? captain = null,
+        CaptainProfile? profile = null, Difficulty difficulty = Difficulty.AbleSeaman, bool homePort = false)
     {
+        if (!ValidCaptain(profile ?? CaptainProfile.Original, difficulty)) throw new ArgumentException("Invalid captain or difficulty.");
         Rules = rules;
-        World = new World(rules.Tuning, rules.Sea, seed, rules.Weather, rules.Data.Start.Year);
+        World = new World(rules.Tuning, rules.Sea, seed, rules.Weather, rules.Data.Start.Year) { DayLimit = LastInstant(rules) };
         luck = new SimRandom(seed * 6364136223846793005 + 11);
         var start = rules.Data.Start;
         State = new CareerState
         {
+            Profile = profile ?? CaptainProfile.Original, Difficulty = difficulty,
             Captain = captain ?? start.Captain, Flagship = start.ShipName, SingleSave = singleSave, Luck = 0, NextVessel = 1, Calendar = 0, Moved = 0,
             Company = new Company
             {
@@ -38,19 +43,25 @@ public sealed partial class Career
             Vessels = [], Prizes = [], Replacements = [], Wrecks = [], Log = [], Wake = [], Peace = start.Grace, GrappleRest = 0, UntilLooked = 0,
             Deeds = new Deeds { Prizes = 0, Sunk = 0, Losses = 0, Voyages = 0, Plunder = 0 },
         };
+        if (profile is not null) State.Standing[profile.Nation] = 5;
         DrawUpPacts();
         Company.Cargo[Good.Provisions] = start.Provisions;
-        var harbour = rules.Chart.Map.Harbours[start.Port];
+        var departure = homePort && profile is not null ? HomePort(rules, profile.Nation) : start.Port;
+        var harbour = rules.Chart.Map.Harbours[departure];
         var ship = World.AddShip(rules.Ships[start.Ship], harbour.Anchorage(), harbour.Seaward, start.Ship);
         ship.Fit(crew: start.Crew);
         FillTheSea();
         StartRivals(seed);
-        DrawTreasures(seed);
+        DrawTreasures(seed, departure);
+        DrawRivalCaches(departure);
         SetSpirits();
-        State.InPort = start.Port;
-        OfficersInPort(start.Port);
-        CallOnContacts(start.Port);
-        FindWork(start.Port);
+        State.InPort = departure;
+        ApplyCaptainEffects();
+        OfficersInPort(departure);
+        CallOnContacts(departure);
+        FindWork(departure);
+        trackingFame = true;
+        if (profile is not null) Note(LogKind.Port, $"Your name still carries some weight in {The(profile.Nation)}.", "standing +5");
         Note(LogKind.Port, $"{start.Year}. You have the {start.ShipName}, {start.Crew} men and {start.Fortune:0} pesos.");
     }
 
@@ -76,7 +87,7 @@ public sealed partial class Career
     public LossReport? Loss { get; private set; }
 
     /// <summary>True while the ships are moving.</summary>
-    public bool AtSea => State.InPort is null && Scene is null && Spoils is null && !UnderCover && !VisitingHideout;
+    public bool AtSea => !Retired && State.InPort is null && Scene is null && Spoils is null && !UnderCover && !VisitingHideout;
 
     /// <summary>Saving is allowed except in the middle of a fight or a scene.</summary>
     public bool CanSave => Scene is null && Spoils is null && World.Engagement is null && Bombarding is null && struck.Count == 0 && !UnderCover;
@@ -104,12 +115,13 @@ public sealed partial class Career
 
     public void Step(params ReadOnlySpan<Command> commands)
     {
-        if (!AtSea) return;
+        if (FinishIfDue() || !AtSea) return;
         EquipFleet();
         World.Step(commands);
         if (World.Clock == ClockSpeed.Paused) return;
         FollowUp();
         KeepCalendar();
+        if (FinishIfDue()) return;
         if (AtSea) LookAround();
         if (AtSea) Hail();
         if (AtSea) FollowFlagship();
@@ -136,6 +148,7 @@ public sealed partial class Career
 
     private void LiveOneDay()
     {
+        TendHistory();
         TendSubscriberShips();
         TendFugitives();
         TendRaids();
@@ -152,14 +165,15 @@ public sealed partial class Career
         TendMissions();
         OfficersDay();
         TendFlagship();
+        RecordFame();
     }
 
     /// <summary>Lets days go by ashore, with the rest of the world carrying on.</summary>
     internal void Pass(double days)
     {
-        for (var left = days; left > 1e-9; left -= 0.5)
+        for (var left = days; left > 1e-9 && !Retired && Day < World.DayLimit; left -= 0.5)
         {
-            World.Skip(Math.Min(0.5, left));
+            World.Skip(Math.Min(World.DayLimit - Day, Math.Min(0.5, left)));
             KeepCalendar();
         }
     }
@@ -168,6 +182,7 @@ public sealed partial class Career
 
     private void Note(LogKind kind, string text, string? change = null)
     {
+        if (trackingFame) RecordFame();
         State.Log.Add(new LogLine(Day, kind, text, change));
         if (State.Log.Count > 400) State.Log.RemoveRange(0, 100);
     }
@@ -213,6 +228,7 @@ public sealed partial class Career
             // One of the others may have taken her a moment ago.
             if (World.Find(vessel.Ship) is not { } ship) continue;
             MoveVessel(vessel, ship.Position);
+            ConvoyWitnessed(vessel);
             RivalWitnessed(vessel);
             LookTwice(vessel, ship, 0.25);
             if (World.Engagement is { } fight && (fight.Opponents.Contains(ship) || fight.Allies.Contains(ship))) continue;
@@ -422,11 +438,13 @@ public sealed partial class Career
 
     // Saving
 
-    public static readonly int SaveVersion = 7;
+    public static readonly int SaveVersion = 8;
 
     public string Save()
     {
         if (!CanSave) throw new InvalidOperationException("A career can't be saved in a fight or a scene.");
+        FinishIfDue();
+        RecordFame();
         State.Luck = luck.State;
         return DataFile.Write(new SaveFile { Version = SaveVersion, Career = State, World = World.Save() });
     }
@@ -435,8 +453,10 @@ public sealed partial class Career
     {
         Rules = rules;
         State = file.Career;
+        LoadedWithEnding = Retired;
+        if (!ValidCaptain(State.Profile, State.Difficulty)) throw new InvalidDataException("The captain or difficulty is invalid.");
         luck = new SimRandom(State.Luck);
-        World = new World(rules.Tuning, rules.Sea, 0, rules.Weather, rules.Data.Start.Year);
+        World = new World(rules.Tuning, rules.Sea, 0, rules.Weather, rules.Data.Start.Year) { DayLimit = LastInstant(rules) };
         World.Restore(file.World, rules.Ships, rules.Temperaments);
         // JSON can be intact while a referenced port, cargo entry or ship is missing.
         // Check links before a damaged career can reach the display or replace an autosave.
@@ -514,9 +534,19 @@ public sealed partial class Career
         ValidateAccount();
         if (file.Version < 7 && State.Treasures.Count == 0) DrawTreasures(State.Luck);
         ValidateTreasures();
+        if (RivalCaches.Count == 0) DrawRivalCaches();
+        ValidateRivalCaches();
         ValidateHideout();
         ValidateRaids();
-        EquipFleet();
+        if (file.Version < 8)
+        {
+            UpgradeHistory();
+            UpgradeLegacy();
+        }
+        if (!ValidHistory() || !ValidSilverConvoy() || !ValidLegacy()) throw new InvalidDataException("The chronicle or captain’s record is invalid.");
+        ApplyCaptainEffects();
+        trackingFame = true;
+        FinishIfDue();
     }
 
     /// <exception cref="DataFileException">The save is damaged, or from a newer version of the game.</exception>

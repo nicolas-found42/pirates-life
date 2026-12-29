@@ -23,6 +23,7 @@ AMBIENCE = ("sea_calm", "sea_storm", "wind", "rain", "harbour", "hull_creak", "s
 LAYERS = ("music_calm", "music_chase", "music_battle")
 MUSIC = (*LAYERS, "music_port")
 STINGS = ("sting_victory", "sting_defeat", "sting_divide")
+CODA = "coda_epilogue"
 BATTLE = ("broadside_1", "broadside_2", "broadside_3", "cannon_far", "hit_hull_1", "hit_hull_2", "hit_hull_3", "hit_sail_1",
           "hit_sail_2", "hit_guns", "hit_crew", "splash_1", "splash_2", "splash_3", "gun_loaded", "sail_set", "sail_reef",
           "wind_shift", "thunder_1", "thunder_2", "grapple", "clash", "cheer", "sink")
@@ -312,7 +313,7 @@ def draw(names, folder):
 
 
 def main():
-    names = [*MUSIC, *STINGS, *AMBIENCE, *ONE_SHOTS]
+    names = [*MUSIC, *STINGS, CODA, *AMBIENCE, *ONE_SHOTS]
     found = {p.stem for p in AUDIO.glob("*.ogg")}
     expect(found == set(names), f"files missing or unexpected: {sorted(found ^ set(names))}")
     names = [n for n in names if n in found]
@@ -330,7 +331,7 @@ def main():
         print(f"{n:14}{m['seconds']:7.2f}{m['lufs']:7.1f}{m['peak']:7.1f}{m['crest']:7.1f}{m['centroid']:8.0f}{s}")
         loop = n in AMBIENCE or n in MUSIC
         expect(m["codec"] == "vorbis" and m["rate"] == SR, f"{n} is not 44.1 kHz Vorbis")
-        expect(m["channels"] == (2 if loop or n in STINGS else 1), f"{n} has {m['channels']} channels")
+        expect(m["channels"] == (2 if loop or n in STINGS or n == CODA else 1), f"{n} has {m['channels']} channels")
         expect(m["peak"] < -.8, f"{n} peaks at {m['peak']:.1f} dBFS")
         expect(m["dc"] < .003, f"{n} is off centre")
         if m["seconds"] > 1:
@@ -352,6 +353,8 @@ def main():
     expect(info["music_port"]["seconds"] >= 45, "music_port is under 45 s")
     for n in STINGS[:2]:
         expect(4 <= info[n]["seconds"] <= 6.5, f"{n} lasts {info[n]['seconds']:.1f} s")
+    expect(12 <= info[CODA]["seconds"] <= 18, "epilogue coda is outside its intended duration")
+    expect(abs(info[CODA]["lufs"] - music.LEVEL[CODA]) < 1, "epilogue coda is outside its intended loudness")
     quietest = min(info[f"broadside_{i}"]["loud"] for i in (1, 2, 3))
     rival = max((n for n in ONE_SHOTS if not n.startswith("broadside")), key=lambda n: info[n]["loud"])
     print(f"\nquietest broadside {quietest:.1f} dB over its loudest 0.3 s; next loudest is {rival} at {info[rival]['loud']:.1f} dB")

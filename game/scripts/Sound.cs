@@ -3,7 +3,7 @@ using FileAccess = Godot.FileAccess;
 
 namespace OnTheAccount.Game;
 
-public enum Music { None, Calm, Chase, Battle, Port }
+public enum Music { None, Calm, Chase, Battle, Port, Epilogue }
 
 /// <summary>
 /// Everything heard. Lives for as long as the game does. The three pieces for the open sea are one tune in three
@@ -20,10 +20,11 @@ public partial class Sound : Node
     private readonly Dictionary<string, (AudioStreamPlayer Player, float Wanted, float Pitch)> loops = [];
     private readonly AudioStreamSynchronized tune = new() { StreamCount = 3 };
     private readonly float[] parts = [0, 0, 0];
-    private readonly AudioStreamPlayer atSea = new(), inPort = new();
+    private readonly AudioStreamPlayer atSea = new(), inPort = new(), epilogue = new();
     private readonly Dictionary<string, ulong> last = [];
     private Music wanted;
-    private float seaLevel, portLevel, hush;
+    private float seaLevel, portLevel, epilogueLevel, hush;
+    private bool wasEpilogue;
     private int next;
 
     public static void Start(Node root)
@@ -50,8 +51,10 @@ public partial class Sound : Node
 
         (atSea.Stream, atSea.Bus) = (tune, "Music");
         (inPort.Stream, inPort.Bus) = (Stream("music_port", loop: true), "Music");
+        (epilogue.Stream, epilogue.Bus, epilogue.VolumeDb) = (Stream("coda_epilogue", loop: false), "Music", -60);
         AddChild(atSea);
         AddChild(inPort);
+        AddChild(epilogue);
         Options.Changed += SetVolumes;
         SetVolumes();
     }
@@ -148,13 +151,15 @@ public partial class Sound : Node
     public override void _Process(double delta)
     {
         var step = (float)delta;
+        var ending = wanted == Music.Epilogue;
         foreach (var (player, volume, pitch) in loops.Values)
         {
-            var now = Mathf.MoveToward(Mathf.DbToLinear(player.VolumeDb), volume, step * 0.7f);
+            var target = ending ? 0 : volume;
+            var now = Mathf.MoveToward(Mathf.DbToLinear(player.VolumeDb), target, step * 0.7f);
             player.VolumeDb = Mathf.LinearToDb(Mathf.Max(0.001f, now));
             player.PitchScale = Mathf.Lerp(player.PitchScale, pitch, 1 - Mathf.Exp(-step * 2));
             if (now > 0.002f && !player.Playing) player.Play();
-            else if (now <= 0.002f && volume <= 0 && player.Playing) player.Stop();
+            else if (now <= 0.002f && target <= 0 && player.Playing) player.Stop();
         }
 
         hush = Mathf.Max(0, hush - step);
@@ -163,6 +168,12 @@ public partial class Sound : Node
         portLevel = Mathf.MoveToward(portLevel, wanted == Music.Port ? full : 0, step * 0.5f);
         Level(atSea, seaLevel);
         Level(inPort, portLevel);
+        if (ending && !wasEpilogue && epilogue.Stream is not null) epilogue.Play();
+        // The coda is played once on entry, even if the screen is left open.
+        wasEpilogue = ending;
+        epilogueLevel = Mathf.MoveToward(epilogueLevel, ending ? 1 : 0, step * 0.8f);
+        epilogue.VolumeDb = Mathf.LinearToDb(Mathf.Max(0.001f, epilogueLevel * 0.8f));
+        if (epilogueLevel <= 0 && epilogue.Playing) epilogue.Stop();
         for (var i = 0; i < 3; i++)
         {
             // Building up is quicker than dying down.

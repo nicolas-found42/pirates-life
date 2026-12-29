@@ -4,7 +4,7 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>The torn field chart. It uses the same north and coast as the sailing chart.</summary>
-public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
+public partial class TreasureSketch(Career career, TreasureHunt hunt, RivalCache? cache = null) : Control
 {
     private static readonly Color Paper = new("efdbab");
     private static readonly Color Edge = new("94754e");
@@ -36,6 +36,31 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
     private Vec2 origin;
     private double scale;
     private float screenScale = 1;
+    private int drawnFragments = -1;
+
+    private static int FragmentAt(float x, float y)
+    {
+        var along = Mathf.Abs((y / 31f + .42f) % 2f - 1f);
+        var across = Mathf.Abs((x / 34f + .7f) % 2f - 1f);
+        return (x > 181 + along * 14 ? 1 : 0) + (y > 160 + across * 14 ? 2 : 0);
+    }
+
+    private bool InkAt(float x, float y) =>
+        cache is null || (drawnFragments & (1 << FragmentAt(x, y))) != 0;
+
+    public void RefreshFragments()
+    {
+        if (cache is not null)
+        {
+            var mask = cache.Fragments.Aggregate(0, (found, index) => found | (1 << index));
+            if (drawnFragments != mask)
+            {
+                drawnFragments = mask;
+                if (scale > 0) inkMap = Survey(career.Rules.Chart);
+            }
+        }
+        QueueRedraw();
+    }
 
     public override void _Ready()
     {
@@ -59,7 +84,8 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
             (Field.Size.Y - 78) / Math.Max(220, south - north));
         origin = new Vec2((west + east) / 2 - Field.Size.X / (2 * scale),
             (north + south) / 2 - Field.Size.Y / (2 * scale));
-        inkMap = Survey(chart);
+        RefreshFragments();
+        inkMap ??= Survey(chart);
     }
 
     private Vector2 ToPage(Vec2 point) => Field.Position + new Vector2(
@@ -72,6 +98,7 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
         for (var y = 0; y < height; y++)
         for (var x = 0; x < width; x++)
         {
+            if (!InkAt(x, y)) continue;
             var world = origin + new Vec2(x / scale, y / scale);
             var shore = chart.FromShore(world) * scale;
             var shoal = chart.FromShoal(world) * scale;
@@ -85,6 +112,8 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
                     : Paper.Lerp(Water, .12f + tide + grain * .07f + (shoal < 0 ? .18f : 0));
             if (shore is > 3 and < 6 or > 10 and < 12) colour = colour.Lerp(BearingInk, .15f);
             if (shoal < 0 && x % 8 == 2 && y % 9 == 4) colour = colour.Lerp(BearingInk, grain * .55f);
+            if (cache is not null && (!InkAt(x + 2, y) || !InkAt(x - 2, y) || !InkAt(x, y + 2) || !InkAt(x, y - 2)))
+                colour = colour.Lerp(Edge, .7f);
             var index = (y * width + x) * 4;
             (pixels[index], pixels[index + 1], pixels[index + 2], pixels[index + 3]) =
                 ((byte)colour.R8, (byte)colour.G8, (byte)colour.B8, 255);
@@ -99,10 +128,17 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
         screenScale = Math.Min(Size.X / Page.X, Size.Y / Page.Y);
         SetPageTransform();
         DrawPaper();
+        if (cache is not null) DrawRect(Field, new Color("c5ad83"));
         DrawTextureRect(inkMap, Field, false);
         DrawRect(Field, new Color(Edge, .78f), false, 1.2f);
         DrawLinesOfLatitude();
         DrawCompass(new Vector2(360, 58));
+
+        if (cache is { } stitched)
+        {
+            DrawFragments(stitched);
+            return;
+        }
 
         var start = ToPage(reference);
         var theta = Mathf.DegToRad((float)hunt.ShownBearing);
@@ -122,6 +158,32 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
         DrawReference(new Vector2(34, 462), 4.5f);
         Text("Reference", new Vector2(47, 467), 14, BearingInk, Ui.Body);
         Text(hunt.AtSea ? "Soundings omitted" : "Inland trails omitted", new Vector2(150, 467), 14, Edge, Ui.Body);
+    }
+
+    private void DrawFragments(RivalCache stitched)
+    {
+        var assembled = stitched.Fragments.Count == 4;
+        var start = ToPage(reference);
+        if (assembled)
+        {
+            var angle = Mathf.DegToRad((float)hunt.ShownBearing);
+            DrawBearing(start, new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)), BearingInk);
+        }
+        DrawSites(start);
+        Text("A torn chart", new Vector2(27, 68), 34, Ui.Ink, Ui.Heading);
+        Text($"{stitched.Fragments.Count} of 4 fragments", new Vector2(30, 91), 16, BearingInk, Ui.Body);
+        for (var fragment = 0; fragment < 4; fragment++)
+        {
+            if (stitched.Fragments.Contains(fragment)) continue;
+            var center = Field.Position + new Vector2(
+                Field.Size.X * (fragment % 2 == 0 ? .25f : .75f),
+                Field.Size.Y * (fragment / 2 == 0 ? .25f : .75f));
+            DrawCircle(center + Vector2.Up * 11, 15, new Color(Paper, .28f), true, -1, true);
+            CenteredText((fragment + 1).ToString(), center + Vector2.Up * 11, 19, LandInk, Ui.Heading);
+            CenteredText("Missing fragment", center + Vector2.Down * 17, 15, LandInk, Ui.Body);
+        }
+        Text(assembled ? "Look for the end of the ink line" : "Blank patches show where paper is missing.",
+            new Vector2(28, 468), 15, LandInk, Ui.Body);
     }
 
     private void SetPageTransform()
@@ -204,6 +266,8 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
         for (int i = 0; i < marks.Length; i++)
         {
             var spot = marks[i];
+            var fieldPoint = spot - Field.Position;
+            if (!InkAt(fieldPoint.X, fieldPoint.Y)) continue;
             bool found = (hunt.Matched || hunt.Solved) && hunt.Options[i] == hunt.Mark;
             var colour = found ? Red : Ui.Ink;
             var badge = ChooseBadge(spot, marks, start, badges);
@@ -216,7 +280,7 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt) : Control
             CenteredText(((char)('A' + i)).ToString(), badge - new Vector2(0, 1), 15, colour, Ui.Heading);
         }
 
-        DrawReference(start, 6);
+        if (cache is null || cache.Fragments.Count == 4) DrawReference(start, 6);
     }
 
     private void DrawReference(Vector2 spot, float radius)

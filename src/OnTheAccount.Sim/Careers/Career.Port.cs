@@ -81,6 +81,7 @@ public sealed partial class Career
 
     public Reply LeavePort()
     {
+        if (Retired) return Reply.No("Your career has ended.");
         if (State.InPort is not { } port) return Reply.No("You are at sea.");
         if (Laden > Hold + 0.01) return Reply.No($"You have {Laden - Hold:0} tons more than your ships can carry. Sell some first.");
         Keep(State.Notebook, WriteReport(port, "Your own visit"));
@@ -114,7 +115,7 @@ public sealed partial class Career
         var port = State.Ports[key];
         var store = town.Stores[good];
         var stock = port.Stores[good];
-        var price = PriceAt(port, port.Ruler ?? town.Nation, good, store.Usual, stock);
+        var price = BuyPrice(port, town, good, stock);
         var full = stock / store.Usual;
         var plenty = full switch { < 0.35 => "Almost none left", < 0.7 => "Running short", < 1.35 => "About the usual store", < 2 => "Plenty in store", _ => "More than they can use" };
         var landing = port.Landings.GetValueOrDefault(good);
@@ -145,6 +146,20 @@ public sealed partial class Career
         Company.Fortune = Math.Max(0, Company.Fortune - (pesos - chest));
     }
 
+    internal double BuyPrice(string key, Good good)
+    {
+        var port = State.Ports[key];
+        return BuyPrice(port, Rules.Data.Towns[key], good, port.Stores[good]);
+    }
+
+    private double BuyPrice(Port port, TownData town, Good good, double stock)
+    {
+        var ruler = port.Ruler ?? town.Nation;
+        var price = PriceAt(port, ruler, good, town.Stores[good].Usual, stock);
+        // Charm bargains away part of the merchant's margin, even with a treaty and a rank.
+        return HasSpecialty(Specialty.Charm) ? price * (1 - (1 - BidShare(port, town, ruler)) * .25) : price;
+    }
+
     public Reply Buy(Good good, double tons)
     {
         if (State.InPort is not { } key) return Reply.No("You are at sea.");
@@ -154,7 +169,7 @@ public sealed partial class Career
         // A ton at a time, because each one makes the next dearer.
         while (bought < tons && Room >= 1 && port.Stores[good] >= 1)
         {
-            var price = PriceAt(key, good, port.Stores[good]);
+            var price = BuyPrice(key, good);
             if (price > Purse) break;
             Spend(price);
             port.Purse += price;
@@ -170,7 +185,7 @@ public sealed partial class Career
         }
 
         if (bought > 0) return Reply.Yes($"{bought:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {paid:0} pesos.");
-        if (good == Good.Provisions && Purse < PriceAt(key, good, port.Stores[good]) && Company.Cargo[good] < 2 && !port.Charity)
+        if (good == Good.Provisions && Purse < BuyPrice(key, good) && Company.Cargo[good] < 2 && !port.Charity)
         {
             port.Charity = true;
             Company.Cargo[good] += 3;
@@ -197,10 +212,15 @@ public sealed partial class Career
     private double Bid(Port port, TownData town, Good good, double stock)
     {
         var ruler = port.Ruler ?? town.Nation;
+        return PriceAt(port, ruler, good, town.Stores[good].Usual, stock) * BidShare(port, town, ruler);
+    }
+
+    private double BidShare(Port port, TownData town, Nation ruler)
+    {
         var pays = Rules.Data.Trade.Pays;
         if (port.TreatyUntil > Day) pays += (1 - pays) * .6;
         if (!town.Haven && RankOf(ruler) is { } rank) pays += (1 - pays) * rank.Trade;
-        return PriceAt(port, ruler, good, town.Stores[good].Usual, stock) * pays;
+        return pays;
     }
 
     public Reply Sell(Good good, double tons)
@@ -249,7 +269,7 @@ public sealed partial class Career
             // Honest men like a captain who keeps his word, and the havens like one with a name.
             var (fear, word) = (State.Renown.Fear - 20, State.Renown.Word - 50);
             liked *= (RankHere?.Recruits ?? 1) * (Town(key).Haven ? 1 + fear / 160 + word / 400 : 1 + word / 200);
-            return (int)Math.Max(0, HerePort.Men * Company.Repute * liked * (0.6 + Company.Morale / 175));
+            return (int)Math.Max(0, HerePort.Men * Company.Repute * liked * (0.6 + Company.Morale / 175) * SpecialtyBonus(Specialty.Charm, 1.2));
         }
     }
 
@@ -376,28 +396,38 @@ public sealed partial class Career
         return new Division(UndividedGold, extra, all * crew.CaptainShare, each, EachExpects, staying, Math.Clamp(0.55 + 0.45 * pleased, 0.55, 1.6));
     }
 
+    // The last accounting pays the same share as an ordinary division. Only
+    // a company ashore can sell its cargo and uncommanded prizes.
+    private void PayCompany(double captainShare, bool ashore)
+    {
+        Company.Fortune += captainShare;
+        Company.Chest = 0;
+        State.Hideout.Gold = 0;
+        State.Deeds.Voyages++;
+        if (!ashore) return;
+        foreach (var prize in State.Prizes.Where(p => p.Captain is null)) Stow(prize);
+        State.Prizes.RemoveAll(p => p.Captain is null);
+        State.Wake.Clear();
+        foreach (var good in Goods.Where(g => g != Good.Provisions)) Company.Cargo[good] = 0;
+    }
+
     public Reply Divide()
     {
+        if (Retired) return Reply.No("Your career has ended.");
         var name = State.InPort is { } key ? PlaceName(key) : VisitingHideout ? HomeCove?.Name : null;
         if (name is null) return Reply.No("The crew wants to be ashore with its money.");
         var share = Forecast();
         if (share.Chest + share.Extra < 1) return Reply.No("There is nothing to divide.");
         var (men, months) = (Men, MonthsOut);
-        Company.Fortune += share.Yours;
-        Company.Chest = 0;
-        State.Hideout.Gold = 0;
+        PayCompany(share.Yours, ashore: true);
         Company.Repute = share.Repute;
-        foreach (var prize in State.Prizes.Where(p => p.Captain is null)) Stow(prize);
-        State.Prizes.RemoveAll(p => p.Captain is null);
-        State.Wake.Clear();
-        foreach (var good in Goods.Where(g => g != Good.Provisions)) Company.Cargo[good] = 0;
         Player.Fit(1, 1, share.Staying - State.Prizes.Sum(PrizeCrew), Flagship.Guns);
         OfficersDivided(share.Each / Math.Max(20, share.Expected));
-        State.Deeds.Voyages++;
         TrimCargo();
         Note(LogKind.Crew, $"You divided {share.Chest + share.Extra:0} pesos after {months:0} months. Each of {Company.Shares:0} shares came to {share.Each:0}, against {share.Expected:0} hoped for. "
             + $"{share.Staying:0} of {men:0} men stay with you.", $"your share {share.Yours:0}; recruiting ×{share.Repute:0.0#}");
         Pass(Rules.Data.Crew.DivideDays);
+        if (FinishIfDue()) return Reply.Yes(Epilogue!.Title);
         Company.Cargo[Good.Provisions] = Math.Max(Company.Cargo[Good.Provisions], 3);
         NewVoyage(Rules.Data.Crew.Content + 20);
         return Reply.Yes($"{share.Yours:0} pesos are yours, and the {State.Flagship} is refitted at {name}.");

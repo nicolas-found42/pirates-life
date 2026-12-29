@@ -1,0 +1,263 @@
+namespace OnTheAccount.Sim;
+
+/// <summary>The end of one captain's career, recorded once with its date and final score.</summary>
+public sealed record CareerEnding(string Title, string[] Lines, double Score, int Age, DateOnly Date, bool Automatic)
+{
+    public string? Occupation { get; init; }
+}
+public sealed record FameLine(string Source, double Earned, double Weight);
+
+public sealed partial class CareerState
+{
+    public FameLedger Fame { get; set; } = new();
+    public CareerEnding? Epilogue { get; set; }
+    public Guid? RecordId { get; set; }
+}
+
+public sealed class FameLedger
+{
+    public FameCredit Wealth { get; init; } = new();
+    public FameCredit Story { get; init; } = new();
+    public FameCredit Rank { get; init; } = new();
+    public FameCredit Rivals { get; init; } = new();
+    public HashSet<string> SettledCaptains { get; init; } = [];
+    public FameCredit Treasure { get; init; } = new();
+    public FameCredit Companions { get; init; } = new();
+    public FameCredit Hideout { get; init; } = new();
+}
+
+public sealed class FameCredit
+{
+    /// <summary>Greatest unweighted progress reached in this category.</summary>
+    public double Progress { get; set; }
+    public double Earned { get; set; }
+}
+
+public sealed partial class Career
+{
+    public CareerEnding? Epilogue => State.Epilogue;
+    public bool Retired => Epilogue is not null;
+    /// <summary>An ending created during migration still needs its first autosave.</summary>
+    public bool LoadedWithEnding { get; }
+
+    /// <summary>Give a player-facing career an identity before it can leave a record.</summary>
+    public void AssignCareerRecord()
+    {
+        if (!Retired) State.RecordId ??= Guid.NewGuid();
+    }
+
+    public IReadOnlyList<FameLine> Fame
+    {
+        get
+        {
+            RecordFame();
+            return FameSources().Select(source => new FameLine(source.Label, source.Credit.Earned, source.Weight)).ToArray();
+        }
+    }
+
+    private (string Label, FameCredit Credit, double Weight)[] FameSources() =>
+    [
+        ("Wealth", State.Fame.Wealth, 20),
+        ("Main story", State.Fame.Story, 20),
+        ("Rank", State.Fame.Rank, 15),
+        ("Rivals", State.Fame.Rivals, 15),
+        ("Treasure and legends", State.Fame.Treasure, 10),
+        ("Relationships and officers", State.Fame.Companions, 10),
+        ("Hideout", State.Fame.Hideout, 10),
+    ];
+
+    private static double Bond(Partner partner) => partner.Betrayed ? 0 : partner.Relationship switch
+    {
+        Relationship.Married => 1,
+        Relationship.Partners => .9,
+        Relationship.Friends => .8,
+        Relationship.Crisis or Relationship.Courtship => .6,
+        Relationship.Confidant => .3,
+        _ => 0,
+    };
+
+    private static bool SettledRival(Rival rival) => rival.Encounters is { Captive: true } or { Killed: true } or { Dealt: true }
+        or { Allied: true } || rival.Status == RivalStatus.Recruited;
+
+    private void RecordFame() => RecordFame(FameMultiplier);
+
+    private void RecordFame(double multiplier)
+    {
+        if (Retired) return;
+        var fame = State.Fame;
+
+        void Credit(FameCredit credit, double progress, double weight)
+        {
+            progress = Math.Clamp(progress, 0, 1);
+            if (progress <= credit.Progress) return;
+            credit.Earned += (progress - credit.Progress) * weight * multiplier;
+            credit.Progress = progress;
+        }
+
+        // Personal money counts only after the crew has received its share.
+        Credit(fame.Wealth, (Company.Fortune - Rules.Data.Start.Fortune) / 30000, 20);
+        if (fame.Story.Progress < 1)
+            Credit(fame.Story, (AccountPages + (Book.Ending == AccountEnding.Unfinished ? 0 : 1)) / (Signatories.Length + 1.0), 20);
+        if (fame.Rank.Progress < 1)
+        {
+            var rank = 0;
+            foreach (var service in State.Service.Values) rank = Math.Max(rank, service.Rank);
+            Credit(fame.Rank, (double)rank / Math.Max(1, Rules.Data.Service.Ranks.Length), 15);
+        }
+        if (fame.Rivals.Progress < 1)
+        {
+            foreach (var rival in State.Rivals)
+                if (SettledRival(rival) && Profile(rival).History)
+                    fame.SettledCaptains.Add(rival.ProfileKey ?? rival.Id);
+            Credit(fame.Rivals, fame.SettledCaptains.Count / 5.0, 15);
+        }
+        if (fame.Treasure.Progress < 1)
+        {
+            var finds = 0;
+            foreach (var treasure in State.Treasures) if (treasure.Solved) finds++;
+            foreach (var cache in State.RivalCaches) if (cache.Hunt.Solved) finds++;
+            Credit(fame.Treasure, (double)finds / TreasureHunt.Count, 10);
+        }
+        if (fame.Companions.Progress < 1)
+        {
+            var bond = 0.0;
+            foreach (var partner in State.Partners) bond = Math.Max(bond, Bond(partner));
+            var quests = 0;
+            foreach (var officer in State.Officers) if (officer.Quest == OfficerQuest.Fulfilled) quests++;
+            Credit(fame.Companions, (bond + Math.Min(1, quests / 3.0)) / 2, 10);
+        }
+        if (State.Hideout is { Mark: not null } cove)
+            Credit(fame.Hideout, (1 + cove.Dock + cove.Storehouse + cove.Tavern + cove.Lookout + cove.Battery) / 16.0, 10);
+    }
+
+    private void UpgradeLegacy() => RecordFame(1);
+
+    private bool ValidLegacy()
+    {
+        if (State.Fame is null || State.RecordId == Guid.Empty) return false;
+        var total = 0.0;
+        foreach (var (_, credit, weight) in FameSources())
+        {
+            if (credit is null || !double.IsFinite(credit.Progress) || credit.Progress is < 0 or > 1
+                || !double.IsFinite(credit.Earned) || credit.Earned < credit.Progress * weight * .75 - 1e-9
+                || credit.Earned > credit.Progress * weight * 1.5 + 1e-9) return false;
+            total += credit.Earned;
+        }
+
+        if (State.Fame.SettledCaptains is not { } settled ||
+            settled.Any(id => !RivalRules.Cast.TryGetValue(id, out var profile) || !profile.History) ||
+            State.Fame.Rivals.Progress != Math.Min(1, settled.Count / 5.0)) return false;
+        return Epilogue is not { } ending || (!string.IsNullOrWhiteSpace(ending.Title)
+            && ending.Lines is { Length: > 0 } && ending.Lines.All(line => !string.IsNullOrWhiteSpace(line))
+            && (ending.Occupation is null || !string.IsNullOrWhiteSpace(ending.Occupation))
+            && ending.Score == total && ending.Age == Age && ending.Date == Date);
+    }
+
+    public string? CannotRetire()
+    {
+        if (Retired) return "You have already retired.";
+        if (!CanSave) return "Settle the present business before you retire.";
+        if (State.InPort is null && !VisitingHideout) return "Retire when you divide the plunder ashore.";
+        var share = Forecast();
+        return share.Chest + share.Extra < 1 && State.Deeds.Voyages == 0 ? "Divide the first voyage’s plunder before retiring." : null;
+    }
+
+    public Reply Retire()
+    {
+        if (CannotRetire() is { } why) return Reply.No(why);
+        SealCareer(automatic: false);
+        return Reply.Yes(Epilogue!.Title);
+    }
+
+    private void SealCareer(bool automatic)
+    {
+        if (Retired) return;
+        var ashore = State.InPort is not null || VisitingHideout;
+        var proceeds = UndividedGold + (ashore ? Forecast().Extra : 0);
+        var share = proceeds * Rules.Data.Crew.CaptainShare;
+        if (proceeds >= 1) PayCompany(share, ashore);
+        RecordFame();
+        var sources = FameSources();
+        var score = sources.Sum(line => line.Credit.Earned);
+        var lines = new List<string>
+        {
+            automatic ? "Your last year at sea has come to a close." : "You paid off the company and chose a life ashore.",
+            Book.Ending == AccountEnding.Unfinished
+                ? $"You left the Good Intent’s account unfinished. You had {AccountPages} of its {Signatories.Length} pages."
+                : AccountEpilogue,
+        };
+        if (proceeds >= 1)
+            lines.Add(ashore ? $"Your final share came to {share:N0} pesos."
+                : $"Your share of the company’s gold came to {share:N0} pesos. At sea, cargo and ships went unsold.");
+        if (State.PortRoyalReliefDelivered) lines.Add("The kitchens at Port Royal fed survivors with the provisions you brought ashore.");
+        if (State.FleetWreck?.SalvagedPesos is int silver)
+            lines.Add($"Your divers brought up {silver:N0} pesos from the Spanish silver fleet.");
+        if (State.RoyalPardon == RoyalPardonAnswer.Accepted) lines.Add("You signed the king’s pardon in return for a promise to leave English shipping alone.");
+        if (State.RoyalPardon == RoyalPardonAnswer.Refused) lines.Add("You refused the king’s pardon and took your chances with the hunters.");
+        if (WoundDays > 0)
+            lines.Add("You were still recovering when you left the quarterdeck.");
+        if (State.InPort is { } port)
+            lines.Add($"You signed off the {State.Flagship} at {PlaceName(port)}.");
+        var rank = State.Service.MaxBy(entry => entry.Value.Rank);
+        if (rank.Value is { Rank: > 0 } && RankOf(rank.Key) is { } title)
+            lines.Add($"Your service with {The(rank.Key)} brought you the rank of {title.Title}.");
+        var rival = State.Rivals.Where(SettledRival).FirstOrDefault(r => Profile(r).History);
+        if (rival is not null)
+        {
+            var profile = Profile(rival);
+            lines.Add(rival.Encounters.Killed ? $"The crew still told how you defeated {profile.Name} at the rail."
+                : $"Sailors remembered how you settled your business with {profile.Name}.");
+        }
+        var finds = State.Treasures.Count(treasure => treasure.Solved);
+        var caches = State.RivalCaches.Count(cache => cache.Hunt.Solved);
+        if (caches > 0)
+            lines.Add(caches == 1 ? "You unearthed one rival’s buried fortune." : $"You unearthed the buried fortunes of {caches} rivals.");
+        if (finds > 0)
+            lines.Add($"You recovered {finds} {(finds == 1 ? "find" : "finds")} from torn charts and legends, and finished {State.LegendsSolved.Count} of the four legends.");
+        var bond = State.Partners.MaxBy(Bond);
+        if (bond is not null && Bond(bond) >= .8 && Rules.Data.Partners.FirstOrDefault(p => p.Id == bond.Id) is { } companion)
+            lines.Add(bond.Relationship == Relationship.Married ? $"You settled in {PlaceName(companion.Port)} with your spouse, {companion.Name}."
+                : $"You kept in touch with {companion.Name} in {PlaceName(companion.Port)}.");
+        var loyal = State.Officers.Where(officer => officer.Quest == OfficerQuest.Fulfilled)
+            .MaxBy(officer => officer.Loyalty) ?? State.Officers.Where(officer => officer.Loyalty >= 70).MaxBy(officer => officer.Loyalty);
+        if (loyal is not null) lines.Add($"{loyal.Name} stayed with your company to the end.");
+        if (HomeCove is { } cove) lines.Add($"You left the crew an anchorage at {cove.Name}.");
+        var voyages = State.Deeds.Voyages;
+        lines.Add($"You ended your career with {Company.Fortune:N0} pesos in your own purse and {voyages} completed {(voyages == 1 ? "voyage" : "voyages")}.");
+
+        var strongest = sources.MaxBy(line => line.Credit.Earned).Label;
+        var life = AshoreLife(strongest, score, Book.Ending);
+        lines.Add(life.Later);
+        var heading = score < 10 ? "A Quiet Retirement" : strongest switch
+        {
+            "Wealth" => "A Fortune Made at Sea",
+            "Main story" => "The Good Intent Remembered",
+            "Rank" => "A Captain of Distinction",
+            "Rivals" => "The Name They Remember",
+            "Treasure and legends" => "The Keeper of Lost Charts",
+            "Relationships and officers" => "A Company That Stayed",
+            _ => "A Harbour of Your Own",
+        };
+        State.Epilogue = new CareerEnding(heading, lines.ToArray(), score, Age, Date, automatic)
+        {
+            Occupation = life.Occupation,
+        };
+    }
+
+    private static (string Occupation, string Later) AshoreLife(string strongest, double score, AccountEnding account)
+    {
+        if (score < 10) return ("Ferry hand", "You crossed the harbour for a living and slept ashore each night.");
+        return strongest switch
+        {
+            "Wealth" when score >= 70 => ("Shipping investor", "You financed voyages for captains who could now afford to sail under their own names."),
+            "Wealth" => ("Quayside merchant", "You rented a warehouse and kept your own books for the first time."),
+            "Main story" when account == AccountEnding.Blackmail => ("Broker", "You kept a desk near the harbour. People who trusted you with a secret knew its price."),
+            "Main story" => ("Seamen’s advocate", "You heard the claims of sailors whose names had disappeared from the books and took their papers to court."),
+            "Rank" => ("Harbour commissioner", "You heard petitions from arriving captains and answered for the ships under your watch."),
+            "Rivals" => ("Convoy pilot", "You taught merchant captains where an ambush was likely and how to bring their ships home together."),
+            "Treasure and legends" => ("Chartmaker", "You drew the soundings and landmarks that the printed charts had missed."),
+            "Relationships and officers" => ("Schoolkeeper", "Your old companions helped you open a school for the children of working sailors."),
+            _ => ("Boatyard keeper", "You took small craft under cover and trained apprentices to keep them sound."),
+        };
+    }
+}

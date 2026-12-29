@@ -7,9 +7,9 @@ from dsp import SR, add, highpass, circular, db, lufs, pan, reverb, rng, room, s
 # Samples in one eighth note. Whole numbers, so every bar starts on a sample.
 # 10500 is 84 beats (dotted quarters) a minute; 8820 is 100.
 EIGHTH = {"music_calm": 10500, "music_chase": 10500, "music_battle": 10500, "music_port": 8820,
-          "sting_victory": 9000, "sting_defeat": 11500, "sting_divide": 8400}
+          "sting_victory": 9000, "sting_defeat": 11500, "sting_divide": 8400, "coda_epilogue": 12600}
 LEVEL = {"music_calm": -21, "music_chase": -20, "music_battle": -19, "music_port": -20.5,
-         "sting_victory": -18, "sting_defeat": -20, "sting_divide": -19}
+         "sting_victory": -18, "sting_defeat": -20, "sting_divide": -19, "coda_epilogue": -22}
 
 # voice: player, body, place (left -1 to right 1), share of the room
 VOICES = {
@@ -36,6 +36,7 @@ MIX = {
     "sting_victory": {"brass": 0, "fiddles": -2, "brass_low": -5, "low_strings": -6, "great": -4, "snare": -8, "cello": -7},
     "sting_defeat": {"cello": 0, "reed": -6, "cello_low": -6, "bass": -5, "great": -7},
     "sting_divide": {"cittern": 0, "reed": -3, "cittern_low": -6, "bass": -5, "stomp": -9, "jingle": -13},
+    "coda_epilogue": {"fiddle": 0, "cello_low": -6, "lute": -4, "cittern_low": -8},
 }
 
 

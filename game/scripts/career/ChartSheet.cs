@@ -54,6 +54,8 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
             openingChoice = AddHarbour(destination, requested.Name);
         if (destination is not null && chart.Marks.ContainsKey(destination))
             openingChoice = AddSite(destination, Career.PlaceName(destination));
+        if (destination is not null && chart.Map.Passages.ContainsKey(destination))
+            openingChoice = AddPassage(destination);
         if (Career.HomeCove is { } home && home.Mark != destination)
             AddSite(home.Mark, Career.Raid is null ? home.Name : $"{home.Name} · Raid approaching");
         foreach (var hunt in Career.TreasureCourses.Where(h => h.Mark != destination))
@@ -120,6 +122,15 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         if (Stage.Course is not null) Choice("No course", () => Steer(null));
         Choice("Close", Back);
         Foot.Say("I  landmarks     Enter  course     [ ]  page", "{R3}  landmarks   {A}  course   {L1} {R1}  page");
+    }
+
+    private Button AddPassage(string key)
+    {
+        var entry = Choice($"{(Stage.Course == key ? "◆ " : "")}{Career.PlaceName(key)}\nSea passage · {TravelTime(Career, key)}", () => Steer(key));
+        entry.FocusEntered += () => view.Point(key);
+        entry.MouseEntered += () => view.Point(key);
+        ports.Add(entry);
+        return entry;
     }
 
     private Button AddSite(string key, string name)
@@ -411,8 +422,8 @@ public partial class ChartView(CareerStage stage) : Control
         foreach (var key in new[] { selected, "veracruz", "barbados", "havana", "augustine", "portRoyal", "cartagena", "curacao", "sanJuan", "campeche", "trujillo", "nassau", "martinique", "portobelo" }.Distinct())
         {
             if (key is null) continue;
-            var harbour = map.Harbours[key];
-            LabelAt(On(harbour.Town()), harbour.Name, key == selected ? 19 : 15);
+            var place = map.Harbours.TryGetValue(key, out var harbour) ? harbour.Town() : Chart.Aim(key);
+            LabelAt(On(place), Career.PlaceName(key), key == selected ? 19 : 15);
         }
 
         // Where your promises lead: a gold star, with the ship's or the place's name.
@@ -498,7 +509,7 @@ public partial class ChartView(CareerStage stage) : Control
 
         if (selected is { } port)
         {
-            var at = On(map.Harbours[port].Town());
+            var at = On(map.Harbours.TryGetValue(port, out var harbour) ? harbour.Town() : Chart.Aim(port));
             DrawArc(at, 10, 0, Mathf.Tau, 32, Ui.Red, 3, true);
             DrawCircle(at, 5, Ui.Red);
             if (report is { } sighting)
@@ -518,7 +529,13 @@ public partial class ChartView(CareerStage stage) : Control
                 Letter($"{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)}", title + new Vector2(0, 26), 17);
                 Letter("Dashed route follows the report", title + new Vector2(0, 53), 17, faint: true);
             }
-            else Describe(port, frame);
+            else if (harbour is not null) Describe(port, frame);
+            else if (map.Passages.ContainsKey(port))
+            {
+                var title = new Vector2(frame.Position.X, frame.Position.Y / 2 - 19);
+                Letter(Career.PlaceName(port), title, 24);
+                Letter($"Sea passage · {ChartSheet.TravelTime(Career, port)}", title + new Vector2(0, 26), 17);
+            }
         }
 
         var rose = frame.Position + new Vector2(40, frame.Size.Y + 64);

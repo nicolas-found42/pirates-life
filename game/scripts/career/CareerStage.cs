@@ -21,6 +21,8 @@ public partial class CareerStage(Career career) : SeaStage
     private double sinceSaved, sinceShot = 100, toldWind, wait;
     private int gunsLoaded;
     private bool wasReady, stormTold, asked;
+    private bool shownEnding;
+    private bool savedEnding = career.LoadedWithEnding;
     private readonly List<Rect2> labels = [];
 
     public Career Career => career;
@@ -124,15 +126,24 @@ public partial class CareerStage(Career career) : SeaStage
 
     public string? Quit()
     {
-        if (career.CanSave && Session.Save(career, Session.AutomaticName(career)) is { } error) return error;
+        if (Autosave() is { } error) return error;
         GetTree().ChangeSceneToFile("res://main.tscn");
         return null;
     }
 
-    private void SaveNow()
+    // Opening a completed career is read-only. A second save on quit would
+    // also replace the last playable backup with a duplicate ending.
+    private string? Autosave()
     {
-        if (!career.CanSave) return;
-        if (Session.Save(career, Session.AutomaticName(career)) is { } error)
+        if (!career.CanSave || savedEnding) return null;
+        var error = Session.Save(career, Session.AutomaticName(career));
+        if (error is null) savedEnding = career.Retired;
+        return error;
+    }
+
+    internal void SaveNow()
+    {
+        if (Autosave() is { } error)
         {
             GD.PushWarning(error);
             hud?.Tell("Could not save. Open the menu to try again.", 4);
@@ -159,8 +170,25 @@ public partial class CareerStage(Career career) : SeaStage
     /// <summary>Opens the screen that whatever just happened calls for.</summary>
     private void Settle(double delta)
     {
+        if (career.FinishIfDue())
+        {
+            if (shownEnding) return;
+            shownEnding = true;
+            pilot = null;
+            Sheets.CloseAll();
+            SaveNow();
+            Sheets.Open(new EpilogueSheet(this));
+            return;
+        }
         // Let a sinking or a boarding be seen before paper covers it.
         if (wait > 0 && (wait -= delta) > 0) return;
+        if (career.PardonPending && career.CanSave && Player.Fate == Fate.Afloat && career.Loss is null && !Sheets.ReadingHistory)
+        {
+            pilot = null;
+            SaveNow();
+            Sheets.Open(new HistorySheet(this));
+            return;
+        }
         if (Sheets.Any) return;
         if (career.Loss is not null) Sheets.Open(new LossSheet(this));
         else if (career.Scene is not null) Sheets.Open(new SceneSheet(this));
@@ -407,6 +435,11 @@ public partial class CareerStage(Career career) : SeaStage
     /// <summary>What the captain should hear, and the warnings that go with it.</summary>
     private void Listen()
     {
+        if (career.Retired)
+        {
+            Sound.Play(Music.Epilogue);
+            return;
+        }
         var delta = GetProcessDeltaTime();
         sinceShot += delta;
         var ashore = career.State.InPort is not null;

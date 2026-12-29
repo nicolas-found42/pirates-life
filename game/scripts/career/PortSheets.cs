@@ -121,6 +121,8 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
             Pile.Close(this);
         });
         sail.AddThemeFontSizeOverride("font_size", Ui.Points(24));
+        Choice("Captain’s record · Fame and difficulty", () => Pile.Open(new LegacySheet(Stage)));
+        Choice("Caribbean chronicle · News and relief", () => Pile.Open(new HistorySheet(Stage)));
         if (Career.Player.Hull < 0.5) Write("She is badly hurt. Think of the shipwright before you go.", 16, Ui.Red);
         if (Career.MonthsOfFood < 1.5) Write($"There is food for only {Career.MonthsOfFood * 30.4:0} days.", 16, Ui.Red);
         Foot.Say("Arrows and Enter, or the mouse", "D-pad  move      {A}  choose");
@@ -201,6 +203,7 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         if (closed is null && most > 10) Choice("Sign on 10 men", () => Say(Career.Recruit(10), "stamp"));
         Choice($"Stand the crew a night's drinking, {Career.DrinksCost:N0} pesos\nOut of your own purse. It lifts a gloomy crew for a while", () => Say(Career.StandDrinks(), "coins"),
             Career.Company.Fortune < Career.DrinksCost ? $"You have only {Career.Company.Fortune:N0} pesos of your own." : null);
+        Choice("Meet a chart dealer\nMap fragments and rival caches", () => Pile.Open(new RivalCachesSheet(Stage)));
         Rule();
         Jobs(Giver.Tavern);
         var candidates = Career.Candidates.ToArray();
@@ -212,6 +215,21 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
             Rule();
         }
         Write("What people are saying", 22);
+        if (Career.CannotAskAboutSilverConvoy is null)
+            Choice("Ask which way the silver fleet sailed", () =>
+            {
+                var answer = Career.AskAboutSilverConvoy();
+                if (!answer.Done)
+                {
+                    Say(answer);
+                    return;
+                }
+                Stage.SaveNow();
+                Pile.Open(new HistorySheet(Stage, silverConvoy: true));
+            });
+        if (Career.TavernReport() is { } report)
+            Choice($"{(report.Rumour ? "Local rumour" : "News from the quay")} · {report.Title}\nRead the chronicle",
+                () => Pile.Open(new HistorySheet(Stage)));
         foreach (var rumour in Career.Rumours()) Write($"“{rumour}”", 17);
         RivalTalk(RivalClueSource.Tavern);
         Choice("Rivals\nRead the reports you have gathered", () => Pile.Open(new RivalsSheet(Stage)));
@@ -359,6 +377,8 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
 public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
 {
     private bool sure, done;
+    private Difficulty? advice;
+    private Difficulty departureDifficulty;
 
     protected override string Picture => "scenes/divide.jpg";
     protected override string Portrait => "quartermaster";
@@ -370,7 +390,24 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         if (done)
         {
             Write($"{Career.Date:d MMMM yyyy}. The {Career.State.Flagship} is refitted, {Career.Player.Crew:0} men have stayed, and {Career.Company.Fortune:N0} pesos are your own.", 20);
-            Choice("Go on", Back);
+            Rule();
+            Choice($"Begin another voyage on {DifficultySheet.NameOf(Career.State.Difficulty)}", Back);
+            Choice("Change difficulty", () => Pile.Open(new DifficultySheet(Stage)));
+            Choice("Retire from the sea", () => Pile.Open(new RetirementSheet(Stage)), Career.CannotRetire());
+            if (advice is { } suggested && Career.State.Difficulty == departureDifficulty)
+            {
+                Rule();
+                Write(suggested > Career.State.Difficulty
+                    ? "The crew earned well above expectations. They want a tougher voyage."
+                    : "The last haul fell short. The crew would welcome an easier passage.", 17, Ui.Faded);
+                Choice($"Take their advice · {DifficultySheet.NameOf(suggested)}\nFuture fame ×{Career.MultiplierFor(suggested):0.##}", () =>
+                {
+                    var reply = Career.ChangeDifficulty(suggested);
+                    if (reply.Done) Stage.SaveNow();
+                    Say(reply, "stamp");
+                });
+            }
+            Foot.Say("Esc  keep sailing", "{B}  keep sailing");
             return;
         }
 
@@ -383,7 +420,7 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         Write(share.Repute switch { < 0.75 => "Men will think twice before they sign with you again.", < 1.05 => "It is what men expect. Nobody will talk about it.", _ => "Word will get round that you pay. Recruiting will be easier." }, 19);
         if (Figures) Write($"{Career.Company.Shares:0} shares, one for the most men there have been this voyage. Recruiting ×{share.Repute:0.0#}.", 16, Ui.Faded);
         Rule();
-        Write($"It takes {Career.Rules.Data.Crew.DivideDays:0} days. Uncommanded prizes and cargo are sold, the crew scatters, and the flagship is refitted. Officers, their ships and prizes berthed at the hideout stay.", 17);
+        Write($"Uncommanded prizes and cargo are sold. Officers, their ships and prizes berthed at the hideout stay. Refitting for another voyage takes {Career.Rules.Data.Crew.DivideDays:0} days. You can retire today instead.", 17);
         Choice(sure ? "Yes, divide it\nThere is no going back" : "Divide the plunder", () =>
         {
             if (!sure)
@@ -393,11 +430,15 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
                 return;
             }
 
+            departureDifficulty = Career.State.Difficulty;
+            advice = Career.SuggestedDifficulty(share);
             var reply = Career.Divide();
             done = reply.Done;
-            Sound.Play("sting_divide");
+            if (Career.FinishIfDue()) return;
+            if (done) Sound.Play("sting_divide");
             Say(reply);
         }, share.Chest + share.Extra < 1 ? "There is nothing to divide." : null);
+        Choice("Retire from the sea", () => Pile.Open(new RetirementSheet(Stage)), Career.CannotRetire());
         Choice("Not yet", Back);
         Foot.Say("Esc  back", "{B}  back");
     }

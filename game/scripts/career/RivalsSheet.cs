@@ -72,6 +72,9 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null) : Care
             Rule();
             foreach (var action in actions) Choice(action.Title, () => Act(captain, action.Key), action.Closed);
         }
+        if (Career.RivalCaches.FirstOrDefault(cache => cache.Rival == captain.Id) is { } cache)
+            Choice(cache.Hunt.Solved ? "Read the account of the recovered cache" : $"Buried cache · {cache.Fragments.Count} of 4 map fragments",
+                () => Pile.Open(new RivalCacheSheet(Stage, cache)));
         var stories = Career.RivalStories(captain).OrderByDescending(e => e.Day).Take(6).ToArray();
         if (stories.Length > 0)
         {

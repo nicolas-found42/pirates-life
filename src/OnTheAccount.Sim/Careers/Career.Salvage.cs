@@ -46,6 +46,8 @@ public sealed partial class Career
 
     public string? WreckWindow(TreasureHunt hunt)
     {
+        if (IsHistoryWreck(hunt) && !hunt.Solved && WreckRemaining(hunt) == 0)
+            return "The other salvage crews have already cleared the bank.";
         if (!hunt.AtSea || !AtTreasure(hunt) || !AtSea || !CanSave || Player.Fate != Fate.Afloat)
             return "Stand off the wreck bank in clear water before lowering a boat.";
         if (World.Weather?.Fury(Player.Position) >= RoughWater)

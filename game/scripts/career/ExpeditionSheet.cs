@@ -42,6 +42,7 @@ public partial class ExpeditionSheet(CareerStage stage, TreasureHunt hunt) : Car
                 () =>
                 {
                     var result = Career.FollowExpedition(hunt, route.Index);
+                    if (result.Done && hunt.Solved) Stage.SaveNow();
                     Say(result, result.Done && hunt.Solved ? "coins" : "page");
                     if (result.Done && !hunt.Solved && hunt.Expedition.Leg != leg) RefreshPage();
                 }, Career.CannotFollowExpedition(hunt, route));
