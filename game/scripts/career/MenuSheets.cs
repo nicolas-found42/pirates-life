@@ -25,6 +25,7 @@ public partial class PauseSheet(CareerStage stage) : CareerSheet(stage)
         }
 
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
+        Choice("Fleet", () => Pile.Open(new FleetSheet(Stage)));
         Choice("Options", () => Pile.Open(new OptionsSheet()));
         Choice(Career.CanSave ? "Save and leave" : "Leave\nYou will go on from the last save", () =>
         {

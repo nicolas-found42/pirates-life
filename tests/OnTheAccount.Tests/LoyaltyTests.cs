@@ -27,18 +27,19 @@ public class LoyaltyTests(ITestOutputHelper output)
         }
 
         var bot = new CareerBot(career, raids: true) { Serves = serves, Flag = flag, Spares = [.. spares] };
-        HashSet<Nation> robbed = [];
         HashSet<string> shut = [];
         var hunted = 0;
         for (var month = 0; month < years * 12; month++)
         {
-            var before = Crowns.ToDictionary(c => c, c => career.State.Standing[c]);
             bot.Play(30.4);
-            foreach (var line in career.Log.Where(l => l.Day > career.Day - 30.4 && l.Text.StartsWith("You have taken the"))) robbed.UnionWith(Crowns.Where(c => career.State.Standing[c] < before[c] - 3));
             shut.UnionWith(career.Rules.Data.Towns.Keys.Where(k => career.Refusal(k) is not null));
             hunted += career.State.Vessels.Count(v => v.Hunting);
         }
 
+        // A failed mission can lower standing in the same month as an unrelated capture.
+        Assert.Equal(career.State.Deeds.Prizes, bot.Captures.Count + (career.Spoils is null ? 0 : 1));
+        HashSet<Nation> robbed = [.. bot.Captures.Where(Crowns.Contains)];
+        if (career.Spoils is { } last && Crowns.Contains(last.Nation)) robbed.Add(last.Nation);
         return new Life(name, career, bot, robbed, hunted, shut);
     }
 

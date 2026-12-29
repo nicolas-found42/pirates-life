@@ -46,6 +46,7 @@ public sealed partial class Career
         HearOfWars(port);
         AskAfterQuarry();
         SettleAccounts(port);
+        OfficersInPort(port);
         FindWork(port);
         Desert();
         return Reply.Yes(harbour.Name);
@@ -263,6 +264,8 @@ public sealed partial class Career
 
     /// <summary>What stops a prize being sold. Null when nothing does.</summary>
     public string? CannotSell(Prize prize) => Here is not { Yard: > 0 } ? "There is no shipwright here."
+        : !State.Prizes.Contains(prize) ? "She isn't here to sell."
+        : prize.Captain is not null ? "Recall her captain to the flagship before you sell her."
         : Laden > Hold - Rules.Ships[prize.Kind].Hold + 0.01 ? $"Without her you couldn't carry your cargo. Sell {Laden - Hold + Rules.Ships[prize.Kind].Hold:0} tons first." : null;
 
     public Reply SellPrize(Prize prize)
@@ -272,30 +275,39 @@ public sealed partial class Career
         State.Prizes.Remove(prize);
         Company.Chest += price;
         State.Deeds.Plunder += price;
-        MenBack(Rules.Ships[prize.Kind].MinCrew);
+        MenBack((int)PrizeCrew(prize));
         Note(LogKind.Port, $"You sold the {prize.Name} at {PlaceName(State.InPort!)} for {price:0} pesos.");
         return Reply.Yes($"{price:0} pesos for the {prize.Name}.");
     }
 
     /// <summary>A prize crew comes back aboard, as far as there is room. The rest are paid off.</summary>
-    private void MenBack(int men) => Player.Fit(crew: Math.Min(Math.Max(Player.Crew, Flagship.Crew), Player.Crew + men));
+    private void MenBack(int men) => Player.Fit(crew: Math.Min(Math.Max(Player.Crew, BerthLimit), Player.Crew + men));
 
     /// <summary>Moves your flag to a prize. The old flagship follows in her place.</summary>
     public Reply ShiftFlag(Prize prize)
     {
         if (State.InPort is null) return Reply.No("That has to wait for a harbour.");
+        if (!State.Prizes.Contains(prize)) return Reply.No("She must be here alongside you.");
         var old = Player;
         var next = Rules.Ships[prize.Kind];
         // Leave a prize crew on the old flagship and join the men already aboard the new one.
-        var crew = old.Crew - old.Class.MinCrew + next.MinCrew;
+        var crew = old.Crew - old.Class.MinCrew + PrizeCrew(prize);
+        if (old.Crew < old.Class.MinCrew) return Reply.No("There are too few men to leave on the old flagship.");
         if (crew < next.MinCrew) return Reply.No("You don't have the men to sail them all.");
-        if (crew > next.Crew) return Reply.No($"The {prize.Name} has room for {next.Crew} men. You'd need room for {crew:0}.");
+        var capacity = Capacity(prize.Kind, prize.Fittings);
+        if (crew > capacity) return Reply.No($"The {prize.Name} has room for {capacity} men. You'd need room for {crew:0}.");
         var ship = World.AddShip(next, old.Position, old.Heading, prize.Kind);
         World.TakeCommand(ship, keepOld: false);
         ship.Fit(prize.Hull, prize.Sails, crew, prize.Guns);
         var place = State.Prizes.IndexOf(prize);
-        State.Prizes[place] = new Prize { Name = State.Flagship, Kind = old.Kind, Hull = old.Hull, Sails = old.Sails, Guns = old.Guns, Ship = -1 };
+        var previous = new Prize { Name = State.Flagship, Kind = old.Kind, Hull = old.Hull, Sails = old.Sails, Guns = old.Guns,
+            Ship = -1, Captain = prize.Captain, Crew = old.Class.MinCrew };
+        previous.Fittings.AddRange(State.Fittings);
+        State.Prizes[place] = previous;
+        State.Fittings.Clear();
+        State.Fittings.AddRange(prize.Fittings);
         State.Flagship = prize.Name;
+        EquipFleet();
         SetSpirits();
         return Reply.Yes($"You move aboard the {prize.Name}.");
     }
@@ -309,12 +321,16 @@ public sealed partial class Career
     public Division Forecast()
     {
         var crew = Rules.Data.Crew;
-        var extra = State.Prizes.Sum(Fetches) + Math.Round(0.6 * Worth(Company.Cargo.Where(c => c.Key != Good.Provisions).ToDictionary()));
+        var extra = State.Prizes.Where(p => p.Captain is null).Sum(Fetches)
+            + Math.Round(0.6 * Worth(Company.Cargo.Where(c => c.Key != Good.Provisions).ToDictionary()));
+        if (Aboard(Job.Quartermaster) is { } broker) extra += Math.Round(extra * (.04 + .02 * broker.Skill));
         var all = Company.Chest + extra;
         var each = all * (1 - crew.CaptainShare) / Math.Max(1, Company.Shares);
         var pleased = each / Math.Max(20, EachExpects);
         var stay = crew.FewestStay + (crew.MostStay - crew.FewestStay) * Math.Clamp(pleased / 1.5, 0, 1);
-        return new Division(Company.Chest, extra, all * crew.CaptainShare, each, EachExpects, Math.Max(Flagship.MinCrew, Math.Round(Men * stay)), Math.Clamp(0.55 + 0.45 * pleased, 0.55, 1.6));
+        var keeping = State.Prizes.Where(p => p.Captain is not null).Sum(PrizeCrew);
+        var staying = keeping + Math.Clamp(Math.Round((Men - keeping) * stay), Flagship.MinCrew, BerthLimit);
+        return new Division(Company.Chest, extra, all * crew.CaptainShare, each, EachExpects, staying, Math.Clamp(0.55 + 0.45 * pleased, 0.55, 1.6));
     }
 
     public Reply Divide()
@@ -326,9 +342,10 @@ public sealed partial class Career
         Company.Fortune += share.Yours;
         Company.Chest = 0;
         Company.Repute = share.Repute;
-        State.Prizes.Clear();
+        State.Prizes.RemoveAll(p => p.Captain is null);
         foreach (var good in Goods.Where(g => g != Good.Provisions)) Company.Cargo[good] = 0;
-        Player.Fit(1, 1, Math.Min(Flagship.Crew, share.Staying), Flagship.Guns);
+        Player.Fit(1, 1, share.Staying - State.Prizes.Sum(PrizeCrew), Flagship.Guns);
+        OfficersDivided(share.Each / Math.Max(20, share.Expected));
         State.Deeds.Voyages++;
         TrimCargo();
         Note(LogKind.Crew, $"You divided {share.Chest + share.Extra:0} pesos after {months:0} months. Each of {Company.Shares:0} shares came to {share.Each:0}, against {share.Expected:0} hoped for. "

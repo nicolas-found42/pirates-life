@@ -62,7 +62,8 @@ public sealed partial class Career
     private void Launch(Nation nation, Trade trade, bool first)
     {
         var names = Rules.Data.ShipNames[nation];
-        var taken = State.Vessels.Select(v => v.Name).Concat(State.Prizes.Select(p => p.Name)).ToHashSet();
+        var taken = State.Vessels.Select(v => v.Name).Concat(State.Prizes.Select(p => p.Name))
+            .Concat(State.Cruises.Select(c => c.Prize.Name)).ToHashSet();
         var free = names.Where(n => !taken.Contains(n)).ToArray();
         var kind = PickKind(trade, nation);
         var tempers = Rules.Temperaments.Where(t => t.Value.Trades.Contains(trade)).Select(t => t.Key).ToArray();
@@ -349,6 +350,7 @@ public sealed partial class Career
                 // An ambush that you weren't there to break up.
                 if (State.Vessels.Find(v => v.Id == wanted) is { Lying: false, Ship: < 0 } quarry && (quarry.Position - hunter.Position).Length < Work.Pounce && luck.Chance(0.5))
                 {
+                    if (RouteGuarded(quarry, hunter)) continue;
                     if (luck.Chance(0.75)) Taken(hunter, quarry);
                     else hunter.Prey = null;
                 }
@@ -358,7 +360,7 @@ public sealed partial class Career
 
             var prey = State.Vessels.Where(v => v is { Lying: false, Ship: < 0 } && (v.Position - hunter.Position).Length < traffic.MeetRange && AtWar(v.Nation, hunter.Nation) && v.Id != State.Consort?.Vessel)
                 .MinBy(v => (v.Position - hunter.Position).Length);
-            if (prey is null || !luck.Chance(traffic.MeetChance)) continue;
+            if (prey is null || !luck.Chance(traffic.MeetChance) || RouteGuarded(prey, hunter)) continue;
 
             static double Might(Vessel v) => (v.Crew * 0.5 + v.Guns * 3) * v.Hull * (v.Trade == Trade.Merchant ? 0.55 : 1);
             var chance = Odds.FromRatio(Might(hunter) / Might(prey));

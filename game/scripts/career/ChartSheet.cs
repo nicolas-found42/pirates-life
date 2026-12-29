@@ -48,6 +48,15 @@ public partial class ChartSheet(CareerStage stage) : CareerSheet(stage)
             Foot.Say("I  ports     Enter  course     [ ]  page", "{R3}  ports    {A}  course    {L1} {R1}  page");
             return;
         }
+        foreach (var cruise in Career.State.Cruises)
+        {
+            var to = Career.CruiseLandfall(cruise);
+            var order = Choice($"⚓ {cruise.Prize.Name} · {cruise.Task}\n{Career.CruiseReport(cruise)}\nSet course for {Career.PlaceName(to)}", () => Steer(to));
+            void Show() => view.Point(cruise, to);
+            order.FocusEntered += Show;
+            order.MouseEntered += Show;
+            ports.Add(order);
+        }
         foreach (var mission in Career.Orders)
         {
             var to = Career.Destination(mission);
@@ -113,12 +122,13 @@ public partial class ChartView(CareerStage stage) : Control
     private LandmarkData? surveyed;
     private string? pointed;
     private LandmarkData? focus;
+    private Cruise? vessel;
 
     private Vec2 lookout;
 
     public void Point(LandmarkData mark, string near, string key)
     {
-        (focus, pointed) = (mark, near);
+        (focus, pointed, vessel) = (mark, near, null);
         lookout = Chart.Aim(key);
         QueueRedraw();
     }
@@ -135,7 +145,13 @@ public partial class ChartView(CareerStage stage) : Control
 
     public void Point(string key)
     {
-        (focus, pointed) = (null, key);
+        (focus, pointed, vessel) = (null, key, null);
+        QueueRedraw();
+    }
+
+    public void Point(Cruise cruise, string near)
+    {
+        (focus, pointed, vessel) = (null, near, cruise);
         QueueRedraw();
     }
 
@@ -241,22 +257,33 @@ public partial class ChartView(CareerStage stage) : Control
             if (Career.Refusal(key) is not null) DrawLine(at + new Vector2(-5, 5), at + new Vector2(5, -5), Ui.Red, 2);
             reserved.Add(new Rect2(at - Vector2.One * 6, Vector2.One * 12));
         }
+        foreach (var cruise in Career.State.Cruises)
+            reserved.Add(new Rect2(On(Career.CruisePosition(cruise)) - Vector2.One * 11, Vector2.One * 22));
+
+        // A ship beside its port needs a separate line of type. The sidebar always
+        // carries the full name, even if every position on a crowded chart is taken.
+        void LabelAt(Vector2 at, string name, int size)
+        {
+            var text = Ui.Heading.GetStringSize(name, HorizontalAlignment.Left, -1, Ui.Points(size));
+            var bounds = text + new Vector2(8, 2);
+            if (bounds.X > frame.Size.X - 4) return;
+            var x = Math.Clamp(at.X, frame.Position.X + bounds.X / 2 + 2, frame.End.X - bounds.X / 2 - 2);
+            foreach (var offset in new[] { -1, 1, -2, 2, -3, 3 })
+            {
+                var pos = new Vector2(x, at.Y + offset * (bounds.Y + 2));
+                var box = new Rect2(pos - bounds / 2, bounds);
+                if (!frame.Encloses(box) || reserved.Any(b => b.Intersects(box))) continue;
+                reserved.Add(box);
+                Letter(name, pos + new Vector2(0, text.Y * .27f), size, true);
+                break;
+            }
+        }
+
         foreach (var key in new[] { selected, "veracruz", "barbados", "havana", "augustine", "portRoyal", "cartagena", "curacao", "sanJuan", "campeche", "trujillo", "nassau", "martinique", "portobelo" }.Distinct())
         {
             if (key is null) continue;
             var harbour = map.Harbours[key];
-            var at = On(harbour.Town());
-            var size = key == selected ? 19 : 15;
-            var width = Ui.Heading.GetStringSize(harbour.Name, HorizontalAlignment.Left, -1, Ui.Points(size)).X;
-            foreach (var offset in new[] { -18, 18, -38, 38 })
-            {
-                var pos = new Vector2(Math.Clamp(at.X, frame.Position.X + width / 2 + 6, frame.End.X - width / 2 - 6), at.Y + offset);
-                var box = new Rect2(pos - new Vector2(width / 2 + 4, 10), new Vector2(width + 8, 20));
-                if (!frame.Encloses(box) || reserved.Any(b => b.Intersects(box))) continue;
-                reserved.Add(box);
-                Letter(harbour.Name, pos + new Vector2(0, 5), size, true);
-                break;
-            }
+            LabelAt(On(harbour.Town()), harbour.Name, key == selected ? 19 : 15);
         }
 
         // Where your promises lead: a gold star, with the ship's or the place's name.
@@ -265,8 +292,7 @@ public partial class ChartView(CareerStage stage) : Control
             var at = On(Career.Mark(mission));
             Star(at, 12);
             var name = mission is { State: Progress.Taken, Ship: not "" } ? mission.Ship : Career.PlaceName(Career.Destination(mission));
-            var width = Ui.Heading.GetStringSize(name, HorizontalAlignment.Left, -1, Ui.Points(16)).X;
-            Letter(name, new Vector2(Math.Clamp(at.X, frame.Position.X + width / 2 + 6, frame.End.X - width / 2 - 6), at.Y - 18), 16, true);
+            LabelAt(at, name, 16);
         }
 
         foreach (var ship in stage.InSight)
@@ -276,6 +302,41 @@ public partial class ChartView(CareerStage stage) : Control
                 if (stage.Hunting(ship)) DrawColoredPolygon([at + new Vector2(0, -9), at + new Vector2(8, 6), at + new Vector2(-8, 6)], Ui.Red);
                 else DrawRect(new Rect2(at - new Vector2(4, 4), new Vector2(8, 8)), Flags.Colour(vessel.Nation));
             }
+
+        foreach (var sighting in Career.State.ScoutSightings.Where(s => Career.Day - s.Day <= 90))
+        {
+            var at = On(sighting.Position);
+            var ink = new Color(Flags.Stripe(sighting.Nation), .6f);
+            DrawRect(new Rect2(at - new Vector2(3, 3), new Vector2(6, 6)), ink, false, 1.5f);
+        }
+
+        foreach (var cruise in Career.State.Cruises)
+        {
+            var at = On(Career.CruisePosition(cruise));
+            var distress = cruise.Phase == CruisePhase.Distress;
+            var ink = distress ? Ui.Red : Ui.Green;
+            var selectedShip = cruise == vessel;
+            if (selectedShip && cruise.Way.Length > 1)
+            {
+                var way = cruise.Way.AsSpan();
+                var left = cruise.Along;
+                var start = at;
+                for (var i = 1; i < way.Length; i++)
+                {
+                    left -= (way[i] - way[i - 1]).Length;
+                    if (left >= 0) continue;
+                    var next = On(way[i]);
+                    DrawDashedLine(start, next, ink, 2, 7);
+                    start = next;
+                }
+            }
+            DrawCircle(at, selectedShip ? 11 : 8, Ui.Paper);
+            DrawArc(at, selectedShip ? 11 : 8, 0, Mathf.Tau, 32, ink, 2, true);
+            DrawLine(at - new Vector2(4, 0), at + new Vector2(4, 0), ink, 2, true);
+            DrawLine(at - new Vector2(0, 5), at + new Vector2(0, 5), ink, 2, true);
+            if (selectedShip || distress)
+                LabelAt(at, distress ? $"{cruise.Prize.Name} in distress" : cruise.Prize.Name, 16);
+        }
 
         var me = On(Career.Player.Position);
         Vector2 Point(double bearing, float distance) => me + Vector2.Up.Rotated(Mathf.DegToRad((float)(Career.Player.Heading + bearing))) * distance;

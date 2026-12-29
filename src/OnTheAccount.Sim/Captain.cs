@@ -79,9 +79,14 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
         sulking = Math.Max(0, sulking - seconds);
         avoiding = Math.Max(0, avoiding - seconds);
         if (Ship.Fate != Fate.Afloat) return false;
+        if (world.Engagement?.Allies.Contains(Ship) == true && Fleet is { } orders)
+        {
+            FollowFleetOrder(world, orders, seconds);
+            return false;
+        }
         if ((opponent || ally) && Temperament is { } temperament)
         {
-            Fight(world, ally ? Foe! : player, temperament, seconds);
+            Fight(world, ally ? Foe! : ThreatToCaptain(world, player), temperament, seconds);
             return false;
         }
 
@@ -175,6 +180,30 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
         return false;
     }
 
+    // A prize appreciably closer than the flagship can draw the enemy's fire.
+    private Ship ThreatToCaptain(World world, Ship flagship)
+    {
+        if (world.Engagement is not { } fight || fight.Allies.Count == 0) return flagship;
+        var best = flagship;
+        var reach = (flagship.Position - Ship.Position).Length * 0.8;
+        foreach (var ally in fight.Allies)
+        {
+            if (ally.Fate != Fate.Afloat || !world.Captains.Any(c => c.Ship == ally && c.Fleet is not null)) continue;
+            var distance = (ally.Position - Ship.Position).Length;
+            if (distance >= reach) continue;
+            (best, reach) = (ally, distance);
+        }
+        return best;
+    }
+
+    /// <summary>Lets a quarry escape and keeps away from the flagship for a while.</summary>
+    internal void BreakChase()
+    {
+        alongside = 0;
+        Quarry = null;
+        Avoid(12);
+    }
+
     /// <summary>Keeps clear of the player for a while, because of a fight.</summary>
     internal void Avoid(double seconds) => avoiding = Math.Max(avoiding, seconds);
 
@@ -184,6 +213,8 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
         if (Chasing || Goal != default || Foe is not null) sulking = 40;
         (Chasing, Foe, Goal, sinceDecided, avoiding, closest, sinceGained) = (false, null, default, Resolve, 0, double.MaxValue, 0);
         (Menace, Yields, atBay) = (1, 1, false);
+        SetFleet(null);
+        DelayWithdrawal(0);
     }
 
     private void Steer(World world, double wanted, double seconds, double reach = double.MaxValue)

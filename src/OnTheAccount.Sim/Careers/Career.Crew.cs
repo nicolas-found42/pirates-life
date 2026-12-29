@@ -4,10 +4,13 @@ namespace OnTheAccount.Sim;
 public sealed partial class Career
 {
     /// <summary>Everyone who sails with you, prize crews included.</summary>
-    public double Men => Player.Crew + State.Prizes.Sum(p => Rules.Ships[p.Kind].MinCrew);
+    public double Men => Player.Crew + State.Prizes.Sum(PrizeCrew);
+
+    // Independent captains feed their own crews, but those hands are still owed their shares.
+    private double AllHands => Men + State.Cruises.Sum(c => PrizeCrew(c.Prize));
 
     /// <summary>Free places for men aboard the flagship.</summary>
-    public int Berths => Math.Max(0, Flagship.Crew - (int)Player.Crew);
+    public int Berths => Math.Max(0, BerthLimit - (int)Player.Crew);
 
     public double Hold => Flagship.Hold + State.Prizes.Sum(p => Rules.Ships[p.Kind].Hold);
     public double Laden => Company.Cargo.Values.Sum();
@@ -41,6 +44,8 @@ public sealed partial class Career
                 (-Company.Grief, "They mourn lost shipmates"),
                 (-Math.Min(crew.MostHunger, Company.Hungry * crew.Hunger), "They are hungry"),
             ];
+            if (Aboard(Job.Quartermaster) is { } officer)
+                causes.Add((4 + 2 * officer.Skill, $"{officer.Name} keeps an honest tally of the shares"));
             return [.. causes.Where(c => Math.Abs(c.Item1) >= 0.5).OrderByDescending(c => Math.Abs(c.Item1))];
         }
     }
@@ -106,6 +111,7 @@ public sealed partial class Career
     private void Mourn(double men)
     {
         if (men <= 0) return;
+        OfficersInDanger(Math.Min(1, men / Math.Max(1, men + Player.Crew)));
         var hurt = Rules.Data.Crew.LostCrew * men / Math.Max(10, Company.Shares);
         Company.Grief = Math.Min(Rules.Data.Crew.MostLoss, Company.Grief + hurt);
         Company.Morale = Math.Max(0, Company.Morale - hurt * 0.25);
@@ -115,35 +121,47 @@ public sealed partial class Career
     {
         if (men <= 0) return;
         Player.Fit(crew: Math.Max(1, Player.Crew - men));
-        crewBefore -= men;
         Mourn(men);
         Note(LogKind.Crew, $"You lost {men:0} men {how}. {Player.Crew:0} are left.");
     }
 
-    private double crewBefore = double.NaN;
+    // Headcounts also change when men board, volunteer or take over a prize mid-fight.
+    // Only hits belong here. Settle once per ship so loyalty doesn't depend on the number of balls.
+    private double flagshipGunDeaths;
+    private readonly Dictionary<Prize, double> prizeGunDeaths = [];
 
-    /// <summary>Counts men lost to gunfire during a fight, once it is over.</summary>
-    private void CountTheDead(bool begins)
+    private void RecordGunfire(WorldEvent.BallHit hit)
     {
-        if (begins) crewBefore = Player.Crew;
-        else if (!double.IsNaN(crewBefore))
-        {
-            if (crewBefore - Player.Crew is >= 1 and var dead)
-            {
-                Mourn(dead);
-                Note(LogKind.Crew, $"Her guns cost you {dead:0} men. {Player.Crew:0} are left.");
-            }
-
-            crewBefore = double.NaN;
-        }
+        if (hit.Ship == Player) flagshipGunDeaths += hit.Killed;
+        else if ((PrizeOf(hit.Ship) ?? AwayPrize(hit.Ship)) is { } prize)
+            prizeGunDeaths[prize] = prizeGunDeaths.GetValueOrDefault(prize) + hit.Killed;
     }
 
-    private void CountShares() => Company.Shares = Math.Max(Company.Shares, Men);
+    private void MournGunfire(Prize prize, double dead)
+    {
+        Mourn(dead);
+        Note(LogKind.Crew, $"The {prize.Name} lost {dead:0} {(dead == 1 ? "man" : "men")} to gunfire.");
+    }
+
+    /// <summary>Counts men lost to gunfire during a fight, once it is over.</summary>
+    private void CountTheDead()
+    {
+        if (flagshipGunDeaths > 0)
+        {
+            Mourn(flagshipGunDeaths);
+            Note(LogKind.Crew, $"Her guns cost you {flagshipGunDeaths:0} {(flagshipGunDeaths == 1 ? "man" : "men")}. {Player.Crew:0} are left.");
+            flagshipGunDeaths = 0;
+        }
+        foreach (var (prize, dead) in prizeGunDeaths) MournGunfire(prize, dead);
+        prizeGunDeaths.Clear();
+    }
+
+    private void CountShares() => Company.Shares = Math.Max(Company.Shares, AllHands);
 
     private void NewVoyage(double morale)
     {
         (Company.Began, Company.Morale, Company.Pride, Company.Grief, Company.Hungry) = (Day, morale, 0, 0, 0);
-        Company.Shares = Men;
+        Company.Shares = AllHands;
         Company.Told = Mood;
         SetSpirits();
     }
@@ -153,6 +171,9 @@ public sealed partial class Career
         var why = MoraleCauses.FirstOrDefault(c => c.Points < 0).Why ?? "They have had enough";
         var face = Math.Clamp(0.25 + 0.03 * Company.Pride, 0.1, 0.7);
         var pay = Math.Round(Company.Chest * 0.6);
+        var leader = State.Officers.Where(o => IsAboard(o) && HasOfficerWarning(o)).MinBy(o => o.Loyalty);
+        var theft = leader is null ? null : State.Prizes.Where(p => p.Captain is null).MaxBy(p => Rules.Ships[p.Kind].Price);
+        var threat = leader is null ? "" : $" {leader.Name} leads them." + (theft is null ? "" : $" They mean to sail away in the {theft.Name}.");
 
         void Settled(double morale, string text)
         {
@@ -168,19 +189,27 @@ public sealed partial class Career
             var took = Math.Round(Company.Chest * 0.5);
             Player.Fit(crew: Player.Crew - Math.Max(0, gone));
             Company.Chest -= took;
-            Settled(38, $"{how} {Math.Max(0, gone):0} men took the boats and {took:0} pesos.");
+            if (theft is not null)
+            {
+                Stow(theft);
+                State.Prizes.Remove(theft);
+                TrimCargo();
+            }
+            if (leader is not null) LoseOfficer(leader, "left with the mutineers");
+            Settled(38, $"{how} {Math.Max(0, gone):0} men took {(theft is null ? "the boats" : $"the {theft.Name}")} and {took:0} pesos.");
         }
 
-        return new Decision("The crew comes aft", new SceneStep("Mutiny", $"They are all on deck, and they are armed. {why}. Somebody has to say something.",
+        return new Decision("The crew comes aft", new SceneStep("Mutiny", $"They are all on deck, and they are armed. {why}.{threat} Somebody has to say something.",
         [
             new("pay", $"Pay them {pay:0} pesos now", "Most of the chest, shared out on the spot.", Closed: pay < Men * 5 ? "There isn't enough in the chest to stop a mutiny." : null),
-            new("face", "Face them down", "If it works they go back to work. If not, half of them go.", face, "Better after victories."),
-            new("go", "Let them go", "Half the men leave in the boats, with half the chest."),
+            new("face", "Face them down", theft is null ? "If it fails, up to half the men go." : $"If it fails, they take the {theft.Name}.", face, "Better after victories."),
+            new("go", "Let them go", theft is null ? "Up to half the men take the boats and half the chest." : $"They take the {theft.Name} and half the chest."),
         ]), choice => (null, choice switch
         {
             "pay" => () =>
             {
                 Company.Chest -= pay;
+                if (leader is not null) ChangeLoyalty(leader, Math.Max(0, Rules.Data.Officers.ReassuredAt - leader.Loyalty));
                 Settled(45, $"You shared out {pay:0} pesos on the capstan head, and the crew went back to work.");
             },
             "face" when luck.Chance(face) => () => Settled(32, "You faced them down. Nobody wanted to be the first, and they went back to work."),

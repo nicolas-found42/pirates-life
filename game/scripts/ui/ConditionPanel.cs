@@ -29,7 +29,7 @@ public partial class ConditionPanel : VBoxContainer
         }
     }
 
-    public void Show(string name, Ship ship)
+    public void Show(string name, Ship ship, int? berths = null)
     {
         title.Text = name;
         var shares = new[] { ship.Hull, ship.Sails, ship.Class.Guns == 0 ? 0 : (double)ship.Guns / ship.Class.Guns, ship.CrewShare };
@@ -38,7 +38,7 @@ public partial class ConditionPanel : VBoxContainer
             var (bar, fill, figure) = bars[i];
             bar.Value = Mathf.Lerp(bar.Value, shares[i], 0.2);
             fill.BgColor = shares[i] > 0.4 ? Ui.Green : Ui.Red;
-            figure.Text = (i switch { 2 => $"{ship.Guns}/{ship.Class.Guns}", 3 => $"{ship.Crew:0}/{ship.Class.Crew}", _ => $"{shares[i]:P0}" }) + (shares[i] > 0.4 ? "" : " !");
+            figure.Text = (i switch { 2 => $"{ship.Guns}/{ship.Class.Guns}", 3 => $"{ship.Crew:0}/{berths ?? ship.Class.Crew}", _ => $"{shares[i]:P0}" }) + (shares[i] > 0.4 ? "" : " !");
         }
     }
 }

@@ -83,12 +83,14 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 17, Ui.Green);
         Rule();
         Choice($"The merchant{Wants(Giver.Merchant)}\nBuy and sell cargo and provisions", () => Pile.Open(new MerchantSheet(Stage)));
-        Choice($"{town.Tavern}{Wants(Giver.Tavern)}\nMen looking for a ship, and talk", () => Pile.Open(new TavernSheet(Stage)));
-        Choice("The shipwright\nRepairs, prizes and your flagship", () => Pile.Open(new YardSheet(Stage)), town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
+        var tavern = Career.Candidates.Any() ? "Crew and officers looking for a ship" : "Men looking for a ship, and talk";
+        Choice($"{town.Tavern}{Wants(Giver.Tavern)}\n{tavern}", () => Pile.Open(new TavernSheet(Stage)));
+        Choice("The shipwright\nRepairs, fittings and prizes", () => Pile.Open(new YardSheet(Stage)), town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
         Choice($"{Career.State.Ports[Career.State.InPort!].Governor}{(Honour() ?? Wants(Giver.Governor))}\n{town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
         Choice("Divide the plunder\nPay off the crew and begin a new voyage", () => Pile.Open(new DivideSheet(Stage)));
         Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
+        Choice("Fleet\nOfficers, prizes and work for your ships", () => Pile.Open(new FleetSheet(Stage)));
         var sail = Choice("Make sail", () =>
         {
             var reply = Career.LeavePort();
@@ -184,6 +186,14 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
             Career.Company.Fortune < Career.DrinksCost ? $"You have only {Career.Company.Fortune:N0} pesos of your own." : null);
         Rule();
         Jobs(Giver.Tavern);
+        var candidates = Career.Candidates.ToArray();
+        if (candidates.Length > 0)
+        {
+            Write("Officers looking for a ship", 22);
+            foreach (var officer in candidates)
+                Choice($"Sign {officer.Name}, {FleetSheet.OfficerTitle(officer.Job).ToLowerInvariant()}\n{Career.OfficerFee(officer):N0} pesos. {FleetSheet.OfficerBenefit(officer.Job)}. {Career.OfficerReport(officer)}", () => Say(Career.RecruitOfficer(officer), "stamp"), Career.CannotRecruit(officer));
+            Rule();
+        }
         Write("What people are saying", 22);
         foreach (var rumour in Career.Rumours()) Write($"“{rumour}”", 17);
         Rule();
@@ -205,18 +215,23 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
         var cost = Career.RepairCost;
         Choice($"Put her right{(cost < 1 ? ", at the crown's expense" : $" for {cost:N0} pesos")}\nAbout {Career.RepairDays:0} days. {(cost < 1 ? "Your rank pays for it" : "With less money he does what it will buy")}", () => Say(Career.Repair(), "stamp"), cost < 1 && Career.RepairDays < 1 ? "She is sound from truck to keel." : null);
         Rule();
+        if (Career.FittingOffers.Any()) Choice($"Fit out the {Career.State.Flagship}", () => Pile.Open(new FittingsSheet(Stage)));
         if (Career.State.Prizes.Count == 0) Write("Bring in a captured ship and he will buy her, or fit her out as your flagship.", 17, Ui.Faded);
-        foreach (var prize in Career.State.Prizes.ToArray()) Offer(this, Career, prize, Choice, Say);
+        foreach (var prize in Career.State.Prizes.ToArray())
+        {
+            Offer(Career, prize, Choice, Say);
+            if (Career.FittingOffers.Any()) Choice($"Fit out the {prize.Name}", () => Pile.Open(new FittingsSheet(Stage, prize)));
+        }
         Rule();
         Choice("Done", Back);
         Foot.Say("Esc  back", "{B}  back");
     }
 
     /// <summary>What can be done with a prize ashore.</summary>
-    internal static void Offer(Sheet sheet, Career career, Prize prize, Func<string, Action, string?, Button> choice, Action<Reply, string> say)
+    internal static void Offer(Career career, Prize prize, Func<string, Action, string?, Button> choice, Action<Reply, string> say)
     {
         var kind = career.Rules.Ships[prize.Kind];
-        var what = $"{kind.Name}, hull {prize.Hull:P0}, sails {prize.Sails:P0}, {prize.Guns} guns, holds {kind.Hold:0} t and {kind.Crew} men";
+        var what = $"{kind.Name}, hull {prize.Hull:P0}, sails {prize.Sails:P0}, {prize.Guns} guns, holds {kind.Hold:0} t and {career.Capacity(prize.Kind, prize.Fittings)} men";
         if (career.Here is { Yard: > 0 }) choice($"Sell the {prize.Name} for {career.Fetches(prize):N0} pesos\n{what}", () => say(career.SellPrize(prize), "coins"), career.CannotSell(prize));
         if (career.State.InPort is not null) choice($"Move your flag to the {prize.Name}\n{what}", () => say(career.ShiftFlag(prize), "stamp"), null);
     }
@@ -338,14 +353,14 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         }
 
         var share = Career.Forecast();
-        Write($"In the chest: {share.Chest:N0} pesos.{(share.Extra >= 1 ? $" Prizes and cargo would fetch {share.Extra:N0} more." : "")}", 19);
+        Write($"In the chest: {share.Chest:N0} pesos.{(share.Extra >= 1 ? $" Uncommanded prizes and cargo would fetch {share.Extra:N0} more." : "")}", 19);
         Write($"Your quarter: {share.Yours:N0} pesos.", 19);
         Write($"Each man's share: {share.Each:N0} pesos. They hope for {share.Expected:N0}.", 19, share.Each >= share.Expected ? Ui.Green : Ui.Red);
         Write($"About {share.Staying:0} of {Career.Men:0} men would stay with you.", 19);
         Write(share.Repute switch { < 0.75 => "Men will think twice before they sign with you again.", < 1.05 => "It is what men expect. Nobody will talk about it.", _ => "Word will get round that you pay. Recruiting will be easier." }, 19);
         if (Figures) Write($"{Career.Company.Shares:0} shares, one for the most men there have been this voyage. Recruiting ×{share.Repute:0.0#}.", 16, Ui.Faded);
         Rule();
-        Write($"It takes {Career.Rules.Data.Crew.DivideDays:0} days. Prizes and cargo are sold, the crew scatters, and the flagship is refitted.", 17);
+        Write($"It takes {Career.Rules.Data.Crew.DivideDays:0} days. Uncommanded prizes and cargo are sold, the crew scatters, and the flagship is refitted. Officers and their ships stay.", 17);
         Choice(sure ? "Yes, divide it\nThere is no going back" : "Divide the plunder", () =>
         {
             if (!sure)

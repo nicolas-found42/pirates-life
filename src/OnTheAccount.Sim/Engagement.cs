@@ -28,6 +28,8 @@ public sealed record EngagementTuning
 /// <summary>A battle or close chase between the player and one or more opponents.</summary>
 public sealed class Engagement(Ship startedBy, bool withGunfire)
 {
+    public const int MostAllies = 3;
+
     private readonly List<Ship> opponents = [], allies = [];
 
     public Ship StartedBy { get; } = startedBy;
@@ -45,9 +47,11 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
         if (!opponents.Contains(ship)) opponents.Add(ship);
     }
 
-    internal void Help(Ship ship)
+    internal bool Help(Ship ship)
     {
-        if (!allies.Contains(ship)) allies.Add(ship);
+        if (allies.Count >= MostAllies || allies.Contains(ship) || opponents.Contains(ship)) return false;
+        allies.Add(ship);
+        return true;
     }
 
     internal void Leave(Ship ship)
@@ -78,7 +82,7 @@ public abstract record WorldEvent
     /// <summary>A single shot across the water that starts a fight.</summary>
     public sealed record ShotFired(Ship By, Ship At) : WorldEvent;
     public sealed record BroadsideFired(Ship By, Side Side, Shot Shot) : WorldEvent;
-    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking) : WorldEvent;
+    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking, double Killed) : WorldEvent;
     public sealed record BallSplashed(Ball Ball) : WorldEvent;
     public sealed record GoalChanged(Captain Captain, Goal Goal) : WorldEvent;
     public sealed record ShipsTouched(Ship One, Ship Other) : WorldEvent;

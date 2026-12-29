@@ -70,8 +70,8 @@ public sealed class SaveTests : IDisposable
     public void Saves_carry_a_version_and_newer_ones_are_refused_politely()
     {
         var json = new Career(GameData.Rules, 1).Save();
-        Assert.StartsWith("{\"version\":3,", json);
-        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":3,", "\"version\":99,"), "Later"));
+        Assert.StartsWith("{\"version\":4,", json);
+        var error = Assert.Throws<DataFileException>(() => Career.Load(GameData.Rules, json.Replace("\"version\":4,", "\"version\":99,"), "Later"));
         Assert.Contains("newer version of the game", error.Message);
     }
 
@@ -107,6 +107,32 @@ public sealed class SaveTests : IDisposable
     }
 
     [Fact]
+    public void A_stage_three_escort_keeps_her_ship_and_distance_under_way()
+    {
+        using var file = new System.IO.Compression.GZipStream(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "saves", "stage-3.career.gz")), System.IO.Compression.CompressionMode.Decompress);
+        var json = new StreamReader(file).ReadToEnd();
+        var old = SaveFile.Read(json, "Providence");
+        Assert.Equal(3, old.Version);
+        var career = Career.Load(GameData.Rules, json, "Providence");
+        var escort = Assert.Single(career.Orders);
+        Assert.Equal(Errand.Escort, escort.Kind);
+        Assert.True(escort.Sailed > 0);
+        Assert.Equal(old.Career.Missions.Single(m => m.Id == escort.Id).Sailed, escort.Sailed);
+        Assert.Equal(escort.Ship, career.ShipOf(escort)!.Name);
+        Assert.Empty(career.State.Officers);
+        Assert.Empty(career.State.Fittings);
+        Assert.Empty(career.State.Cruises);
+        var replay = Career.Load(GameData.Rules, career.Save(), "Converted");
+        for (var i = 0; i < 300; i++)
+        {
+            career.Step();
+            replay.Step();
+        }
+        Assert.True(escort.Sailed > old.Career.Missions.Single(m => m.Id == escort.Id).Sailed);
+        Assert.Equal(career.Save(), replay.Save());
+    }
+
+    [Fact]
     public void A_career_from_before_there_were_ranks_carries_on()
     {
         using var file = new System.IO.Compression.GZipStream(File.OpenRead(Path.Combine(AppContext.BaseDirectory, "saves", "stage-2.career.gz")), System.IO.Compression.CompressionMode.Decompress);
@@ -125,7 +151,7 @@ public sealed class SaveTests : IDisposable
         if (career.Date < made) Assert.True(career.AtWar(Nation.England, Nation.France));
         Assert.Equal(career.AtWar(Nation.England, Nation.France), career.ThoughtAtWar(Nation.England, Nation.France));
         var saved = career.Save();
-        Assert.StartsWith("{\"version\":3,", saved);
+        Assert.StartsWith("{\"version\":4,", saved);
         Assert.Equal(saved, Career.Load(GameData.Rules, saved, "After").Save());
         new CareerBot(career, raids: true) { Serves = Nation.England, Spares = [Nation.England] }.Play(365);
     }
@@ -137,8 +163,19 @@ public sealed class SaveTests : IDisposable
         var original = new Career(GameData.Rules, 11);
         var bot = Captain(original);
         bot.Play(300);
-        for (var i = 0; i < 400_000 && !(original.CanSave && original.AtSea && original.Orders.Any()); i++) bot.Turn();
-        Assert.True(original.CanSave && original.Orders.Any(), "never took any work on");
+        for (var i = 0; i < 400_000 && !(original.CanSave && original.AtSea && original.Orders.Any()); i++)
+        {
+            // After heavy losses the raider refuses armed work. At a real port call a skeleton
+            // crew can still carry freight for the same patron and leave with an active contract.
+            if (original.Here is not null && !original.Orders.Any() && original.Player.Crew < original.Flagship.Crew * .4 &&
+                original.Offers.FirstOrDefault(m => m.For == nation && m.Kind == Errand.Freight && original.CannotTake(m) is null) is { } cargo)
+            {
+                Assert.True(original.Accept(cargo).Done);
+                Assert.True(original.LeavePort().Done);
+            }
+            else bot.Turn();
+        }
+        Assert.True(original.AtSea && original.CanSave && original.Orders.Any(m => m.For == nation), $"No active work for {nation} at sea");
         var loaded = Career.Load(GameData.Rules, original.Save(), "test");
         var (one, other) = (Captain(original), Captain(loaded));
         one.Play(500);

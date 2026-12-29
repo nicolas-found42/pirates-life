@@ -45,6 +45,7 @@ public sealed partial class Career
         FillTheSea();
         SetSpirits();
         State.InPort = start.Port;
+        OfficersInPort(start.Port);
         CallOnContacts(start.Port);
         FindWork(start.Port);
         Note(LogKind.Port, $"{start.Year}. You have the {start.ShipName}, {start.Crew} men and {start.Fortune:0} pesos.");
@@ -81,20 +82,21 @@ public sealed partial class Career
     public Vessel? VesselOf(Ship ship) => near.GetValueOrDefault(ship.Id);
     public Prize? PrizeOf(Ship ship) => State.Prizes.Find(p => p.Ship == ship.Id);
 
-    public string NameOf(Ship ship) => ship == Player ? State.Flagship : VesselOf(ship)?.Name ?? PrizeOf(ship)?.Name ?? ship.Class.Name;
+    public string NameOf(Ship ship) => ship == Player ? State.Flagship : VesselOf(ship)?.Name ?? PrizeOf(ship)?.Name ?? AwayPrize(ship)?.Name ?? ship.Class.Name;
 
     public void AcknowledgeLoss() => Loss = null;
 
     public void Step(params ReadOnlySpan<Command> commands)
     {
         if (!AtSea) return;
+        EquipFleet();
         World.Step(commands);
         if (World.Clock == ClockSpeed.Paused) return;
         FollowUp();
         KeepCalendar();
         if (AtSea) LookAround();
         if (AtSea) Hail();
-        FollowFlagship();
+        if (AtSea) FollowFlagship();
     }
 
     // The calendar
@@ -105,6 +107,7 @@ public sealed partial class Career
         if (Day - State.Moved >= 0.1)
         {
             SailTraffic(Day - State.Moved);
+            SailCruises(Day - State.Moved);
             State.Moved = Day;
         }
 
@@ -127,6 +130,8 @@ public sealed partial class Career
         TendLoyalties();
         TendHunters();
         TendMissions();
+        OfficersDay();
+        TendFlagship();
     }
 
     /// <summary>Lets days go by ashore, with the rest of the world carrying on.</summary>
@@ -195,6 +200,12 @@ public sealed partial class Career
             if (vessel.Id == State.Consort?.Vessel) captain.Behaviour = Behaviour.Follower;
             else if (captain.Caught(Work.TakeSeconds) is { } caught && VesselOf(caught) is { } victim)
             {
+                if (RouteGuarded(victim, vessel))
+                {
+                    captain.BreakChase();
+                    captain.Behaviour = Behaviour.Trader;
+                    continue;
+                }
                 World.Remove(caught);
                 Taken(vessel, victim);
             }
@@ -212,7 +223,12 @@ public sealed partial class Career
             State.Wrecks.Remove(wreck);
         }
 
-        if (World.Engagement is { } battle) TakeSides(battle);
+        CheckCruises();
+        if (World.Engagement is { } battle)
+        {
+            JoinFleet(battle);
+            TakeSides(battle);
+        }
     }
 
     /// <summary>True when she would come after you now: pirates who like the odds, and warships of nations that want you.</summary>
@@ -275,7 +291,8 @@ public sealed partial class Career
     private void ClearTheSea()
     {
         World.EndEngagement();
-        CountTheDead(begins: false);
+        CountTheDead();
+        StowCruises();
         foreach (var vessel in near.Values.ToArray()) Vanish(vessel);
         foreach (var prize in State.Prizes) Stow(prize);
         foreach (var wreck in State.Wrecks)
@@ -288,6 +305,7 @@ public sealed partial class Career
     {
         if (prize.Ship < 0 || World.Find(prize.Ship) is not { } ship) return;
         (prize.Hull, prize.Sails, prize.Guns) = (ship.Hull, ship.Sails, ship.Guns);
+        prize.Crew = ship.Crew;
         World.Remove(ship);
         prize.Ship = -1;
     }
@@ -295,6 +313,7 @@ public sealed partial class Career
     /// <summary>Prizes sail in your wake, one behind another.</summary>
     private void FollowFlagship()
     {
+        if (State.Wake.Count == 0 && State.Prizes.Count > 0) FormLine();
         if (State.Wake.Count == 0 || (State.Wake[^1] - Player.Position).Length > 15) State.Wake.Add(Player.Position);
         if (State.Wake.Count > 60) State.Wake.RemoveAt(0);
         for (var i = 0; i < State.Prizes.Count; i++)
@@ -304,27 +323,14 @@ public sealed partial class Career
             if (prize.Ship < 0)
             {
                 var ship = World.AddShip(Rules.Ships[prize.Kind], station, Player.Heading, prize.Kind);
-                ship.Fit(prize.Hull, prize.Sails, Rules.Ships[prize.Kind].MinCrew, prize.Guns);
+                ship.Fit(prize.Hull, prize.Sails, PrizeCrew(prize), prize.Guns);
                 World.AddCaptain(ship, Behaviour.Follower);
+                EquipPrize(prize, ship);
                 prize.Ship = ship.Id;
             }
 
             var follower = World.Find(prize.Ship)!;
-            if (follower.Fate == Fate.Sunk)
-            {
-                Note(LogKind.Battle, $"The {prize.Name} has gone down with {Rules.Ships[prize.Kind].MinCrew} of your men.");
-                Mourn(Rules.Ships[prize.Kind].MinCrew);
-                State.Wrecks.Add(new Wreck(prize.Ship, World.Tick));
-                State.Prizes.RemoveAt(i--);
-                TrimCargo();
-                continue;
-            }
-
-            World.Captains.First(c => c.Ship == follower).Station = station;
-
-            // She keeps out of a fight, and a slow prize gets a tow so she is never lost behind a headland.
-            var lag = (station - follower.Position).Length - (World.Engagement is null ? 70 : 350);
-            if (lag > 0) follower.Tow(station, lag * World.TickSeconds * World.Flow);
+            FollowOrders(prize, follower, station);
         }
 
         if (ConsortShip is { Ship: >= 0 } consort && World.Captains.FirstOrDefault(c => c.Ship.Id == consort.Ship) is { } captain)
@@ -333,6 +339,31 @@ public sealed partial class Career
             var lag = (captain.Station - captain.Ship.Position).Length - 120;
             if (lag > 0 && World.Engagement is null) captain.Ship.Tow(captain.Station, lag * World.TickSeconds * World.Flow);
         }
+    }
+
+    // At anchor there is no wake to follow. Lay one out astern, turning round the headland
+    // when necessary, so that a whole fleet needn't launch on the flagship's deck.
+    private void FormLine()
+    {
+        var wake = State.Wake;
+        var bearing = Player.Heading + 180;
+        wake.Add(Player.Position);
+        for (var i = 0; i < State.Prizes.Count; i++)
+        {
+            var from = wake[^1];
+            var next = Rules.Chart.Clear(from + Vec2.FromBearing(bearing, 60));
+            for (var turn = 0; turn < 12; turn++)
+            {
+                var angle = bearing + (turn % 2 == 0 ? -1 : 1) * ((turn + 1) / 2) * 30;
+                var at = from + Vec2.FromBearing(angle, 60);
+                if (Rules.Chart.Outside(at) || !Rules.Chart.Open(from, at) || wake.Any(point => (point - at).Length < 45)) continue;
+                next = at;
+                bearing = angle;
+                break;
+            }
+            for (var step = 1; step <= 4; step++) wake.Add(from + (next - from) * (step / 4.0));
+        }
+        wake.Reverse();
     }
 
     /// <summary>Puts the flagship somewhere at sea. For rehearsals, not for play.</summary>
@@ -362,7 +393,7 @@ public sealed partial class Career
 
     // Saving
 
-    public static readonly int SaveVersion = 3;
+    public static readonly int SaveVersion = 4;
 
     public string Save()
     {
@@ -431,6 +462,12 @@ public sealed partial class Career
             if (vessel.Ship >= 0) near.Add(vessel.Ship, vessel);
         }
         if (State.Prizes.Any(p => !Exists(p.Ship, p.Kind))) throw new InvalidDataException("A prize is missing.");
+        ValidateOfficers();
+        ValidateCruises();
+        ValidateFittings();
+        ValidateFleetOrders();
+        ValidateCommands();
+        EquipFleet();
     }
 
     /// <exception cref="DataFileException">The save is damaged, or from a newer version of the game.</exception>

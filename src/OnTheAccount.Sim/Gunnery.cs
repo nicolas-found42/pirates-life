@@ -87,6 +87,7 @@ public sealed record GunneryTuning
 public sealed class Ball(Ship by, Ship at, Shot shot, Vec2 from, Vec2 velocity, double carries)
 {
     public Ship By { get; } = by;
+    internal double Powder { get; } = by.Effects.Powder;
 
     /// <summary>The ship it was aimed at. It hits whatever is in the way.</summary>
     public Ship At { get; } = at;
@@ -209,7 +210,12 @@ internal sealed class Gunnery
 
             balls.RemoveAt(i);
             if (struck is null) events.Add(new WorldEvent.BallSplashed(ball));
-            else events.Add(new WorldEvent.BallHit(ball, struck, struck.Take(ball, tuning, random)));
+            else
+            {
+                var before = struck.Crew;
+                var raking = struck.Take(ball, tuning, random);
+                events.Add(new WorldEvent.BallHit(ball, struck, raking, before - struck.Crew));
+            }
         }
     }
 }

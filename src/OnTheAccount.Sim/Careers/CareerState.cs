@@ -94,8 +94,10 @@ public sealed class Port
 public sealed record Landing(double Day, string Ship, double Tons);
 
 /// <summary>A captured ship that sails with you.</summary>
-public sealed class Prize
+public sealed partial class Prize
 {
+    /// <summary>Officer id. An uncommanded prize travels in tow and is sold at division.</summary>
+    public string? Captain { get; set; }
     public required string Name { get; init; }
     public required string Kind { get; init; }
     public required double Hull { get; set; }
@@ -148,8 +150,10 @@ public sealed record Replacement(double Day, Nation Nation, Trade Trade);
 public sealed record Wreck(int Ship, long Tick);
 
 /// <summary>Everything about a career that isn't happening on the nearby sea. Saved as it stands.</summary>
-public sealed class CareerState
+public sealed partial class CareerState
 {
+    public List<Officer> Officers { get; init; } = [];
+    [Limits(0, 365)] public double Wound { get; set; }
     public required string Captain { get; init; }
     public required string Flagship { get; set; }
 

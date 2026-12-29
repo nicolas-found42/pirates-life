@@ -7,14 +7,14 @@ public sealed partial class Career
 {
     // The dial asks every frame. Reuse the survey until the ship has moved or conditions change.
     private readonly Dictionary<string, PassagePlan> plans = [];
-    private (int X, int Z, int Day, string Kind, int Sails, bool Held, int Wind, int Strength) survey;
+    private (int X, int Z, int Day, string Kind, int Sails, bool Held, int Wind, int Strength, double Factor, bool Navigator) survey;
 
     public PassagePlan Plot(string destination)
     {
         var at = Player.Position;
         var weather = World.Wind;
         var now = ((int)(at.X / 32), (int)(at.Z / 32), (int)Day, Player.Kind, (int)(Player.Sails * 20),
-            weather.Held, (int)(weather.From / 5), (int)(weather.Strength * 10));
+            weather.Held, (int)(weather.From / 5), (int)(weather.Strength * 10), SailingFactor, Has(Job.Navigator));
         if (survey != now)
         {
             plans.Clear();
@@ -37,7 +37,9 @@ public sealed partial class Career
         var today = Date;
         IReadOnlyList<Vec2> To(string target) => origin is null ? chart.RouteFrom(start, target) : chart.Route(origin, target);
 
-        // Use local wind for the first five days and the seasonal forecast beyond that.
+        // A Navigator takes finer soundings and can plot closer to the wind.
+        var navigator = local && Has(Job.Navigator);
+        var speed = local ? SailingFactor : 1;
         double Days(IReadOnlyList<Vec2> way, double elapsed = 0)
         {
             var from = elapsed == 0 ? start : way[0];
@@ -46,14 +48,14 @@ public sealed partial class Career
                 var leg = way[n] - from;
                 from = way[n];
                 if (leg.Length < .01) continue;
-                var steps = (int)Math.Ceiling(leg.Length / 600);
+                var steps = (int)Math.Ceiling(leg.Length / (navigator ? 160 : 600));
                 for (var i = 0; i < steps; i++)
                 {
                     var at = from - leg * ((steps - i - .5) / steps);
                     var date = today.AddDays(Math.Min(DateOnly.MaxValue.DayNumber - today.DayNumber, (int)elapsed));
                     var observed = local && elapsed < 5 || wind.Held;
                     var bearing = observed ? wind.From : Rules.Tuning.Wind.UsualFrom + Passage.TradeShift(date);
-                    elapsed += leg.Length / steps / Passage.MetresPerDay(chart, Rules.Tuning, kind, at,
+                    elapsed += leg.Length / steps / speed / Passage.MetresPerDay(chart, Rules.Tuning, kind, at,
                         leg.Bearing, sails, date, bearing, observed ? wind.Strength : 1, observed);
                 }
             }
@@ -73,7 +75,7 @@ public sealed partial class Career
             var outward = To(name);
             var onward = chart.Route(name, destination);
             var time = Days(onward, Days(outward));
-            if (time < best.Days * .97)
+            if (time < best.Days * (navigator ? 1 : .97))
                 best = new PassagePlan([.. outward, .. onward.Skip(1)], time, name);
         }
         return best;

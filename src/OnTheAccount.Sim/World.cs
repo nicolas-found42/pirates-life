@@ -195,10 +195,10 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     /// <summary>Another ship joins the fight, on either side.</summary>
     internal void Join(Captain captain, Ship against)
     {
-        if (Engagement is null) return;
-        captain.Foe = against == Player ? null : against;
+        if (Engagement is null || captain.Ship == Player) return;
         if (against == Player) Engagement.Join(captain.Ship);
-        else Engagement.Help(captain.Ship);
+        else if (!Engagement.Help(captain.Ship)) return;
+        captain.Foe = against == Player ? null : against;
         events.Add(new WorldEvent.JoinedFight(captain.Ship, against == Player));
     }
 
@@ -250,7 +250,9 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     private void Engage(Ship by, Ship opponent, bool withGunfire)
     {
         var reach = withGunfire ? Tuning.Engagement.FireRange : Tuning.Engagement.CommitRange * Clearness;
-        if ((opponent.Position - ships[0].Position).Length > reach) return;
+        if ((opponent.Position - ships[0].Position).Length > reach || opponent == Player
+            || captains.Any(c => c.Ship == opponent && c.Behaviour == Behaviour.Follower)
+            || Engagement?.Allies.Contains(opponent) == true) return;
         if (Engagement is null)
         {
             if (rest > 0) return;

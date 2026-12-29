@@ -1,0 +1,120 @@
+namespace OnTheAccount.Sim;
+
+public enum Job { Quartermaster, Navigator, MasterGunner, Boatswain, Carpenter, Surgeon }
+public enum Disposition { Cautious, Steady, Reckless }
+
+/// <summary>One individual, whether serving aboard the flagship or commanding a prize.</summary>
+public sealed partial class Officer
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required Job Job { get; init; }
+    public required Disposition Temperament { get; init; }
+    [Limits(1, 3)] public int Skill { get; set; } = 1;
+    [Limits(0, 100)] public double Loyalty { get; set; } = 50;
+}
+
+public sealed partial class Career
+{
+    public int FleetCount => 1 + State.Prizes.Count + State.Cruises.Count;
+    public int BerthLimit => Capacity(Player.Kind, State.Fittings);
+    public Officer? Skipper(Prize prize) => prize.Captain is null ? null : State.Officers.Find(o => o.Id == prize.Captain);
+
+    public Prize? CommandOf(Officer officer)
+    {
+        foreach (var prize in State.Prizes) if (prize.Captain == officer.Id) return prize;
+        foreach (var cruise in State.Cruises) if (cruise.Prize.Captain == officer.Id) return cruise.Prize;
+        return null;
+    }
+
+    public bool IsAboard(Officer officer) => State.Officers.Contains(officer) && CommandOf(officer) is null;
+
+    public Officer? Aboard(Job job)
+    {
+        foreach (var officer in State.Officers)
+            if (officer.Job == job && CommandOf(officer) is null) return officer;
+        return null;
+    }
+
+    public bool Has(Job job) => Aboard(job) is not null;
+
+    public string? CannotAssign(Prize prize, Officer? officer)
+    {
+        if (Here is null) return "Change commands in port.";
+        if (!State.Prizes.Contains(prize)) return "She must be in port with you.";
+        if (officer is null) return prize.Captain is null ? "She has no captain." : null;
+        if (!State.Officers.Contains(officer)) return "That officer is no longer with you.";
+        if (CommandOf(officer) is { } command) return $"{officer.Name} already commands the {command.Name}.";
+        return null;
+    }
+
+    /// <summary>Each command is recorded only on the hull. Changing posts costs the flagship a specialist.</summary>
+    public Reply Assign(Prize prize, Officer? officer)
+    {
+        if (CannotAssign(prize, officer) is { } why) return Reply.No(why);
+        var former = Skipper(prize);
+        ResetFleetOrder(prize);
+        prize.Captain = officer?.Id;
+        if (officer is not null) OfficerCommanded(officer, prize);
+        EquipFleet();
+        var text = (former is null ? "" : $"{former.Name} returns to the flagship. ")
+            + (officer is null ? $"The {prize.Name} will follow in tow." : $"{officer.Name} takes command of the {prize.Name}.");
+        Note(LogKind.Crew, text);
+        return Reply.Yes(text);
+    }
+
+    public Reply SetPrizeCrew(Prize prize, int men)
+    {
+        if (Here is null || !State.Prizes.Contains(prize)) return Reply.No("Both ships must be here in port.");
+        var min = Rules.Ships[prize.Kind].MinCrew;
+        var max = Capacity(prize.Kind, prize.Fittings);
+        var change = men - PrizeCrew(prize);
+        if (men < min || men > max) return Reply.No($"The {prize.Name} takes between {min} and {max} men.");
+        if (Player.Crew - change < Flagship.MinCrew) return Reply.No($"Keep at least {Flagship.MinCrew} men on the flagship.");
+        if (Player.Crew - change > BerthLimit) return Reply.No("There is no room aboard the flagship for the returning crew.");
+        if (change == 0) return Reply.No("They are aboard already.");
+        prize.Crew = men;
+        Player.Fit(crew: Player.Crew - change);
+        var text = $"{men} men aboard the {prize.Name}, {Player.Crew:0} on the flagship.";
+        Note(LogKind.Crew, text);
+        return Reply.Yes(text);
+    }
+
+    private void LoseOfficer(Officer officer, string reason)
+    {
+        if (!State.Officers.Contains(officer)) return;
+        if (CommandOf(officer) is { } prize)
+        {
+            if (State.Prizes.Contains(prize))
+            {
+                ResetFleetOrder(prize);
+                prize.Captain = null;
+            }
+            else ClearOfficerCruise(officer);
+        }
+        State.Officers.Remove(officer);
+        MarkOfficerGone(officer);
+        EquipFleet();
+        Note(LogKind.Crew, $"{officer.Name} is gone, {reason}.");
+    }
+
+    private void ValidateCommands()
+    {
+        foreach (var mission in State.Missions)
+            if ((mission.Giver == Giver.Officer) != (mission.Sponsor is not null) ||
+                mission.Sponsor is { } id && !Rules.Data.Officers.Roster.ContainsKey(id))
+                throw new InvalidDataException("A mission has an unknown sponsor.");
+        HashSet<string> commanders = [];
+        var live = State.Vessels.Where(v => v.Ship >= 0).Select(v => v.Ship).ToHashSet();
+        if (FleetCount > 6 || State.Officers.Count > 6) throw new InvalidDataException("Too many officers or ships.");
+        foreach (var prize in State.Prizes.Concat(State.Cruises.Select(c => c.Prize)))
+        {
+            if (prize.Ship >= 0 && (!live.Add(prize.Ship) || World.Find(prize.Ship)?.Fate == Fate.Sunk || State.InPort is not null))
+                throw new InvalidDataException("A prize is not sailing independently of the other hulls.");
+            if (prize.Captain is { } id && (Skipper(prize) is null || !commanders.Add(id)))
+                throw new InvalidDataException("A prize has a missing captain or one who commands another ship.");
+            if (prize.Crew is { } crew && (crew < 0 || crew > Capacity(prize.Kind, prize.Fittings)))
+                throw new InvalidDataException("A prize has an impossible crew.");
+        }
+    }
+}
