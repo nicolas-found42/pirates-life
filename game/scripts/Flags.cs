@@ -14,8 +14,76 @@ public static class Flags
 
     public static readonly Texture2D White = Make("white", (_, _) => new Color("fbf7ea"));
 
-    /// <summary>Your own: a gold hourglass on black.</summary>
-    public static readonly Texture2D Yours = Make("yours", (x, y) => Math.Abs(x) < 0.12f + Math.Abs(y) * 0.62f && Math.Abs(y) < 0.34f ? new Color("e8b23c") : new Color("1c1a1c"));
+    /// <summary>Your own: a gold hourglass on black (or user-imported custom flag artwork for UI-05).</summary>
+    public static readonly Texture2D DefaultYours = Make("yours", (x, y) => Math.Abs(x) < 0.12f + Math.Abs(y) * 0.62f && Math.Abs(y) < 0.34f ? new Color("e8b23c") : new Color("1c1a1c"));
+    public static Texture2D Yours => LoadCustomTexture(Options.Now.CustomFlagPath) ?? DefaultYours;
+    public static Texture2D? CustomSail => LoadCustomTexture(Options.Now.CustomSailPath);
+
+    public static string CustomArtDirectory => Path.Combine(OS.GetUserDataDir(), "custom");
+
+    private static readonly Dictionary<string, Texture2D?> CustomCache = [];
+
+    public static string[] ListCustomImages()
+    {
+        if (!Directory.Exists(CustomArtDirectory)) return [];
+        return Directory.EnumerateFiles(CustomArtDirectory)
+            .Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                        f.EndsWith(".tga", StringComparison.OrdinalIgnoreCase) ||
+                        f.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) ||
+                        f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                        f.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    public static Texture2D? LoadCustomTexture(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        if (CustomCache.TryGetValue(path, out var cached)) return cached;
+        if (!File.Exists(path)) return CustomCache[path] = null;
+        var image = new Image();
+        if (image.Load(path) != Error.Ok || image.IsEmpty()) return CustomCache[path] = null;
+        image.GenerateMipmaps();
+        return CustomCache[path] = ImageTexture.CreateFromImage(image);
+    }
+
+    public static void ClearCustomCache() => CustomCache.Clear();
+
+    /// <summary>Creates a sample custom PNG flag and sail crest in the user custom folder for immediate preview (UI-05).</summary>
+    public static (string FlagPath, string SailPath) CreateSampleCustomArt()
+    {
+        Directory.CreateDirectory(CustomArtDirectory);
+        var flagPath = Path.Combine(CustomArtDirectory, "crimson-compass-flag.png");
+        var sailPath = Path.Combine(CustomArtDirectory, "golden-sun-sail.png");
+        if (!File.Exists(flagPath))
+        {
+            var img = Image.CreateEmpty(Wide, High, false, Image.Format.Rgba8);
+            for (var y = 0; y < High; y++)
+                for (var x = 0; x < Wide; x++)
+                {
+                    var (u, v) = ((x + 0.5f) / Wide - 0.5f, (y + 0.5f) / High - 0.5f);
+                    var star = Math.Abs(u) < 0.05f && Math.Abs(v) < 0.36f || Math.Abs(v) < 0.06f && Math.Abs(u) < 0.25f
+                        || Math.Abs(Math.Abs(u) - Math.Abs(v)) < 0.04f && Math.Abs(u) < 0.22f;
+                    img.SetPixel(x, y, star ? new Color("f0cf5a") : new Color("7c1d18"));
+                }
+            img.SavePng(flagPath);
+        }
+        if (!File.Exists(sailPath))
+        {
+            var img = Image.CreateEmpty(128, 128, false, Image.Format.Rgba8);
+            for (var y = 0; y < 128; y++)
+                for (var x = 0; x < 128; x++)
+                {
+                    var (u, v) = ((x + 0.5f) / 128f - 0.5f, (y + 0.5f) / 128f - 0.5f);
+                    var r = MathF.Sqrt(u * u + v * v);
+                    var emblem = r < 0.24f || (r < 0.38f && MathF.Abs(MathF.Sin(MathF.Atan2(v, u) * 6)) > 0.72f);
+                    img.SetPixel(x, y, emblem ? new Color("8d241c") : new Color("f5ead2"));
+                }
+            img.SavePng(sailPath);
+        }
+        ClearCustomCache();
+        return (flagPath, sailPath);
+    }
 
     /// <summary>The flag a ship is showing.</summary>
     public static Texture2D Of(Ensign flag) => flag.Kind switch { Colours.Own => Yours, Colours.Nation => Of(flag.Nation), Colours.Black => Of(Nation.Pirates), _ => Red };

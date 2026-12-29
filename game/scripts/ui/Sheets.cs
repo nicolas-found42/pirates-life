@@ -12,6 +12,7 @@ public partial class Sheets : CanvasLayer
     public Sheets() => Layer = 5;
 
     public bool Any => pile.Count > 0;
+    public Sheet? Top => pile.TryPeek(out var top) ? top : null;
     internal bool ReadingHistory => pile.TryPeek(out var top) && top is HistorySheet;
 
     // The input that dismissed the last sheet must not fire, change shot or put straight back into port.

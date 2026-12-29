@@ -90,6 +90,7 @@ public partial class Main : Control
         AddEntry(menuBox, "New career", () => sheets.Open(new NewCareerSheet()));
         if (latest is not null) AddEntry(menuBox, "Saved careers", () => sheets.Open(new SavesSheet()));
         AddEntry(menuBox, "Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials()));
+        AddEntry(menuBox, "Pirate-o-pedia", () => sheets.Open(new EncyclopediaSheet()));
         AddEntry(menuBox, "Options", () => sheets.Open(new OptionsSheet()));
         AddEntry(menuBox, "Stage 0 prototypes", () => sheets.Open(new PrototypesSheet()));
         AddEntry(menuBox, "Retirement roll", () => sheets.Open(new CareerRollSheet()));
@@ -143,8 +144,10 @@ public partial class Main : Control
         if (started) return;
         started = true;
         DevCapture.AttachIfRequested(GetTree());
+        var directFile = Sim.SaveFileLocator.FindCareerArg(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
         var wanted = DevCapture.Argument("scene") ?? "";
-        if (wanted == "playtest") Callable.From(() => Playtest.Continue(GetTree())).CallDeferred();
+        if (directFile is not null && wanted == "") Callable.From(() => OpenDirectFile(directFile)).CallDeferred();
+        else if (wanted == "playtest") Callable.From(() => Playtest.Continue(GetTree())).CallDeferred();
         else if (wanted == "career") Callable.From(() => Prototypes.Show(GetTree(), new CareerStage(Rehearsal.Career()))).CallDeferred();
         else if (wanted == "ships") Callable.From(() => Prototypes.Show(GetTree(), new SeaTrials())).CallDeferred();
         else if (wanted == "stress") Callable.From(() => Prototypes.Show(GetTree(), new StressStage())).CallDeferred();
@@ -169,6 +172,20 @@ public partial class Main : Control
         var entry = parent.Button(text, pressed, 27);
         entry.CustomMinimumSize = new Vector2(0, 49);
         menu.Add(entry);
+    }
+
+    private void OpenDirectFile(string filePath)
+    {
+        try
+        {
+            Prototypes.Show(GetTree(), new CareerStage(Session.OpenFile(filePath)));
+        }
+        catch (Sim.DataFileException e)
+        {
+            GD.PushWarning(e.Message);
+            (problem.Text, problem.Visible) = ($"{Path.GetFileName(filePath)} could not be opened: {e.Problem}.", true);
+            Sound.Play("ui_refuse");
+        }
     }
 
     private void Continue(string name)

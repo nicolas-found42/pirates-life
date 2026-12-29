@@ -55,7 +55,19 @@ public partial class Sky : Node3D
         var cloud = CloudTexture();
         paleCloud = AddCloud(cloud);
         darkCloud = AddCloud(cloud);
+        Options.Changed += ApplyGraphicsOptions;
+        ApplyGraphicsOptions();
         Show(0.3f, 0, 0, 1, Vector3.Zero, 10);
+    }
+
+    public override void _ExitTree() => Options.Changed -= ApplyGraphicsOptions;
+
+    private void ApplyGraphicsOptions()
+    {
+        var opt = Options.Now;
+        air.AdjustmentEnabled = true;
+        air.AdjustmentBrightness = (float)Math.Clamp(opt.Brightness, 0.5, 1.8);
+        sun.ShadowEnabled = opt.Shadows && !opt.SlowMachine;
     }
 
     private MeshInstance3D AddCloud(Texture2D texture)

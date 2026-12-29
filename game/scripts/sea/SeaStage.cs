@@ -45,10 +45,25 @@ public abstract partial class SeaStage : Node3D
     public override void _Ready()
     {
         AddChild(Sky);
-        sea = this.Add(new PlaneMesh { Size = new Vector2(12000, 12000), SubdivideDepth = 400, SubdivideWidth = 400 }, material: water);
+        sea = this.Add(new PlaneMesh { Size = new Vector2(12000, 12000), SubdivideDepth = SeaDivisions(), SubdivideWidth = SeaDivisions() }, material: water);
         sea.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(Rig);
         AddChild(Hud);
+        Options.Changed += ApplySeaQuality;
+    }
+
+    public override void _ExitTree() => Options.Changed -= ApplySeaQuality;
+
+    private static int SeaDivisions() => Options.Now.SlowMachine ? 96 : Options.Now.WaterDetail switch { 0 => 96, 1 => 200, _ => 400 };
+
+    private void ApplySeaQuality()
+    {
+        if (sea?.Mesh is PlaneMesh plane)
+        {
+            var div = SeaDivisions();
+            plane.SubdivideDepth = div;
+            plane.SubdivideWidth = div;
+        }
     }
 
     /// <summary>Puts a world on stage, replacing any earlier one. Looks are for its ships, in order.</summary>
@@ -173,7 +188,7 @@ public abstract partial class SeaStage : Node3D
         }
 
         var focus = Focus(frame);
-        Rig.Follow(focus, frame);
+        Rig.Follow(focus, frame, (float)Player.Heading);
         // Move the water in whole cells so its corners never swim under the camera.
         sea.Position = new Vector3(Mathf.Snapped(focus.X, 60), 0, Mathf.Snapped(focus.Z, 60));
         Sky.Show((float)(World.Weather?.Hour ?? 0.32), (float)(World.Weather?.Darkness ?? 0), fury, (float)World.Clearness, focus, frame);
@@ -203,9 +218,12 @@ public abstract partial class SeaStage : Node3D
 
     protected abstract void ShowHud(float delta);
 
+    protected virtual float ExtraHelm => 0f;
+
     protected virtual void ReadInput(float delta)
     {
-        Send(new Command.SetHelm(Player.Id, Input.GetAxis("helm_port", "helm_starboard")));
+        var helm = Mathf.Clamp(Input.GetAxis("helm_port", "helm_starboard") + ExtraHelm, -1f, 1f);
+        Send(new Command.SetHelm(Player.Id, helm));
         if (Controls.Pad && Dials is { Visible: true }) return;
         if (Input.IsActionJustPressed("sail_full")) Send(new Command.SetSail(Player.Id, Sail.Full));
         if (Input.IsActionJustPressed("sail_reduced")) Send(new Command.SetSail(Player.Id, Sail.Reduced));

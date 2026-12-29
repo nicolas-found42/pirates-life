@@ -20,9 +20,31 @@ public sealed record OptionsFile
     public bool Figures { get; set; }
     public bool Teaching { get; set; } = true;
     public bool FullScreen { get; set; }
+    [Limits(0, 1)] public double MasterVolume { get; set; } = 1.0;
+    public bool Muted { get; set; }
     [Limits(0, 1)] public double Music { get; set; } = 0.7;
     [Limits(0, 1)] public double Effects { get; set; } = 0.9;
     [Limits(0, 1)] public double Surroundings { get; set; } = 0.7;
+
+    /// <summary>Display brightness / gamma adjustment (UI-07).</summary>
+    [Limits(0.5, 1.8)] public double Brightness { get; set; } = 1.0;
+
+    /// <summary>Graphics quality tiers (0 = Low, 1 = Medium, 2 = High) and slow-machine mode (UI-06).</summary>
+    [Limits(0, 2)] public int WaterDetail { get; set; } = 2;
+    [Limits(0, 2)] public int ObjectDetail { get; set; } = 2;
+    public bool Shadows { get; set; } = true;
+    public bool SlowMachine { get; set; }
+
+    /// <summary>Optional on-screen clickable command keypad under sail (UI-02).</summary>
+    public bool CommandKeypad { get; set; }
+
+    /// <summary>Preferred windowed resolution (0 = native/auto) (UI-08).</summary>
+    public int ResolutionWidth { get; set; }
+    public int ResolutionHeight { get; set; }
+
+    /// <summary>Optional user-imported flag and sail emblem artwork paths (UI-05).</summary>
+    public string? CustomFlagPath { get; set; }
+    public string? CustomSailPath { get; set; }
 
     /// <summary>Lessons already learnt, so they are never given twice.</summary>
     public List<string> Learnt { get; init; } = [];
@@ -55,6 +77,11 @@ public static class Options
         {
             var wanted = Now.FullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
             if (DisplayServer.WindowGetMode() != wanted && (Now.FullScreen || DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen)) DisplayServer.WindowSetMode(wanted);
+            if (!Now.FullScreen && Now.ResolutionWidth >= 800 && Now.ResolutionHeight >= 600)
+            {
+                var target = new Vector2I(Now.ResolutionWidth, Now.ResolutionHeight);
+                if (DisplayServer.WindowGetSize() != target) DisplayServer.WindowSetSize(target);
+            }
         }
 
         Changed?.Invoke();

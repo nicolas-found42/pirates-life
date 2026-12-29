@@ -33,7 +33,9 @@ public partial class CareerStage(Career career) : SeaStage
     /// <summary>Where the player means to go, by its key on the chart. Points the way on the dial.</summary>
     public string? Course { get; set; }
     public bool Halted { get; private set; }
+    public bool ChaseCamera => Rig.ChaseMode;
     public float Yaw => Rig.Yaw;
+    protected override float ExtraHelm => hud?.KeypadHelm ?? 0f;
     public double Sight => career.Sight;
 
     /// <summary>Other ships near enough to see, nearest first.</summary>
@@ -221,7 +223,20 @@ public partial class CareerStage(Career career) : SeaStage
     protected override void ReadInput(float delta)
     {
         if (Sheets.TakesInput) return;
+        // Handle Shift-modified quick-save/quick-load first so Shift+S / Shift+L never leak into sail_reduced or fleet (UI-03, UI-10).
+        if (Input.IsActionJustPressed("quick_save", exactMatch: true))
+        {
+            QuickSave();
+            return;
+        }
+        if (Input.IsActionJustPressed("quick_load", exactMatch: true))
+        {
+            QuickLoad();
+            return;
+        }
         if (Input.IsActionJustPressed("back")) Sheets.Open(new PauseSheet(this));
+        else if (Input.IsActionJustPressed("quest_log")) Sheets.Open(new QuestLogSheet(this));
+        else if (Input.IsActionJustPressed("chase_camera")) ToggleChaseCamera();
         else if (Input.IsActionJustPressed("chart")) Sheets.Open(new ChartSheet(this));
         else if (Input.IsActionJustPressed("fort") && OpenFortSheet()) pilot = null;
         else if (Input.IsActionJustPressed("rivals")) Sheets.Open(new RivalsSheet(this, TargetRival));
@@ -279,6 +294,94 @@ public partial class CareerStage(Career career) : SeaStage
         if (Input.IsActionJustPressed("attack") && World.Engagement is null) Attack();
         if (Input.IsActionJustPressed("fire")) Fire();
         if (Input.IsActionJustPressed("port")) PutIn();
+    }
+
+    public void QuickSave()
+    {
+        var problem = Session.QuickSave(career);
+        if (problem is null)
+        {
+            Sound.Play("stamp", 0.7f);
+            hud?.Tell("Quick-saved", 2);
+        }
+        else
+        {
+            Sound.Play("ui_refuse", 0.7f);
+            hud?.Tell(problem, 2);
+        }
+    }
+
+    public void QuickLoad()
+    {
+        try
+        {
+            if (Session.QuickLoad(career) is not { } loaded)
+            {
+                Sound.Play("ui_refuse", 0.7f);
+                hud?.Tell("No quick-save recorded yet (Shift+S to save)", 2);
+                return;
+            }
+            Sound.Play("page", 0.7f);
+            Prototypes.Show(GetTree(), new CareerStage(loaded));
+        }
+        catch (DataFileException e)
+        {
+            GD.PushWarning(e.Message);
+            Sound.Play("ui_refuse", 0.7f);
+            hud?.Tell("Quick-save could not be opened", 3);
+        }
+    }
+
+    public void ToggleChaseCamera()
+    {
+        Rig.ChaseMode = !Rig.ChaseMode;
+        Sound.Play("ui_move", 0.55f);
+        hud?.Tell(Rig.ChaseMode ? "Chase camera" : "Overhead camera", 1.5f);
+    }
+
+    public void KeypadSetSail(Sail sail)
+    {
+        if (Sheets.TakesInput || wait > 0) return;
+        pilot = null;
+        Send(new Command.SetSail(Player.Id, sail));
+        Sound.Play(sail == Sail.Full ? "sail_set" : "sail_reef", 0.8f);
+    }
+
+    public void KeypadFire()
+    {
+        if (Sheets.TakesInput || wait > 0) return;
+        pilot = null;
+        Fire();
+    }
+
+    public void KeypadLoadShot(Shot shot)
+    {
+        if (Sheets.TakesInput || wait > 0 || Player.Shot == shot) return;
+        if (career.MissingShotFitting(shot) is { } missing)
+        {
+            hud?.Tell($"Ask a shipwright to fit {career.FittingName(missing).ToLowerInvariant()}", 2);
+            Sound.Play("ui_refuse", 0.6f);
+            return;
+        }
+        Send(new Command.LoadShot(Player.Id, shot));
+        Sound.Play("page", 0.5f);
+    }
+
+    public void KeypadPort()
+    {
+        if (Sheets.TakesInput || wait > 0) return;
+        pilot = null;
+        PutIn();
+    }
+
+    public void KeypadChart()
+    {
+        if (!Sheets.TakesInput) Sheets.Open(new ChartSheet(this));
+    }
+
+    public void KeypadQuests()
+    {
+        if (!Sheets.TakesInput) Sheets.Open(new QuestLogSheet(this));
     }
 
     internal Rival? TargetRival => Target is { } ship && career.VesselOf(ship) is { } vessel &&
@@ -451,7 +554,15 @@ public partial class CareerStage(Career career) : SeaStage
             case WorldEvent.EngagementStarted started:
                 sinceShot = 100;
                 Target = started.Engagement.Opponents.FirstOrDefault() ?? Target;
-                Sound.Play("sighted");
+                var leadVessel = Target is null ? null : career.VesselOf(Target);
+                var cueKind = leadVessel is not null && (career.RivalOf(leadVessel) is not null || career.IsMendozaShip(leadVessel))
+                    ? OpponentMusicKind.Rival
+                    : leadVessel is not null && (leadVessel.Hunting || ReferenceEquals(leadVessel, career.AccountHunter))
+                        ? OpponentMusicKind.Hunter
+                        : Target is not null && Target.Kind.Contains("galleon", StringComparison.OrdinalIgnoreCase)
+                            ? OpponentMusicKind.Galleon
+                            : OpponentMusicKind.Ordinary;
+                Sound.PlayOpponentCue(cueKind);
                 break;
         }
     }
@@ -497,9 +608,29 @@ public partial class CareerStage(Career career) : SeaStage
         Sound.Loop("hull_creak", ashore ? 0 : (0.12f + 0.25f * fury) * busy);
         Sound.Loop("shoal_surf", ashore ? 0 : (float)Math.Clamp(1 - chart.FromShoal(Player.Position) / 90, 0, 1) * (Player.Class.Draught == Draught.Shallow ? 0.18f : 0.6f) * busy);
 
+        // Spatial 3D coastal wildlife, shoreline surf, and harbour ambience (ART-07)
+        var shoreDist = chart.FromShore(Player.Position);
+        var shorePos = (Player.Position - chart.Seaward(Player.Position) * Math.Max(5, shoreDist)).ToScene(6);
+        Sound.LoopSpatial("coastal_surf", "shoal_surf", shorePos,
+            !ashore && shoreDist < 240 ? (float)Math.Clamp(1 - shoreDist / 240, 0, 1) * 0.35f * busy : 0, 1.05f);
+        Sound.LoopSpatial("coastal_birds", "harbour", shorePos + Vector3.Up * 18,
+            !ashore && Sky.Daylight && shoreDist < 180 ? (float)Math.Clamp(1 - shoreDist / 180, 0, 1) * 0.22f * busy : 0, 1.32f);
+        var nearestHarbour = chart.Map.Harbours.Values.MinBy(h => (h.Town() - Player.Position).Length)!;
+        var townDist = (nearestHarbour.Town() - Player.Position).Length;
+        Sound.LoopSpatial("town_bustle", "harbour", nearestHarbour.Town().ToScene(8),
+            !ashore && townDist < 550 ? (float)Math.Clamp(1 - townDist / 550, 0, 1) * 0.45f * busy : 0, 0.98f);
+
         var fight = World.Engagement;
         var chased = InSight.Any(s => Hunting(s) && Gap(s) < 550);
-        Sound.Play(ashore ? Music.Port : fight is not null && (sinceShot < 25 || fight.Opponents.Any(o => Gap(o) < 170)) ? Music.Battle : fight is not null || chased ? Music.Chase : Music.Calm);
+        var portMusic = Sheets.Top switch
+        {
+            TavernSheet or BartenderSheet or BarmaidSheet => Music.Tavern,
+            GovernorSheet or PromotionCeremonySheet => Music.Governor,
+            MerchantSheet or SmugglingSheet => Music.Merchant,
+            YardSheet or FittingsSheet => Music.Shipwright,
+            _ => Music.Port,
+        };
+        Sound.Play(ashore ? portMusic : fight is not null && (sinceShot < 25 || fight.Opponents.Any(o => Gap(o) < 170)) ? Music.Battle : fight is not null || chased ? Music.Chase : Music.Calm);
 
         if (Frozen) return;
         if (Player.Ready && !wasReady && fight is not null) Sound.Play("guns_ready", 0.9f);
@@ -563,7 +694,7 @@ public partial class CareerStage(Career career) : SeaStage
         var rate = foe is not null ? 2.2f : close > 0 ? 3f : 1.1f;
         ahead = ahead.Lerp(towards with { Y = 0 }, 1 - Mathf.Exp(-delta * rate));
         Rig.Framing = career.Scene is Boarding or Repel ? 130 : foe is null ? null : Rig.ToSeeBoth((foe.Position - Player.Position).ToScene());
-        Rig.Tilt = foe is null ? 40 : 46;
+        if (!Rig.ChaseMode) Rig.Tilt = foe is null ? 40 : 46;
         return me + ahead;
     }
 

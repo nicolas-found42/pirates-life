@@ -74,6 +74,18 @@ public sealed class SaveFolder(string path)
         }
     }
 
+    public static string ReadFile(string filePath)
+    {
+        try
+        {
+            return File.ReadAllText(filePath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new DataFileException(Path.GetFileName(filePath), "(whole file)", $"could not be opened. {e.Message}");
+        }
+    }
+
     public void Delete(string name)
     {
         foreach (var ending in (string[])["", Previous, Unfinished]) File.Delete(At(name) + ending);

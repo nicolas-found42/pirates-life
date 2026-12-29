@@ -3,10 +3,25 @@ using System.Text;
 
 namespace OnTheAccount.Sim;
 
+/// <summary>One individual clickable achievement recap shown on retirement and the career roll (END-08).</summary>
+public sealed record AchievementRecap(
+    string Category,
+    string Title,
+    string Detail,
+    DateOnly? Date = null,
+    int? CeremonyId = null);
+
 /// <summary>A completed captain's record, independent of the original save slot.</summary>
 public sealed record CareerRollEntry(
     string Captain, string Title, string? Occupation, DateOnly Date, int Age, double Score,
-    int Voyages, double Fortune, CaptainProfile Profile, FameLine[] Fame);
+    int Voyages, double Fortune, CaptainProfile Profile, FameLine[] Fame)
+{
+    public string? Residence { get; init; }
+    public string[]? Companions { get; init; }
+    public int LandAcres { get; init; }
+    public double ProtectedSavings { get; init; }
+    public AchievementRecap[]? Achievements { get; init; }
+}
 
 /// <summary>The best completed careers in a local directory. Each career leaves a single durable record.</summary>
 public sealed class CareerRoll(string path)
@@ -31,7 +46,14 @@ public sealed class CareerRoll(string path)
         if (career.Epilogue is not { } ending) return;
         var entry = new CareerRollEntry(career.State.Captain, ending.Title, ending.Occupation,
             ending.Date, ending.Age, ending.Score, career.State.Deeds.Voyages, career.Company.Fortune,
-            career.State.Profile, career.Fame.ToArray());
+            career.State.Profile, career.Fame.ToArray())
+        {
+            Residence = ending.Residence,
+            Companions = ending.Companions,
+            LandAcres = ending.LandAcres,
+            ProtectedSavings = ending.ProtectedSavings,
+            Achievements = career.AchievementRecaps().ToArray(),
+        };
         // Old completed saves have no ID. Their final report and saved simulation state
         // give copied saves the same key. New starts get an ID from the player-facing session.
         var key = career.State.RecordId?.ToString("N") ?? Convert.ToHexStringLower(SHA256.HashData(

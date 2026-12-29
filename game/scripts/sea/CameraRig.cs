@@ -11,6 +11,7 @@ public partial class CameraRig : Node3D
 
     public float Yaw { get; set; }
     public float Tilt { get; set; } = 48;
+    public bool ChaseMode { get; set; }
     public float FocusHeight { get; set; }
     public float Distance { get; set; } = 210;
     public Vector2 DistanceLimits { get; set; } = new(70, 700);
@@ -74,15 +75,24 @@ public partial class CameraRig : Node3D
         }
     }
 
-    public void Follow(Vector3 target, float delta)
+    public void Follow(Vector3 target, float delta, float? chaseHeading = null)
     {
-        Yaw += (Input.GetAxis("camera_left", "camera_right")) * 90 * delta;
+        if (ChaseMode && chaseHeading is { } heading)
+        {
+            var diff = Mathf.Wrap(heading - Yaw, -180f, 180f);
+            Yaw += diff * (1 - Mathf.Exp(-delta * 4.5f));
+        }
+        else
+        {
+            Yaw += (Input.GetAxis("camera_left", "camera_right")) * 90 * delta;
+        }
         Zoom(1 + Input.GetAxis("camera_in", "camera_out") * delta * 1.4f);
         // A calm camera still has to move, but slowly enough that nothing sweeps past.
         var ease = 1 - Mathf.Exp(-delta * 3 / (Options.Now.CalmCamera ? 2.5f : EaseSeconds));
         shake = Mathf.Max(0, shake - delta * 2.2f);
         shownDistance = Mathf.Lerp(shownDistance, Wanted, ease);
-        shownTilt = Mathf.Lerp(shownTilt, Tilt, ease);
+        var desiredTilt = ChaseMode ? 24f : Tilt;
+        shownTilt = Mathf.Lerp(shownTilt, desiredTilt, ease);
 
         Position = target with { Y = FocusHeight };
         Rotation = new Vector3(0, Mathf.DegToRad(-Yaw), 0);

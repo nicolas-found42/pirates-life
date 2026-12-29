@@ -20,6 +20,7 @@ public static class Session
     public static CareerRoll Roll { get; } = new(Path.Combine(SaveDirectory, "retirement-roll"));
 
     public static string AutomaticName(Career career) => career.State.SingleSave ? career.State.Captain : $"{career.State.Captain} - latest";
+    public static string QuickSaveName(Career career) => $"{career.State.Captain} - quicksave";
     public static string DatedName(Career career) => $"{career.State.Captain} - {career.Date:d MMMM yyyy}";
 
     /// <summary>True when a captain of this name already has a save.</summary>
@@ -61,6 +62,22 @@ public static class Session
         var career = Career.Load(Rules, Saves.Read(name, previous), name);
         RememberRetirement(career);
         return career;
+    }
+
+    /// <summary>Opens a career directly from an OS file path (.career or .json) (UI-04).</summary>
+    public static Career OpenFile(string filePath)
+    {
+        var career = Career.Load(Rules, SaveFolder.ReadFile(filePath), Path.GetFileName(filePath));
+        RememberRetirement(career);
+        return career;
+    }
+
+    public static string? QuickSave(Career career) => Save(career, QuickSaveName(career));
+
+    public static Career? QuickLoad(Career career)
+    {
+        var slot = QuickSaveName(career);
+        return Saves.Exists(slot) ? Open(slot) : null;
     }
 
     private static void RememberRetirement(Career career)

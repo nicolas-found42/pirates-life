@@ -24,8 +24,12 @@ public partial class CareerHud(CareerStage stage) : Control
     private readonly ProgressBar load = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 12) };
     private Label date = null!, purse = null!, food = null!, crew = null!, share = null!, orders = null!, herView = null!, herLead = null!, sailing = null!, loaded = null!, news = null!, herWhat = null!, warning = null!;
     private HintLabel prompt = null!, lesson = null!, fleet = null!;
-    private Control guns = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!;
+    private Control guns = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!, keypadPanel = null!;
+    private Button helmPortBtn = null!, helmStarboardBtn = null!, roundBtn = null!, chainBtn = null!, grapeBtn = null!, chaseBtn = null!;
     private VBoxContainer sights = null!, feed = null!;
+
+    /// <summary>Continuous helm input while holding the on-screen command keypad buttons (UI-02).</summary>
+    public float KeypadHelm => (helmStarboardBtn?.ButtonPressed == true ? 1f : 0f) - (helmPortBtn?.ButtonPressed == true ? 1f : 0f);
     private TextureRect herFlag = null!, myFlag = null!;
     private readonly ProgressBar doubt = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 10) };
     private float newsLeft, newsWeight, sinceListed = 1;
@@ -98,6 +102,29 @@ public partial class CareerHud(CareerStage stage) : Control
         Ui.StyleBar(load, Ui.Red, 11);
         gunColumn.AddChild(load);
 
+        keypadPanel = Boxed(middle, out var keypadColumn);
+        keypadPanel.MouseFilter = MouseFilterEnum.Stop;
+        var row1 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row1.AddThemeConstantOverride("separation", 6);
+        keypadColumn.AddChild(row1);
+        helmPortBtn = KeypadButton(row1, "◄ Port", () => { }, holdable: true);
+        KeypadButton(row1, "▲ Full", () => stage.KeypadSetSail(Sail.Full));
+        KeypadButton(row1, "▼ Reef", () => stage.KeypadSetSail(Sail.Reduced));
+        helmStarboardBtn = KeypadButton(row1, "Stbd ►", () => { }, holdable: true);
+        KeypadButton(row1, "Fire", () => stage.KeypadFire());
+
+        var row2 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row2.AddThemeConstantOverride("separation", 6);
+        keypadColumn.AddChild(row2);
+        roundBtn = KeypadButton(row2, "Round", () => stage.KeypadLoadShot(Shot.Round));
+        chainBtn = KeypadButton(row2, "Chain", () => stage.KeypadLoadShot(Shot.Chain));
+        grapeBtn = KeypadButton(row2, "Grape", () => stage.KeypadLoadShot(Shot.Grape));
+        chaseBtn = KeypadButton(row2, "Chase", () => stage.ToggleChaseCamera());
+        KeypadButton(row2, "Port", () => stage.KeypadPort());
+        KeypadButton(row2, "Chart", () => stage.KeypadChart());
+        KeypadButton(row2, "Quests", () => stage.KeypadQuests());
+        keypadPanel.Visible = Options.Now.CommandKeypad;
+
         this.Panel(LayoutPreset.BottomRight).AddChild(mine);
 
         var right = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -161,6 +188,15 @@ public partial class CareerHud(CareerStage stage) : Control
         return column;
     }
 
+    private static Button KeypadButton(Node parent, string text, Action pressed, bool holdable = false)
+    {
+        var btn = parent.Button(text, pressed, 15);
+        btn.FocusMode = FocusModeEnum.None;
+        btn.MouseFilter = MouseFilterEnum.Stop;
+        if (btn is InkButton ink) ink.SetCompact((holdable ? 76 : 66) * Ui.Scale);
+        return btn;
+    }
+
     /// <summary>A sheet of paper that sits in a column with others.</summary>
     private static PanelContainer Boxed(Node parent, out VBoxContainer column, SizeFlags side = SizeFlags.ShrinkCenter)
     {
@@ -219,6 +255,7 @@ public partial class CareerHud(CareerStage stage) : Control
 
         ShowSailing();
         ShowGuns();
+        ShowKeypad();
         ShowOthers(delta);
         ShowPrompt();
         ShowLesson();
@@ -324,6 +361,16 @@ public partial class CareerHud(CareerStage stage) : Control
         var route = Career.Plot(place);
         var next = route.Way.Skip(1).FirstOrDefault(p => (p - at).Length > 45 && chart.Open(at, p), route.Way[^1]);
         return (next - at).Bearing;
+    }
+
+    private void ShowKeypad()
+    {
+        keypadPanel.Visible = Options.Now.CommandKeypad;
+        if (!keypadPanel.Visible) return;
+        roundBtn.Disabled = !Player.CanLoad(Shot.Round);
+        chainBtn.Disabled = !Player.CanLoad(Shot.Chain);
+        grapeBtn.Disabled = !Player.CanLoad(Shot.Grape);
+        chaseBtn.Text = stage.ChaseCamera ? "Orbit" : "Chase";
     }
 
     private void ShowGuns()
