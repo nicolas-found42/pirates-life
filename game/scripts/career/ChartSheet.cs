@@ -94,12 +94,15 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         }
         foreach (var report in RivalsLedger.ChartReports(Career, reportedRival).OrderBy(r => r.Captain != reportedRival))
         {
-            var here = Career.State.InPort == report.Harbour;
-            var course = here ? "You are at the nearest harbour." : $"Set course for {Career.PlaceName(report.Harbour)}";
+            var target = report.Destination ?? report.Harbour;
+            var here = Career.State.InPort == target;
+            var course = here ? "You are at the reported destination."
+                : report.Destination is { } dest ? $"Set course for reported destination: {Career.PlaceName(dest)}"
+                : $"Set course for {Career.PlaceName(report.Harbour)}";
             var lead = Choice($"◇ {report.Name}\n{report.Line}\n{course}", () =>
             {
                 if (here) Say(Reply.Yes(course), "page");
-                else Steer(report.Harbour);
+                else Steer(target);
             });
             void Show() => view.Point(report);
             lead.FocusEntered += Show;
@@ -513,7 +516,17 @@ public partial class ChartView(CareerStage stage) : Control
             Vector2[] diamond = [marker + Vector2.Up * half, marker + Vector2.Right * half, marker + Vector2.Down * half, marker + Vector2.Left * half];
             DrawColoredPolygon(diamond, Ui.Paper);
             DrawPolyline([.. diamond, diamond[0]], ink, 2.2f, true);
-            if (chosen) LabelAt(marker, lead.Name, 16);
+            if (chosen)
+            {
+                LabelAt(marker, lead.Name, 16);
+                if (lead.Destination is { } dest && Chart.Places.TryGetValue(dest, out var destPos))
+                {
+                    var destOn = On(destPos);
+                    DrawDashedLine(marker, destOn, Ui.Red, 2, 7);
+                    DrawArc(destOn, 9, 0, Mathf.Tau, 24, Ui.Red, 2.5f, true);
+                    LabelAt(destOn, $"→ {Career.PlaceName(dest)}", 15);
+                }
+            }
         }
 
         var me = On(Career.Player.Position);

@@ -52,7 +52,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
     {
         var (me, kind) = (Career.Player, Career.Flagship);
         Choice("Fleet\nGive orders to ships and officers", () => Pile.Open(new FleetSheet(Stage)));
-        Choice("Rivals\nCaptains, sightings and stories", () => Pile.Open(new RivalsSheet(Stage)));
+        Choice($"Rivals · Top Ten #{Career.PlayerPirateRank} · Pirates Defeated {Career.PiratesDefeatedCount}/9\nTop Ten standings, nine-rival progress, sightings and stories", () => Pile.Open(new RivalsSheet(Stage)));
         Choice("Contacts and leads\nStory, letters, fugitives, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
         Choice("Captain’s record · Fame and difficulty", () => Pile.Open(new LegacySheet(Stage)));
         Choice("Caribbean chronicle · News and relief", () => Pile.Open(new HistorySheet(Stage)));

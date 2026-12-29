@@ -104,13 +104,11 @@ public sealed partial class Career
             foreach (var service in State.Service.Values) rank = Math.Max(rank, service.Rank);
             Credit(fame.Rank, (double)rank / Math.Max(1, Rules.Data.Service.Ranks.Length), 15);
         }
+        foreach (var rival in State.Rivals)
+            if (SettledRival(rival) && Profile(rival).History)
+                fame.SettledCaptains.Add(rival.ProfileKey ?? rival.Id);
         if (fame.Rivals.Progress < 1)
-        {
-            foreach (var rival in State.Rivals)
-                if (SettledRival(rival) && Profile(rival).History)
-                    fame.SettledCaptains.Add(rival.ProfileKey ?? rival.Id);
             Credit(fame.Rivals, fame.SettledCaptains.Count / 5.0, 15);
-        }
         if (fame.Treasure.Progress < 1)
         {
             var finds = 0;

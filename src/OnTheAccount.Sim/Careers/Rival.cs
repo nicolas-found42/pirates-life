@@ -24,6 +24,7 @@ public sealed partial class Rival
     public Nation? Patron { get; set; }
     [Limits(0, 2e9)] public double Fortune { get; set; }
     public int Prizes { get; set; }
+    public int CitiesSacked { get; set; }
     public int Trips { get; set; }
     public int RaidsSincePort { get; set; }
     public int Refits { get; set; }
@@ -44,6 +45,8 @@ public sealed record RivalProfile
     public required string Home { get; init; }
     public required string Description { get; init; }
     public required bool History { get; init; }
+    public bool ClassicNine { get; init; }
+    public string HistoricalEra { get; init; } = "";
     [Limits(1690, 1722)] public required int Year { get; init; }
     [Limits(0, 10)] public required int Boldness { get; init; }
     [Limits(0, 10)] public required int Cruelty { get; init; }

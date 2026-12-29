@@ -2,7 +2,8 @@ namespace OnTheAccount.Sim;
 
 public enum RivalClueSource { Tavern, Contacts, Prisoners, Officers, Sighted }
 
-public sealed record RivalIntel(Vec2 At, double Day, string Source, FaceOffTemperament? Temperament, string Hint, RivalStatus ReportedStatus);
+public sealed record RivalIntel(Vec2 At, double Day, string Source, FaceOffTemperament? Temperament, string Hint, RivalStatus ReportedStatus,
+    int? EstimatedGold = null, string? ReportedDestination = null);
 public sealed record RivalAction(string Key, string Title, string? Closed = null);
 
 public sealed class RivalEncounters
@@ -107,31 +108,42 @@ public sealed partial class Career
     {
         if (RivalSource(rival, source) is not { } witness) return Reply.No("Nobody here knows enough to tell you.");
         Vec2? report = null;
+        string? destination = null;
+        int? gold = null;
         bool hearsReports = source is RivalClueSource.Tavern or RivalClueSource.Contacts;
         if (hearsReports && State.InPort is { } here)
         {
             rival.Encounters.StoriesThrough = Day;
             if (RivalShip(rival) is { } ship && (ship.Position - Rules.Chart.Places[here]).Length < NewsDistance)
+            {
                 report = ship.Lying ? ship.Position : new Vec2(Math.Round(ship.Position.X / 100) * 100, Math.Round(ship.Position.Z / 100) * 100);
+                destination = !ship.Lying && Rules.Chart.Places.ContainsKey(ship.To) ? ship.To : null;
+                gold = EstimateRivalGold(rival);
+            }
         }
-        LearnRivalClue(rival, source, witness, report, hearsReports ? rival.Status : null);
+        LearnRivalClue(rival, source, witness, report, hearsReports ? rival.Status : null, gold, destination);
         var notes = ClueOf(rival, source);
         return Reply.Yes(notes);
     }
 
-    private void LearnRivalClue(Rival rival, RivalClueSource source, string witness, Vec2? report = null, RivalStatus? status = null)
+    private void LearnRivalClue(Rival rival, RivalClueSource source, string witness, Vec2? report = null, RivalStatus? status = null,
+        int? estimatedGold = null, string? destination = null)
     {
         var known = rival.Encounters.Intel;
         var fresh = report.HasValue || status is { } latest && latest != known?.ReportedStatus;
         var learned = rival.Encounters.Clues.Add(source);
         var notes = ClueOf(rival, source);
+        var gold = estimatedGold ?? (fresh && rival.Status == RivalStatus.Active ? EstimateRivalGold(rival) : known?.EstimatedGold);
+        var bound = report.HasValue ? destination : known?.ReportedDestination;
         rival.Encounters.Intel = new RivalIntel(
             report ?? known?.At ?? Player.Position,
             fresh ? Day : known?.Day ?? Day,
             fresh ? witness : known?.Source ?? witness,
             rival.Encounters.Clues.Count >= 2 ? RivalTemperament(rival) : null,
             notes,
-            status ?? known?.ReportedStatus ?? rival.Status);
+            status ?? known?.ReportedStatus ?? rival.Status,
+            gold,
+            bound);
         if (learned) Note(LogKind.Name, $"{witness} on {Profile(rival).Name}: {notes}");
     }
 
@@ -150,10 +162,14 @@ public sealed partial class Career
         ReportRival(rival, ship.Position, "Seen from your deck");
     }
 
-    private void ReportRival(Rival rival, Vec2 position, string source)
+    private void ReportRival(Rival rival, Vec2 position, string source, int? estimatedGold = null, string? destination = null)
     {
         var known = rival.Encounters.Intel;
-        rival.Encounters.Intel = new RivalIntel(position, Day, source, known?.Temperament, known?.Hint ?? ClueOf(rival, RivalClueSource.Sighted), rival.Status);
+        var ship = RivalShip(rival);
+        var bound = destination ?? (ship is { Lying: false } && Rules.Chart.Places.ContainsKey(ship.To) ? ship.To : null);
+        var gold = estimatedGold ?? (rival.Status == RivalStatus.Active ? EstimateRivalGold(rival) : known?.EstimatedGold);
+        rival.Encounters.Intel = new RivalIntel(position, Day, source, known?.Temperament, known?.Hint ?? ClueOf(rival, RivalClueSource.Sighted),
+            rival.Status, gold, bound);
     }
 
     private string? NoParley(Rival rival)
@@ -223,6 +239,7 @@ public sealed partial class Career
             case "officers": return AskAboutRival(rival, RivalClueSource.Officers);
             case "prisoners": return AskAboutRival(rival, RivalClueSource.Prisoners);
             case "release":
+                RecordFame();
                 rival.Encounters.Captive = false;
                 EndRival(rival, RivalStatus.Retired);
                 ReportRival(rival, Player.Position, "Released by you");
@@ -371,8 +388,12 @@ public sealed partial class Career
                 record.Intel is { } intel &&
                     (!double.IsFinite(intel.At.X) || !double.IsFinite(intel.At.Z) || !(intel.Day >= 0 && intel.Day <= Day) ||
                      string.IsNullOrWhiteSpace(intel.Source) || string.IsNullOrWhiteSpace(intel.Hint) ||
-                     !Enum.IsDefined(intel.ReportedStatus) || intel.Temperament is { } temper &&
+                     !Enum.IsDefined(intel.ReportedStatus) ||
+                     intel.EstimatedGold is < 0 ||
+                     intel.ReportedDestination is { } dest && !Rules.Chart.Places.ContainsKey(dest) ||
+                     intel.Temperament is { } temper &&
                          (record.Clues.Count < 2 || temper != RivalTemperament(rival))) ||
+                rival.CitiesSacked < 0 ||
                 !(record.StoriesThrough >= -1 && record.StoriesThrough <= Day))
                 throw new InvalidDataException("A rival's encounter record is invalid.");
         }
