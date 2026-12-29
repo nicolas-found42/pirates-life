@@ -157,6 +157,7 @@ public sealed partial class Career
         TendFugitives();
         TendRaids();
         TendTowns();
+        TendAutonomousWorld();
         KeepCompany();
         TendTraffic();
         TendRivals();
@@ -551,6 +552,7 @@ public sealed partial class Career
         ValidateHideout();
         ValidateRaids();
         ValidateSettlements();
+        ValidateAutonomousWorld();
         if (file.Version < 8)
         {
             UpgradeHistory();

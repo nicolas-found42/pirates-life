@@ -22,9 +22,9 @@ public sealed class Settlement
 {
     public required string Mark { get; init; }
     public required string Name { get; init; }
-    public required SettlementKind Kind { get; init; }
+    public required SettlementKind Kind { get; set; }
     public required Nation Nation { get; set; }
-    public required string Leader { get; init; }
+    public required string Leader { get; set; }
     public SettlementProsperity Prosperity { get; set; } = SettlementProsperity.Poor;
     public double Purse { get; set; }
     public double Provisions { get; set; }
@@ -35,9 +35,13 @@ public sealed class Settlement
     /// <summary>Small European settlements enforce crown merchant refusal unevenly.</summary>
     public bool StrictTrade { get; init; }
     public bool Discovered { get; set; }
+    public bool HasHolyRelic { get; set; }
+    public bool RelicInTransit { get; set; }
     public double LastVisitDay { get; set; } = -1;
     public double IntercededUntil { get; set; }
     public double CharityUntil { get; set; }
+    public double RaidCooldownUntil { get; set; }
+    public double CivicEscortUntil { get; set; }
     public double HealedOnDay { get; set; } = -1;
     public SettlementJob? Job { get; set; }
 }

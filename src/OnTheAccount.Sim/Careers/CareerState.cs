@@ -74,6 +74,9 @@ public sealed class Port
     public string Governor { get; set; } = "";
     public double TreatyUntil { get; set; }
     public double StormUntil { get; set; }
+    public double MalariaUntil { get; set; }
+    public double SugarBonus { get; set; }
+    public bool HasHolyRelic { get; set; }
     public Dictionary<Good, double> RaidUntil { get; init; } = [];
 
     /// <summary>How much trouble you have made off this coast. It fades.</summary>

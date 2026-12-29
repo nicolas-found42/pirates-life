@@ -70,8 +70,13 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         if (settlement.Kind == SettlementKind.Mission)
         {
             Write("The Abbot", 22);
+            if (settlement.HasHolyRelic)
+                Write(settlement.RelicInTransit ? "This mission’s holy relic is currently at sea in transit." : "This mission safeguards a holy relic.", 17, Ui.Green);
             Choice("Ask the brothers to tend your crew\nLifts morale and halves remaining wound recovery",
                 () => Say(Career.TendAtSettlement(), "page"));
+            if (Career.GetCivicEscortOffer(settlement) is { } missionEscort)
+                Choice($"{missionEscort.Summary} · {missionEscort.Pay} pesos\nNamed civic escort voyage tracked in Ship's papers",
+                    () => Say(Career.AcceptCivicEscort(settlement), "stamp"), Career.CannotAcceptCivicEscort(settlement));
             foreach (var nation in Career.Crowns)
             {
                 if (Career.State.Standing[nation] >= 0 && Career.State.Ports[Career.NearestCrownHarbourTo(settlement.Mark, nation)].Heat <= 0)
@@ -81,7 +86,22 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                     : $"Ask {settlement.Leader} to intercede with {Career.The(nation)} · {cost} pesos";
                 Choice($"{label}\nRaises standing and clears local harbour heat",
                     () => Say(Career.AbbotIntercede(nation), "stamp"), Career.CannotAbbotIntercede(nation));
+                var priestCost = Career.AmnestyVoyageCost;
+                var priestLabel = priestCost == 0 ? $"Dispatch an amnesty priest to {Career.The(nation)} (free)"
+                    : $"Dispatch an amnesty priest to {Career.The(nation)} · {priestCost} pesos";
+                Choice($"{priestLabel}\nA Jesuit priest sails on a real ship to restore standing on arrival",
+                    () => Say(Career.DispatchAmnestyPriest(nation), "stamp"), Career.CannotDispatchAmnestyPriest(nation));
             }
+            if (settlement.HasHolyRelic && !settlement.RelicInTransit)
+            {
+                var relicTarget = Career.HolyRelicDestinations(settlement).FirstOrDefault();
+                if (relicTarget is not null)
+                    Choice($"Send holy relic to {relicTarget.Name}\nDispatches a relic vessel; arrival blesses the destination",
+                        () => Say(Career.DispatchHolyRelic(settlement, relicTarget), "stamp"), Career.CannotDispatchHolyRelic(settlement, relicTarget));
+            }
+            foreach (var sick in Career.MalariaPorts.Take(2))
+                Choice($"Send vital medicines to {Career.PlaceName(sick)} · 120 pesos\nDispatches a medicine vessel to cure the malaria outbreak",
+                    () => Say(Career.DispatchMedicine(sick), "stamp"), Career.CannotDispatchMedicine(sick));
             Rule();
         }
         else if (settlement.Kind == SettlementKind.European)
@@ -98,6 +118,13 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 Choice($"{title}\nImproves local prosperity and crown standing",
                     () => Say(Career.ActOnMayorJob(), "stamp"), Career.CannotActOnMayorJob());
             }
+            if (Career.GetCivicEscortOffer(settlement) is { } civicEscort)
+                Choice($"{civicEscort.Summary} · {civicEscort.Pay} pesos\nNamed civic escort voyage tracked in Ship's papers",
+                    () => Say(Career.AcceptCivicEscort(settlement), "stamp"), Career.CannotAcceptCivicEscort(settlement));
+            var seedlingPort = Career.SeedlingTargets(settlement).FirstOrDefault();
+            if (seedlingPort is not null)
+                Choice($"Send sugar seedlings to {Career.PlaceName(seedlingPort)} · 80 pesos\nExpands local sugar production and prosperity on delivery",
+                    () => Say(Career.DispatchSeedlings(settlement, seedlingPort), "stamp"), Career.CannotDispatchSeedlings(settlement, seedlingPort));
             if (settlement.Recruits > 0)
                 Choice($"Sign on up to {Math.Min(settlement.Recruits, Career.Berths)} local hands",
                     () => Say(Career.RecruitAtSettlement(settlement.Recruits), "stamp"),
@@ -118,6 +145,13 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 Choice($"Sign on up to {Math.Min(settlement.Recruits, Career.Berths)} hands",
                     () => Say(Career.RecruitAtSettlement(settlement.Recruits), "stamp"),
                     Career.Berths == 0 ? "Your ship has all the men she can hold." : null);
+            var origin = Career.Rules.Chart.Marks[settlement.Mark].Spot();
+            foreach (var target in Career.HavenRaidTargets(origin).Take(2))
+            {
+                var cost = Career.HavenRaidCost(target);
+                Choice($"Ask {settlement.Leader} to raid {Career.PlaceName(target)} · {cost} pesos\nDispatches an independent pirate raider to strike the city",
+                    () => Say(Career.CommissionHavenRaid(target), "stamp"), Career.CannotCommissionHavenRaid(target));
+            }
             Rule();
         }
 

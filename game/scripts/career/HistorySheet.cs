@@ -55,6 +55,20 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) 
             Rule();
         }
 
+        var sickPorts = Career.MalariaPorts.ToArray();
+        if (sickPorts.Length > 0)
+        {
+            Write("Active malaria outbreaks", 20, Ui.Red);
+            foreach (var sick in sickPorts.Take(3))
+            {
+                Write($"{Career.PlaceName(sick)} — vital medicines urgently needed.", 17, Ui.Red);
+                if (Career.State.InPort is not null && Career.State.InPort != sick)
+                    Choice($"Dispatch vital medicines to {Career.PlaceName(sick)} · 120 pesos",
+                        () => Say(Career.DispatchMedicine(sick), "stamp"), Career.CannotDispatchMedicine(sick));
+            }
+            Rule();
+        }
+
         var reports = Career.HistoryReports;
         if (selectedReport is int index && index < reports.Count)
         {

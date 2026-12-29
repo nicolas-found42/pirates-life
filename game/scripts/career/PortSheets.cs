@@ -102,6 +102,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
     {
         Write(Standing(), 17);
         var port = Career.State.Ports[Career.State.InPort!];
+        if (port.MalariaUntil > Career.Day) Write("Malaria outbreak in the town — vital medicines needed.", 17, Ui.Red);
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 17, Ui.Green);
         if (Career.HasCrewStashHere)
             Choice("Reunite with crew's saved property\nLoyal hands hid gold, fittings, cargo or a ship while you were imprisoned",
@@ -323,6 +324,9 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         Write($"{port.Population:N0} people   ·   Wealth {port.Wealth:N0} pesos", 19);
         if (!Town.Independent) Write($"Garrison {port.Garrison}   ·   Fort {port.Fort}/100", 18);
         if (Career.Day < port.TidingsUntil) Write(port.Tidings + ".", 17, Ui.Green);
+        if (Career.Day < port.MalariaUntil) Write("Malaria outbreak — population and trade suffer until vital medicines arrive.", 17, Ui.Red);
+        if (port.SugarBonus > 0.01) Write($"Expanded sugar plantations (+{port.SugarBonus:0.##} t/day).", 17, Ui.Green);
+        if (port.HasHolyRelic) Write("The parish guards a delivered holy relic.", 17, Ui.Green);
         if (Career.Day < port.TreatyUntil) Write($"Trade treaty in force for another {Math.Ceiling(port.TreatyUntil - Career.Day)} days.", 17, Ui.Green);
         Rule();
         if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
@@ -341,6 +345,18 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
                 _ => "“Always a pleasure, Captain. Our enemies have been speaking ill of you, which speaks well of you.”",
             }, 20);
         if (!Town.Haven) Service();
+        else
+        {
+            Rule();
+            Write("Commission a pirate raid", 22);
+            var herePos = Career.Rules.Chart.Places[Career.State.InPort!];
+            foreach (var target in Career.HavenRaidTargets(herePos).Take(3))
+            {
+                var cost = Career.HavenRaidCost(target);
+                Choice($"Send raiders against {Career.PlaceName(target)} · {cost} pesos\nDispatches an independent pirate ship to weaken the city’s garrison and treasury",
+                    () => Say(Career.CommissionHavenRaid(target), "stamp"), Career.CannotCommissionHavenRaid(target));
+            }
+        }
         Rule();
         Jobs(Giver.Governor);
         RivalTalk(RivalClueSource.Contacts);

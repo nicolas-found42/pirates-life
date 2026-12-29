@@ -1,13 +1,18 @@
 namespace OnTheAccount.Sim;
 
-public enum Consignment { None, Governor, Settlers, Soldiers, Treaty, Supplies, War, Peace, Envoy, Payroll }
+public enum Consignment
+{
+    None, Governor, Settlers, Soldiers, Treaty, Supplies, War, Peace, Envoy, Payroll,
+    Seedlings, Medicine, Amnesty, Relic, PirateRaid, Invasion, ColonialExpedition,
+}
 
 /// <summary>A letter is written at departure. No reference into the living market may escape with it.</summary>
 public sealed record Report(string Origin, string Source, int Day, int Population, int Garrison, int Fort,
     int Wealth, string Governor, string Event, Dictionary<Good, int> Prices, bool Approximate = false);
-public sealed record Overdue(double Day, string Ship, string Purpose, Good[] Goods, Consignment Defence = Consignment.None, Nation? Recipient = null);
+public sealed record Overdue(double Day, string Ship, string Purpose, Good[] Goods, Consignment Defence = Consignment.None,
+    Nation? Recipient = null, Consignment LostKind = Consignment.None, string? SourceMark = null, string? TargetMark = null);
 public sealed record Dispatch(string Destination, Consignment Purpose, Report? Letter, Decree? Decree = null, Leaning Leaning = Leaning.None,
-    Nation? Recipient = null, double Payroll = 0);
+    Nation? Recipient = null, double Payroll = 0, string? SourceMark = null, string? TargetMark = null);
 
 public sealed partial class Career
 {
@@ -66,6 +71,13 @@ public sealed partial class Career
         Consignment.Peace => "peace terms",
         Consignment.Envoy => "your envoy",
         Consignment.Payroll => "the garrison's payroll",
+        Consignment.Seedlings => "sugar seedlings",
+        Consignment.Medicine => "vital medicines",
+        Consignment.Amnesty => "priest on an amnesty voyage",
+        Consignment.Relic => "holy relic",
+        Consignment.PirateRaid => "pirate raiders",
+        Consignment.Invasion => "invasion force",
+        Consignment.ColonialExpedition => "colonial expedition",
         _ when IsSilverConvoyShip(ship) => ship.Trade == Trade.Warship ? "silver convoy escort"
             : ship.Gold >= SilverPerTransport ? "carrying silver bullion" : "silver convoy transport",
         _ => ship.Hunting ? "hunting" : ship.Trade == Trade.Pirate ? "raiding" : ship.Trade == Trade.Warship ? "patrol" : "merchant",
@@ -114,6 +126,12 @@ public sealed partial class Career
             if (State.InPort == vessel.To && port.Visits > 1) Keep(State.Notebook, letter);
         }
         var town = Town(vessel.To);
+        // Hostile and cross-settlement voyages resolve against live world state before friendly-recipient checks.
+        if (mail.Purpose is Consignment.PirateRaid or Consignment.Invasion or Consignment.ColonialExpedition or Consignment.Relic)
+        {
+            DeliverSpecialVoyage(vessel, port, mail);
+            return;
+        }
         if (DispatchRecipient(mail) is { } recipient && recipient != town.Nation)
         {
             if (mail.Decree is { } oldOrders) Astray(oldOrders);
@@ -174,6 +192,38 @@ public sealed partial class Career
                 With(town.Nation).Envoy = false;
                 Please(town.Nation, Rules.Data.Amends.EnvoyWins, $"Your envoy reached {PlaceName(vessel.To)} and spoke well", plain: true);
                 break;
+            case Consignment.Seedlings:
+                port.SugarBonus = Math.Min(2.0, port.SugarBonus + 0.45);
+                port.Stores[Good.Sugar] += 6;
+                port.Wealth = Math.Min(town.Purse * 2, port.Wealth + 220);
+                if (mail.SourceMark is { } seedMark && ActiveSettlement(seedMark) is { } seedOrigin && seedOrigin.Prosperity < SettlementProsperity.Prosperous)
+                    seedOrigin.Prosperity++;
+                Record(port, $"{vessel.Name} brought sugar seedlings — local sugar production expands");
+                port.Deliveries++;
+                if (State.InPort == vessel.To)
+                    Note(LogKind.Trade, $"The {vessel.Name} landed sugar seedlings at {PlaceName(vessel.To)}, boosting local crops and prosperity.");
+                return;
+            case Consignment.Medicine:
+                port.MalariaUntil = 0;
+                port.Population = Math.Min(town.Population * 2, port.Population + 40);
+                port.Men += 3;
+                Record(port, $"{vessel.Name} brought vital medicines — the malaria outbreak subsides");
+                port.Deliveries++;
+                if (State.InPort == vessel.To)
+                    Note(LogKind.Port, $"The {vessel.Name} delivered vital medicines to {PlaceName(vessel.To)}, ending the malaria outbreak.");
+                return;
+            case Consignment.Amnesty:
+                if (IsCrown(town.Nation))
+                {
+                    var before = State.Standing[town.Nation];
+                    var next = Math.Min(10, Math.Max(0, before + 25));
+                    if (next > before)
+                        Settle(town.Nation, next, $"A Jesuit priest aboard the {vessel.Name} reached {PlaceName(vessel.To)} and secured church amnesty");
+                    foreach (var home in Homes(town.Nation)) State.Ports[home].Heat = 0;
+                    Record(port, $"A priest aboard {vessel.Name} secured church amnesty for your crew");
+                    port.Deliveries++;
+                }
+                return;
             default: return;
         }
         port.Deliveries++;
@@ -204,6 +254,17 @@ public sealed partial class Career
             With(envoyTo).Envoy = false;
             Note(LogKind.Nation, $"Your envoy to {Of(envoyTo)} was lost with the {ship.Name}.");
         }
+        if (ship.Dispatch?.Purpose == Consignment.Amnesty && recipient is { } amnestyTo && IsCrown(amnestyTo))
+            Note(LogKind.Nation, $"The Jesuit priest’s amnesty voyage to {Of(amnestyTo)} was lost with the {ship.Name}.");
+        if (ship.Dispatch?.Purpose == Consignment.Relic)
+        {
+            if (ship.Dispatch.SourceMark is { } src && ActiveSettlement(src) is { } origin)
+            {
+                origin.HasHolyRelic = false;
+                origin.RelicInTransit = false;
+            }
+            Note(LogKind.Sea, $"The holy relic aboard the {ship.Name} was lost at sea.");
+        }
         if (!errand && lost.Length == 0) return;
         var metres = Rules.Chart.StillToSail(destination, ship.Position);
         var speed = Passage.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[ship.Kind], ship.Position,
@@ -211,7 +272,8 @@ public sealed partial class Career
         var what = errand ? Purpose(ship) : "cargo";
         var dueIn = Math.Clamp(metres / speed, 2, 365);
         var defence = ship.Dispatch?.Purpose is { } purpose && DefenceWeight(purpose) > 0 ? purpose : Consignment.None;
-        port.Expected.Add(new Overdue(Day + dueIn, ship.Name, what, lost, defence, recipient));
+        var lostKind = ship.Dispatch?.Purpose ?? Consignment.None;
+        port.Expected.Add(new Overdue(Day + dueIn, ship.Name, what, lost, defence, recipient, lostKind, ship.Dispatch?.SourceMark, ship.Dispatch?.TargetMark));
         if (ship.Ship >= 0)
             Note(LogKind.Sea, $"The {ship.Name} will never bring {what} to {PlaceName(destination)}."
                 + (DefenceWeight(defence) > 0 ? $" The garrison expects her in {Math.Ceiling(dueIn):0} days." : ""));
@@ -227,19 +289,29 @@ public sealed partial class Career
             var late = port.Expected[i];
             if (Day < late.Day) continue;
             port.Expected.RemoveAt(i);
-            if (late.Recipient is { } recipient && recipient != town.Nation) continue;
+            if (late.Recipient is { } recipient && recipient != town.Nation && late.LostKind is not (Consignment.Relic or Consignment.PirateRaid or Consignment.Invasion or Consignment.ColonialExpedition)) continue;
             foreach (var good in late.Goods) port.RaidUntil[good] = Day + 25;
             MissDefence(port, late.Defence);
-            Record(port, $"The {late.Ship} is overdue with {late.Purpose}");
+            if (late.LostKind == Consignment.Medicine)
+            {
+                port.MalariaUntil = Math.Max(port.MalariaUntil, Day + 45);
+                port.Population = Math.Max(100, port.Population - 35);
+                Record(port, $"The {late.Ship} was lost with vital medicines — malaria worsens");
+            }
+            else if (late.LostKind == Consignment.Relic)
+                Record(port, $"The {late.Ship} failed to arrive with the holy relic");
+            else
+                Record(port, $"The {late.Ship} is overdue with {late.Purpose}");
         }
         var hungry = port.Stores[Good.Provisions] < town.Stores[Good.Provisions].Usual * 0.25;
-        var target = town.Purse * (hungry ? 0.58 : 1) * (port.Leaning == Leaning.Trader ? 1.3 : 1);
+        var sick = port.MalariaUntil > Day;
+        var target = town.Purse * (hungry ? 0.58 : 1) * (sick ? 0.78 : 1) * (port.Leaning == Leaning.Trader ? 1.3 : 1);
         if (port.Leaning == Leaning.Soldier && State.Calendar % 30 == 0) (port.Fort, port.Garrison) = (Math.Min(100, port.Fort + 1), Math.Min((int)town.Purse / 8, port.Garrison + 8));
         port.Wealth += (target - port.Wealth) / 200;
         if (State.Calendar % 30 == 0)
         {
-            port.Population += (int)((town.Population * (hungry ? .58 : 1) - port.Population) / 26);
-            if (hungry && port.Garrison > 15) port.Garrison -= Math.Max(1, port.Garrison / 50);
+            port.Population += (int)((town.Population * (hungry ? .58 : 1) * (sick ? 0.85 : 1) - port.Population) / 26);
+            if ((hungry || sick) && port.Garrison > 15) port.Garrison -= Math.Max(1, port.Garrison / 50);
         }
         var at = Rules.Chart.Places[key];
         // Distant ports face the same seasonal risk even outside the local weather simulation.

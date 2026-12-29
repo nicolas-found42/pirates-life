@@ -57,6 +57,7 @@ public sealed partial class Career
                     StapleStock = 12,
                     Recruits = kind == SettlementKind.Haven ? 10 : kind == SettlementKind.European ? 6 : 0,
                     StrictTrade = kind == SettlementKind.European && (rng.NextULong() & 1) == 0,
+                    HasHolyRelic = kind == SettlementKind.Mission && i < 2,
                     Discovered = false,
                     LastVisitDay = -1,
                 });
@@ -596,7 +597,9 @@ public sealed partial class Career
                 throw new InvalidDataException("A settlement record is invalid.");
             if (!double.IsFinite(s.Purse) || !double.IsFinite(s.Provisions) || !double.IsFinite(s.StapleStock) ||
                 !double.IsFinite(s.IntercededUntil) || !double.IsFinite(s.CharityUntil) ||
-                s.Purse < 0 || s.Provisions < 0 || s.StapleStock < 0 || s.Recruits < 0 || s.IntercededUntil < 0 || s.CharityUntil < 0)
+                !double.IsFinite(s.RaidCooldownUntil) || !double.IsFinite(s.CivicEscortUntil) ||
+                s.Purse < 0 || s.Provisions < 0 || s.StapleStock < 0 || s.Recruits < 0 ||
+                s.IntercededUntil < 0 || s.CharityUntil < 0 || s.RaidCooldownUntil < 0 || s.CivicEscortUntil < 0)
                 throw new InvalidDataException("A settlement has negative stores.");
             if (s.Job is { } job && (!Enum.IsDefined(job.Kind) || !IsPort(job.TargetPort) || job.Pay < 0 || job.Tons < 0 ||
                 job.Cargo is { } cargo && !Enum.IsDefined(cargo)))
