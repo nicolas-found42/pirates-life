@@ -17,7 +17,11 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
     }
 
     /// <summary>"England, Spain and the Netherlands"</summary>
-    protected static string Listed(string[] names) => names.Length < 2 ? string.Concat(names) : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+    protected static string Listed(Nation[] nations)
+    {
+        var names = nations.Select(Career.The).ToArray();
+        return names.Length < 2 ? string.Concat(names) : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+    }
 
     /// <summary>How much you are feared, and how far you are believed.</summary>
     protected void Reputation()
@@ -261,8 +265,7 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
     private void Service()
     {
         var nation = Town.Nation;
-        var others = Career.Crowns.Where(n => n != nation).ToArray();
-        var (foes, friends) = (others.Where(n => Career.ThoughtAtWar(nation, n)).Select(Career.The).ToArray(), others.Where(n => Career.Allied(nation, n)).Select(Career.The).ToArray());
+        var (foes, friends) = Career.ReportedRelations(nation);
         Write($"{Career.Of(nation)} is {(foes.Length == 0 ? "at peace" : $"at war with {Listed(foes)}")}{(friends.Length == 0 ? "" : $", and allied with {Listed(friends)}")}.", 18);
         if (Career.RankOf(nation) is { } rank) Write($"You are {rank.Title} of {Career.The(nation)}. {rank.Benefit}.", 18, Ui.Green);
         if (Career.State.Divided is { } divided && (divided.A == nation || divided.B == nation))

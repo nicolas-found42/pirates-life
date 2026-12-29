@@ -20,7 +20,14 @@ public sealed partial class Career
     public bool ThoughtAtWar(Nation a, Nation b) => a != b && (a == Nation.Pirates || b == Nation.Pirates || PactOf(a, b)?.Heard == true);
 
     /// <summary>Nations at peace that share an enemy.</summary>
-    public bool Allied(Nation a, Nation b) => a != b && IsCrown(a) && IsCrown(b) && !AtWar(a, b) && Crowns.Any(c => AtWar(a, c) && AtWar(b, c));
+    public bool Allied(Nation a, Nation b) => Allied(a, b, AtWar);
+
+    private static bool Allied(Nation a, Nation b, Func<Nation, Nation, bool> atWar) =>
+        a != b && IsCrown(a) && IsCrown(b) && !atWar(a, b) && Crowns.Any(c => atWar(a, c) && atWar(b, c));
+
+    /// <summary>The enemies and allies in the captain's latest news.</summary>
+    public (Nation[] Foes, Nation[] Allies) ReportedRelations(Nation nation) =>
+        (Crowns.Where(n => ThoughtAtWar(nation, n)).ToArray(), Crowns.Where(n => Allied(nation, n, ThoughtAtWar)).ToArray());
 
     /// <summary>The richest port a nation has here, where its orders arrive.</summary>
     public string Capital(Nation nation) => Homes(nation).MaxBy(k => Town(k).Purse * 100000 + Town(k).Population)!;

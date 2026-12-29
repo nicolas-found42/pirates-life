@@ -138,8 +138,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             var service = Career.With(nation);
             if (Career.RankOf(nation) is { } rank) Write($"You are its {rank.Title}. {rank.Benefit}.", 17, Ui.Green);
             if (standing > 0 || service.Rank > 0) Write(Career.WhyNoHonour(nation) is { } not ? $"Next: {not}" : $"Any of its governors will make you {Career.NextRank(nation)!.Title}.", 16);
-            var others = Career.Crowns.Where(n => n != nation).ToArray();
-            var (foes, friends) = (others.Where(n => Career.ThoughtAtWar(n, nation)).Select(Career.The).ToArray(), others.Where(n => Career.Allied(n, nation)).Select(Career.The).ToArray());
+            var (foes, friends) = Career.ReportedRelations(nation);
             Write($"{(foes.Length > 0 ? $"At war with {Listed(foes)}, and glad of anyone who hurts them" : "At peace")}{(friends.Length > 0 ? $". Allied with {Listed(friends)}" : "")}.", 16, Ui.Faded);
             if (standing <= hostile)
             {

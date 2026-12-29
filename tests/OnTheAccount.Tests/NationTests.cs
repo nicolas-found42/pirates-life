@@ -83,6 +83,39 @@ public class NationTests
     }
 
     [Fact]
+    public void A_peace_you_have_not_heard_of_cannot_make_a_reported_enemy_an_ally()
+    {
+        var career = Start();
+        career.LeavePort();
+        career.Proclaim(new Decree(Nation.England, Nation.Spain, War: true));
+        Assert.True(Call(career, "santiago").Done);
+        career.LeavePort();
+        career.Proclaim(new Decree(Nation.England, Nation.Spain, War: false));
+        Assert.True(career.Allied(Nation.England, Nation.Spain));
+
+        var report = career.ReportedRelations(Nation.England);
+        Assert.Contains(Nation.Spain, report.Foes);
+        Assert.DoesNotContain(Nation.Spain, report.Allies);
+        Assert.True(Call(career, "portRoyal").Done);
+        report = career.ReportedRelations(Nation.England);
+        Assert.DoesNotContain(Nation.Spain, report.Foes);
+        Assert.Contains(Nation.Spain, report.Allies);
+    }
+
+    [Fact]
+    public void An_alliance_depends_on_the_common_enemy_you_have_heard_about()
+    {
+        var career = Start();
+        career.LeavePort();
+        career.Proclaim(new Decree(Nation.Spain, Nation.France, War: false));
+        Assert.False(career.Allied(Nation.England, Nation.Spain));
+        Assert.Contains(Nation.Spain, career.ReportedRelations(Nation.England).Allies);
+        Assert.True(Call(career, "santiago").Done);
+        Assert.DoesNotContain(Nation.Spain, career.ReportedRelations(Nation.England).Allies);
+        Assert.Contains(Nation.Netherlands, career.ReportedRelations(Nation.England).Allies);
+    }
+
+    [Fact]
     public void Ranks_are_granted_in_person_one_step_at_a_time()
     {
         var career = Start();
