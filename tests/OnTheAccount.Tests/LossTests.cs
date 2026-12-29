@@ -30,7 +30,7 @@ public class LossTests
         for (ulong seed = 1; seed <= 12; seed++)
         {
             var career = Beaten(seed, sunk);
-            var (day, ships) = (career.Day, career.State.Vessels.Select(v => (v.Id, v.To, v.Position)).ToArray());
+            var (day, ships) = (career.Day, career.State.Vessels.Select(v => (v.Id, v.To, v.Position, v.SailsOn)).ToArray());
             foreach (var choice in choices)
                 if (career.Scene is not null) career.Choose(choice);
             Assert.Null(career.Scene);
@@ -40,9 +40,9 @@ public class LossTests
             Assert.True(career.Player is { Fate: Fate.Afloat, Kind: "sloop" } && career.Player.Crew >= career.Flagship.MinCrew);
             Assert.True(career.MonthsOfFood > 2);
 
-            // The world went on without you.
+            // Include the sailing date. A coaster may have gone out and come back to the same berth.
             Assert.Equal((long)career.Day, career.State.Calendar);
-            Assert.True(career.State.Vessels.Count(v => ships.Contains((v.Id, v.To, v.Position))) < 4);
+            Assert.True(career.State.Vessels.Count(v => ships.Contains((v.Id, v.To, v.Position, v.SailsOn))) < 4);
 
             // And it says what went and why.
             Assert.Contains("Good Intent", career.Loss!.Why);

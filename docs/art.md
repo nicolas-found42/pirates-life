@@ -116,7 +116,7 @@ The eight sheets are 4320 × 2700. They show the finished meshes with their colo
 
 - `craft.py` lays wood grain along timbers and stone courses across walls. `SPANS` in `ground.py` gives the width of a repeat in metres. Each surface has a colour picture, a normal map and a roughness map. The material name picks the set.
 - `leaves.png` holds the cutouts for the plants, nets and flowers. The palm fronds bend along their ribs. From far off, `grove_far` takes the place of `tree_clump`. The menu painter uses solid shapes.
-- `Land.cs` samples the chart every four metres. The terrain shader uses height, slope, woodland cover and distance along the streets to blend the beach, paths, scrub, woods and cliffs. The open coast has eight landmarks. Wrecks appear on selected banks when the corresponding ship models are installed.
+- `Land.cs` samples the chart every four metres and builds terrain tiles around the camera. The shader uses height, slope, woodland cover and distance along the streets to blend beach, paths, scrub, woods and cliffs. The [survey](research/2004-chart-and-trade.md) places 32 landmarks and 140 small settlements on dry ground. It also places wrecks and reefs on 28 banks. The chart, the labels at sea and the pilot all use the same positions.
 - The sea uses the red and green channels of `ripples.jpg` for slope and blue for height. `seabed.jpg` carries sand, coral and weed. `foam.jpg` carries lace, bubbles and a softer pattern that breaks up the surf. These pictures are data, so the shaders read them without sRGB conversion. Keep the long swell in step with `Swell.HeightAt`.
 - The build checks a 40 MB ceiling for the packed town and nature models and 25 MB for their pictures. Keep contact sheets outside the game.
 

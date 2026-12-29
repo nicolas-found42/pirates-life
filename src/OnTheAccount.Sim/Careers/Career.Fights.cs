@@ -76,13 +76,14 @@ public sealed partial class Career
     }
 
     /// <summary>Lowers your name with a nation and raises it with that nation's enemies.</summary>
-    private void Offend(Nation nation, double points, string why)
+    private void Offend(Nation nation, double points, string why, bool rewardEnemies = true)
     {
         if (!State.Standing.TryGetValue(nation, out var before)) return;
         var now = Math.Max(-100, before - points);
         State.Standing[nation] = now;
         var shut = before > Rules.Data.Standing.Hostile && now <= Rules.Data.Standing.Hostile;
         Note(LogKind.Nation, $"{Of(nation)}: worse. {why}.{(shut ? " Its ports are shut to you and its warships will hunt you." : "")}", $"{before:0} to {now:0} of 100");
+        if (!rewardEnemies) return;
         foreach (var enemy in State.Standing.Keys.Where(n => Rules.AtWar(n, nation)).ToArray()) Please(enemy, points * Rules.Data.Standing.EnemyThanks, $"{why}, and {Of(nation)} is the enemy");
     }
 
@@ -266,6 +267,7 @@ public sealed partial class Career
     private void OpenSpoils(Ship ship)
     {
         if (VesselOf(ship) is not { } vessel) return;
+        if (vessel.Dispatch?.Letter is { } letter) Keep(State.Notebook, letter);
         var gold = Math.Round(vessel.Gold);
         vessel.Gold = 0;
         Company.Chest += gold;

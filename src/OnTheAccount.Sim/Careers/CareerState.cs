@@ -34,12 +34,28 @@ public sealed class Vessel
     /// <summary>Her ship while she is near the player, and -1 while she is only a mark on the chart.</summary>
     public required int Ship { get; set; }
 
+    public Dispatch? Dispatch { get; set; }
     public double Laden => Cargo.Values.Sum();
 }
 
 /// <summary>The changing side of a town.</summary>
 public sealed class Port
 {
+    public int Population { get; set; }
+    public int Garrison { get; set; }
+    public int Fort { get; set; }
+    public double Wealth { get; set; }
+    public string Governor { get; set; } = "";
+    public double TreatyUntil { get; set; }
+    public double StormUntil { get; set; }
+    public Dictionary<Good, double> RaidUntil { get; init; } = [];
+    public List<Overdue> Expected { get; init; } = [];
+    public double Inspection { get; set; }
+    public string Tidings { get; set; } = "";
+    public double TidingsUntil { get; set; }
+    public int Visits { get; set; }
+    public int Deliveries { get; set; }
+    public Dictionary<string, Report> Post { get; init; } = [];
     public required Dictionary<Good, double> Stores { get; init; }
     public required double Purse { get; set; }
     public required double Men { get; set; }
@@ -123,6 +139,7 @@ public sealed class CareerState
     public required double Moved { get; set; }
     public required Company Company { get; init; }
     public required Dictionary<Nation, double> Standing { get; init; }
+    public Dictionary<string, Report> Notebook { get; init; } = [];
     public required Dictionary<string, Port> Ports { get; init; }
     public required List<Vessel> Vessels { get; init; }
     public required List<Prize> Prizes { get; init; }

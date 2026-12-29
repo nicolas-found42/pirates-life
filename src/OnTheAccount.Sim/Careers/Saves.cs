@@ -23,7 +23,6 @@ public sealed record SaveFile
 
         if (version > Sim.Career.SaveVersion) throw new DataFileException(name, "version", $"is {version}, from a newer version of the game");
         if (version < 1) throw new DataFileException(name, "version", "is not a supported save version");
-        // Older versions are changed into the present one here, a version at a time, once there are any.
         return DataFile.Parse<SaveFile>(json, name);
     }
 }

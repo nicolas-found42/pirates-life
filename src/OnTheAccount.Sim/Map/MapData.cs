@@ -14,11 +14,15 @@ public sealed record MapData
 
     /// <summary>Outlines of the land, each a list of x and z in turn.</summary>
     [Limits(-20000, 20000)] public required double[][] Coasts { get; init; }
+    /// <summary>Number of source outlines in each chart region, before the seams are joined.</summary>
+    public required Dictionary<string, int> Regions { get; init; }
+    public required LandmarkData[] Landmarks { get; init; }
     public required BankData[] Banks { get; init; }
     public required PeakData[] Peaks { get; init; }
     public required Dictionary<string, HarbourData> Harbours { get; init; }
 
     /// <summary>Where ships come from and leave for places off the map.</summary>
+    public required Dictionary<string, Vec2> Waypoints { get; init; }
     public required Dictionary<string, PassageData> Passages { get; init; }
 }
 
@@ -42,6 +46,9 @@ public sealed record PeakData
 
 public sealed record HarbourData
 {
+    /// <summary>The name on the earlier chart, and an inland market served by a coastal landing.</summary>
+    public string? ChartName { get; init; }
+    public Vec2? Inland { get; init; }
     public required string Name { get; init; }
 
     /// <summary>Where ships anchor.</summary>
@@ -62,4 +69,16 @@ public sealed record PassageData
     public required string Name { get; init; }
     [Limits(-20000, 20000)] public required double X { get; init; }
     [Limits(-20000, 20000)] public required double Z { get; init; }
+}
+
+/// <summary>A visible feature, distinct from a trading harbour.</summary>
+public sealed record LandmarkData
+{
+    public required string Name { get; init; }
+    public required string Model { get; init; }
+    public required string Kind { get; init; }
+    [Limits(-20000, 20000)] public required double X { get; init; }
+    [Limits(-20000, 20000)] public required double Z { get; init; }
+    public Vec2 Spot() => new(X, Z);
+    public bool Offshore() => Kind is "Shipwreck" or "Reef";
 }

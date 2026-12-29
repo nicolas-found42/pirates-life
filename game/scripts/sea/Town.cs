@@ -12,8 +12,11 @@ public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land 
     /// <summary>What stands where: metres to the right along the shore, metres inland, and degrees turned.</summary>
     private (string Part, float Right, float Inland, float Turn)[] Plan()
     {
-        var house = nation switch { Nation.England => "house_english", Nation.Spain => "house_spanish", Nation.France => "house_french", _ => "shack" };
-        var church = nation switch { Nation.England => "church_english", Nation.Spain => "church_spanish", Nation.France => "chapel_french", _ => "hut_market" };
+        if (nation is Nation.Kalinago or Nation.Miskitu)
+            return [("hut_market", 0, 6, 0), ("shack", 18, 18, 8), ("shack", -14, 20, -7), ("palm_clump", 30, 9, 0),
+                ("garden", 4, 32, 0), ("banana", -22, 11, 0), ("shack", -35, 25, 15), ("palm", 8, 15, 0)];
+        var house = nation switch { Nation.Netherlands or Nation.England => "house_english", Nation.Spain => "house_spanish", Nation.France => "house_french", _ => "shack" };
+        var church = nation switch { Nation.England => "church_english", Nation.Spain => "church_spanish", Nation.France or Nation.Netherlands => "chapel_french", _ => "hut_market" };
         List<(string, float, float, float)> plan =
         [
             (church, 2, 23, 0), ("governor_house", -4, 60, 0),
@@ -24,15 +27,16 @@ public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land 
         ];
         plan.AddRange(nation switch
         {
+            Nation.Netherlands => [("windmill", 64, 20, 0), ("windmill", -68, 15, 0), ("warehouse", 45, -4, 0), ("fort_round", -55, 33, 0)],
             Nation.England => [("fort_star", 84, 29, 0), ("windmill", -45, 43, 0)],
             Nation.Spain => [("fort_star", -84, 29, 0), (house, 38, 30, 0), (house, -34, 32, 0)],
             Nation.France => [("fort_round", 70, -6, 0), ("lighthouse", -72, -14, 0), ("hut_market", -8, 4, 0)],
             _ => [("fort_round", 62, 22, 0), ("beached_hulk", -48, -24, 70), (house, -8, 32, 10), ("palm_clump", -26, 4, 20)],
         });
-        var cottage = nation switch { Nation.England => "cottage_english", Nation.Spain => "cottage_spanish", Nation.France => "cottage_french", _ => "cottage_pirate" };
+        var cottage = nation switch { Nation.England => "cottage_english", Nation.Spain => "cottage_spanish", Nation.France or Nation.Netherlands => "cottage_french", _ => "cottage_pirate" };
         plan.AddRange([("palm_clump", 51, 11, 0), ("palm_clump", -58, 11, 90), ("cart", 15, -14, 58), ("well", -9, 5, 12), ("garden", -27, 31, -6),
                        ("banana", 33, 11, 66), ("hut_market", -44, -18, 8), ("sea_grape", 44, 7, 0)]);
-        var random = new SimRandom((ulong)(harbour.TownX + 3000));
+        var random = new SimRandom((ulong)(harbour.TownX + 16000));
         for (var row = 0; row < 6; row++)
             for (var column = -6; column <= 6; column++)
             {
@@ -88,6 +92,16 @@ public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land 
             }
         }
 
+        if (harbour.Inland is { } market)
+        {
+            Put("church_spanish", market.ToScene(land.HeightAt(market)), facing);
+            foreach (var gap in new[] { -20, 20 })
+            {
+                var plot = market + right * gap;
+                Put("house_spanish", plot.ToScene(land.HeightAt(plot)), facing);
+            }
+        }
+
         // The dock runs out from the beach, to one side of the anchorage.
         var pier = harbour.Town() + right * 27;
         for (var i = 0; i < 36 && chart.FromShore(pier) > -4; i++) pier -= ahead * 2;
@@ -100,7 +114,7 @@ public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land 
 
         AddChild(new Label3D
         {
-            Text = harbour.Name, Position = harbour.Town().ToScene(58), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, NoDepthTest = true,
+            Text = harbour.Inland is null ? harbour.Name : $"{harbour.Name} · landing", Position = harbour.Town().ToScene(58), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, NoDepthTest = true,
             PixelSize = 0.0008f, FontSize = 46, OutlineSize = 16, Modulate = Ui.Paper, OutlineModulate = Ui.Ink, Font = Ui.Heading, VisibilityRangeEnd = 1300,
         });
         AddChild(new Sprite3D
@@ -122,8 +136,9 @@ public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land 
         Art.Repaint(flag, "flag", m => (m.AlbedoTexture, m.AlbedoColor, m.VertexColorUseAsAlbedo) = (Flags.Of(nation), Colors.White, false));
     }
 
-    public void Fly(double windFrom, float clock)
+    public void Fly(double windFrom, float clock, Vec2 player)
     {
+        if ((player - harbour.Town()).Length > 1850) return;
         if (arms is not null && !Options.Now.CalmCamera) arms.Rotation = new Vector3(0, 0, clock * 0.36f);
         foreach (var flag in flags) flag.GlobalRotation = new Vector3(0, Mathf.DegToRad((float)-(windFrom + 180)) + Mathf.Sin(clock * 5 + flag.GlobalPosition.X) * 0.1f, 0);
     }

@@ -8,20 +8,14 @@ public partial class ChartSheet(CareerStage stage) : CareerSheet(stage)
 {
     private ChartView view = null!;
 
-    protected override string Title => "Chart";
-    protected override string Subtitle => $"{Career.Date:d MMMM yyyy}. Wind from the {CareerStage.Compass(Career.World.Wind.From)}.";
+    private bool landmarks;
+
+    protected override string Title => landmarks ? "Landmarks" : "Chart";
+    protected override string Subtitle => landmarks ? "Clues, settlements and reefs by distance from you." : $"{Career.Date:d MMMM yyyy}. Wind from the {CareerStage.Compass(Career.World.Wind.From)}.";
     protected override (float Left, float Right) Place => (0.71f, 0.99f);
     protected override bool Widens => false;
 
-    /// <summary>A rough guess of the days it takes to sail somewhere, allowing for the wind on the way.</summary>
-    public static double Days(Career career, string place)
-    {
-        var (world, chart) = (career.World, career.Rules.Chart);
-        var bearing = (chart.Places[place] - career.Player.Position).Bearing;
-        // Ships that can't point straight there tack, which makes about half their speed good.
-        var share = Math.Max(0.45, career.Flagship.WindShare(Angles.Between(bearing, world.Wind.From)) * 0.85);
-        return chart.StillToSail(place, career.Player.Position) / (career.Flagship.Speed * share * world.Tuning.Sailing.TravelSpeed) / world.Tuning.Clock.TravelSecondsPerDay;
-    }
+    public static double Days(Career career, string place) => career.PassageDays(place);
 
     public static string TravelTime(Career career, string place)
     {
@@ -38,7 +32,22 @@ public partial class ChartSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
+        ports.Clear();
         var chart = Career.Rules.Chart;
+        if (landmarks)
+        {
+            foreach (var (key, mark) in chart.Marks.OrderBy(m => (m.Value.Spot() - Career.Player.Position).Length))
+            {
+                var near = chart.Map.Harbours.MinBy(h => (h.Value.Town() - mark.Spot()).Length).Key;
+                var direction = CareerStage.Compass((mark.Spot() - chart.Map.Harbours[near].Town()).Bearing);
+                var entry = Choice($"{mark.Name}\n{direction} of {Career.PlaceName(near)}", () => Steer(key));
+                entry.FocusEntered += () => view.Point(mark, near, key);
+                entry.MouseEntered += () => view.Point(mark, near, key);
+                ports.Add(entry);
+            }
+            Foot.Say("I  ports     Enter  course     [ ]  page", "{R3}  ports    {A}  course    {L1} {R1}  page");
+            return;
+        }
         foreach (var (key, harbour) in chart.Map.Harbours.OrderBy(h => chart.StillToSail(h.Key, Career.Player.Position)))
         {
             var town = Career.Rules.Data.Towns[key];
@@ -46,11 +55,31 @@ public partial class ChartSheet(CareerStage stage) : CareerSheet(stage)
             var state = Career.Refusal(key) is not null ? "shut to you" : town.Haven ? "takes anyone" : "open to you";
             var button = Choice($"{(Stage.Course == key ? "◆ " : "")}{harbour.Name}\n{(town.Nation == Nation.Pirates ? "Pirates" : Career.Of(town.Nation))}, {state}{(here ? "" : $", {TravelTime(Career, key)}")}", () => Steer(key), here ? "You are here." : null);
             button.FocusEntered += () => view.Point(key);
+            button.MouseEntered += () => view.Point(key);
+            ports.Add(button);
         }
 
         if (Stage.Course is not null) Choice("No course", () => Steer(null));
         Choice("Close", Back);
-        Foot.Say("Enter  steer for it      Esc  close", "{A}  steer for it      {B}  close");
+        Foot.Say("I  landmarks     Enter  course     [ ]  page", "{R3}  landmarks   {A}  course   {L1} {R1}  page");
+    }
+
+    private readonly List<Button> ports = [];
+
+    public override void Detail()
+    {
+        landmarks = !landmarks;
+        Refresh();
+        ports.First(b => !b.Disabled).GrabFocus();
+    }
+
+    public override void Turn(int by)
+    {
+        var index = ports.FindIndex(p => p.HasFocus());
+        if (index < 0) index = 0;
+        index = Math.Clamp(index + by * 6, 0, ports.Count - 1);
+        if (ports[index].Disabled) index = Math.Clamp(index + 1, 0, ports.Count - 1);
+        ports[index].GrabFocus();
     }
 
     private void Steer(string? key)
@@ -64,7 +93,19 @@ public partial class ChartSheet(CareerStage stage) : CareerSheet(stage)
 public partial class ChartView(CareerStage stage) : Control
 {
     private static ImageTexture? drawn;
+    private ImageTexture? detail;
+    private LandmarkData? surveyed;
     private string? pointed;
+    private LandmarkData? focus;
+
+    private Vec2 lookout;
+
+    public void Point(LandmarkData mark, string near, string key)
+    {
+        (focus, pointed) = (mark, near);
+        lookout = Chart.Aim(key);
+        QueueRedraw();
+    }
 
     private Career Career => stage.Career;
     private Chart Chart => stage.Career.Rules.Chart;
@@ -78,24 +119,27 @@ public partial class ChartView(CareerStage stage) : Control
 
     public void Point(string key)
     {
-        pointed = key;
+        (focus, pointed) = (null, key);
         QueueRedraw();
     }
 
     /// <summary>Coasts in ink over a wash, with shallows dotted, on a clear ground so the paper shows.</summary>
-    private static ImageTexture Survey(Chart chart)
+    private static ImageTexture Survey(Chart chart, Vector2 fraction = default, double zoom = 1)
     {
-        const int fine = 3;
+        var spacing = zoom == 1 ? 10 : 2.5;
         var map = chart.Map;
-        var (wide, high) = ((int)((map.East - map.West) / Chart.Cell * fine), (int)((map.South - map.North) / Chart.Cell * fine));
+        var x0 = map.West + fraction.X * (map.East - map.West);
+        var z0 = map.North + fraction.Y * (map.South - map.North);
+        var wide = (int)((map.East - map.West) / (spacing * zoom));
+        var high = (int)((map.South - map.North) / (spacing * zoom));
         var pixels = new byte[wide * high * 4];
         Parallel.For(0, high, y =>
         {
             for (var x = 0; x < wide; x++)
             {
-                var at = new Vec2(map.West + x * Chart.Cell / fine, map.North + y * Chart.Cell / fine);
+                var at = new Vec2(x0 + x * spacing, z0 + y * spacing);
                 var (shore, shoal) = (chart.FromShore(at), chart.FromShoal(at));
-                Color colour = Math.Abs(shore) < 3.2 ? new Color("4a3826")
+                Color colour = Math.Abs(shore) < spacing ? new Color("4a3826")
                     : shore < 0 ? new Color("a9b87c") { A = shore > -26 ? 0.95f : 0.62f }
                     : shoal < 0 && (x % 7, y % 7) is (0 or 1, 0 or 1) ? new Color("3f7a86", 0.95f)
                     : shoal < 0 ? new Color("6fb0b2", 0.45f)
@@ -115,10 +159,15 @@ public partial class ChartView(CareerStage stage) : Control
         var map = Chart.Map;
         DrawTextureRect(Art.Picture("scenes/chart_paper.jpg"), new Rect2(Vector2.Zero, Size), false);
         var (across, down) = ((float)(map.East - map.West), (float)(map.South - map.North));
-        var scale = Mathf.Min((Size.X - 90) / across, (Size.Y - 90) / down);
-        var corner = (Size - new Vector2(across, down) * scale) / 2;
+        var scale = Mathf.Min((Size.X - 90) / across, (Size.Y - 254) / down);
+        var corner = (Size - new Vector2(across, down) * scale) / 2 + new Vector2(0, 12);
         Vector2 On(Vec2 at) => corner + new Vector2((float)(at.X - map.West), (float)(at.Z - map.North)) * scale;
         var frame = new Rect2(corner, new Vector2(across, down) * scale);
+        if (focus is { } mark)
+        {
+            LocalChart(mark, pointed!, frame, On(mark.Spot()));
+            return;
+        }
         DrawTextureRect(drawn!, frame, false);
         DrawRect(frame, new Color(Ui.Ink, 0.7f), false, 2);
         DrawRect(frame.Grow(6), new Color(Ui.Ink, 0.4f), false, 1);
@@ -131,25 +180,67 @@ public partial class ChartView(CareerStage stage) : Control
             Letter("Storm", On(storm.Position), 17, middle: true);
         }
 
-        foreach (var bank in map.Banks.Where(b => b.Radius >= 55)) Letter(bank.Name, On(new Vec2(bank.X, bank.Z)) + new Vector2(0, 4), 12, middle: true, faint: true);
-        foreach (var passage in map.Passages.Values) Letter(passage.Name, On(new Vec2(passage.X, passage.Z)) + new Vector2(0, passage.Z < 0 ? 22 : -10), 14, middle: passage.X > map.West + 400, faint: true);
+        // The arrows point with the water. Sample the same current that moves the ship.
+        for (var x = -10900; x < 9200; x += 1630)
+            for (var z = -5550; z < 5500; z += 1310)
+            {
+                var at = new Vec2(x, z);
+                if (Chart.StillToSail("havana", at) >= 1e6) continue;
+                var current = Passage.Current(Chart, at);
+                if (current.Length < 1.4) continue;
+                var dir = Vector2.Up.Rotated(Mathf.DegToRad((float)current.Bearing));
+                var ink = new Color("307585", .74f);
+                var tip = On(at) + dir * 11;
+                DrawLine(On(at) - dir * 10, tip, ink, 1.7f, true);
+                DrawPolyline([tip - dir.Rotated(.48f) * 8, tip, tip - dir.Rotated(-.48f) * 8], ink, 1.7f, true);
+            }
+
+        Letter("G U L F   O F   M E X I C O", On(new Vec2(-8070, -3670)), 15, true, true);
+        Letter("C A R I B B E A N    S E A", On(new Vec2(300, 2260)), 16, true, true);
+        Letter("A T L A N T I C", On(new Vec2(5800, -4030)), 15, true, true);
+        Letter("Panama countercurrent", On(new Vec2(-1960, 3970)), 14, true, true);
 
         if ((pointed ?? stage.Course) is { } going && going != Career.State.InPort)
         {
-            Vec2[] way = [Career.Player.Position, .. Chart.RouteFrom(Career.Player.Position, going)];
+            Vec2[] way = [Career.Player.Position, .. Career.Plot(going).Way];
             for (var i = 1; i < way.Length; i++) DrawDashedLine(On(way[i - 1]), On(way[i]), Ui.Red, 2.5f, 9);
         }
 
+        var selected = pointed ?? stage.Course ?? Career.State.InPort;
+        if (selected is not null && Chart.Marks.ContainsKey(selected)) selected = Career.State.InPort;
+        var reserved = new List<Rect2> { new(On(Career.Player.Position) - Vector2.One * 23, Vector2.One * 46) };
         foreach (var (key, harbour) in map.Harbours)
         {
-            var town = Career.Rules.Data.Towns[key];
             var at = On(harbour.Town());
-            var flag = new Rect2(at + new Vector2(-15, -26), new Vector2(30, 18));
-            DrawLine(at, at + new Vector2(-15, -26), Ui.Ink, 2);
-            DrawTextureRect(Flags.Of(town.Nation), flag, false);
-            DrawCircle(at, key == pointed ? 7 : 4.5f, key == pointed ? Ui.Red : Ui.Ink);
-            var above = harbour.Seaward is > 90 and < 270;
-            Letter(harbour.Name + (Career.Refusal(key) is null ? "" : " (shut)"), at + new Vector2(0, above ? -34 : 24), 20, middle: true);
+            if (harbour.Inland is { } market)
+            {
+                DrawDashedLine(at, On(market), Ui.Ink, 1.8f, 3);
+                DrawRect(new Rect2(On(market) - Vector2.One * 3, Vector2.One * 6), Ui.Ink);
+            }
+            var nation = Career.Rules.Data.Towns[key].Nation;
+            var dot = Flags.Stripe(nation);
+            DrawCircle(at, 5, Ui.Ink);
+            DrawCircle(at, 4, Ui.Paper);
+            DrawCircle(at, 3, dot);
+            if (Career.Refusal(key) is not null) DrawLine(at + new Vector2(-5, 5), at + new Vector2(5, -5), Ui.Red, 2);
+            reserved.Add(new Rect2(at - Vector2.One * 6, Vector2.One * 12));
+        }
+        foreach (var key in new[] { selected, "veracruz", "barbados", "havana", "augustine", "portRoyal", "cartagena", "curacao", "sanJuan", "campeche", "trujillo", "nassau", "martinique", "portobelo" }.Distinct())
+        {
+            if (key is null) continue;
+            var harbour = map.Harbours[key];
+            var at = On(harbour.Town());
+            var size = key == selected ? 19 : 15;
+            var width = Ui.Heading.GetStringSize(harbour.Name, HorizontalAlignment.Left, -1, Ui.Points(size)).X;
+            foreach (var offset in new[] { -18, 18, -38, 38 })
+            {
+                var pos = new Vector2(Math.Clamp(at.X, frame.Position.X + width / 2 + 6, frame.End.X - width / 2 - 6), at.Y + offset);
+                var box = new Rect2(pos - new Vector2(width / 2 + 4, 10), new Vector2(width + 8, 20));
+                if (!frame.Encloses(box) || reserved.Any(b => b.Intersects(box))) continue;
+                reserved.Add(box);
+                Letter(harbour.Name, pos + new Vector2(0, 5), size, true);
+                break;
+            }
         }
 
         foreach (var ship in stage.InSight)
@@ -166,22 +257,148 @@ public partial class ChartView(CareerStage stage) : Control
         DrawPolyline([Point(0, 17), Point(140, 11), Point(180, 5), Point(-140, 11), Point(0, 17)], Ui.Ink, 1.5f, true);
         DrawArc(me, 23, 0, Mathf.Tau, 32, Ui.Red, 2, true);
 
-        // The wind, blowing across the foot of the sheet, and what the marks mean.
-        var rose = frame.Position + new Vector2(60, frame.Size.Y + 68);
+        if (selected is { } port)
+        {
+            var at = On(map.Harbours[port].Town());
+            DrawArc(at, 10, 0, Mathf.Tau, 32, Ui.Red, 3, true);
+            DrawCircle(at, 5, Ui.Red);
+            Describe(port, frame);
+        }
+
+        var rose = frame.Position + new Vector2(40, frame.Size.Y + 64);
         var blow = Vector2.Up.Rotated(Mathf.DegToRad((float)world.Wind.From + 180));
-        DrawArc(rose, 38, 0, Mathf.Tau, 40, new Color(Ui.Ink, 0.6f), 1.5f, true);
-        DrawLine(rose - blow * 32, rose + blow * 26, Ui.Ink, 3, true);
-        DrawColoredPolygon([rose + blow * 36, rose + blow.Rotated(2.6f) * 14 + blow * 24, rose + blow.Rotated(-2.6f) * 14 + blow * 24], Ui.Ink);
-        Letter($"Wind from the {CareerStage.Compass(world.Wind.From)}", rose + new Vector2(52, 5), 17);
-        var legend = rose + new Vector2(310, 0);
+        DrawArc(rose, 32, 0, Mathf.Tau, 40, new Color(Ui.Ink, .6f), 1.5f, true);
+        DrawLine(rose - blow * 25, rose + blow * 23, Ui.Ink, 3, true);
+        DrawColoredPolygon([rose + blow * 28, rose + blow.Rotated(2.6f) * 12 + blow * 19, rose + blow.Rotated(-2.6f) * 12 + blow * 19], Ui.Ink);
+        var weather = Passage.HurricaneSeason(Career.Date) ? "Hurricane season" : Passage.Norther(Career.Date, Career.Player.Position) > 0 ? "Winter norther" : "Trade winds";
+        Letter(weather, rose + new Vector2(50, -5), 20);
+        Letter($"From the {CareerStage.Compass(world.Wind.From)}", rose + new Vector2(50, 19), 16, faint: true);
+        var legend = rose + new Vector2(frame.Size.X * .36f, 0);
+        if (frame.Size.X < 860 * Ui.Scale)
+        {
+            Letter("You  ○    Ship  ■    Hunter  ▲", legend + new Vector2(0, -5), 16);
+            Letter("Current  →    Shallows  ···", legend + new Vector2(0, 19), 16);
+            return;
+        }
         DrawArc(legend, 10, 0, Mathf.Tau, 24, Ui.Red, 2, true);
-        Letter("You", legend + new Vector2(18, 5), 17);
-        DrawRect(new Rect2(legend + new Vector2(80, -5), new Vector2(10, 10)), Ui.Ink);
-        Letter("Ship in sight", legend + new Vector2(98, 5), 17);
-        DrawColoredPolygon([legend + new Vector2(234, -8), legend + new Vector2(242, 7), legend + new Vector2(226, 7)], Ui.Red);
-        Letter("Hunting you", legend + new Vector2(250, 5), 17);
-        for (var i = 0; i < 9; i++) DrawCircle(legend + new Vector2(374 + i % 3 * 7, -7 + i / 3 * 7), 1.7f, new Color("3f7a86"));
-        Letter("Shallows", legend + new Vector2(400, 5), 17);
+        Letter("You", legend + new Vector2(17, 5), 17);
+        DrawRect(new Rect2(legend + new Vector2(84, -5), new Vector2(10, 10)), Ui.Ink);
+        Letter("Ship", legend + new Vector2(102, 5), 17);
+        DrawColoredPolygon([legend + new Vector2(185, -8), legend + new Vector2(193, 7), legend + new Vector2(177, 7)], Ui.Red);
+        Letter("Hunter", legend + new Vector2(201, 5), 17);
+        Letter("→   Current", legend + new Vector2(300, 5), 17);
+        for (var i = 0; i < 9; i++) DrawCircle(legend + new Vector2(434 + i % 3 * 6, -6 + i / 3 * 6), 1.7f, new Color("3f7a86"));
+        Letter("Shallows", legend + new Vector2(458, 5), 17);
+    }
+
+    // A local survey with the whole Caribbean in the lower corner. Use the same
+    // projection as the overview and clip the source rect at the atlas edges.
+    private void LocalChart(LandmarkData mark, string near, Rect2 frame, Vector2 overview)
+    {
+        const float zoom = 7;
+        var spot = mark.Spot();
+        var size = frame.Size / zoom;
+        var origin = (overview - size / 2).Clamp(frame.Position, frame.End - size);
+        if (mark != surveyed)
+        {
+            detail?.Dispose();
+            detail = Survey(Chart, (origin - frame.Position) / frame.Size, zoom);
+            surveyed = mark;
+        }
+        DrawTextureRect(detail!, frame, false);
+        DrawRect(frame, Ui.Ink, false, 2);
+        DrawRect(frame.Grow(6), new Color(Ui.Ink, .4f), false, 1);
+        var scale = frame.Size.X * zoom / (Chart.Map.East - Chart.Map.West);
+        var chosen = frame.Position + (overview - origin) * zoom;
+        Vector2 Local(Vec2 at) => chosen + new Vector2((float)(at.X - spot.X), (float)(at.Z - spot.Z)) * (float)scale;
+        var caption = frame.Position + new Vector2(0, -86);
+        Letter(mark.Name, caption, 30);
+        Letter(mark.Kind, caption + new Vector2(0, 36), 18, faint: true);
+        var delta = spot - Chart.Map.Harbours[near].Town();
+        var location = caption + new Vector2(frame.Size.X * .43f, 0);
+        Letter($"{delta.Length:0} m {CareerStage.Compass(delta.Bearing)} of {Career.PlaceName(near)}", location, 21);
+        var away = spot - Career.Player.Position;
+        Letter($"From your ship   {away.Bearing:000}°   ·   {away.Length / 1000:0.0} km", location + new Vector2(0, 36), 18);
+
+        var insetX = chosen.X < frame.GetCenter().X ? frame.Size.X * .76f - 14 : 14;
+        var inset = new Rect2(frame.Position + new Vector2(insetX, frame.Size.Y * .76f - 14), frame.Size * .24f);
+        var used = new List<Rect2> { inset, new(chosen - Vector2.One * 19, Vector2.One * 38) };
+        void LabelPoint(Vector2 at, string name, bool port)
+        {
+            if (!frame.Grow(-6).HasPoint(at)) return;
+            if (port) DrawCircle(at, 6, Ui.Ink);
+            else DrawColoredPolygon([at + new Vector2(0, -6), at + new Vector2(5, 4), at + new Vector2(-5, 4)], Ui.Red);
+            var width = Ui.Heading.GetStringSize(name, HorizontalAlignment.Left, -1, Ui.Points(16)).X;
+            foreach (var dy in new[] { 20, -20, 40, -40 })
+            {
+                var pos = new Vector2(Math.Clamp(at.X, frame.Position.X + width / 2 + 5, frame.End.X - width / 2 - 5), at.Y + dy);
+                var box = new Rect2(pos - new Vector2(width / 2 + 4, 12), new Vector2(width + 8, 24));
+                if (!frame.Encloses(box) || used.Any(b => b.Intersects(box))) continue;
+                used.Add(box);
+                Letter(name, pos + new Vector2(0, 6), 16, true, !port);
+                break;
+            }
+        }
+        foreach (var h in Chart.Map.Harbours.Values)
+        {
+            var at = Local(h.Town());
+            if (h.Inland is { } inland && frame.HasPoint(at) && frame.HasPoint(Local(inland)))
+            {
+                DrawDashedLine(at, Local(inland), Ui.Ink, 2, 5);
+                DrawCircle(Local(inland), 4, Ui.Ink);
+            }
+            LabelPoint(at, h.Name, true);
+        }
+        foreach (var m in Chart.Map.Landmarks) LabelPoint(Local(m.Spot()), m.Name, false);
+        DrawRect(inset, new Color("eedfbe"));
+        DrawTextureRect(drawn!, inset, false);
+        DrawRect(inset, Ui.Ink, false, 1.7f);
+        DrawRect(new Rect2(inset.Position + (origin - frame.Position) * .24f, size * .24f), Ui.Red, false, 2);
+        var target = Local(lookout);
+        if (frame.HasPoint(target))
+        {
+            DrawDashedLine(target, chosen, Ui.Red, 1.5f, 4);
+            DrawArc(target, 6, 0, Mathf.Tau, 20, new Color("216979"), 3, true);
+        }
+        DrawArc(chosen, 14, 0, Mathf.Tau, 32, Ui.Red, 2.5f, true);
+        var foot = frame.Position + new Vector2(0, frame.Size.Y + 62);
+        Letter("▲  Landmark      ●  Port      ○  Safe approach", foot, 17);
+        var ruler = foot + new Vector2(frame.Size.X * .58f, -5);
+        DrawLine(ruler, ruler + new Vector2((float)scale * 500, 0), Ui.Ink, 3);
+        Letter("500 m", ruler + new Vector2((float)scale * 500 + 13, 5), 17);
+    }
+
+    private void Describe(string port, Rect2 frame)
+    {
+        var at = new Vector2(frame.Position.X, frame.Position.Y / 2 - 19);
+        var town = Career.Rules.Data.Towns[port];
+        var report = Career.Knows(port);
+        var days = Career.PassageDays(port);
+        DrawTextureRect(Flags.Of(town.Nation), new Rect2(at + new Vector2(0, -23), new Vector2(54, 32)), false);
+        var harbour = Chart.Map.Harbours[port];
+        var suffix = harbour.Inland is null ? "" : " · landing";
+        Letter(Career.PlaceName(port) + suffix, at + new Vector2(70, 2), 24);
+        Letter(days < 1 ? "In the roadstead" : $"Est. {Career.Date.AddDays((int)Math.Ceiling(days)):d MMM yyyy}   ·   {days:0} days", at + new Vector2(0, 34), 18);
+        var detail = at + new Vector2(frame.Size.X * .45f, 0);
+        if (report is null)
+        {
+            var exports = town.Stores.MaxBy(pair => pair.Value.Makes - pair.Value.Uses).Key;
+            Letter($"Known for {Career.Rules.Data.Goods[exports].Name.ToLowerInvariant()}", detail, 21);
+            var hint = harbour.Inland is not null ? "The dotted trail leads to the inland market." :
+                harbour.ChartName is { } old && old != harbour.Name ? $"On earlier charts as {old}" : "No report yet. Ask at the tavern.";
+            Letter(hint, detail + new Vector2(0, 32), 17, faint: true);
+            return;
+        }
+        var stale = Career.Stale(report);
+        Letter($"{Career.ReportDate(report):d MMM yyyy}   ·   {report.Source}{(stale ? "   ·   OLD NEWS" : "")}", at + new Vector2(0, 61), 15, faint: !stale);
+        var index = 0;
+        foreach (var good in Career.Goods)
+        {
+            var cell = detail + new Vector2(index % 3 * frame.Size.X * .185f, index / 3 * 25 - 1);
+            var name = good == Good.Cloth ? "Tools" : Career.Rules.Data.Goods[good].Name;
+            Letter($"{name}  {(report.Approximate ? "≈" : "")}{report.Prices[good]}", cell, 16, faint: stale);
+            index++;
+        }
     }
 
     private void Letter(string text, Vector2 at, int size, bool middle = false, bool faint = false)

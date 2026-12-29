@@ -4,54 +4,91 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>The chart sets the waterline. A finer mesh follows it round the bays and up the hills.</summary>
-public partial class Land(Chart chart) : Node3D
+public partial class Land(Chart chart, World world) : Node3D
 {
     private const int Piece = 64;
     private const float Step = (float)Chart.Cell / 2;
     private readonly HarbourData[] towns = [.. chart.Map.Harbours.Values];
     private readonly Dictionary<string, Mesh> stock = [];
-    private readonly List<(string Name, Vec2 Spot, float Radius)> landmarks = [];
+    private readonly Vec2[] clearings = [.. chart.Map.Landmarks.Where(m => !m.Offshore()).Select(m => m.Spot()),
+        .. chart.Map.Harbours.Values.Where(t => t.Inland.HasValue).Select(t => t.Inland!.Value)];
+
+    private readonly Dictionary<(int X, int Z), Node3D> pieces = [];
+    private readonly Queue<(int X, int Z)> waiting = [];
+    private (int X, int Z) centre;
+    private ShaderMaterial paint = null!;
+    private const int Radius = 7;
 
     public override void _Ready()
     {
-        var paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/land.gdshader") };
+        paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/land.gdshader") };
         foreach (var kind in new[] { "sand", "grass", "scrub", "forest", "earth", "rock" })
             paint.SetShaderParameter(kind, Art.Picture($"textures/{kind}_colour.jpg"));
         paint.SetShaderParameter("mottling", Art.Picture("textures/foam.jpg"));
         paint.SetShaderParameter("stone_normal", Art.Picture("textures/rock_normal.jpg"));
-        FindLandmarks();
-        var pieces = from row in Enumerable.Range(0, (2 * (chart.Rows - 1) + Piece - 1) / Piece)
-                     from column in Enumerable.Range(0, (2 * (chart.Columns - 1) + Piece - 1) / Piece)
-                     select (column, row);
-        foreach (var mesh in pieces.AsParallel().AsOrdered().Select(p => Raise(p.column * Piece, p.row * Piece)).ToArray())
+        Survey();
+        foreach (var (tile, mesh) in waiting.AsParallel().AsOrdered().Select(t => (t, Raise(t.X * Piece, t.Z * Piece))).ToArray())
+            ShowPiece(tile, mesh);
+        waiting.Clear();
+    }
+
+    private (int X, int Z) Tile => ((int)((world.Player.Position.X - chart.Left) / (Piece * Step)),
+        (int)((world.Player.Position.Z - chart.Top) / (Piece * Step)));
+
+    // Shore distance is a lower bound on the distance to every piece of dry ground.
+    // Only build tiles near the camera. Never upload a whole new row in a single frame.
+    private void Survey()
+    {
+        centre = Tile;
+        int Distance((int X, int Z) t) => Math.Max(Math.Abs(t.X - centre.X), Math.Abs(t.Z - centre.Z));
+        foreach (var key in pieces.Keys.Where(t => Distance(t) > Radius + 1).ToArray())
         {
-            if (mesh.Indices.Count == 0) continue;
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = mesh.Points;
-            arrays[(int)Mesh.ArrayType.Normal] = mesh.Normals;
-            arrays[(int)Mesh.ArrayType.TexUV] = mesh.Cover;
-            arrays[(int)Mesh.ArrayType.TexUV2] = mesh.Streets;
-            arrays[(int)Mesh.ArrayType.Index] = mesh.Indices.ToArray();
-            var built = new ArrayMesh();
-            built.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            built.SurfaceSetMaterial(0, paint);
-            AddChild(new MeshInstance3D { Mesh = built });
-            foreach (var (name, spots) in mesh.Plants)
+            pieces[key].QueueFree();
+            pieces.Remove(key);
+        }
+        waiting.Clear();
+        for (var z = centre.Z - Radius; z <= centre.Z + Radius; z++)
+            for (var x = centre.X - Radius; x <= centre.X + Radius; x++)
             {
-                var range = name switch { "grass" or "driftwood" => 390, "tree_clump" => 590, "palm" or "rocks" => 1150, _ => 690 };
-                Plant(name, spots, range);
-                if (name == "tree_clump") Plant("grove_far", spots, 1550, range);
+                if (x < 0 || z < 0 || x * Piece >= 2 * (chart.Columns - 1) || z * Piece >= 2 * (chart.Rows - 1) || pieces.ContainsKey((x, z))) continue;
+                var mid = new Vec2(chart.Left + (x + .5) * Piece * Step, chart.Top + (z + .5) * Piece * Step);
+                if (chart.FromShore(mid) <= Piece * Step * .71 + 18 ||
+                    chart.Map.Landmarks.Any(m => m.Offshore() && (m.Spot() - mid).Length <= Piece * Step * .71))
+                    waiting.Enqueue((x, z));
             }
-        }
-        foreach (var (name, at, _) in landmarks)
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Tile != centre) Survey();
+        if (waiting.TryDequeue(out var tile)) ShowPiece(tile, Raise(tile.X * Piece, tile.Z * Piece));
+    }
+
+    private void ShowPiece((int X, int Z) tile, Ground mesh)
+    {
+        var group = pieces[tile] = new Node3D();
+        AddChild(group);
+        foreach (var mark in chart.Map.Landmarks)
+            if ((int)((mark.X - chart.Left) / (Piece * Step)) == tile.X && (int)((mark.Z - chart.Top) / (Piece * Step)) == tile.Z)
+                PlaceMark(group, mark);
+        if (mesh.Indices.Count == 0) return;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = mesh.Points;
+        arrays[(int)Mesh.ArrayType.Normal] = mesh.Normals;
+        arrays[(int)Mesh.ArrayType.TexUV] = mesh.Cover;
+        arrays[(int)Mesh.ArrayType.TexUV2] = mesh.Streets;
+        arrays[(int)Mesh.ArrayType.Index] = mesh.Indices.ToArray();
+        var built = new ArrayMesh();
+        built.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        built.SurfaceSetMaterial(0, paint);
+        group.AddChild(new MeshInstance3D { Mesh = built });
+        foreach (var (name, spots) in mesh.Plants)
         {
-            var model = Model(name);
-            model.Position = at.ToScene(HeightAt(at) - 0.4f);
-            model.RotationDegrees = new Vector3(0, (float)-chart.Seaward(at).Bearing, 0);
-            AddChild(model);
+            var range = name switch { "grass" or "driftwood" => 390, "tree_clump" => 590, "palm" or "rocks" => 1150, _ => 690 };
+            Plant(group, name, spots, range);
+            if (name == "tree_clump") Plant(group, "grove_far", spots, 1550, range);
         }
-        PlaceWrecks();
     }
 
     internal static Node3D Model(string name)
@@ -78,57 +115,47 @@ public partial class Land(Chart chart) : Node3D
         return model;
     }
 
-    private void FindLandmarks()
+    private void PlaceMark(Node3D group, LandmarkData mark)
     {
-        // Walk the coast in chart order. Keep the whole footprint on dry ground and the approach clear of forest.
-        (string Name, float Radius)[] marks = [("rock_arch", 26), ("skull_rock", 26), ("cabin", 10), ("waterfall", 26),
-                                              ("dead_tree", 12), ("idol", 30), ("stack", 26), ("beached_hulk", 17)];
-        for (var i = 0; i < marks.Length; i++)
+        var at = mark.Spot();
+        var facing = chart.Seaward(at).Bearing;
+        void Put(string name, double right = 0, double inland = 0, double turn = 0)
         {
-            var (name, radius) = marks[i];
-            var anchor = new Vec2(chart.Map.West + (i % 4 + 0.5) * (chart.Map.East - chart.Map.West) / 4, i < 4 ? -520 : 540);
-            var best = double.MaxValue;
-            var chosen = anchor;
-            for (var k = 0; k < chart.Shore.Length; k++)
-            {
-                var inland = -chart.Shore[k];
-                if (inland < radius || inland > radius + 5) continue;
-                var at = new Vec2(chart.Left + k % chart.Columns * Chart.Cell, chart.Top + k / chart.Columns * Chart.Cell);
-                var score = (at - anchor).Length + HeightAt(at) * 12;
-                if (chart.Outside(at) || score >= best || towns.Any(t => (t.Town() - at).Length < 205)
-                    || landmarks.Any(m => (m.Spot - at).Length < 310) || chart.FromShore(at + chart.Seaward(at) * (radius + 18)) < 6) continue;
-                (chosen, best) = (at, score);
-            }
-            if (best < double.MaxValue) landmarks.Add((name, chosen, radius));
+            var spot = at + Vec2.FromBearing(facing + 90, right) - Vec2.FromBearing(facing, inland);
+            var model = mark.Kind == "Shipwreck" ? Art.Model($"ships/{name}") : Model(name);
+            model.Position = spot.ToScene(mark.Offshore() ? -.5f : HeightAt(spot) - .18f);
+            model.RotationDegrees = new Vector3(0, (float)-(facing + turn), mark.Kind == "Shipwreck" ? 10 : 0);
+            group.AddChild(model);
         }
-    }
 
-    private void PlaceWrecks()
-    {
-        // Some banks surround an island. Try a neighbouring bank if the centre is dry.
-        var placed = 0;
-        foreach (var group in chart.Map.Banks.Chunk(3))
+        group.AddChild(new Label3D
         {
-            var bank = group.FirstOrDefault(b =>
-            {
-                var centre = new Vec2(b.X, b.Z);
-                return chart.FromShoal(centre) <= -20 && chart.FromShore(centre) >= 22;
-            });
-            if (bank is null) continue;
-            var index = placed++;
-            var name = $"ships/wreck_{index % 3 + 1}";
-            if (!Art.HasModel(name)) continue;
-            var at = new Vec2(bank.X, bank.Z);
-            var wreck = Art.Model(name);
-            wreck.Position = at.ToScene(-0.5f);
-            wreck.Rotation = new Vector3(0, index * 4.08f, 0.18f);
-            AddChild(wreck);
+            Text = mark.Name, Position = at.ToScene(HeightAt(at) + (mark.Offshore() ? 13 : 35)),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = .00073f,
+            FontSize = 34, OutlineSize = 12, Modulate = Ui.Paper, OutlineModulate = Ui.Ink,
+            Font = Ui.Heading, VisibilityRangeEnd = 410,
+        });
+        switch (mark.Model)
+        {
+            case "three_snags": Put("dead_tree", -3); Put("bare_tree", 4, 1, 120); break;
+            case "two_palms": Put("palm", -2); Put("palm", 2, 1, 140); break;
+            case "ruins": Put("old_temple", -10); Put("temple_wall", 10, 4, 45); break;
+            case "reef": Put("rocks"); Put("rocks", -6, 3, 123); break;
+            default:
+                Put(mark.Model);
+                if (mark.Kind is not ("Landmark" or "Shipwreck"))
+                {
+                    Put("shack", 14, 6, -20);
+                    Put("palm_clump", -13, -7);
+                    Put(mark.Kind == "Village" ? "shack" : "garden", -14, 9, 55);
+                }
+                break;
         }
     }
 
     public float HeightAt(Vec2 at) => HeightAt(at, (float)-chart.FromShore(at));
 
-    private float HeightAt(Vec2 at, float inland)
+    private float HeightAt(Vec2 at, float inland, HarbourData[]? nearby = null, PeakData[]? peaksHere = null, Vec2[]? sites = null)
     {
         if (inland < 0) return Mathf.Max(-7, inland * 0.47f);
         var (x, z) = ((float)at.X, (float)at.Z);
@@ -138,16 +165,21 @@ public partial class Land(Chart chart) : Node3D
         var rolling = Mathf.SmoothStep(8, 96, inland) * (3 + 21 * Noise(x / 85, z / 85) + 8 * ridge);
         var bluff = Mathf.SmoothStep(2, 19, inland) * headland * (19 + 7 * ridge);
         var peaks = 0f;
-        foreach (var peak in chart.Map.Peaks)
+        foreach (var peak in peaksHere ?? chart.Map.Peaks)
         {
             var away = (at - new Vec2(peak.X, peak.Z)).Length / peak.Radius;
             if (away < 1.6) peaks += (float)(peak.Height * Math.Exp(-away * away * 2.7)) * (0.68f + 0.29f * ridge + 0.14f * Noise(x / 21, z / 21));
         }
         var height = beach + bluff + rolling + peaks * Mathf.SmoothStep(15, 95, inland);
-        foreach (var town in towns)
+        foreach (var town in nearby ?? towns)
         {
             var away = (float)(at - town.Town()).Length;
             if (away < 158) height = Mathf.Lerp(beach, height, Mathf.SmoothStep(115, 158, away));
+        }
+        foreach (var site in sites ?? clearings)
+        {
+            var away = (float)(at - site).Length;
+            if (away < 49) height = Mathf.Lerp(beach, height, Mathf.SmoothStep(24, 49, away));
         }
         return height;
     }
@@ -167,9 +199,14 @@ public partial class Land(Chart chart) : Node3D
         var stride = width + 3;
         var heights = new float[stride * (height + 3)];
         Vec2 At(int c, int r) => new(chart.Left + (left + c) * Step, chart.Top + (top + r) * Step);
+        var mid = At(width / 2, height / 2);
+        var nearby = towns.Where(t => (t.Town() - mid).Length < 380).ToArray();
+        var sites = clearings.Where(p => (p - mid).Length < 260).ToArray();
+        var peaks = chart.Map.Peaks.Where(p => (new Vec2(p.X, p.Z) - mid).Length < 200 + 1.6 * p.Radius).ToArray();
+        float Surface(Vec2 at) => HeightAt(at, (float)-chart.FromShore(at), nearby, peaks, sites);
         // A one-point border gives matching normals where two meshes meet.
         for (var r = -1; r <= height + 1; r++)
-            for (var c = -1; c <= width + 1; c++) heights[(r + 1) * stride + c + 1] = HeightAt(At(c, r));
+            for (var c = -1; c <= width + 1; c++) heights[(r + 1) * stride + c + 1] = Surface(At(c, r));
 
         for (var r = 0; r <= height; r++)
             for (var c = 0; c <= width; c++)
@@ -186,7 +223,7 @@ public partial class Land(Chart chart) : Node3D
                 ground.Cover[i] = new Vector2(woods, 0);
                 var nearest = 175.0;
                 ground.Streets[i] = new Vector2(190, 190);
-                foreach (var town in towns)
+                foreach (var town in nearby ?? towns)
                 {
                     var d = at - town.Town();
                     if (d.Length >= nearest) continue;
@@ -198,8 +235,8 @@ public partial class Land(Chart chart) : Node3D
                 ground.Indices.AddRange([i, i + 1, i + width + 1, i + 1, i + width + 2, i + width + 1]);
                 if (h < 0.65f || h > 107 || nearest < 112 || normal.Y < 0.67f || (c % 2 + r % 2 != 0)) continue;
                 var spot = at + new Vec2(random.Range(0, 7), random.Range(0, 7));
-                if (landmarks.Any(mark => (mark.Spot - spot).Length < mark.Radius + 8)) continue;
-                var y = HeightAt(spot);
+                if (sites.Any(site => (site - spot).Length < 33)) continue;
+                var y = Surface(spot);
                 if (y < 0.45f) continue;
                 var roll = random.NextDouble();
                 var kind = y switch
@@ -218,7 +255,7 @@ public partial class Land(Chart chart) : Node3D
         return ground;
     }
 
-    private void Plant(string name, List<Transform3D> spots, float end, float begin = 0)
+    private void Plant(Node3D group, string name, List<Transform3D> spots, float end, float begin = 0)
     {
         if (!stock.TryGetValue(name, out var mesh))
         {
@@ -228,7 +265,7 @@ public partial class Land(Chart chart) : Node3D
         }
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = spots.Count };
         for (var i = 0; i < spots.Count; i++) many.SetInstanceTransform(i, spots[i]);
-        AddChild(new MultiMeshInstance3D
+        group.AddChild(new MultiMeshInstance3D
         {
             Multimesh = many, VisibilityRangeBegin = begin, VisibilityRangeEnd = end,
             VisibilityRangeBeginMargin = begin > 0 ? 42 : 0, VisibilityRangeEndMargin = 42,

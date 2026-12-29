@@ -102,7 +102,7 @@ public sealed class Weather
     /// <summary>Share of ordinary sight left at a point.</summary>
     public double Clearness(Vec2 at) => (1 + (Tuning.NightSight - 1) * Darkness) * (1 + (Tuning.StormSight - 1) * Fury(at));
 
-    internal void Step(SimRandom random, Wind wind, SeaData sea, Vec2 player, double speedScale, double seconds)
+    internal void Step(SimRandom random, Wind wind, SeaData sea, Vec2 player, double speedScale, double seconds, bool hurricaneSeason = false)
     {
         Hour = (Hour + seconds / Tuning.LightSeconds) % 1;
         if (Storm is { } storm)
@@ -116,12 +116,12 @@ public sealed class Weather
             return;
         }
 
-        untilStorm -= seconds;
+        untilStorm -= seconds * (hurricaneSeason ? 2.4 : 1);
         if (untilStorm > 0) return;
 
         // It gathers well away from the player, somewhere upwind, so it can be seen coming and avoided.
         var at = player + Vec2.FromBearing(wind.From + random.Range(-60, 60), Tuning.StormRadius + Tuning.Sight * random.Range(0.6, 1.1));
-        Storm = new Storm { Position = sea.Chart?.Inside(at) ?? at, Radius = Tuning.StormRadius * random.Range(0.8, 1.2), Left = Tuning.StormSeconds * random.Range(0.5, 1) };
+        Storm = new Storm { Position = sea.Chart?.Inside(at) ?? at, Radius = Tuning.StormRadius * random.Range(0.8, 1.2) * (hurricaneSeason ? 1.35 : 1), Left = Tuning.StormSeconds * random.Range(0.5, 1) };
     }
 
     /// <summary>Used by tests and the stress scene.</summary>

@@ -7,13 +7,18 @@ public class MapTests
     private static readonly Chart Chart = GameData.Chart;
     private static readonly SeaData Sea = SeaData.Of(Chart);
 
+    // Keep every hull on the original tight passages. The full chart also gets a clearance
+    // survey of every leg, and the longer real-time voyages can run as a separate soak.
+    private static readonly string[] PilotPorts = Environment.GetEnvironmentVariable("FULL_SAIL") == "1"
+        ? [.. Chart.Map.Harbours.Keys] : ["portRoyal", "santiago", "baracoa", "petitGoave", "portDePaix", "tortuga"];
+
     public static TheoryData<string, string> Voyages
     {
         get
         {
             var all = new TheoryData<string, string>();
             foreach (var ship in GameData.Ships.Keys)
-                foreach (var from in Chart.Map.Harbours.Keys) all.Add(ship, from);
+                foreach (var from in PilotPorts) all.Add(ship, from);
             return all;
         }
     }
@@ -40,11 +45,11 @@ public class MapTests
     }
 
     [Theory, MemberData(nameof(Voyages))]
-    public void Every_ship_can_sail_between_every_pair_of_ports_without_grounding(string ship, string from)
+    public void Every_ship_can_sail_the_pilot_passages_without_grounding(string ship, string from)
     {
-        Parallel.ForEach(Chart.Map.Harbours.Keys.Where(k => k != from), to =>
+        Parallel.ForEach(PilotPorts.Where(k => k != from), to =>
         {
-            var (_, _, arrived, ashore, shallow) = Sail(ship, from, to, 90);
+            var (_, _, arrived, ashore, shallow) = Sail(ship, from, to, 90, PilotPorts.Length > 6 ? 2400 : 420);
             Assert.True(arrived, $"{ship} never got from {from} to {to}");
             Assert.True(ashore == 0, $"{ship} ran ashore between {from} and {to}");
             if (GameData.Ships[ship].Draught != Draught.Shallow) Assert.True(shallow < 30, $"{ship} spent {shallow} ticks in shallows between {from} and {to}");
@@ -74,6 +79,28 @@ public class MapTests
             Assert.Equal(0, voyage.Ashore);
             if (GameData.Ships[kind].Draught != Draught.Shallow) Assert.Equal(0, voyage.Shallow);
         }
+    }
+
+    [Fact]
+    public void Every_port_and_passage_has_a_navigable_route_to_every_other_one()
+    {
+        Assert.True(Chart.Map.Harbours.Count >= 45);
+        foreach (var from in Chart.Places.Keys)
+            foreach (var to in Chart.Places.Keys.Where(k => k != from))
+            {
+                var route = Chart.Route(from, to);
+                Assert.Equal(Chart.Places[from], route[0]);
+                Assert.Equal(Chart.Places[to], route[^1]);
+                for (var i = 1; i < route.Count; i++)
+                {
+                    var gap = route[i] - route[i - 1];
+                    for (var n = 0; n < gap.Length; n += 4)
+                    {
+                        var at = route[i - 1] + gap * (n / gap.Length);
+                        if (Chart.FromShoal(at) < 1) Assert.Fail($"{from} to {to} crosses shoals at {at}");
+                    }
+                }
+            }
     }
 
     [Fact]
@@ -115,10 +142,10 @@ public class MapTests
     public void Nobody_sails_off_the_map()
     {
         var world = new World(GameData.Tuning, Sea, 5);
-        world.AddShip(GameData.Ships["sloop"], new Vec2(-1900, 0), 270);
+        world.AddShip(GameData.Ships["sloop"], new Vec2(Chart.Map.East - 100, -1550), 90);
         for (var i = 0; i < 30 * World.TicksPerSecond; i++) world.Step();
-        Assert.True(world.Player.Position.X >= Chart.Map.West);
-        for (var i = 0; i < 30 * World.TicksPerSecond; i++) world.Step(new Command.SetHelm(world.Player.Id, Angles.Wrap180(20 - world.Player.Heading) / 10));
-        Assert.True(world.Player.Position.X > Chart.Map.West + 50, "stuck on the edge");
+        Assert.True(world.Player.Position.X <= Chart.Map.East);
+        for (var i = 0; i < 30 * World.TicksPerSecond; i++) world.Step(new Command.SetHelm(world.Player.Id, Angles.Wrap180(200 - world.Player.Heading) / 10));
+        Assert.True(world.Player.Position.X < Chart.Map.East - 50, "stuck on the edge");
     }
 }

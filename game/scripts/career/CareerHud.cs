@@ -225,9 +225,11 @@ public partial class CareerHud(CareerStage stage) : Control
         dial.Marks = marks;
         dial.Show(Player, World.Wind.From, World.WindAt(Player.Position), stage.Yaw, stage.Target is { } t ? (t.Position - Player.Position).Bearing : null);
         var wind = World.WindAt(Player.Position);
+        var flow = Passage.Current(Career.Rules.Chart, Player.Position);
         sailing.Text = $"{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}\n"
             + $"{(Player.InIrons ? "In irons! Bear away" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely moving", < 0.55 => "Slow", < 0.85 => "Good speed", _ => "Flying" })}\n"
             + $"{(wind < 0.7 ? "Light airs" : wind < 1.2 ? "Fair breeze" : wind < 1.6 ? "Strong wind" : "Gale")} from the {CareerStage.Compass(World.Wind.From)}"
+            + (flow.Length > .4 ? $"\nCurrent {CareerStage.Compass(flow.Bearing)} {flow.Length:0.#} m/s" : "")
             + (stage.Course is { } to ? $"\nTo {Career.PlaceName(to)}:\n{ChartSheet.TravelTime(Career, to)}" : "")
             + (Options.Now.Figures ? $"\n{Player.Speed:0.0} of {Player.Class.Speed:0.0} m/s\nWind ×{wind:0.0#}" : "");
     }
@@ -237,9 +239,8 @@ public partial class CareerHud(CareerStage stage) : Control
     {
         var chart = Career.Rules.Chart;
         var at = Player.Position;
-        if (chart.Open(at, chart.Places[place])) return (chart.Places[place] - at).Bearing;
-        var way = chart.RouteFrom(at, place);
-        var next = way.LastOrDefault(p => chart.Open(at, p), way.Length > 1 ? way[1] : chart.Places[place]);
+        var route = Career.Plot(place);
+        var next = route.Way.Skip(1).FirstOrDefault(p => (p - at).Length > 45 && chart.Open(at, p), route.Way[^1]);
         return (next - at).Bearing;
     }
 
@@ -271,8 +272,10 @@ public partial class CareerHud(CareerStage stage) : Control
             var temper = Options.Now.Figures && vessel is not null ? $", {Career.Rules.Temperaments[vessel.Temper].Name.ToLowerInvariant()} captain" : "";
             herFlag.Texture = vessel is null ? Flags.Yours : Flags.Of(vessel.Nation);
             var hostile = vessel is not null && Career.State.Standing.TryGetValue(vessel.Nation, out var standing) ? Opinion(standing, Career) : "nobody's friend";
-            herWhat.Text = vessel is null ? "Your prize" : $"{Career.Adjective(vessel.Nation)} {her.Class.Called}, {vessel.Trade.ToString().ToLowerInvariant()}{temper}\n"
+            herWhat.Text = vessel is null ? "Your prize" : $"{Career.Adjective(vessel.Nation)} {her.Class.Called}, {(stage.Gap(her) < 350 ? Career.Purpose(vessel) : vessel.Trade.ToString().ToLowerInvariant())}{temper}\n"
                 + $"{Career.Of(vessel.Nation)}: {hostile}.  {stage.Gap(her):0} m off{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
+            if (vessel is not null && stage.Gap(her) < 350 && World.Engagement is null)
+                herWhat.Text += $"\n{Career.PlaceName(vessel.From)} → {Career.PlaceName(vessel.To)}";
             hers.Show(World.Engagement is null ? Career.NameOf(her) : $"{Career.NameOf(her)} · {(int)her.Loaded}/{her.Guns} loaded", her);
         }
 
@@ -303,13 +306,16 @@ public partial class CareerHud(CareerStage stage) : Control
     {
         var text = "";
         if (Career.Offing is { } port)
-            text = Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";
+            text = Career.ClosedHarbour is not null ? $"[port]  Smuggle goods into {Career.PlaceName(port)}" : Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";
         else if (World.Engagement is null && stage.Target is { } her && Career.VesselOf(her) is { } vessel)
         {
             var reach = World.Tuning.Engagement.CommitRange * World.Clearness;
             text = stage.Gap(her) < reach ? $"[attack]  Go after the {vessel.Name}" : "";
         }
 
+        if (stage.Halted && text == "") text = "[halt]  Resume sailing";
+        if (text == "" && stage.Course is not null && World.Engagement is null)
+            text = stage.Following ? "[passage]  Take the helm" : "[passage]  Follow chart course";
         promptPanel.Visible = text != "";
         prompt.Say(text, text);
     }

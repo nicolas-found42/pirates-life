@@ -21,6 +21,7 @@ public partial class Sky : Node3D
     public event Action<float>? Lightning;
 
     internal bool Daylight => darkness < 0.4f;
+    internal float FogEnd => air.FogDepthEnd;
 
     public override void _Ready()
     {

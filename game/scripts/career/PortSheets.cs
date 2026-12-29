@@ -17,7 +17,7 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
     }
 
     protected string PictureOf(Nation nation) => $"scenes/port_{Word(nation)}.jpg";
-    protected static string Word(Nation nation) => nation switch { Nation.England => "english", Nation.France => "french", Nation.Spain => "spanish", _ => "pirate" };
+    protected static string Word(Nation nation) => nation switch { Nation.England => "english", Nation.France or Nation.Netherlands => "french", Nation.Spain => "spanish", _ => "pirate" };
 }
 
 public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
@@ -35,11 +35,13 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         Write(Standing(), 17);
+        var port = Career.State.Ports[Career.State.InPort!];
+        if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 17, Ui.Green);
         Rule();
         Choice("The merchant\nBuy and sell cargo and provisions", () => Pile.Open(new MerchantSheet(Stage)));
         Choice($"{town.Tavern}\nMen looking for a ship, and talk", () => Pile.Open(new TavernSheet(Stage)));
         Choice("The shipwright\nRepairs, prizes and your flagship", () => Pile.Open(new YardSheet(Stage)), town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
-        Choice($"{town.Governor}\n{town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
+        Choice($"{Career.State.Ports[Career.State.InPort!].Governor}\n{town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
         Choice("Divide the plunder\nPay off the crew and begin a new voyage", () => Pile.Open(new DivideSheet(Stage)));
         Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
@@ -92,7 +94,8 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
                 row.Alignment = BoxContainer.AlignmentMode.End;
             }
 
-            Order(row, "Sell all", held >= 0.5, () => Career.Sell(good, held));
+            var surplus = good == Good.Provisions ? held - Career.EatenAMonth : held;
+            Order(row, good == Good.Provisions ? "Spare" : "Sell all", surplus >= .05, () => Career.Sell(good, surplus));
             Order(row, "−10", held >= 0.5, () => Career.Sell(good, 10));
             Order(row, "−1", held >= 0.5, () => Career.Sell(good, 1));
             Order(row, "+1", quote.Store >= 1, () => Career.Buy(good, 1));
@@ -102,7 +105,7 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
 
         Rule();
         Choice("Done", Back);
-        Foot.Say("Prices are pesos a ton for the next ton, and move as you trade.      Esc  back", "Prices are pesos a ton for the next ton, and move as you trade.      {B}  back");
+        Foot.Say("Prices in pesos a ton. Spare keeps a month of food aboard.      Esc  back", "Prices in pesos a ton. Spare keeps a month of food aboard.      {B}  back");
     }
 
     private void Order(Node row, string text, bool open, Func<Reply> act)
@@ -178,12 +181,25 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
     private TownData Town => Career.Here!;
 
     protected override string Picture => "scenes/governor.jpg";
-    protected override string Portrait => $"governor_{Word(Town.Nation)}";
-    protected override string Title => Town.Governor;
+    protected override string? Portrait => Town.Independent || Town.Nation == Nation.Netherlands ? null : $"governor_{Word(Town.Nation)}";
+    protected override string Title => Career.State.Ports[Career.State.InPort!].Governor;
     protected override string Subtitle => Town.Office;
 
     protected override void Fill()
     {
+        var port = Career.State.Ports[Career.State.InPort!];
+        Write($"{port.Population:N0} people   ·   Wealth {port.Wealth:N0} pesos", 19);
+        if (!Town.Independent) Write($"Garrison {port.Garrison}   ·   Fort {port.Fort}/100", 18);
+        if (Career.Day < port.TidingsUntil) Write(port.Tidings + ".", 17, Ui.Green);
+        if (Career.Day < port.TreatyUntil) Write($"Trade treaty in force for another {Math.Ceiling(port.TreatyUntil - Career.Day)} days.", 17, Ui.Green);
+        Rule();
+        if (Town.Independent)
+        {
+            Write(Town.Story, 19);
+            Write("No crown speaks for this community. Bring cloth and tools to trade.", 17);
+            Choice("Done", Back);
+            return;
+        }
         Write(Town.Haven ? "“I speak to people who speak to governors. For a consideration, a quarrel can be forgotten.”"
             : Career.State.Standing[Town.Nation] switch
             {
@@ -257,4 +273,35 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         Choice("Not yet", Back);
         Foot.Say("Esc  back", "{B}  back");
     }
+}
+
+public partial class SmugglingSheet(CareerStage stage) : CareerSheet(stage)
+{
+    protected override string Picture => "scenes/merchant.jpg";
+    private readonly string harbour = stage.Career.ClosedHarbour!;
+    protected override string Title => $"Off {Career.PlaceName(harbour)}";
+    protected override string Subtitle => $"A buyer offers {Career.Rules.Data.Trade.BoatPremium - 1:P0} above the merchant’s rate. Each run takes six hours. Recent sales alert customs. Seizure costs cargo and standing.";
+
+    protected override void Fill()
+    {
+        Write(Standing(), 17);
+        var any = false;
+        foreach (var good in Career.Goods)
+        {
+            var previous = 0.0;
+            foreach (var limit in new[] { 1, 5, 15 })
+            {
+                if (Career.Boatload(good, limit) is not { } offer || offer.Tons <= previous) continue;
+                previous = offer.Tons;
+                any = true;
+                Choice($"{Career.Rules.Data.Goods[good].Name}   ·   {offer.Tons:0.#} t for {offer.Pesos:0} pesos\nRisk of seizure {offer.Risk:P0}",
+                    () => Say(Career.Smuggle(good, limit)));
+            }
+        }
+        if (!any) Write(Career.ClosedHarbour is null ? "The harbour has reopened." : "No more cargo that the buyer can afford.", 18);
+        Choice("Stay at sea", Back);
+    }
+
+    // A stray confirmation should never put cargo at risk.
+    protected override Control First(List<Control> all) => all[^1];
 }

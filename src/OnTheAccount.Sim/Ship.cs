@@ -147,7 +147,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     /// <summary>True while the bow is too close to the wind for the sails to fill.</summary>
     public bool InIrons { get; private set; }
 
-    internal void Move(SailingTuning tuning, GunneryTuning gunnery, SeaData sea, double windFrom, double windStrength, double speedScale, double agility, double seconds)
+    internal void Move(SailingTuning tuning, GunneryTuning gunnery, SeaData sea, double windFrom, double windStrength, double speedScale, double agility, double seconds, Vec2 current = default)
     {
         if (Fate == Fate.Sunk)
         {
@@ -185,6 +185,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
         Speed += (target - Speed) * (1 - Math.Exp(-quick * 2 / Class.SpeedSeconds));
         TurnSpeed += (turning - TurnSpeed) * (1 - Math.Exp(-quick * 2 / Class.HelmSeconds));
         Heading = Angles.Wrap360(Heading + TurnSpeed * quick * (InIrons && Helm != 0 ? tuning.TurningInIrons : 1));
+        Position += current * (speedScale * seconds);
         Position += Vec2.FromBearing(Speed < 0 ? windFrom + 180 : Heading, Math.Abs(Speed) * speedScale * seconds);
         StayAfloat(sea);
         if (InShoals && Class.Draught == Draught.Deep) Batter(0, tuning.DeepShoalHarm * Math.Abs(Speed) / Class.Speed * quick);
