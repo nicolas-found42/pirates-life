@@ -35,13 +35,13 @@ public sealed partial class Career
     }
 
     /// <summary>The mission that makes this ship fair game.</summary>
-    private bool Wanted(Vessel vessel) => IsFugitiveShip(vessel) || vessel.Prey is { } prey && State.Missions.Any(m => m.State == Progress.Taken && m.Vessel == prey)
+    private bool Wanted(Vessel vessel) => IsFugitiveShip(vessel) || IsMendozaShip(vessel) || vessel.Prey is { } prey && State.Missions.Any(m => m.State == Progress.Taken && m.Vessel == prey)
         || Concerning(vessel) is { Kind: Errand.Hunt or Errand.Intercept } mission && IsCrown(mission.For);
 
     /// <summary>True while a commission or a pardon holds you to leave a nation alone, so nobody asks you to hurt it.</summary>
     private bool Bound(Nation nation) => RankOf(nation) is not null || HasPardon(nation);
 
-    private bool Promised(Vessel vessel) => IsSilverConvoyShip(vessel) || IsSubscriberShip(vessel) || IsFugitiveShip(vessel) ||
+    private bool Promised(Vessel vessel) => IsSilverConvoyShip(vessel) || IsSubscriberShip(vessel) || IsFugitiveShip(vessel) || IsMendozaShip(vessel) ||
         vessel.Prey is not null || State.Missions.Any(m => m.Vessel == vessel.Id && m.State is Progress.Offered or Progress.Taken);
 
     // Offers

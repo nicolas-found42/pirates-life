@@ -17,7 +17,9 @@ public partial class ContactsSheet(CareerStage stage) : CareerSheet(stage)
         Choice($"The Good Intent\n{account}", () => Pile.Open(new AccountSheet(Stage)));
         Rule();
         var contacts = Career.PartnersHere.Select(person => person.Name).ToArray();
-        var meeting = contacts.Length == 0 ? "Letters, favours and confidences" : $"In town · {string.Join(", ", contacts)}";
+        var meeting = Career.ActiveKidnapping is { } kidnap
+            ? $"URGENT: {kidnap.CaptorName} kidnapped {Career.Rules.Data.Partners.Single(p => p.Id == kidnap.PartnerId).Name}!"
+            : contacts.Length == 0 ? "Letters, favours and confidences" : $"In town · {string.Join(", ", contacts)}";
         Choice($"Shore contacts\n{meeting}", () => Pile.Open(new PartnerSheet(Stage)));
         var warrant = Career.FugitiveLeads.FirstOrDefault();
         var pursuit = Career.FugitivePursuit;
@@ -25,7 +27,7 @@ public partial class ContactsSheet(CareerStage stage) : CareerSheet(stage)
             : warrant is not null ? $"Warrant for {warrant.Name}" : "Witnesses, warrants and the people you caught";
         Choice($"Fugitives\n{news}", () => Pile.Open(new FugitiveSheet(Stage)));
         Rule();
-        Choice($"Treasure and legends\n{Career.State.Treasures.Count(h => h.Solved)} sites searched · {Career.State.LegendsSolved.Count} of 4 mysteries answered", () => Pile.Open(new TreasureSheet(Stage)));
+        Choice($"Treasure and legends\n{Career.State.Treasures.Count(h => h.Solved)} sites searched · {Career.LostCities.Count(c => c.Discovered)} of {Career.LostCities.Count} lost cities · {Career.State.LegendsSolved.Count} of 4 mysteries answered", () => Pile.Open(new TreasureSheet(Stage)));
         var warning = Career.Raid is { } raid ? $"Boats from {raid.Attacker} approach your base" :
             Career.HomeCove?.Name ?? "Compare four coves and choose a base";
         Choice($"Hideout\n{warning}", () => Pile.Open(new HideoutSheet(Stage)));

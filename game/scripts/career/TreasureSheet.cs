@@ -6,7 +6,7 @@ namespace OnTheAccount.Game;
 public partial class TreasureSheet(CareerStage stage) : CareerSheet(stage)
 {
     protected override string Title => "Treasure and legends";
-    protected override string Subtitle => $"{Career.State.Treasures.Count(h => h.Solved) + Career.RivalCaches.Count(c => c.Hunt.Solved)} sites searched   ·   {Career.State.LegendsSolved.Count} of four mysteries answered";
+    protected override string Subtitle => $"{Career.State.Treasures.Count(h => h.Solved) + Career.RivalCaches.Count(c => c.Hunt.Solved)} sites searched   ·   {Career.LostCities.Count(c => c.Discovered)} of {Career.LostCities.Count} lost cities   ·   {Career.State.LegendsSolved.Count} of four mysteries answered";
     protected override string Picture => "scenes/tavern.jpg";
     protected override (float Left, float Right) Place => (.40f, .975f);
 
@@ -31,6 +31,17 @@ public partial class TreasureSheet(CareerStage stage) : CareerSheet(stage)
                 found == 5 ? "Weigh the evidence" : $"{found} of 5 clues";
             Choice($"{first.Title}   ·   {progress}", () => Pile.Open(new LegendSheet(Stage, first.Legend)),
                 locked ? "Recover a treasure first." : null);
+        }
+        Rule();
+        var discoveredCities = Career.LostCities.Count(c => c.Discovered);
+        Write($"Lost cities   ·   {discoveredCities} of {Career.LostCities.Count} discovered", 22);
+        Write("Ask indigenous village chiefs, Jesuit mission abbots, or independent native leaders for map pieces.", 17, Ui.Faded);
+        foreach (var city in Career.LostCities)
+        {
+            var progress = city.Discovered ? $"Discovered · {city.Reward:N0} pesos"
+                : city.Complete ? $"Map complete · {Career.PlaceName(city.Mark)}"
+                : $"{city.Pieces.Count} of {OnTheAccount.Sim.Career.LostCityPieceCount} map pieces";
+            Choice($"{city.Name}   ·   {progress}\n{city.Subtitle}", () => Pile.Open(new LostCitySheet(Stage, city)));
         }
         Rule();
         var recovered = Career.RivalCaches.Count(cache => cache.Hunt.Solved);

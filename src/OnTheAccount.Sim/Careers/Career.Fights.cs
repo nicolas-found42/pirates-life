@@ -327,6 +327,7 @@ public sealed partial class Career
         var place = Nearest(ship.Position);
         Note(LogKind.Battle, $"You have taken the {vessel.Name} off {place}: {gold:0} pesos and {vessel.Laden:0} tons of cargo.");
         Offend(vessel, Rules.Data.Standing.Capture, $"You took the {vessel.Name} off {place}", stale: vessel.Spared);
+        RescueFromMendoza(vessel, byPlayer: true);
         if (Concerning(vessel) is { Kind: Errand.Escort } promise) Fail(promise, $"You took the {vessel.Name} yourself", 3);
         Alarm(vessel.Nation, ship.Position);
         if (!vessel.Spared) SpreadFear(Repute.Taken * (vessel.Trade == Trade.Merchant ? 1 : 2), $"You took the {vessel.Name}");

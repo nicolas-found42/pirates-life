@@ -195,6 +195,18 @@ public partial class CareerStage(Career career) : SeaStage
         if (career.Loss is not null) Sheets.Open(new LossSheet(this));
         else if (career.Scene is not null) Sheets.Open(new SceneSheet(this));
         else if (career.Spoils is not null) Sheets.Open(new PrizeSheet(this));
+        else if (career.LatestCeremony is { } ceremony)
+        {
+            career.AcknowledgeCeremony();
+            SaveNow();
+            Sound.Play("sting_victory");
+            Sheets.Open(ceremony.Kind switch
+            {
+                CeremonyKind.Promotion => new PromotionCeremonySheet(this, ceremony),
+                CeremonyKind.Wedding => new WeddingCeremonySheet(this, ceremony),
+                _ => new CeremonySheet(this, ceremony),
+            });
+        }
         else if (career.State.InPort is { } port)
         {
             SaveNow();
@@ -338,13 +350,15 @@ public partial class CareerStage(Career career) : SeaStage
     private void PutIn()
     {
         var hunts = career.TreasureCourses.Where(career.AtTreasure).ToArray();
+        var lostCities = career.NearbyLostCities.ToArray();
         var cove = career.NearbyCove;
         var settlement = career.NearbySettlement;
-        if (hunts.Length > 0 || cove is not null || settlement is not null)
+        if (hunts.Length > 0 || lostCities.Length > 0 || cove is not null || settlement is not null)
         {
-            var options = hunts.Length + (cove is not null ? 1 : 0) + (settlement is not null ? 1 : 0) + (career.Offing is not null ? 1 : 0);
+            var options = hunts.Length + lostCities.Length + (cove is not null ? 1 : 0) + (settlement is not null ? 1 : 0) + (career.Offing is not null ? 1 : 0);
             if (options > 1)
-                Sheets.Open(new LandingSheet(this, hunts, cove, settlement));
+                Sheets.Open(new LandingSheet(this, hunts, cove, settlement, lostCities));
+            else if (lostCities.Length > 0) Sheets.Open(new LostCitySheet(this, lostCities[0]));
             else if (settlement is not null) Sheets.Open(new SettlementSheet(this, settlement));
             else if (cove is not null) Sheets.Open(new HideoutSheet(this));
             else Sheets.Open(FieldChartSheet.Activity(this, hunts[0]));

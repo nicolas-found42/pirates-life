@@ -3,12 +3,18 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>A buoy can be close enough to reach an expedition, a settlement, or a cove as well as the port.</summary>
-public partial class LandingSheet(CareerStage stage, TreasureHunt[] hunts, Cove? cove, Settlement? settlement = null) : CareerSheet(stage)
+public partial class LandingSheet(CareerStage stage, TreasureHunt[] hunts, Cove? cove, Settlement? settlement = null, LostCity[]? lostCities = null) : CareerSheet(stage)
 {
     protected override string Title => "Where will you land?";
 
     protected override void Fill()
     {
+        foreach (var city in lostCities ?? [])
+            Choice($"{city.Name} · Land and explore the lost city", () =>
+            {
+                Pile.Close(this);
+                Pile.Open(new LostCitySheet(Stage, city));
+            });
         foreach (var hunt in hunts)
             Choice($"{hunt.Title} · {(hunt.AtSea ? "Search the wreck" : "Go ashore")}", () =>
             {

@@ -21,8 +21,12 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             if (contacts.Length == 0)
                 Write("Ask about local contacts in port. Anyone you meet will be entered here.", 18, Ui.Faded);
             foreach (var profile in contacts)
-                Choice($"{profile.Name} · {profile.Work}\n{Career.PlaceName(profile.Port)} · {Status(Career.PartnerStatus(profile))}",
+            {
+                var tag = Career.IsPartnerKidnapped(profile) ? "Kidnapped by Colonel Mendoza!"
+                    : Status(Career.PartnerStatus(profile));
+                Choice($"{profile.Name} · {profile.Work}\n{Career.PlaceName(profile.Port)} · {tag}",
                     () => Show(profile));
+            }
         }
         Choice("Close", () => base.Back());
         Foot.Say("Arrows and Enter  choose      Esc  back", "D-pad and {A}  choose      {B}  back");
@@ -33,7 +37,26 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
         var state = Career.PartnerRecord(contact);
         var status = Career.PartnerStatus(contact);
         var here = Career.State.InPort == contact.Port;
-        Write(Status(status), 21);
+        var kidnapped = Career.IsPartnerKidnapped(contact);
+        Write(kidnapped ? "Kidnapped by Colonel Mendoza" : Status(status), 21, kidnapped ? Ui.Red : Ui.Ink);
+        if (kidnapped && Career.ActiveKidnapping is { } abduction)
+        {
+            Write($"{abduction.CaptorName} carried {contact.Name} off aboard the {abduction.VesselName}!", 19, Ui.Red);
+            if (abduction.LeadGiven)
+            {
+                Write($"Governor’s sailing lead: {Career.PlaceName(abduction.FromPort)} → {Career.PlaceName(abduction.ToPort)}. Intercept the {abduction.VesselName} at sea to bring {contact.Name} home.", 18);
+                Choice("Chart Colonel Mendoza’s reported route", () => Pile.Open(new ChartSheet(Stage)));
+            }
+            else
+            {
+                Write($"Call on the governor of {Career.PlaceName(contact.Port)} to learn where {abduction.CaptorName} is bound.", 18);
+            }
+            Rule();
+            Choice("Other contacts", () => Show(null));
+            return;
+        }
+        if (Career.WasPartnerRescued(contact))
+            Write($"You defeated {OnTheAccount.Sim.Career.MendozaName} at sea and brought {contact.Name} home safely.", 17, Ui.Green);
         if (state is null)
         {
             Write(here ? $"{contact.Name} works ashore in {Career.PlaceName(contact.Port)}." :
@@ -108,13 +131,29 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
                 }
                 else Act(contact, source.Key);
             }, source.Closed);
+        if (status == Relationship.Married && Career.WeddingCeremony is { } wedding)
+            Choice("Replay wedding ceremony\nRevisit your vows and officiant’s blessing",
+                () => Pile.Open(new WeddingCeremonySheet(Stage, wedding, replay: true)));
+        if (Career.Ceremonies.LastOrDefault(c => c.Kind == CeremonyKind.Rescue && c.PartnerId == contact.Id) is { } rescueCeremony)
+            Choice("Replay hostage rescue reunion",
+                () => Pile.Open(new CeremonySheet(Stage, rescueCeremony, replay: true)));
         Choice("Other contacts", () => Show(null));
     }
 
     private void Act(PartnerProfile profile, string key)
     {
         confirm = null;
-        Say(Career.ChoosePartner(profile, key), "page");
+        var reply = Career.ChoosePartner(profile, key);
+        if (reply.Done && key == "marry" && Career.LatestCeremony is { Kind: CeremonyKind.Wedding } wedding)
+        {
+            Career.AcknowledgeCeremony();
+            Stage.SaveNow();
+            Sound.Play("sting_victory");
+            RefreshPage();
+            Pile.Open(new WeddingCeremonySheet(Stage, wedding));
+            return;
+        }
+        Say(reply, "page");
     }
 
     private void Cancel()
