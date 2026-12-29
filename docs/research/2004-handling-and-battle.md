@@ -122,7 +122,7 @@ Her choice of shot follows from that:
 - Chain becomes grape once your sails are gone. Anything that would fall short becomes round.
 - You start with chain and grape. An ordinary merchant has neither, and a warship has an even chance of each. Without grape she uses chain, and without chain she uses round.
 
-She also strikes when her last sail goes. Your crew has a morale of 4, a merchant's 1 and a warship's 3. Merchants carry anything from half to all of their men and guns.
+She also strikes when her last sail goes. Your crew has a morale of 4, a merchant's 1 and a warship's 3. Ordinary merchants carry a third to two thirds of the crew they have room for, and half to all of it when their home port is on its guard.
 
 If you touch a crew that counts for less than a fifth of yours, men × morale, she may give up without a fight. At a tenth she does so half the time.
 

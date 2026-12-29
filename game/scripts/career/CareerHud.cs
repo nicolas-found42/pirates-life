@@ -22,11 +22,12 @@ public partial class CareerHud(CareerStage stage) : Control
     private readonly List<Told> lines = [];
     private readonly HintLabel[] shotNames = new HintLabel[3];
     private readonly ProgressBar load = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(420, 12) };
-    private Label date = null!, purse = null!, food = null!, crew = null!, share = null!, sailing = null!, loaded = null!, news = null!, herWhat = null!, warning = null!;
+    private Label date = null!, purse = null!, food = null!, crew = null!, share = null!, orders = null!, herView = null!, sailing = null!, loaded = null!, news = null!, herWhat = null!, warning = null!;
     private HintLabel prompt = null!, lesson = null!;
     private Control guns = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!;
     private VBoxContainer sights = null!, feed = null!;
-    private TextureRect herFlag = null!;
+    private TextureRect herFlag = null!, myFlag = null!;
+    private readonly ProgressBar doubt = new() { MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 10) };
     private float newsLeft, newsWeight, sinceListed = 1;
     private int listed = -1;
 
@@ -40,13 +41,18 @@ public partial class CareerHud(CareerStage stage) : Control
         MouseFilter = MouseFilterEnum.Ignore;
 
         var voyage = Column(this.Panel(LayoutPreset.TopLeft), 2);
-        date = voyage.Text(size: 24);
+        var dated = new HBoxContainer();
+        dated.AddThemeConstantOverride("separation", 10);
+        voyage.AddChild(dated);
+        myFlag = dated.Icon(Flags.Yours, 22);
+        date = dated.Text(size: 24);
         purse = voyage.Text(size: 17);
         food = voyage.Text(size: 17);
         crew = voyage.Text(size: 17);
         share = voyage.Text(size: 17);
 
-        foreach (var label in new[] { purse, food, crew, share }) Wrap(label, SideWidth);
+        orders = voyage.Text(size: 17);
+        foreach (var label in new[] { purse, food, crew, share, orders }) Wrap(label, SideWidth);
 
         feedPanel = this.Panel(LayoutPreset.TopLeft);
         feed = Column(feedPanel, 4);
@@ -105,6 +111,11 @@ public partial class CareerHud(CareerStage stage) : Control
         herFlag = title.Icon(Flags.White, 22);
         herWhat = title.Text(size: 17);
         Wrap(herWhat, SideWidth - 45);
+        herView = herColumn.Text(size: 17);
+        Wrap(herView, SideWidth);
+        doubt.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
+        doubt.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Ui.Red });
+        herColumn.AddChild(doubt);
         herColumn.AddChild(hers);
         sightPanel = Boxed(right, out var sightColumn, SizeFlags.ShrinkEnd);
         sightColumn.Text("In sight", 16, Ui.Faded);
@@ -169,7 +180,7 @@ public partial class CareerHud(CareerStage stage) : Control
         while (lines.Count > (Ui.Scale > 1.15f ? 1 : 3)) Drop(lines[0]);
     }
 
-    public static string Mark(LogKind kind) => kind switch { LogKind.Battle => "✕", LogKind.Crew => "☻", LogKind.Nation => "⚑", LogKind.Trade => "⚖", LogKind.Port => "⚓", _ => "~" };
+    public static string Mark(LogKind kind) => kind switch { LogKind.Battle => "✕", LogKind.Crew => "☻", LogKind.Nation => "⚑", LogKind.Trade => "⚖", LogKind.Port => "⚓", LogKind.Name => "☠", _ => "~" };
 
     private void Drop(Told line)
     {
@@ -189,6 +200,9 @@ public partial class CareerHud(CareerStage stage) : Control
         crew.Text = $"{Career.Men:0} men, {Career.Mood.ToString().ToLowerInvariant()}{(heading > 4 ? " ▲" : heading < -4 ? " ▼" : "")}{(Options.Now.Figures ? $" ({company.Morale:0} → {Career.MoraleTarget:0})" : "")}";
         crew.AddThemeColorOverride("font_color", Career.Mood <= Mood.Unhappy ? Ui.Red : Ui.Ink);
         share.Text = $"Share {Career.EachHas:N0}   Expected {Career.EachExpects:N0}";
+
+        myFlag.Texture = Flags.Of(Career.State.Flag);
+        ShowOrders();
 
         ShowSailing();
         ShowGuns();
@@ -212,8 +226,48 @@ public partial class CareerHud(CareerStage stage) : Control
         }
 
         feedPanel.Visible = lines.Count > 0;
-        feedPanel.Position = new Vector2(20, date.GetParent().GetParent<Control>().Size.Y + 34);
+        feedPanel.Position = new Vector2(20, purse.GetParent().GetParent<Control>().Size.Y + 34);
         feedPanel.Size = Vector2.Zero;
+    }
+
+    /// <summary>The promise that runs out first, or one that is ready to be paid for.</summary>
+    private void ShowOrders()
+    {
+        var next = World.Engagement is not null ? null : Career.Orders.OrderBy(m => m.State == Progress.Done ? 0 : 1).ThenBy(Career.Deadline).FirstOrDefault();
+        orders.Visible = next is not null;
+        if (next is null) return;
+        var more = Career.Orders.Count() - 1;
+        orders.Text = $"★ {next.Title}{(next.State == Progress.Taken ? $", {Math.Max(0, Career.Deadline(next) - Career.Day):0} days left" : "")}{(more > 0 ? $" (+{more})" : "")}{(Ui.Scale > 1.15f ? "" : $"\n{Career.Standing(next)}")}";
+    }
+
+    /// <summary>What the chosen ship thinks you are, and what she would do about it.</summary>
+    private void ShowView(Vessel? vessel, Ship her)
+    {
+        List<string> lines = [];
+        doubt.Visible = false;
+        if (vessel is not null)
+        {
+            var mission = Career.Concerning(vessel);
+            if (mission is not null) lines.Add(mission.Kind == Errand.Escort ? "★ She is in your care" : "★ The one you were sent for");
+            else if (Career.State.Consort?.Vessel == vessel.Id) lines.Add("She is at your orders");
+            else if (vessel.Hunting) lines.Add("▲ She was sent to find you");
+            if (World.Engagement is null && Career.State.Consort?.Vessel != vessel.Id && mission is not { Kind: Errand.Escort } && stage.Gap(her) < 450)
+            {
+                var chance = Career.WouldStrike(her);
+                lines.Add($"{chance switch { <= 0 => "She would not strike to you unhurt", < 0.2 => "She might just strike to you unhurt", < 0.5 => "She may well strike to you", _ => "She would probably strike to you" }}{(Options.Now.Figures && chance > 0 ? $" ({chance:P0})" : "")}");
+                if ((mission is null || Career.HasPardon(vessel.Nation)) && Career.Licence(vessel) is { } licence) lines.Add(licence);
+                // Last, so that the bar comes right below it.
+                if (Career.FalseColours)
+                {
+                    var fooled = Career.Fooled(vessel);
+                    (doubt.Visible, doubt.Value) = (fooled, Career.Suspicion(vessel));
+                    lines.Add(fooled ? $"She takes you for {(Career.State.Flag.Nation == Nation.England ? "an" : "a")} {Career.Adjective(Career.State.Flag.Nation)} ship. Doubts:" : "She has seen through your colours");
+                }
+            }
+        }
+
+        herView.Visible = lines.Count > 0;
+        herView.Text = string.Join("\n", lines);
     }
 
     private void ShowSailing()
@@ -276,6 +330,7 @@ public partial class CareerHud(CareerStage stage) : Control
                 + $"{Career.Of(vessel.Nation)}: {hostile}.  {stage.Gap(her):0} m off{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
             if (vessel is not null && stage.Gap(her) < 350 && World.Engagement is null)
                 herWhat.Text += $"\n{Career.PlaceName(vessel.From)} → {Career.PlaceName(vessel.To)}";
+            ShowView(vessel, her);
             hers.Show(World.Engagement is null ? Career.NameOf(her) : $"{Career.NameOf(her)} · {(int)her.Loaded}/{her.Guns} loaded", her);
         }
 
@@ -294,7 +349,7 @@ public partial class CareerHud(CareerStage stage) : Control
             row.Icon(Flags.Of(vessel.Nation), 16);
             var hunting = stage.Hunting(ship);
             var bearing = CareerStage.Compass((ship.Position - Player.Position).Bearing);
-            var contact = row.Text($"{(hunting ? "▲ " : "")}{ship.Class.Name}, {bearing} {stage.Gap(ship):0} m", 15, hunting ? Ui.Red : Ui.Ink);
+            var contact = row.Text($"{(hunting ? "▲ " : Career.Concerning(vessel) is not null ? "★ " : "")}{ship.Class.Name}, {bearing} {stage.Gap(ship):0} m", 15, hunting ? Ui.Red : Ui.Ink);
             Wrap(contact, SideWidth - 45);
         }
     }
@@ -310,7 +365,7 @@ public partial class CareerHud(CareerStage stage) : Control
         else if (World.Engagement is null && stage.Target is { } her && Career.VesselOf(her) is { } vessel)
         {
             var reach = World.Tuning.Engagement.CommitRange * World.Clearness;
-            text = stage.Gap(her) < reach ? $"[attack]  Go after the {vessel.Name}" : "";
+            text = stage.Gap(her) < reach ? $"[attack]  {(Career.Concerning(vessel) is { Kind: Errand.Escort } ? "Turn on" : "Go after")} the {vessel.Name}" : "";
         }
 
         if (stage.Halted && text == "") text = "[halt]  Resume sailing";
@@ -333,6 +388,7 @@ public partial class CareerHud(CareerStage stage) : Control
             : !learnt.Contains("sail") && World.Tick > 60 * 30 ? "[sail_reduced] takes in sail, for storms and tight corners. [sail_full] sets it again"
             : World.Engagement is null && stage.InSight.Any() && !learnt.Contains("target") ? "[target] picks out a ship and tells you who she is"
             : World.Engagement is null && stage.Target is not null && !learnt.Contains("attack") ? "[attack] goes after her once you are close. Attacking a nation's ships makes an enemy of it"
+            : World.Engagement is null && stage.Target is not null && !learnt.Contains("colours") ? "[colours] raises another flag. A false one lets you get close, and a black one frightens weak crews into giving up"
             : Career.Offing is not null && !learnt.Contains("port") ? "Between the buoys, [port] puts into port" : "";
         if (World.Engagement is not null && Player.Tally.Broadsides > 2 && !learnt.Contains("fight")) stage.Learn("fight");
         lessonPanel.Visible = text != "" && !promptPanel.Visible;

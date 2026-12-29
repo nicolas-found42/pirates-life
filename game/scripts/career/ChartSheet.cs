@@ -48,6 +48,22 @@ public partial class ChartSheet(CareerStage stage) : CareerSheet(stage)
             Foot.Say("I  ports     Enter  course     [ ]  page", "{R3}  ports    {A}  course    {L1} {R1}  page");
             return;
         }
+        foreach (var mission in Career.Orders)
+        {
+            var to = Career.Destination(mission);
+            if (to == Career.State.InPort) continue;
+            var order = Choice($"{(Stage.Course == to ? "◆ " : "")}★ {mission.Title}\n{Career.Standing(mission)}", () => Steer(to));
+            void Show()
+            {
+                if (chart.Marks.TryGetValue(to, out var mark)) view.Point(mark, chart.Map.Harbours.MinBy(h => (h.Value.Town() - mark.Spot()).Length).Key, to);
+                else view.Point(to);
+            }
+
+            order.FocusEntered += Show;
+            order.MouseEntered += Show;
+            ports.Add(order);
+        }
+
         foreach (var (key, harbour) in chart.Map.Harbours.OrderBy(h => chart.StillToSail(h.Key, Career.Player.Position)))
         {
             var town = Career.Rules.Data.Towns[key];
@@ -243,6 +259,16 @@ public partial class ChartView(CareerStage stage) : Control
             }
         }
 
+        // Where your promises lead: a gold star, with the ship's or the place's name.
+        foreach (var mission in Career.Orders)
+        {
+            var at = On(Career.Mark(mission));
+            Star(at, 12);
+            var name = mission is { State: Progress.Taken, Ship: not "" } ? mission.Ship : Career.PlaceName(Career.Destination(mission));
+            var width = Ui.Heading.GetStringSize(name, HorizontalAlignment.Left, -1, Ui.Points(16)).X;
+            Letter(name, new Vector2(Math.Clamp(at.X, frame.Position.X + width / 2 + 6, frame.End.X - width / 2 - 6), at.Y - 18), 16, true);
+        }
+
         foreach (var ship in stage.InSight)
             if (Career.VesselOf(ship) is { } vessel)
             {
@@ -276,10 +302,16 @@ public partial class ChartView(CareerStage stage) : Control
         var legend = rose + new Vector2(frame.Size.X * .36f, 0);
         if (frame.Size.X < 860 * Ui.Scale)
         {
-            Letter("You  ○    Ship  ■    Hunter  ▲", legend + new Vector2(0, -5), 16);
+            Letter($"You  ○    Ship  ■    Hunter  ▲{(Career.Orders.Any() ? "    Orders  ★" : "")}", legend + new Vector2(0, -5), 16);
             Letter("Current  →    Shallows  ···", legend + new Vector2(0, 19), 16);
             return;
         }
+        if (Career.Orders.Any())
+        {
+            Star(legend + new Vector2(-112, 0), 9);
+            Letter("Orders", legend + new Vector2(-98, 5), 17);
+        }
+
         DrawArc(legend, 10, 0, Mathf.Tau, 24, Ui.Red, 2, true);
         Letter("You", legend + new Vector2(17, 5), 17);
         DrawRect(new Rect2(legend + new Vector2(84, -5), new Vector2(10, 10)), Ui.Ink);
@@ -399,6 +431,13 @@ public partial class ChartView(CareerStage stage) : Control
             Letter($"{name}  {(report.Approximate ? "≈" : "")}{report.Prices[good]}", cell, 16, faint: stale);
             index++;
         }
+    }
+
+    private void Star(Vector2 at, float size)
+    {
+        var star = Enumerable.Range(0, 10).Select(i => at + Vector2.Up.Rotated(i * Mathf.Pi / 5) * size * (i % 2 == 0 ? 1 : 0.42f)).ToArray();
+        DrawColoredPolygon(star, new Color("e0a92e"));
+        DrawPolyline([.. star, star[0]], Ui.Ink, 1.5f, true);
     }
 
     private void Letter(string text, Vector2 at, int size, bool middle = false, bool faint = false)

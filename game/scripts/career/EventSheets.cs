@@ -138,11 +138,18 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
         }
 
         if (Spoils.Volunteers > 0) Choice($"Take on her men: {Spoils.Volunteers} would join you", () => Say(Career.TakeMen(Spoils.Volunteers), "stamp"), Career.Berths == 0 ? "Your ship has no room for more men." : null);
+        if (Spoils.Held > 0)
+        {
+            Write($"You gave them terms, and {Spoils.Held:N0} pesos are theirs to keep.", 18);
+            Choice($"Take the {Spoils.Held:N0} pesos as well\nBreaks your word, and people will hear of it", () => Say(Career.BreakTerms()));
+        }
+
         Rule();
         var kind = Spoils.Ship.Class;
         Choice($"Keep her\n{kind.MinCrew} of your men sail her in your wake, cargo and all, until you sell her or make her your flagship", () => Decide(PrizeFate.Keep), Career.CannotKeep);
         Choice("Sink her\nWhat you haven't taken goes down with her", () => Decide(PrizeFate.Sink));
-        Choice($"Let her go\n{Career.Of(Spoils.Nation)} will think a little better of you", () => Decide(PrizeFate.LetGo));
+        Choice($"Let her go\n{Career.Of(Spoils.Nation)} will think a little better of you, and her people will say you spared them", () => Decide(PrizeFate.LetGo));
+        if (Career.State.Flag.Kind == Colours.Red) Choice("No quarter\nWhat the red flag promises. You would be feared far more, and believed far less", () => Decide(PrizeFate.NoQuarter));
         Foot.Say("Arrows and Enter, or the mouse", "D-pad  move      {A}  choose");
     }
 
@@ -161,7 +168,7 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
             return;
         }
 
-        Sound.Play(fate == PrizeFate.Sink ? "sink" : "sail_set");
+        Sound.Play(fate is PrizeFate.Sink or PrizeFate.NoQuarter ? "sink" : "sail_set");
         Pile.Close(this);
     }
 }

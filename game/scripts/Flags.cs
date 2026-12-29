@@ -17,6 +17,14 @@ public static class Flags
     /// <summary>Your own: a gold hourglass on black.</summary>
     public static readonly Texture2D Yours = Make("yours", (x, y) => Math.Abs(x) < 0.12f + Math.Abs(y) * 0.62f && Math.Abs(y) < 0.34f ? new Color("e8b23c") : new Color("1c1a1c"));
 
+    /// <summary>The flag a ship is showing.</summary>
+    public static Texture2D Of(Ensign flag) => flag.Kind switch { Colours.Own => Yours, Colours.Nation => Of(flag.Nation), Colours.Black => Of(Nation.Pirates), _ => Red };
+
+    // A plain dagger, so the red flag differs from the black one in more than colour.
+    private static Texture2D Red => Make("red", (x, y) =>
+        x is > -0.25f and < 0.6f && Math.Abs(y) < 0.085f * Math.Min(1, (0.6f - x) * 3.5f) || Math.Abs(x + 0.27f) < 0.045f && Math.Abs(y) < 0.24f || x is > -0.58f and < -0.25f && Math.Abs(y) < 0.05f
+            ? Paper : new Color("a3221c"));
+
     public static Texture2D Of(Nation nation)
     {
         var clear = Options.Now.ClearFlags;

@@ -30,7 +30,7 @@ public sealed class PassagePilot(string destination, string? via = null)
         var at = world.Player.Position;
         if (world.Sea.Chart!.FromShoal(at) < 38 || (at - world.Sea.Chart.Aim(Destination)).Length < 170) return 1;
         foreach (var captain in world.Captains)
-            if (captain.Behaviour != Behaviour.Follower && (captain.Ship.Position - at).Length < 280) return 1;
+            if (captain.Behaviour != Behaviour.Follower && !captain.InCompany && (captain.Ship.Position - at).Length < 280) return 1;
         return 5;
     }
 

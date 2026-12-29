@@ -74,6 +74,7 @@ public static class Controls
         new("chart", [Key.M], [JoyButton.Back], []),
         new("passage", [Key.H], [JoyButton.Y], []),
         new("papers", [Key.J], [JoyButton.DpadLeft], []),
+        new("colours", [Key.K], [], [(JoyAxis.TriggerLeft, 1)]),
         new("detail", [Key.I], [JoyButton.RightStick], []),
         new("halt", [Key.P], [JoyButton.LeftStick], []),
         new("tab_left", [Key.Bracketleft], [JoyButton.LeftShoulder], []),
@@ -89,7 +90,7 @@ public static class Controls
         ("fire", "Fire", "sailing and fighting"), ("shot_round", "Load round shot", "fighting"), ("shot_chain", "Load chain shot", "fighting"), ("shot_grape", "Load grape shot", "fighting"),
         ("target", "Next ship", "sailing and fighting"), ("attack", "Go after her", "sailing"), ("port", "Put into port", "sailing and fighting"),
         ("passage", "Follow chart course", "sailing"),
-        ("chart", "Chart", "sailing and fighting"), ("papers", "Ship's papers", "sailing and fighting"), ("detail", "Show the figures", "everywhere"), ("halt", "Pause", "sailing and fighting"),
+        ("chart", "Chart", "sailing and fighting"), ("papers", "Ship's papers", "sailing and fighting"), ("colours", "Colours", "sailing and fighting"), ("detail", "Show the figures", "everywhere"), ("halt", "Pause", "sailing and fighting"),
         ("camera_left", "Turn camera left", "sailing and fighting"), ("camera_right", "Turn camera right", "sailing and fighting"), ("camera_in", "Zoom in", "sailing and fighting"), ("camera_out", "Zoom out", "sailing and fighting"),
         ("back", "Menu", "everywhere"),
     ];

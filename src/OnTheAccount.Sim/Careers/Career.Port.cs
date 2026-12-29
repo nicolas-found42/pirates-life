@@ -19,8 +19,9 @@ public sealed partial class Career
 
     /// <summary>Why a port won't have you. Null when it will.</summary>
     public string? Refusal(string port) =>
-        Town(port).Haven || !State.Standing.TryGetValue(Town(port).Nation, out var standing) || standing > Rules.Data.Standing.Hostile ? null
-            : $"The guns of {PlaceName(port)} are run out. {Of(Town(port).Nation)} wants you hanged.";
+        Town(port).Haven || !IsCrown(Town(port).Nation) || UnderTruce(port) ? null
+            : Hostile(Town(port).Nation) ? $"The guns of {PlaceName(port)} are run out. {Of(Town(port).Nation)} wants you hanged."
+            : Shut(port) ? $"{PlaceName(port)} has shut its gates to you, over the ships you took off this coast. Give it a few months." : null;
 
     public Reply EnterPort()
     {
@@ -42,6 +43,10 @@ public sealed partial class Career
         Note(LogKind.Port, $"You anchor at {harbour.Name}.");
         Pass(Rules.Data.Trade.VisitDays);
         CallOnContacts(port);
+        HearOfWars(port);
+        AskAfterQuarry();
+        SettleAccounts(port);
+        FindWork(port);
         Desert();
         return Reply.Yes(harbour.Name);
     }
@@ -57,6 +62,7 @@ public sealed partial class Career
         Player.Prepare(Player.Shot);
         State.Wake.Clear();
         State.UntilLooked = 0;
+        SailInCompany(port);
         CountShares();
         return Reply.Yes($"You make sail from {harbour.Name}.");
     }
@@ -119,6 +125,12 @@ public sealed partial class Career
             (bought, paid) = (bought + 1, paid + price);
         }
 
+        if (bought > 0)
+        {
+            port.Drawn[good] = Day;
+            foreach (var mission in Asked(good).Where(m => m.To == key)) mission.Drawn += bought;
+        }
+
         if (bought > 0) return Reply.Yes($"{bought:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {paid:0} pesos.");
         if (good == Good.Provisions && Purse < PriceAt(key, good, port.Stores[good]) && Company.Cargo[good] < 2 && !port.Charity)
         {
@@ -130,12 +142,23 @@ public sealed partial class Career
         return Reply.No(Room < 1 ? "Your hold is full." : port.Stores[good] < 1 ? "There is none left." : "You can't pay for it.");
     }
 
+    /// <summary>Work that asks for this good to be brought somewhere.</summary>
+    private IEnumerable<Mission> Asked(Good good) =>
+        State.Missions.Where(m => m is { Kind: Errand.Supply, State: Progress.Offered or Progress.Taken } && m.Cargo == good);
+
+    /// <summary>Cargo has left the hold for good. What came from the town that wants it counts as the first to go.</summary>
+    private void Gone(Good good, double tons)
+    {
+        foreach (var mission in Asked(good)) mission.Drawn = Math.Max(0, Math.Min(mission.Drawn - tons, Company.Cargo[good]));
+    }
+
     // Bid at stock after landing, the exact inverse of removing the same ton.
     // Even the narrower treaty spread must leave buying back unprofitable.
     private double Bid(string key, Good good, double stock)
     {
         var pays = Rules.Data.Trade.Pays;
         if (State.Ports[key].TreatyUntil > Day) pays += (1 - pays) * .6;
+        if (!Town(key).Haven && RankOf(Town(key).Nation) is { } rank) pays += (1 - pays) * rank.Trade;
         return PriceAt(key, good, stock) * pays;
     }
 
@@ -156,6 +179,7 @@ public sealed partial class Career
             (sold, got) = (sold + part, got + price);
         }
 
+        Gone(good, sold);
         if (sold > 0) return Reply.Yes($"{sold:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {got:0} pesos.");
         return Reply.No(Company.Cargo[good] < 0.05 ? "You have none." : $"The merchant has only {port.Purse:0} pesos left. The purse fills slowly.");
     }
@@ -181,6 +205,9 @@ public sealed partial class Career
             if (State.InPort is not { } key) return 0;
             var nation = Town(key).Nation;
             var liked = State.Standing.TryGetValue(nation, out var standing) ? 0.8 + standing / 100 * 0.5 : 1;
+            // Honest men like a captain who keeps his word, and the havens like one with a name.
+            var (fear, word) = (State.Renown.Fear - 20, State.Renown.Word - 50);
+            liked *= (RankHere?.Recruits ?? 1) * (Town(key).Haven ? 1 + fear / 160 + word / 400 : 1 + word / 200);
             return (int)Math.Max(0, HerePort.Men * Company.Repute * liked * (0.6 + Company.Morale / 175));
         }
     }
@@ -214,7 +241,7 @@ public sealed partial class Career
     // The shipwright
 
     public double RepairCost => Here is not { Yard: > 0 } town ? 0
-        : Math.Round(town.Yard * (Flagship.Price * (Rules.Data.Yard.Hull * (1 - Player.Hull) + Rules.Data.Yard.Sails * (1 - Player.Sails)) + Rules.Data.Yard.Gun * (Flagship.Guns - Player.Guns)));
+        : Math.Round(town.Yard * (RankHere?.Repairs ?? 1) * (Flagship.Price * (Rules.Data.Yard.Hull * (1 - Player.Hull) + Rules.Data.Yard.Sails * (1 - Player.Sails)) + Rules.Data.Yard.Gun * (Flagship.Guns - Player.Guns)));
     public double RepairDays => Math.Ceiling(Rules.Data.Yard.Days * Math.Max(1 - Player.Hull, 0.6 * (1 - Player.Sails)) + (Flagship.Guns - Player.Guns) * 0.2);
 
     /// <summary>Puts the flagship right. With too little money it does what it can.</summary>
@@ -222,14 +249,14 @@ public sealed partial class Career
     {
         if (Here is not { Yard: > 0 }) return Reply.No("There is no shipwright here.");
         var cost = RepairCost;
-        if (cost < 1) return Reply.No("She is sound from truck to keel.");
-        var share = Math.Min(1, Purse / cost);
+        if (cost < 1 && RepairDays < 1) return Reply.No("She is sound from truck to keel.");
+        var share = cost < 1 ? 1 : Math.Min(1, Purse / cost);
         if (share < 0.02) return Reply.No("You can't pay for any of it.");
         var days = Math.Max(1, Math.Ceiling(RepairDays * share));
         Spend(cost * share);
         Player.Fit(Player.Hull + (1 - Player.Hull) * share, Player.Sails + (1 - Player.Sails) * share, guns: Player.Guns + (int)Math.Floor((Flagship.Guns - Player.Guns) * share + 1e-9));
         Pass(days);
-        return Reply.Yes(share < 1 ? $"All that {cost * share:0} pesos would buy, in {days:0} days." : $"As good as new, for {cost:0} pesos and {days:0} days.");
+        return Reply.Yes(share < 1 ? $"All that {cost * share:0} pesos would buy, in {days:0} days." : $"As good as new, {(cost < 1 ? "at the crown's expense," : $"for {cost:0} pesos and")} {(cost < 1 ? "in " : "")}{days:0} days.");
     }
 
     public double Fetches(Prize prize) => Here is null ? 0 : Math.Round(Rules.Ships[prize.Kind].Price * Rules.Data.Yard.Pays * (0.35 + 0.5 * prize.Hull + 0.15 * prize.Sails));
@@ -271,28 +298,6 @@ public sealed partial class Career
         State.Flagship = prize.Name;
         SetSpirits();
         return Reply.Yes($"You move aboard the {prize.Name}.");
-    }
-
-    // The governor
-
-    /// <summary>What it costs to make peace with a nation from here. 0 when there is nothing to settle.</summary>
-    public double Fine(Nation nation)
-    {
-        if (Here is not { } town || !State.Standing.TryGetValue(nation, out var now) || now >= Rules.Data.Standing.AfterFine) return 0;
-        if (town.Nation != nation && !town.Haven) return 0;
-        return Math.Round((Rules.Data.Standing.AfterFine - now) * Rules.Data.Standing.FinePerPoint * (town.Haven ? Rules.Data.Standing.GoBetween : 1));
-    }
-
-    public Reply PayFine(Nation nation)
-    {
-        var fine = Fine(nation);
-        if (fine <= 0) return Reply.No("There is nothing to settle here.");
-        if (fine > Purse) return Reply.No($"You have only {Purse:0} pesos.");
-        Spend(fine);
-        var before = State.Standing[nation];
-        State.Standing[nation] = Rules.Data.Standing.AfterFine;
-        Note(LogKind.Nation, $"{Of(nation)}: better. You paid {fine:0} pesos to settle the quarrel.", $"{before:0} to {State.Standing[nation]:0} of 100");
-        return Reply.Yes($"{Of(nation)} will let bygones be bygones, for {fine:0} pesos.");
     }
 
     // Dividing the plunder

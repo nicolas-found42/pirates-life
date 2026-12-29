@@ -78,7 +78,7 @@ public partial class CareerStage(Career career) : SeaStage
     }
 
     protected override (string Look, Livery Livery) LookOf(Ship ship) =>
-        (ship.Kind, ship == Player || career.PrizeOf(ship) is not null ? Livery.Yours : career.VesselOf(ship) is { } vessel ? Livery.Of(vessel.Nation) : Livery.Yours);
+        (ship.Kind, ship == Player || career.PrizeOf(ship) is not null ? Livery.Yours with { Flag = Flags.Of(career.State.Flag) } : career.VesselOf(ship) is { } vessel ? Livery.Of(vessel.Nation) : Livery.Yours);
 
     protected override float SeenFrom(Ship ship) => ship == Player || Gap(ship) < Sight * 1.1 ? 1 : 0;
 
@@ -177,6 +177,7 @@ public partial class CareerStage(Career career) : SeaStage
         if (Input.IsActionJustPressed("back")) Sheets.Open(new PauseSheet(this));
         else if (Input.IsActionJustPressed("chart")) Sheets.Open(new ChartSheet(this));
         else if (Input.IsActionJustPressed("papers")) Sheets.Open(new PapersSheet(this));
+        else if (Input.IsActionJustPressed("colours")) Sheets.Open(new ColoursSheet(this));
         if (Input.IsActionJustPressed("detail"))
         {
             Options.Change(o => o.Figures = !o.Figures);
@@ -365,6 +366,7 @@ public partial class CareerStage(Career career) : SeaStage
         {
             hud!.Note(log[i]);
             if (log[i].Text.StartsWith("You have taken the")) Sound.Play("sting_victory");
+            else if (log[i].Text.Contains("has seen through your colours")) hud!.Tell(log[i].Text, 3);
         }
 
         lastLine = log[^1];
@@ -493,9 +495,9 @@ public partial class CareerStage(Career career) : SeaStage
                 continue;
             }
 
-            var name = vessel is null ? career.NameOf(ship) : (hunting ? "▲ " : ship == Target ? "◆ " : "") + vessel.Name;
+            var name = vessel is null ? career.NameOf(ship) : (hunting ? "▲ " : ship == Target ? "◆ " : career.Concerning(vessel) is not null ? "★ " : "") + vessel.Name;
             var detail = vessel is null ? "your prize" : crowded && !hunting && ship != Target && ship.Fate == Fate.Afloat ? ""
-                : $"{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? ", after you" : "")}";
+                : $"{(vessel.Trade == Trade.Pirate ? "Pirate" : $"{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}")}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? World.Captains.Any(c => c.Ship == ship && c.Goal == Goal.Flee) ? ", running from you" : ", after you" : World.Captains.Any(c => c.Ship == ship && c.Quarry is not null) ? ", after your convoy" : "")}";
             var size = new Vector2(24 + 11 * Math.Max(name.Length, detail.Length), detail.Length == 0 ? 32 : 59) * scale;
             var box = new Rect2(Rig.OnScreen(view.TagPosition) - size / 2, size);
             if (labels.Exists(other => other.Intersects(box)))

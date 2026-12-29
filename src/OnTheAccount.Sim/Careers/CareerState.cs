@@ -35,6 +35,23 @@ public sealed class Vessel
     public required int Ship { get; set; }
 
     public Dispatch? Dispatch { get; set; }
+
+    /// <summary>Sent out to find the captain.</summary>
+    public bool Hunting { get; set; }
+
+    /// <summary>True once the captain has heard that she was sent.</summary>
+    public bool Told { get; set; }
+
+    /// <summary>The ship she is lying in wait for.</summary>
+    public int? Prey { get; set; }
+
+    /// <summary>What she has noticed about your colours, and how much it takes before she is sure.</summary>
+    public double Doubt { get; set; }
+    public double Wits { get; set; } = 1;
+
+    /// <summary>You have attacked her, or let her go, since she was last in port. Nobody is thanked twice for that.</summary>
+    public bool Harried { get; set; }
+    public bool Spared { get; set; }
     public double Laden => Cargo.Values.Sum();
 }
 
@@ -49,6 +66,10 @@ public sealed class Port
     public double TreatyUntil { get; set; }
     public double StormUntil { get; set; }
     public Dictionary<Good, double> RaidUntil { get; init; } = [];
+
+    /// <summary>How much trouble you have made off this coast. It fades.</summary>
+    public double Heat { get; set; }
+    public Leaning Leaning { get; set; }
     public List<Overdue> Expected { get; init; } = [];
     public double Inspection { get; set; }
     public string Tidings { get; set; } = "";
@@ -62,6 +83,9 @@ public sealed class Port
 
     /// <summary>The last cargo of each good to come in, for explaining the price.</summary>
     public required Dictionary<Good, Landing> Landings { get; init; }
+
+    /// <summary>The day you last bought each good here. A shortage of your own making is nobody's favour.</summary>
+    public Dictionary<Good, double> Drawn { get; init; } = [];
 
     /// <summary>True once the merchant has given a penniless captain something to eat on this visit.</summary>
     public required bool Charity { get; set; }
@@ -114,7 +138,7 @@ public sealed class Company
 
 public enum Mood { Mutinous, Unhappy, Restless, Content, Eager }
 
-public enum LogKind { Sea, Battle, Crew, Nation, Trade, Port }
+public enum LogKind { Sea, Battle, Crew, Nation, Trade, Port, Name }
 
 /// <summary>One line of what happened and why.</summary>
 /// <param name="Change">The figures behind it, for the detailed view.</param>
@@ -139,6 +163,19 @@ public sealed class CareerState
     public required double Moved { get; set; }
     public required Company Company { get; init; }
     public required Dictionary<Nation, double> Standing { get; init; }
+    public Dictionary<Nation, Service> Service { get; init; } = [];
+    public List<Pact> Pacts { get; init; } = [];
+
+    /// <summary>Acts of the crowns that have been sent out, and decrees still waiting for a ship.</summary>
+    public int History { get; set; }
+    public List<Unsent> Decrees { get; init; } = [];
+    public Divided? Divided { get; set; }
+    public Consort? Consort { get; set; }
+    public Renown Renown { get; init; } = new();
+    public Ensign Flag { get; set; } = new(Colours.Own);
+    public List<Mission> Missions { get; init; } = [];
+    public int NextMission { get; set; } = 1;
+    public List<Castaways> Castaways { get; init; } = [];
     public Dictionary<string, Report> Notebook { get; init; } = [];
     public required Dictionary<string, Port> Ports { get; init; }
     public required List<Vessel> Vessels { get; init; }
@@ -169,4 +206,5 @@ public sealed class Deeds
     public required int Losses { get; set; }
     public required int Voyages { get; set; }
     public required double Plunder { get; set; }
+    public int Missions { get; set; }
 }

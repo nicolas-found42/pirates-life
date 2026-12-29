@@ -6,8 +6,9 @@ namespace OnTheAccount.Game;
 /// <summary>The captain's papers: ships, crew, nations and the log, one page each.</summary>
 public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
 {
-    private static readonly string[] Pages = ["Ships", "Crew", "Nations", "Log"];
+    private static readonly string[] Pages = ["Ships", "Crew", "Orders", "Nations", "Log"];
     private static int page;
+    private int leaving = -1;
 
     protected override string Title => Pages[page];
     protected override string Subtitle => Standing();
@@ -34,11 +35,12 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         {
             case 0: Ships(); break;
             case 1: Crew(); break;
-            case 2: Nations(); break;
+            case 2: Orders(); break;
+            case 3: Nations(); break;
             default: Log(); break;
         }
 
-        Rule();
+        if (page is not (2 or 3) || page == 2 && !Career.Orders.Any()) Rule();
         Choice("Close", Back);
         Foot.Say("[tab_left] [tab_right]  turn the page      [detail]  show the figures      Esc  close", "[tab_left] [tab_right]  turn the page      [detail]  show the figures      {B}  close");
     }
@@ -89,16 +91,64 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         Write(company.Repute switch { < 0.75 => "In the taverns they say you pay badly.", > 1.15 => "In the taverns they say you pay well.", _ => "In the taverns they say nothing much about you." }, 17);
     }
 
+    private void Orders()
+    {
+        var orders = Career.Orders.ToArray();
+        if (orders.Length == 0) Write("You have promised nobody anything. Governors, merchants and people in taverns have work for a captain they trust.", 18, Ui.Faded);
+        foreach (var mission in orders)
+        {
+            Write($"★ {mission.Title}", 22);
+            if (mission.State == Progress.Taken) Write(Career.MissionBrief(mission), 17);
+            Write(Career.Standing(mission), 18, mission.State == Progress.Done ? Ui.Green : Ui.Ink);
+            if (mission.State == Progress.Taken)
+            {
+                var left = Math.Max(0, Career.Deadline(mission) - Career.Day);
+                Write($"{left:0} days left, and {mission.Pay:N0} pesos for doing it.", 17, left < 20 ? Ui.Red : Ui.Faded);
+            }
+
+            var to = Career.Destination(mission);
+            if (to != Career.State.InPort) Choice($"Set a course for {Career.PlaceName(to)}", () =>
+            {
+                Stage.Course = to;
+                Say(Reply.Yes($"The course is for {Career.PlaceName(to)}, {ChartSheet.TravelTime(Career, to)} away."), "stamp");
+            }, Stage.Course == to ? "It is your course already." : null);
+            if (mission.State == Progress.Taken) Choice(leaving == mission.Id ? "Yes, give it up\nPeople will say you break your promises" : "Give it up", () =>
+            {
+                if (leaving == mission.Id) Say(Career.Abandon(mission), "page");
+                else
+                {
+                    leaving = mission.Id;
+                    Refresh();
+                }
+            });
+            Rule();
+        }
+
+        if (Career.ConsortShip is { } consort) Write($"The {consort.Name} sails with you for another {Career.State.Consort!.Until - Career.Day:0} days.", 18);
+    }
+
     private void Nations()
     {
         var hostile = Career.Rules.Data.Standing.Hostile;
+        Reputation();
+        Rule();
         foreach (var (nation, standing) in Career.State.Standing)
         {
             Gauge(Career.Of(nation), (standing + 100) / 200, $"{GovernorSheet.Capital(CareerHud.Opinion(standing, Career))}{(Figures ? $" ({standing:0}; hostile at {hostile:0})" : "")}", Flags.Stripe(nation), Flags.Of(nation));
-            var wars = Career.State.Standing.Keys.Where(n => Career.Rules.AtWar(n, nation)).Select(Career.Of).ToArray();
-            Write(standing <= hostile ? "Its ports are shut to you and its warships hunt you. Pay a fine through a governor or the go-between in Tortuga, or wait: old quarrels fade."
-                : wars.Length > 0 ? $"At war with {string.Join(" and ", wars)}, and glad of anyone who hurts them." : "At peace.", 16, Ui.Faded);
-            if (Career.State.Log.LastOrDefault(l => l.Kind == LogKind.Nation && l.Text.StartsWith(Career.Of(nation))) is { } last) Write($"Lately: {last.Text}{(Figures && last.Change is { } change ? $" ({change})" : "")}", 16);
+            var service = Career.With(nation);
+            if (Career.RankOf(nation) is { } rank) Write($"You are its {rank.Title}. {rank.Benefit}.", 17, Ui.Green);
+            if (standing > 0 || service.Rank > 0) Write(Career.WhyNoHonour(nation) is { } not ? $"Next: {not}" : $"Any of its governors will make you {Career.NextRank(nation)!.Title}.", 16);
+            var (foes, friends) = Career.ReportedRelations(nation);
+            Write($"{(foes.Length > 0 ? $"At war with {Listed(foes)}, and glad of anyone who hurts them" : "At peace")}{(friends.Length > 0 ? $". Allied with {Listed(friends)}" : "")}.", 16, Ui.Faded);
+            if (standing <= hostile)
+            {
+                Write($"Its ports are shut to you, and there are {Career.Bounty(nation):N0} pesos on your head.{(service.Seen is { } seen && Career.Day - seen.Day < Career.Rules.Data.Hunters.SightingDays ? $" It knows where you were {Career.Day - seen.Day:0} days ago, and sends ships to look." : " It has lost track of you.")}", 17, Ui.Red);
+                Write("Settle with one of its governors or the go-between in a haven. Take a pardon if it is at war. Send an envoy from a friendly port, or wait: old quarrels fade.", 16, Ui.Faded);
+            }
+            else if (service.PardonUntil > Career.Day) Write($"You promised to leave its ships alone for another {service.PardonUntil - Career.Day:0} days.", 17, Ui.Red);
+
+            if (service.Envoy) Write("Your envoy is on his way.", 16);
+            if (service.Why != "") Write($"Lately: {service.Why}", 16);
             Rule();
         }
     }
