@@ -252,8 +252,8 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         if (most > onDeck)
             Choice($"Sign on {most} men, including {most - onDeck} reserves\nReserves stay below during a fight and take {(most - onDeck) * OnTheAccount.Sim.Career.TonsPerReserve:0.#} tons of cargo space.",
                 () => Say(Career.Recruit(most), "stamp"));
-        Choice($"Stand the crew a night's drinking, {Career.DrinksCost:N0} pesos\nOut of your own purse. It lifts a gloomy crew for a while", () => Say(Career.StandDrinks(), "coins"),
-            Career.Company.Fortune < Career.DrinksCost ? $"You have only {Career.Company.Fortune:N0} pesos of your own." : null);
+        Choice($"Stand the crew a night's drinking, {Career.DrinksCost:N0} pesos\nOut of your spendable purse. It lifts a gloomy crew for a while", () => Say(Career.StandDrinks(), "coins"),
+            Career.SpendableFortune < Career.DrinksCost ? $"You have only {Career.SpendableFortune:N0} spendable pesos." : null);
         Choice("Meet a chart dealer\nMap fragments and rival caches", () => Pile.Open(new RivalCachesSheet(Stage)));
         Rule();
         Jobs(Giver.Tavern);
@@ -418,6 +418,9 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         var (foes, friends) = Career.ReportedRelations(nation);
         Write($"{Career.Of(nation)} is {(foes.Length == 0 ? "at peace" : $"at war with {Listed(foes)}")}{(friends.Length == 0 ? "" : $", and allied with {Listed(friends)}")}.", 18);
         if (Career.RankOf(nation) is { } rank) Write($"You are {rank.Title} of {Career.The(nation)}. {rank.Benefit}.", 18, Ui.Green);
+        var crownAcres = Career.With(nation).LandAcres;
+        if (crownAcres > 0 || Career.TotalLandAcres > 0)
+            Write($"Landed estate · {crownAcres:N0} acres from {Career.The(nation)} ({Career.TotalLandAcres:N0} acres total · worth {Career.LandEstateValue:N0} pesos)", 17, Ui.Green);
         if (Career.State.Divided is { } divided && (divided.A == nation || divided.B == nation))
         {
             var rival = divided.A == nation ? divided.B : divided.A;
@@ -427,7 +430,9 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.NextRank(nation) is { } next)
         {
             var price = Career.LetterPrice(nation);
-            Choice($"{(Career.With(nation).Rank == 0 ? "Take a letter of marque" : $"Be made {next.Title}")}{(price > 0 ? $" for {price:N0} pesos" : "")}\n{next.Benefit}", () =>
+            var nextAcres = Career.LandGrantForRank(Career.With(nation).Rank + 1);
+            var grantText = nextAcres > 0 && Career.With(nation).Rank + 1 > Career.With(nation).HighestRank ? $" (+{nextAcres} acres land grant)" : "";
+            Choice($"{(Career.With(nation).Rank == 0 ? "Take a letter of marque" : $"Be made {next.Title}")}{(price > 0 ? $" for {price:N0} pesos" : "")}{grantText}\n{next.Benefit}", () =>
             {
                 var reply = Career.AcceptHonour();
                 if (reply.Done && Career.LatestCeremony is { Kind: CeremonyKind.Promotion } promo)
@@ -491,7 +496,7 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
     {
         if (done)
         {
-            Write($"{Career.Date:d MMMM yyyy}. The {Career.State.Flagship} is refitted, {Career.Player.Crew:0} men have stayed, and {Career.Company.Fortune:N0} pesos are your own.", 20);
+            Write($"{Career.Date:d MMMM yyyy}. The {Career.State.Flagship} is refitted, {Career.Player.Crew:0} men have stayed, and {Career.Company.Fortune:N0} pesos are your own ({Career.ProtectedSavings:N0} protected for retirement, {Career.SpendableFortune:N0} spendable).", 20);
             Rule();
             Choice($"Begin another voyage on {DifficultySheet.NameOf(Career.State.Difficulty)}", Back);
             Choice("Change difficulty", () => Pile.Open(new DifficultySheet(Stage)));
@@ -516,7 +521,8 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         var share = Career.Forecast();
         var stored = Career.State.Hideout.Gold;
         Write($"Undivided gold: {share.Chest:N0} pesos.{(stored > 0 ? $" Includes {stored:N0} from the hideout." : "")}{(share.Extra >= 1 ? $" Uncommanded prizes and cargo would fetch {share.Extra:N0} more." : "")}", 19);
-        Write($"Your quarter: {share.Yours:N0} pesos.", 19);
+        var protectedShare = Career.ProtectedDivisionGain(share.Yours);
+        Write($"Your quarter: {share.Yours:N0} pesos ({protectedShare:N0} locked into protected retirement savings, {share.Yours - protectedShare:N0} spendable).", 19);
         Write($"Each man's share: {share.Each:N0} pesos. They hope for {share.Expected:N0}.", 19, share.Each >= share.Expected ? Ui.Green : Ui.Red);
         Write($"About {share.Staying:0} of {Career.Men:0} men would stay with you.", 19);
         Write(share.Repute switch { < 0.75 => "Men will think twice before they sign with you again.", < 1.05 => "It is what men expect. Nobody will talk about it.", _ => "Word will get round that you pay. Recruiting will be easier." }, 19);

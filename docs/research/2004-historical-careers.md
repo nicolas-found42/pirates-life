@@ -1,0 +1,15 @@
+# Stage 16 Research — Historical Career Progression
+
+Summary of mechanics from *Sid Meier’s Pirates!* (2004) reconciled for Stage 16 (`START-01`, `START-02`, `CROWN-01`, `CROWN-03`, `END-02`, `END-06`, `END-09`).
+
+## Checklist Mapping
+
+| Item | Original 2004 Behaviour | Stage 16 Implementation |
+|---|---|---|
+| `START-01` | Selectable starting eras (`1600`, `1620`, `1640`, `1660`, `1680`) changing opening year, diplomacy, and town ownership/scale. | `Career.HistoricalEras` (`1600`, `1620`, `1640`, `1660`, `1680`, plus `1690` default) selected in `NewCareerSheet` and persisted via `CareerState.StartYear`. Controls opening date, 32-year career horizon, rival arrival schedule, initial crown wars/alliances, port sovereign overrides (e.g. Spanish Jamaica/Curaçao in early eras), and colonial population/wealth scale. |
+| `START-02` | Starting ship, crew, guns, and gold vary by nationality and era; lowest difficulty adds 500 gold. | `Career.StartingKitFor()` selects nation- and era-appropriate starting ship, crew, guns, and gold (previewed live in `NewCareerSheet`) and adds `+500` pesos on `Difficulty.Landsman`. `CareerState.StartingFortune` anchors fame baselines so opening bonuses never inflate wealth fame before earning plunder. |
+| `CROWN-01` | Governors award landed estates in units of 50 acres on promotions, tracked on the captain’s record. | `Service.LandAcres` and `Service.HighestRank` award 50/100/150/250/500 acres (multiples of 50) once per newly achieved rank step from Captain through Lieutenant-Governor, reported in `GovernorSheet`, `PromotionCeremonySheet`, `LegacySheet`, and `EpilogueSheet`. |
+| `CROWN-03` | High ranks discount ship enhancements and top rank (Duke / Lieutenant-Governor) receives them free. | `Career.FittingDiscountRate` applies a 25% discount at Knight (rank 4), 50% at Vice-Admiral (rank 5), and 100% (free) at top rank Lieutenant-Governor (rank 6) across `FittingCost()`, `FitShip()`, and `FittingsSheet`. |
+| `END-02` | Division locks most of the captain’s share into unspendable retirement savings. | `PayCompany()` locks 75% (`ProtectedSavingsShare`) of each division’s captain share into `Company.ProtectedSavings`. `SpendableFortune`, `Purse`, `Spend()`, fittings, drinks, officers, hideouts, and captivity ransom all respect `SpendableFortune` so retirement savings remain untouchable until retirement. |
+| `END-06` | Owned land acreage is valued alongside retirement savings in the final score. | `Career.LandEstateValue` values each acre at 20 pesos (1,000 pesos per 50-acre grant) and folds estate value into `Fame.Wealth` alongside personal fortune, while `LegacySheet` and `EpilogueSheet` display both acres and estate valuation explicitly. |
+| `END-09` | Every ending names the captain’s retirement residence city and companions alongside occupation. | `CareerEnding` records explicit `Residence`, `Companions`, `LandAcres`, and `ProtectedSavings` for every ending (reflecting the actual retirement port/settlement/hideout plus spouse, loyal officers, or flagship veterans), displayed on `EpilogueSheet` and written into epilogue lines. |

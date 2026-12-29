@@ -158,7 +158,7 @@ public sealed partial class Career
 
     private string? CannotSettleQuest(OfficerProfile profile)
     {
-        if (Company.Fortune < profile.Cost) return $"You need {profile.Cost} pesos of your own.";
+        if (SpendableFortune < profile.Cost) return $"You need {profile.Cost} spendable pesos of your own.";
         if (profile.Good is not { } good) return null;
         var pledged = State.Missions.Where(m => m is { State: Progress.Taken, Kind: Errand.Freight } && m.Cargo == good).Sum(m => m.Tons);
         return Company.Cargo[good] - pledged + 0.01 < profile.Tons
@@ -170,7 +170,7 @@ public sealed partial class Career
 
     private string? CannotGiveBonus(Officer officer) => State.InPort is null ? "Pay must be counted out ashore."
         : officer.NextBonus > Day ? $"Their last bonus carries them through to {ReportDay(officer.NextBonus):d MMMM yyyy}."
-        : Company.Fortune < OfficerRules.Bonus ? $"You need {OfficerRules.Bonus} pesos of your own." : null;
+        : SpendableFortune < OfficerRules.Bonus ? $"You need {OfficerRules.Bonus} spendable pesos of your own." : null;
 
     public Reply ChooseOfficer(Officer officer, string key)
     {

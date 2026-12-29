@@ -28,11 +28,15 @@ public partial class FittingsSheet(CareerStage stage, Prize? prize = null) : Car
         if (offers.Length > 0)
         {
             Write("At this yard", 22);
-            Write($"Fittings come from your own {Career.Company.Fortune:N0} pesos.", 17, Ui.Faded);
+            var discountNote = Career.FittingDiscountRate == 0 ? " Your top crown rank covers fittings free of charge."
+                : Career.FittingDiscountRate < 1 ? $" Your crown rank grants a {1 - Career.FittingDiscountRate:P0} discount." : "";
+            Write($"Fittings come from your spendable fortune ({Career.SpendableFortune:N0} pesos; {Career.ProtectedSavings:N0} protected).{discountNote}", 17, Ui.Faded);
             foreach (var item in offers)
             {
                 var days = Career.FittingDays(item);
-                Choice($"{Career.FittingName(item)} · {Career.FittingCost(item, prize):N0} pesos\n{Career.FittingEffect(item, prize)}. {days} {(days == 1 ? "day" : "days")}.", () => Say(Career.FitShip(item, prize), "stamp"), Career.CannotFit(item, prize));
+                var cost = Career.FittingCost(item, prize);
+                var priceLabel = cost < 1 ? "Free (crown rank)" : $"{cost:N0} pesos";
+                Choice($"{Career.FittingName(item)} · {priceLabel}\n{Career.FittingEffect(item, prize)}. {days} {(days == 1 ? "day" : "days")}.", () => Say(Career.FitShip(item, prize), "stamp"), Career.CannotFit(item, prize));
             }
         }
         else

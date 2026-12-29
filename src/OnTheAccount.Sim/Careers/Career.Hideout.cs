@@ -31,7 +31,7 @@ public sealed partial class Career
         if (Hideaway.Gold > 0 || Hideaway.Goods.Values.Any(tons => tons > 0) || Hideaway.Berths.Count > 0 || Hideaway.Guards.Count > 0)
             return "Empty the old storehouse and bring out its ships before you move.";
         if (Hideaway.Raid is not null) return "The hideout is under threat. Settle that before you move.";
-        return Company.Fortune < HideoutFoundingCost ? "You need 600 pesos of your own." : null;
+        return SpendableFortune < HideoutFoundingCost ? "You need 600 spendable pesos of your own." : null;
     }
 
     public Reply FoundHideout(Cove cove)
@@ -101,7 +101,7 @@ public sealed partial class Career
     public string? CannotUpgradeHideout(HideoutBuilding building) => !VisitingHideout ? "Go ashore at your hideout first."
         : !Enum.IsDefined(building) ? "There are no plans for that building."
         : HideoutLevel(building) >= 3 ? "It is already at level three."
-        : Company.Fortune < HideoutUpgradeCost(building) ? "There is too little in your own purse." : null;
+        : SpendableFortune < HideoutUpgradeCost(building) ? "There is too little spendable in your own purse." : null;
 
     public Reply UpgradeHideout(HideoutBuilding building)
     {

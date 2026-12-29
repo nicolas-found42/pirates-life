@@ -14,7 +14,8 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         var (origin, specialty) = (Career.State.Profile.Nation, Career.State.Profile.Specialty);
-        Write(specialty == Specialty.None ? "No specialty" : $"{Career.Adjective(origin)} captain  ·  {specialty}", 18, Ui.Faded);
+        Write($"{Career.StartYear} ({Career.EraFor(Career.StartYear).Name})  ·  {(specialty == Specialty.None ? "No specialty" : $"{Career.Adjective(origin)} captain · {specialty}")}", 18, Ui.Faded);
+        Write($"Protected retirement savings: {Career.ProtectedSavings:N0} pesos (spendable {Career.SpendableFortune:N0})  ·  Landed estate: {Career.TotalLandAcres:N0} acres ({Career.LandEstateValue:N0} pesos value)", 17, Ui.Green);
         Choice($"Your sea chest   ·   {Career.State.Equipment.Count} of {Enum.GetValues<Gear>().Length} kinds", () => Pile.Open(new EquipmentSheet(Stage)));
         Choice($"Top Ten Pirates · Rank #{Career.PlayerPirateRank}  ·  Pirates Defeated {Career.PiratesDefeatedCount}/9", () => Pile.Open(new RivalsSheet(Stage)));
         Choice($"Ceremonies & replays  ·  {Career.Ceremonies.Count} recorded", () => Pile.Open(new CeremonyReplaySheet(Stage)));
@@ -139,7 +140,10 @@ public partial class EpilogueSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         Write($"Final fame  ·  {Ending.Score:0.#}", 26, Ui.Green);
-        if (Ending.Occupation is { Length: > 0 } occupation) Write(occupation, 19, Ui.Faded);
+        if (Ending.Occupation is { Length: > 0 } occupation) Write($"Occupation: {occupation}", 19, Ui.Faded);
+        if (Ending.Residence is { Length: > 0 } residence)
+            Write($"Residence: {residence}{(Ending.Companions is { Length: > 0 } comp ? $"  ·  Companions: {string.Join(", ", comp)}" : "")}", 18, Ui.Ink);
+        Write($"Protected savings: {Ending.ProtectedSavings:N0} pesos  ·  Owned land: {Ending.LandAcres:N0} acres", 17, Ui.Green);
         Rule();
         page = Math.Min(page, Pages - 1);
         foreach (var line in Ending.Lines.Skip(page * PerPage).Take(PerPage)) Write(line, 19);

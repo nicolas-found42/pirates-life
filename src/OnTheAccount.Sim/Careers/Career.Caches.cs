@@ -90,7 +90,7 @@ public sealed partial class Career
     private static int FragmentPrice(int index) => 90 + 35 * index;
 
     public bool CacheKnown(RivalCache cache) => OwnsCache(cache) &&
-        (cache.Fragments.Count > 0 || Date.Year >= Rules.Data.Rivals.Cast[cache.Rival].Year);
+        (cache.Fragments.Count > 0 || Date.Year >= RivalArrivalYear(Rules.Data.Rivals.Cast[cache.Rival]));
 
     public string? CannotReadCacheFragment(RivalCache cache, int index)
     {

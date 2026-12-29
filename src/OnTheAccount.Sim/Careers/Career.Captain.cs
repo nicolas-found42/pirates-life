@@ -20,13 +20,19 @@ public sealed partial class CareerState
 public sealed partial class Career
 {
     /// <summary>The largest working yard under the captain's home flag at embarkation.</summary>
-    public static string HomePort(CareerRules rules, Nation nation) =>
-        rules.Data.Towns.Where(pair => pair.Value.Nation == nation && !pair.Value.Haven &&
+    public static string HomePort(CareerRules rules, Nation nation, int? startYear = null)
+    {
+        var era = FindEra(startYear ?? rules.Data.Start.Year);
+        Nation EffectiveRuler(string port, TownData town) =>
+            era?.SovereignOverrides.FirstOrDefault(o => o.Port == port) is { Port: not null } over ? over.Ruler : town.Nation;
+
+        return rules.Data.Towns.Where(pair => EffectiveRuler(pair.Key, pair.Value) == nation && !pair.Value.Haven &&
             pair.Value.Yard > 0 && rules.Chart.Map.Harbours.ContainsKey(pair.Key))
-        .OrderByDescending(pair => pair.Value.Population)
-        .ThenBy(pair => pair.Key, StringComparer.Ordinal)
-        .Select(pair => pair.Key)
-        .FirstOrDefault() ?? rules.Data.Start.Port;
+            .OrderByDescending(pair => pair.Value.Population)
+            .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => pair.Key)
+            .FirstOrDefault() ?? rules.Data.Start.Port;
+    }
 
     /// <summary>The crew compares its shares with the length of this particular voyage.</summary>
     public Difficulty? SuggestedDifficulty(Division payout)
@@ -39,12 +45,13 @@ public sealed partial class Career
     }
 
     public static readonly DateOnly LastDay = new(1722, 12, 31);
-    public int Age => 20 + Math.Clamp(Date.Year - Rules.Data.Start.Year, 0, 32);
+    public static DateOnly LastDayFor(int startYear) => new(startYear + 32, 12, 31);
+    public int Age => 20 + Math.Clamp(Date.Year - StartYear, 0, 32);
 
     // The last playable instant still belongs to December. An encounter already
     // in progress can be settled without advancing the calendar into a new year.
-    private static double LastInstant(CareerRules rules) =>
-        Math.BitDecrement((double)(LastDay.DayNumber + 1 - new DateOnly(rules.Data.Start.Year, 3, 1).DayNumber));
+    private static double LastInstant(int startYear) =>
+        Math.BitDecrement((double)(LastDayFor(startYear).DayNumber + 1 - new DateOnly(startYear, 3, 1).DayNumber));
 
     /// <summary>Check once an action has applied all of its consequences, including rewards earned on the final day.</summary>
     public bool FinishIfDue()

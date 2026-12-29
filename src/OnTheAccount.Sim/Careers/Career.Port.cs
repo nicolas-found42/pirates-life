@@ -157,14 +157,14 @@ public sealed partial class Career
         return Bid(port, Rules.Data.Towns[key], good, port.Stores[good] + 1);
     }
 
-    /// <summary>Everything you can spend: the chest first, then your own fortune.</summary>
-    public double Purse => Company.Chest + Company.Fortune;
+    /// <summary>Everything you can spend: the chest first, then spendable personal fortune (protected retirement savings are untouchable).</summary>
+    public double Purse => Company.Chest + SpendableFortune;
 
     private void Spend(double pesos)
     {
         var chest = Math.Min(pesos, Company.Chest);
         Company.Chest -= chest;
-        Company.Fortune = Math.Max(0, Company.Fortune - (pesos - chest));
+        Company.Fortune = Math.Max(Company.ProtectedSavings, Company.Fortune - (pesos - chest));
     }
 
     internal double BuyPrice(string key, Good good)
@@ -324,7 +324,7 @@ public sealed partial class Career
     public Reply StandDrinks()
     {
         if (State.InPort is null) return Reply.No("There is no tavern out here.");
-        if (Company.Fortune < DrinksCost) return Reply.No($"It would cost {DrinksCost:0} pesos of your own, and you have {Company.Fortune:0}.");
+        if (SpendableFortune < DrinksCost) return Reply.No($"It would cost {DrinksCost:0} pesos of your own, and you have {SpendableFortune:0} spendable.");
         if (Company.Pride >= Rules.Data.Crew.MostVictory - 1) return Reply.No("They are as merry as they are going to get.");
         Company.Fortune -= DrinksCost;
         Company.Morale = Math.Min(100, Company.Morale + 4);
@@ -447,7 +447,9 @@ public sealed partial class Career
     // a company ashore can sell its cargo and uncommanded prizes.
     private void PayCompany(double captainShare, bool ashore)
     {
+        var protectedGain = ProtectedDivisionGain(captainShare);
         Company.Fortune += captainShare;
+        Company.ProtectedSavings += protectedGain;
         Company.Chest = 0;
         State.Hideout.Gold = 0;
         State.Deeds.Voyages++;

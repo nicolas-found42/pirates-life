@@ -477,7 +477,7 @@ public sealed partial class Career
     private Decision Captivity(string why, string ship, Nation? captor, double lost, string[] lostGear)
     {
         var tuning = Rules.Data.Loss;
-        var ransom = Math.Round(tuning.Ransom + Company.Fortune * tuning.RansomShare);
+        var ransom = Math.Round(tuning.Ransom + SpendableFortune * tuning.RansomShare);
         var (days, tries) = (0.0, 0);
         var gear = Tier(captor is null ? Gear.Signal : Gear.Lockpicks);
         var tryDays = Math.Ceiling(tuning.TryDays * (1 - .20 * gear));
@@ -516,7 +516,7 @@ public sealed partial class Career
             return captor is { } nation
                 ? new SceneStep($"In irons at {PlaceName(Homes(nation)[0])}", story,
                 [
-                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {Additional(tuning.RansomDays):0} days.", Closed: red ? "You sailed under the red flag. They won't take your money." : Company.Fortune < ransom ? $"Your own fortune is only {Company.Fortune:0} pesos." : null),
+                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {Additional(tuning.RansomDays):0} days.", Closed: red ? "You sailed under the red flag. They won't take your money." : SpendableFortune < ransom ? $"Your spendable fortune is only {SpendableFortune:0} pesos." : null),
                     new("escape", escape, $"{Additional(tryDays):0} days of waiting for the right night.", chance, "Each try teaches you more about the guards.", last ? "They have moved you to the deepest cell. It won't be long now." : null),
                     new("wait", "Wait it out", $"They tire of feeding you after {Elapsed(tuning.MostDays):0} days in all."),
                 ])
