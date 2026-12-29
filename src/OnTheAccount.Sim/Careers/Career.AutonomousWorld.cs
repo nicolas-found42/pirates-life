@@ -36,17 +36,17 @@ public sealed partial class Career
                     TryDispatchAutonomousMedicine(key);
                 continue;
             }
-            if (State.Calendar < 45) continue;
+            if (State.Calendar < 180) continue;
             var town = Town(key);
             if (!IsCrown(town.Nation)) continue;
-            var risk = port.Stores[Good.Provisions] < town.Stores[Good.Provisions].Usual * 0.45 ? 0.0008 : 0.00015;
+            var risk = port.Stores[Good.Provisions] < town.Stores[Good.Provisions].Usual * 0.45 ? 0.0002 : 0.00004;
             if (rng.Chance(risk)) TriggerMalariaOutbreak(key);
         }
 
-        if (State.Calendar < 45) return;
+        if (State.Calendar < 180) return;
 
         // WORLD-02: Autonomous sugar seedling voyages between friendly crown colonies.
-        if (State.Calendar % 18 == 0 && !HasActiveDispatch(Consignment.Seedlings) && rng.Chance(0.35))
+        if (State.Calendar % 90 == 0 && !HasActiveDispatch(Consignment.Seedlings) && rng.Chance(0.20))
         {
             var crown = Choose(Crowns);
             var homes = Homes(crown);
@@ -60,21 +60,21 @@ public sealed partial class Career
         }
 
         // WORLD-05: Autonomous holy relic transfers between Jesuit missions.
-        if (State.Calendar % 28 == 0 && !HasActiveDispatch(Consignment.Relic) && rng.Chance(0.25))
+        if (State.Calendar % 120 == 0 && !HasActiveDispatch(Consignment.Relic) && rng.Chance(0.20))
         {
             var donor = State.Settlements.FirstOrDefault(s => s.Kind == SettlementKind.Mission && s.HasHolyRelic && !s.RelicInTransit);
-            var receiver = State.Settlements.FirstOrDefault(s => s.Kind == SettlementKind.Mission && !s.HasHolyRelic && s != donor);
+            var receiver = State.Settlements.FirstOrDefault(s => s.Kind == SettlementKind.Mission && !s.HasHolyRelic && !HasIncomingRelic(s) && s != donor);
             if (donor is not null && receiver is not null)
                 LaunchHolyRelicVoyage(donor, receiver);
         }
 
-        // WORLD-08: Autonomous crown invasions against weak enemy ports.
-        if (State.Calendar % 15 == 0 && !HasActiveDispatch(Consignment.Invasion) && rng.Chance(0.30))
+        // WORLD-08: Autonomous crown invasions against weakened enemy ports.
+        if (State.Calendar % 90 == 0 && !HasActiveDispatch(Consignment.Invasion) && rng.Chance(0.20))
         {
             var attacker = Choose(Crowns);
             var target = State.Ports.Keys
                 .Where(k => k != State.InPort && CanChangeRuler(k) && AtWar(attacker, RulerOf(k))
-                    && State.Ports[k].Garrison <= 75)
+                    && State.Ports[k].Garrison <= 40 && State.Ports[k].Fort <= 20)
                 .OrderBy(k => State.Ports[k].Garrison + State.Ports[k].Fort)
                 .FirstOrDefault();
             if (target is not null)
@@ -82,7 +82,7 @@ public sealed partial class Career
         }
 
         // WORLD-09: Autonomous colonial expeditions targeting Indigenous villages.
-        if (State.Calendar % 35 == 0 && !HasActiveDispatch(Consignment.ColonialExpedition) && rng.Chance(0.22))
+        if (State.Calendar % 150 == 0 && !HasActiveDispatch(Consignment.ColonialExpedition) && rng.Chance(0.20))
         {
             var village = State.Settlements.FirstOrDefault(s => s.Kind == SettlementKind.Village && s != VisitingSettlement);
             if (village is not null)
@@ -365,9 +365,12 @@ public sealed partial class Career
 
     // WORLD-05: Holy relic transport between settlements/missions.
 
+    private bool HasIncomingRelic(Settlement destination) =>
+        HasActiveDispatch(Consignment.Relic, targetMark: destination.Mark);
+
     public IEnumerable<Settlement> HolyRelicDestinations(Settlement source) =>
         source.Kind == SettlementKind.Mission && source.HasHolyRelic && !source.RelicInTransit
-            ? State.Settlements.Where(other => other.Kind == SettlementKind.Mission && !other.HasHolyRelic && other != source)
+            ? State.Settlements.Where(other => other.Kind == SettlementKind.Mission && !other.HasHolyRelic && !HasIncomingRelic(other) && other != source)
             : [];
 
     public string? CannotDispatchHolyRelic(Settlement source, Settlement destination)
@@ -376,6 +379,7 @@ public sealed partial class Career
         if (!source.HasHolyRelic) return $"{source.Name} has no holy relic to send.";
         if (source.RelicInTransit) return "The holy relic is already in transit.";
         if (destination == source || destination.HasHolyRelic) return $"{destination.Name} does not need the relic.";
+        if (HasIncomingRelic(destination)) return $"{destination.Name} already has a holy relic in transit.";
         return null;
     }
 
@@ -390,7 +394,8 @@ public sealed partial class Career
 
     internal Vessel? LaunchHolyRelicVoyage(Settlement source, Settlement destination)
     {
-        if (!source.HasHolyRelic || source.RelicInTransit || source == destination) return null;
+        if (!source.HasHolyRelic || source.RelicInTransit || source == destination || destination.HasHolyRelic || HasIncomingRelic(destination))
+            return null;
         var origin = NearestHarbourTo(source.Mark);
         var target = NearestHarbourTo(destination.Mark);
         if (origin == target)

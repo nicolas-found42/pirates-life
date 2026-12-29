@@ -184,6 +184,13 @@ public sealed class AutonomousWorldTests
         Assert.Equal("holy relic", c.Purpose(ship));
         Assert.True(c.LeaveSettlement().Done);
 
+        // A second donor mission cannot target the same destination while the first relic is in transit.
+        var secondDonor = c.Settlements.First(s => s.Kind == SettlementKind.Mission && s.HasHolyRelic && s != source);
+        Assert.DoesNotContain(dest, c.HolyRelicDestinations(secondDonor));
+        SailToSettlement(c, secondDonor);
+        Assert.False(c.DispatchHolyRelic(secondDonor, dest).Done);
+        Assert.True(c.LeaveSettlement().Done);
+
         // Failure branch: losing the relic ship clears source flag and leaves destination without relic.
         var failed = Career.Load(GameData.Rules, c.Save(), "relic-loss");
         failed.Lose(failed.State.Vessels.Single(v => v.Id == ship.Id), byPlayer: true);
