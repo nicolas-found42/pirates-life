@@ -45,6 +45,9 @@ public sealed partial class Career
 
     private bool IsSilverConvoyShip(Vessel vessel) => State.SilverConvoy?.Includes(vessel.Id) == true;
 
+    internal bool ConvoyWaitingToDepart(Vessel vessel) =>
+        State.SilverConvoy is { } convoy && convoy.DepartAt.TryGetValue(vessel.Id, out var departAt) && Day < departAt;
+
     public string? CannotAskAboutSilverConvoy => Retired || State.InPort is not { } port || !CanSave
         ? "Ask for shipping news in port."
         : ShippingLead(port) is null ? "No recent word of the silver convoy has reached this harbour." : null;

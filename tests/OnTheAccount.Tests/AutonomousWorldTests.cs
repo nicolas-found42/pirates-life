@@ -270,6 +270,7 @@ public sealed class AutonomousWorldTests
         // Make Spanish ships ready across multiple ports so normal multi-stop Treasure Fleet spawns.
         var spanishMerchants = c.State.Vessels.Where(v => v.Nation == Nation.Spain && v.Trade == Trade.Merchant).Take(3).ToArray();
         var spanishEscort = c.State.Vessels.First(v => v.Nation == Nation.Spain && v.Trade == Trade.Warship);
+        c.State.Vessels.ForEach(v => v.SailsOn = v.Nation == Nation.Spain ? double.MaxValue : v.SailsOn);
         string[] startPorts = ["cumana", "cartagena", "veracruz", "santiago"];
         var fleet = spanishMerchants.Append(spanishEscort).ToArray();
         for (var i = 0; i < fleet.Length; i++)
@@ -297,6 +298,26 @@ public sealed class AutonomousWorldTests
         Assert.Equal("havana", convoy1692.Stops[^1]);
         // Distinct staggered departure offsets across the 4 ships.
         Assert.Equal(4, convoy1692.StaggerDays.Values.Distinct().Count());
+
+        // Nearby simulation respects staggered DepartAt (even across save/reload): a ship waiting to depart must not spawn until its time arrives.
+        var nearBranch = Career.Load(GameData.Rules, c.Save(), "stagger-near");
+        Assert.True(nearBranch.LeavePort().Done);
+        var nearConvoy = nearBranch.State.SilverConvoy!;
+        var delayed = nearBranch.State.Vessels.First(v => nearConvoy.Includes(v.Id) && nearConvoy.DepartAt.TryGetValue(v.Id, out var t) && t > nearBranch.Day);
+        nearBranch.Player.MoveTo(delayed.Position + new Vec2(80, 0), 0, 0);
+        nearBranch.State.UntilLooked = 0;
+        nearBranch.Step();
+        Assert.True(nearBranch.ConvoyWaitingToDepart(delayed));
+        Assert.Equal(-1, delayed.Ship); // still waiting in port, not spawned nearby!
+        var waitUntil = nearConvoy.DepartAt[delayed.Id];
+        nearBranch.World.Skip(waitUntil - nearBranch.Day + 0.05);
+        nearBranch.State.Calendar = (long)nearBranch.Day;
+        nearBranch.State.Moved = nearBranch.Day;
+        nearBranch.Player.MoveTo(delayed.Position + new Vec2(80, 0), 0, 0);
+        nearBranch.State.UntilLooked = 0;
+        nearBranch.Step();
+        Assert.False(nearBranch.ConvoyWaitingToDepart(delayed));
+        Assert.True(delayed.Ship >= 0, $"Expected delayed ship {delayed.Name} to spawn after DepartAt ({waitUntil:0.##})");
 
         // While the 1692 convoy is still active in April 1693, a second convoy MUST NOT spawn.
         var day1693 = new DateOnly(1693, 4, 1).DayNumber - new DateOnly(c.Rules.Data.Start.Year, 3, 1).DayNumber;

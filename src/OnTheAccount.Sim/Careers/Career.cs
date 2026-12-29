@@ -227,7 +227,7 @@ public sealed partial class Career
         PickUpCastaways();
         foreach (var vessel in State.Vessels)
         {
-            if (vessel.Ship < 0 && !vessel.Lying && (vessel.Position - Player.Position).Length < nearDistance) Appear(vessel);
+            if (vessel.Ship < 0 && !vessel.Lying && !ConvoyWaitingToDepart(vessel) && (vessel.Position - Player.Position).Length < nearDistance) Appear(vessel);
         }
 
         // Arrivals and captures can remove ships from near during this pass.
