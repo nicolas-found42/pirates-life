@@ -7,7 +7,7 @@ public sealed record PartnerProfile(
     string Id, string Name, string Work, string Port, string Correspondent,
     string Goal, string Confidence, string KeepLabel, string ShareLabel, Confidence Preference,
     Good FavourGood, int FavourTons, string Favour, int GiftPrice, string Gift,
-    string Letter, string Crisis, string Help, int HelpPrice, string Answer);
+    string Letter, string Crisis, string Help, int HelpPrice, string Answer, Gear? RewardGear = null);
 
 public sealed class Partner
 {
@@ -45,7 +45,8 @@ public sealed partial record CareerData
             if (text.Any(string.IsNullOrWhiteSpace) || !ids.Add(p.Id) || p.Port == p.Correspondent ||
                 !Towns.ContainsKey(p.Port) || !Towns.ContainsKey(p.Correspondent) ||
                 !Enum.IsDefined(p.Preference) || !Goods.ContainsKey(p.FavourGood) ||
-                p.FavourTons < 1 || p.GiftPrice < 1 || p.HelpPrice < 1)
+                p.FavourTons < 1 || p.GiftPrice < 1 || p.HelpPrice < 1 ||
+                p.RewardGear is { } gear && !Enum.IsDefined(gear))
                 throw new InvalidDataException("A shore contact has missing or invalid details.");
         }
     }

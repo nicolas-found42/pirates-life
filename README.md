@@ -3,6 +3,7 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Stage 9 guide to the sea chest, gifts and equipment](docs/playtests/stage-9.md)
 - [Stage 8 guide to captains, historical events, fame and retirement](docs/playtests/stage-8.md)
 - [Stage 7 guide to treasure, wrecks, legends and hideouts](docs/playtests/stage-7.md)
 - [Stage 6 guide to the Good Intent, shore contacts, fugitives and disguises](docs/playtests/stage-6.md)
@@ -14,9 +15,9 @@ An original single-player age-of-sail game set in the Caribbean of 1690 to 1722,
 - [Stage 0 playtest guide](docs/playtests/stage-0.md)
 - [Work in progress](https://github.com/nicolas-found42/pirates-life/issues)
 
-Choose **New career** to sail from Tortuga or a port of your home nation with a sloop, 40 men and 700 pesos. Trade nine goods at 53 ports, take prizes, change flagships and divide the plunder. Serve one of four nations at war, take work from governors, merchants and taverns, or raise the black flag and make a name of your own. At sea, press **M** for the chart, **I** to browse 200 landmarks and **Enter** to set a course. Press **H** to let the pilot steer and **K** to choose a flag. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
+Choose **New career** to sail from Tortuga or a port of your home nation with a sloop, 40 men and 700 pesos. Trade nine goods at 53 ports, take prizes, change flagships and divide the plunder. Serve one of four nations at war, take work from governors, merchants and taverns, or raise the black flag and make a name of your own. At sea, press **M** for the chart, **I** to browse known landmarks and **Enter** to set a course. Press **H** to let the pilot steer and **K** to choose a flag. **Try a ship** lets you sail any of the 27 ships without touching a save. The original experiments are under **Stage 0 prototypes**.
 
-Visit a tavern to hire an officer, meet a chart dealer or ask which way the silver convoy sailed. Open **Fleet** in port or press **L** at sea. Give a prize a captain to keep it when you divide the plunder. The officer leaves their post on your flagship and can take the prize into battle or sail independently.
+Visit a tavern to buy equipment, hire an officer, meet a chart dealer or ask which way the silver convoy sailed. Open **Fleet** in port or press **L** at sea. Give a prize a captain to keep it when you divide the plunder. The officer leaves their post on your flagship and can take the prize into battle or sail independently.
 
 Ask about a rival in the tavern or get close enough to recognise their ship. Press **N** at sea for reports, agreements and the last sighting on the chart. Near a crown harbour press **U** to survey the battery, buy plans or prepare an assault. The survey is safe to open. Firing on the town is a separate decision.
 

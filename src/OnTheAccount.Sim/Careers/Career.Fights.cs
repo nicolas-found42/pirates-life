@@ -158,7 +158,7 @@ public sealed partial class Career
             Cheer(Rules.Data.Crew.Victory * 0.4);
         }
 
-        var witness = wasOpponent || (ship.Position - Player.Position).Length < Rules.Weather.Sight * World.Clearness;
+        var witness = wasOpponent || (ship.Position - Player.Position).Length < Sight;
         if (witness && RivalOf(vessel) is { } rival)
         {
             EndRival(rival, RivalStatus.Lost, $"{Profile(rival).Name} went down with the {vessel.Name} off {Nearest(ship.Position)}.");
@@ -467,15 +467,19 @@ public sealed partial class Career
 
         var taken = enemy is not null && enemy.Nation != Nation.Pirates && !sunk;
         Note(LogKind.Battle, why);
-        Scene = Captivity(why, name, taken ? enemy!.Nation : null, lost);
+        Scene = Captivity(why, name, taken ? enemy!.Nation : null, lost, LoseGear(divided: false));
     }
 
-    private Decision Captivity(string why, string ship, Nation? captor, double lost)
+    private Decision Captivity(string why, string ship, Nation? captor, double lost, string[] lostGear)
     {
         var tuning = Rules.Data.Loss;
         var ransom = Math.Round(tuning.Ransom + Company.Fortune * tuning.RansomShare);
         var (days, tries) = (0.0, 0);
-        double EscapeChance() => Math.Clamp(tuning.EscapeChance + tries * .25 - DifficultyPressure, 0, .95);
+        var gear = Tier(captor is null ? Gear.Signal : Gear.Lockpicks);
+        var tryDays = Math.Ceiling(tuning.TryDays * (1 - .20 * gear));
+        var signal = gear switch { 1 => "Flash your signal mirror", 2 => "Raise your signal flare", _ => "Keep a fire burning" };
+        var escape = gear > 0 ? "Open the cell lock" : "Try to escape";
+        double EscapeChance() => Math.Clamp(tuning.EscapeChance + tries * .25 + gear * .13 - DifficultyPressure, 0, .95);
         var help = State.Officers.Where(o => o.Loyalty >= 75 && IsAboard(o)).MaxBy(o => o.Loyalty);
         var red = State.Flag.Kind == Colours.Red;
 
@@ -493,6 +497,7 @@ public sealed partial class Career
             var laden = Company.Cargo.Values.Sum();
             List<string> gone = [$"The {ship}, her guns and her crew", $"{lost:0} pesos of undivided plunder"];
             if (laden >= 1) gone.Add($"{laden:0} tons of cargo");
+            gone.AddRange(lostGear);
             StartAgain(captor, days);
             Note(LogKind.Sea, $"{how} {days:0} days have gone by.");
             Loss = new LossReport(captor is null ? "Marooned" : $"A prisoner of {Of(captor.Value)}", why, gone, (int)days, $"{how} You are in {PlaceName(State.InPort!)}, with the {State.Flagship} and {Player.Crew:0} men who still believe in you.");
@@ -502,24 +507,24 @@ public sealed partial class Career
         {
             if (help is not null) story += $" {help.Name} is looking for you. Their help cuts a third off the waiting time.";
             var chance = EscapeChance();
-            var last = days + tuning.TryDays >= tuning.MostDays;
+            var last = days + tryDays >= tuning.MostDays;
             return captor is { } nation
                 ? new SceneStep($"In irons at {PlaceName(Homes(nation)[0])}", story,
                 [
                     new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {Additional(tuning.RansomDays):0} days.", Closed: red ? "You sailed under the red flag. They won't take your money." : Company.Fortune < ransom ? $"Your own fortune is only {Company.Fortune:0} pesos." : null),
-                    new("escape", "Try to escape", $"{Additional(tuning.TryDays):0} days of waiting for the right night.", chance, "Each try teaches you more about the guards.", last ? "They have moved you to the deepest cell. It won't be long now." : null),
+                    new("escape", escape, $"{Additional(tryDays):0} days of waiting for the right night.", chance, "Each try teaches you more about the guards.", last ? "They have moved you to the deepest cell. It won't be long now." : null),
                     new("wait", "Wait it out", $"They tire of feeding you after {Elapsed(tuning.MostDays):0} days in all."),
                 ])
                 : new SceneStep("Cast up on a beach", story,
                 [
-                    new("fire", "Keep a fire burning", $"{Additional(tuning.TryDays):0} days of hoping that a friendly ship sees the smoke.", chance, "The longer you are gone, the more people look for you.", last ? "There is nothing left to burn." : null),
+                    new("fire", signal, $"{Additional(tryDays):0} days of hoping a friendly ship notices.", chance, "The longer you are gone, the more people look for you.", last ? "A ship is due to put in for water soon." : null),
                     new("boat", "Build a boat", $"Sure to work, but it takes {Additional(tuning.TryDays * 2):0} days with these tools.", Closed: days + tuning.TryDays * 2 > tuning.MostDays ? "You are too weak for it now." : null),
                     new("wait", "Wait for a passing ship", $"Somebody has to put in for water within {Elapsed(tuning.MostDays):0} days in all."),
                 ]);
         }
 
         return new Decision(captor is null ? "Marooned" : "Taken prisoner", Face(captor is null
-            ? $"{why} You crawl out of the surf with nothing but your boots."
+            ? $"{why} You crawl out of the surf."
             : $"{why} They have your ship, the chest and you."), choice =>
         {
             switch (choice)
@@ -537,11 +542,17 @@ public sealed partial class Career
             }
 
             var worked = luck.Chance(EscapeChance());
-            days += tuning.TryDays;
+            days += tryDays;
             tries++;
-            if (worked) return (null, () => Home(captor is null ? "A fishing boat saw your smoke." : "You went over the wall on a moonless night."));
+            if (worked)
+            {
+                var how = captor is null
+                    ? (gear > 0 ? "A fishing boat spotted your signal." : "A fishing boat saw your smoke.")
+                    : (gear > 0 ? "You opened the lock and slipped away on a moonless night." : "You went over the wall on a moonless night.");
+                return (null, () => Home(how));
+            }
             if (captor is not null) WoundCaptain("trying to escape");
-            return (Face(captor is null ? "A sail passed far out and never turned. You gather more wood." : "They caught you at the water gate. You start to learn the new guard's habits."), null);
+            return (Face(captor is null ? "A sail passed far out and never turned." : "They caught you at the water gate. You start to learn the new guard's habits."), null);
         });
     }
 

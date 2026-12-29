@@ -296,7 +296,7 @@ public partial class CareerHud(CareerStage stage) : Control
     private void ShowSailing()
     {
         List<(DialMark, double)> marks = [];
-        if (World.Weather?.Storm is { } storm && (storm.Position - Player.Position).Length - storm.Radius < Career.Rules.Weather.Sight) marks.Add((DialMark.Storm, (storm.Position - Player.Position).Bearing));
+        if (World.Weather?.Storm is { } storm && (storm.Position - Player.Position).Length - storm.Radius < Career.LookoutRange) marks.Add((DialMark.Storm, (storm.Position - Player.Position).Bearing));
         if (stage.Course is { } course) marks.Add((DialMark.Course, Towards(course)));
         foreach (var ship in stage.InSight.Where(s => s != stage.Target)) marks.Add((stage.Hunting(ship) ? DialMark.Hunter : DialMark.Ship, (ship.Position - Player.Position).Bearing));
         dial.Marks = marks;

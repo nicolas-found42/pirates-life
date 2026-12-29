@@ -64,6 +64,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
 
     public Tuning Tuning { get; private set; } = tuning;
     internal double EnemyAccuracy { get; set; } = 1;
+    internal double StormEdgeAllowance { get; set; }
     internal double EnemyReloading { get; set; } = 1;
     public SeaData Sea { get; } = sea;
     public long Tick { get; private set; }
@@ -189,7 +190,10 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
             if (ship.IsBattery) continue;
             ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), speedScale, agility, TickSeconds,
                 startYear.HasValue && Sea.Chart is { } chart ? Passage.Current(chart, ship.Position) : default);
-            if (Weather is null || Weather.HarmAt(ship.Position) is not (> 0 and var harm)) continue;
+            if (Weather is null) continue;
+            var allowance = ship == Player ? StormEdgeAllowance : 0;
+            var harm = Weather.HarmAt(ship.Position, allowance);
+            if (harm <= 0) continue;
             harm *= (Weather.Tuning.ReducedSailHarm + (1 - Weather.Tuning.ReducedSailHarm) * ship.SailSet) * flow * TickSeconds;
             ship.Batter(Weather.Tuning.SailsPerSecond * harm, Weather.Tuning.HullPerSecond * harm);
         }

@@ -67,8 +67,13 @@ public sealed partial class Career
             if (State.InPort == contact.Correspondent && !record.Favour)
                 actions.Add(new("favour", contact.Favour, Company.Cargo[contact.FavourGood] >= contact.FavourTons ? null : "Bring the cargo before you offer it."));
             if (here && !record.Gift)
+            {
                 actions.Add(new("gift", $"Give {contact.Gift.ToLowerInvariant()} · {PartnerGiftCost(contact):0} pesos",
                     Purse >= PartnerGiftCost(contact) ? null : "You do not have enough money."));
+                var jewelry = Tier(Gear.Jewelry);
+                if (jewelry > 0)
+                    actions.Add(new("jewelry", $"Offer your {GearName(Gear.Jewelry, jewelry).ToLowerInvariant()} as a keepsake"));
+            }
             if (here && record.Memory != contact.Preference)
                 actions.Add(new("reconcile", "Listen and agree to handle the matter on their terms"));
             if (here && record.Memory == contact.Preference && record.Favour && record.Gift)
@@ -151,9 +156,18 @@ public sealed partial class Career
                 Spend(PartnerGiftCost(contact));
                 record.Gift = true;
                 return RememberPartner(contact, $"{contact.Gift} will go to work straight away.");
+            case "jewelry":
+                var jewelry = Tier(Gear.Jewelry);
+                var keepsake = GearName(Gear.Jewelry, jewelry);
+                State.Equipment.Remove(Gear.Jewelry);
+                record.Gift = true;
+                if (jewelry == 2) GiveWord(2, $"You gave {contact.Name} a fine keepsake");
+                return RememberPartner(contact, $"They accept your {keepsake.ToLowerInvariant()} and promise to keep it safe.");
             case "court":
                 record.Relationship = Relationship.Courtship;
-                return RememberPartner(contact, $"They would like that. Next time you are in {PlaceName(contact.Correspondent)}, write to them from there.");
+                var reward = contact.RewardGear is { } gear ? GrantGear(gear) : "";
+                var invitation = $"They would like that. Next time you are in {PlaceName(contact.Correspondent)}, write to them from there.";
+                return RememberPartner(contact, string.IsNullOrEmpty(reward) ? invitation : $"{invitation} {reward}");
             case "write":
                 record.LetterPort = State.InPort;
                 var distance = (Rules.Chart.Aim(contact.Port) - Rules.Chart.Aim(contact.Correspondent)).Length;

@@ -33,7 +33,7 @@ public partial class CareerStage(Career career) : SeaStage
     public string? Course { get; set; }
     public bool Halted { get; private set; }
     public float Yaw => Rig.Yaw;
-    public double Sight => career.Rules.Weather.Sight * World.Clearness;
+    public double Sight => career.Sight;
 
     /// <summary>Other ships near enough to see, nearest first.</summary>
     public IEnumerable<Ship> InSight => World.Ships.Where(s => s != Player && s.Fate != Fate.Sunk && Gap(s) < Sight).OrderBy(Gap);
@@ -473,7 +473,7 @@ public partial class CareerStage(Career career) : SeaStage
         }
 
         var storm = World.Weather?.Storm;
-        if (storm is not null && !stormTold && (storm.Position - Player.Position).Length - storm.Radius < career.Rules.Weather.Sight)
+        if (storm is not null && !stormTold && (storm.Position - Player.Position).Length - storm.Radius < career.LookoutRange)
         {
             stormTold = true;
             Sound.Play("thunder_2", 0.6f);

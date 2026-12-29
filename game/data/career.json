@@ -54,6 +54,7 @@
   "partners": [
     {
       "id": "vale",
+      "rewardGear": "rutter",
       "name": "Mara Vale",
       "work": "Mapmaker",
       "port": "tortuga",
@@ -76,6 +77,7 @@
     },
     {
       "id": "baptiste",
+      "rewardGear": "medicine",
       "name": "Étienne Baptiste",
       "work": "Physician",
       "port": "petitGoave",
@@ -98,6 +100,7 @@
     },
     {
       "id": "reid",
+      "rewardGear": "spyglass",
       "name": "Alba Reid",
       "work": "Shipowner",
       "port": "portRoyal",
@@ -120,6 +123,7 @@
     },
     {
       "id": "morales",
+      "rewardGear": "disguise",
       "name": "Tomás Morales",
       "work": "Customs examiner",
       "port": "santiago",
@@ -142,6 +146,7 @@
     },
     {
       "id": "van-der-linde",
+      "rewardGear": "instrument",
       "name": "Sacha van der Linde",
       "work": "Playwright",
       "port": "curacao",
@@ -164,6 +169,7 @@
     },
     {
       "id": "woods",
+      "rewardGear": "lockpicks",
       "name": "Nell Woods",
       "work": "Bookkeeper",
       "port": "keys",
@@ -1115,6 +1121,7 @@
     },
     "portDePaix": {
       "nation": "france",
+      "mission": true,
       "haven": false,
       "story": "A fort and a mission that watch the channel to Tortuga.",
       "purse": 2000,

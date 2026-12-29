@@ -61,6 +61,9 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             Refresh();
         });
 
+        if (picked == ShoreCover.Merchant && Career.Tier(Gear.Disguise) > 0)
+            Write("Your disguise makes it harder for the watch to recognise you and reduces the merchant’s surcharge.", 17);
+
         foreach (var bribe in Enum.GetValues<ShoreBribe>())
         {
             if (Career.PlanCover(picked, watch, bribe) is not { } plan) break;
@@ -97,6 +100,8 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         Choice($"Run for the boat\n{arrest.ChanceToEscape:P0} chance to escape. If caught again, you are wounded.", () => Resolve(ArrestChoice.Run),
             arrest.TriedToRun ? "The guard bars the way." : null);
         Choice($"Pay {arrest.Ransom} pesos in ransom", () => Resolve(ArrestChoice.Ransom), Career.Purse < arrest.Ransom ? "Too little money aboard." : null);
+        if (Career.LockpickDays is { } days)
+            Choice($"Open the lock in {days} days\nYour tools let you leave without payment.", () => Resolve(ArrestChoice.PickLock));
         Choice($"Wait {arrest.JailDays} days in jail\nThe watch seizes up to {arrest.Seized} pesos. Your ship waits offshore.", () => Resolve(ArrestChoice.Wait));
     }
 

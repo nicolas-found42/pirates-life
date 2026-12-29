@@ -140,6 +140,7 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         Write(Standing(), 17);
+        if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
         foreach (var good in Career.Goods)
         {
             var quote = Career.Ask(good);
@@ -196,6 +197,7 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         Write(Standing(), 17);
+        Choice("Meet a travelling merchant\nEquipment for your sea chest", () => Pile.Open(new EquipmentSheet(Stage, trading: true)));
         var (room, willing) = (Career.Berths, Career.Willing);
         var most = Math.Min(room, willing);
         var closed = room == 0 ? "Your ship has all the men she can hold." : willing == 0 ? "Pay a crew well, and word gets round." : null;
@@ -293,6 +295,7 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.Day < port.TidingsUntil) Write(port.Tidings + ".", 17, Ui.Green);
         if (Career.Day < port.TreatyUntil) Write($"Trade treaty in force for another {Math.Ceiling(port.TreatyUntil - Career.Day)} days.", 17, Ui.Green);
         Rule();
+        if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
         if (Town.Independent)
         {
             Write(Town.Story, 19);
@@ -421,6 +424,8 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         if (Figures) Write($"{Career.Company.Shares:0} shares, one for the most men there have been this voyage. Recruiting ×{share.Repute:0.0#}.", 16, Ui.Faded);
         Rule();
         Write($"Uncommanded prizes and cargo are sold. Officers, their ships and prizes berthed at the hideout stay. Refitting for another voyage takes {Career.Rules.Data.Crew.DivideDays:0} days. You can retire today instead.", 17);
+        if (Career.State.Equipment.Count > 0 && Career.GearLossChance(true) > 0)
+            Write($"Each item in your sea chest has a {Career.GearLossChance(true):P0} chance of going missing during refit.", 17, Ui.Red);
         Choice(sure ? "Yes, divide it\nThere is no going back" : "Divide the plunder", () =>
         {
             if (!sure)

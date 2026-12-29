@@ -97,7 +97,14 @@ public sealed class Weather
     }
 
     /// <summary>Share of full harm the storm does at a point. None at its edge.</summary>
-    public double HarmAt(Vec2 at) => Storm is null ? 0 : Math.Clamp((Storm.DepthAt(at) - (1 - Tuning.StormCore)) / 0.15, 0, 1) * Storm.Power;
+    public double HarmAt(Vec2 at) => HarmAt(at, 0);
+
+    internal double HarmAt(Vec2 at, double edgeAllowance)
+    {
+        if (Storm is null) return 0;
+        var edge = 1 - Tuning.StormCore + edgeAllowance;
+        return Math.Clamp((Storm.DepthAt(at) - edge) / (0.15 - edgeAllowance), 0, 1) * Storm.Power;
+    }
 
     /// <summary>Share of ordinary sight left at a point.</summary>
     public double Clearness(Vec2 at) => (1 + (Tuning.NightSight - 1) * Darkness) * (1 + (Tuning.StormSight - 1) * Fury(at));

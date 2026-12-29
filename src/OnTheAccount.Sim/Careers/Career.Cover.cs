@@ -44,7 +44,8 @@ public sealed partial class Career
         var wanted = Hostile(RulerOf(port)) ? .10 + State.Renown.Fear * .001 : .025;
         var watchful = Math.Min(.24, town.Fort / 700.0 + town.Garrison / 6000.0 + town.Inspection * .012);
         var hush = bribe switch { ShoreBribe.Discreet => .09, ShoreBribe.Generous => .19, _ => 0 };
-        return new(port, Math.Clamp(papers + wanted + watchful - hush - (HasSpecialty(Specialty.Cunning) ? .08 : 0) + DifficultyPressure, .05, .85), watch == ShoreWatch.Night ? .5 : .25,
+        var disguise = guise == ShoreCover.Merchant ? .07 * Tier(Gear.Disguise) : 0;
+        return new(port, Math.Clamp(papers + wanted + watchful - hush - disguise - (HasSpecialty(Specialty.Cunning) ? .08 : 0) + DifficultyPressure, .05, .85), watch == ShoreWatch.Night ? .5 : .25,
             Purse < (int)bribe ? "There is too little money for the bribe." : null);
     }
 
@@ -80,7 +81,8 @@ public sealed partial class Career
         if (!CanVisitUnderCover(Giver.Merchant)) return null;
         var visit = cover!;
         var town = State.Ports[visit.Harbour];
-        var price = Math.Ceiling(PriceAt(visit.Harbour, Good.Provisions, town.Stores[Good.Provisions]) * 1.25);
+        var premium = .25 - .10 * Tier(Gear.Disguise);
+        var price = Math.Ceiling(PriceAt(visit.Harbour, Good.Provisions, town.Stores[Good.Provisions]) * (1 + premium));
         var reason = visit.Provisions >= 3 ? "The boat has no room for more than three tons."
             : Room < 1 ? "Your own hold is full."
             : town.Stores[Good.Provisions] < 1 ? "There are no provisions to spare."
@@ -136,6 +138,13 @@ public sealed partial class Career
         return Reply.Yes($"At the tavern you hear what the {report.Source} carried from {PlaceName(report.Origin)}. Look in your chart.");
     }
 
+    public int? LockpickDays => ArrestAshore is { } arrest ? Tier(Gear.Lockpicks) switch
+    {
+        1 => arrest.JailDays / 2,
+        2 => arrest.JailDays / 4,
+        _ => null,
+    } : null;
+
     public Reply ResolveArrest(ArrestChoice choice)
     {
         if (cover is not { Arrest: { } arrest } visit) return Reply.No("You are not under arrest.");
@@ -157,6 +166,12 @@ public sealed partial class Career
                 town.Purse += arrest.Ransom;
                 result = $"The keeper takes {arrest.Ransom} pesos and lets you out the side gate.";
                 break;
+            case ArrestChoice.PickLock when LockpickDays is { } days:
+                Pass(days);
+                result = $"After {days} days you open the cell door and return to your ship.";
+                break;
+            case ArrestChoice.PickLock:
+                return Reply.No("You have no tools for the cell lock.");
             case ArrestChoice.Wait:
                 var seized = Math.Min(Purse, arrest.Seized);
                 Spend(seized);
