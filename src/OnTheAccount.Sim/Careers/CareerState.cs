@@ -48,6 +48,10 @@ public sealed class Vessel
     /// <summary>What she has noticed about your colours, and how much it takes before she is sure.</summary>
     public double Doubt { get; set; }
     public double Wits { get; set; } = 1;
+
+    /// <summary>You have attacked her, or let her go, since she was last in port. Nobody is thanked twice for that.</summary>
+    public bool Harried { get; set; }
+    public bool Spared { get; set; }
     public double Laden => Cargo.Values.Sum();
 }
 
@@ -79,6 +83,9 @@ public sealed class Port
 
     /// <summary>The last cargo of each good to come in, for explaining the price.</summary>
     public required Dictionary<Good, Landing> Landings { get; init; }
+
+    /// <summary>The day you last bought each good here. A shortage of your own making is nobody's favour.</summary>
+    public Dictionary<Good, double> Drawn { get; init; } = [];
 
     /// <summary>True once the merchant has given a penniless captain something to eat on this visit.</summary>
     public required bool Charity { get; set; }

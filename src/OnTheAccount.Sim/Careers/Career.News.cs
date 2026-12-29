@@ -44,9 +44,10 @@ public sealed partial class Career
         var port = State.Ports[key];
         port.Visits++;
         Keep(State.Notebook, WriteReport(key, "Your own visit"));
+        var letters = RankHere?.Letters ?? 0;
         // A stranger hears one story. Regular visitors see more of the newest shipping letters.
-        foreach (var report in port.Post.Values.OrderByDescending(r => r.Day).Take(Math.Min(6, port.Visits)))
-            Keep(State.Notebook, port.Visits > 1 ? report : report with
+        foreach (var report in port.Post.Values.OrderByDescending(r => r.Day).Take(Math.Min(6, port.Visits + letters)))
+            Keep(State.Notebook, port.Visits + letters > 1 ? report : report with
             {
                 Approximate = true,
                 Prices = report.Prices.ToDictionary(p => p.Key, p => Math.Max(5, (int)Math.Round(p.Value / 5.0) * 5)),

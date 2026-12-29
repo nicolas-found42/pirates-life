@@ -18,7 +18,7 @@ A ★ marks work: on a door in port, on a ship, and on the chart. A ▲ marks a 
 ## Serve somebody
 
 1. Call on the governor at Port Royal. He tells you who is at war and what he needs done.
-2. With 10 standing he grants a letter of marque. It is free unless another nation already ranks you. Each visit can bring one rank, in person. The sheet says how much standing the next one needs.
+2. With 10 standing he grants a letter of marque. It is free unless another nation already ranks you. Ranks come one step at a time, and only in person. The sheet says how much standing the next one needs.
 3. Raid only his enemies. The panel beside a ship says when attacking her would break your word to somebody.
 4. Take an escort. Stay near her. Real enemies wait close to where she is going. If they take her, you have failed. If she gets in without you, you are paid less than half.
 5. Reach Vice-Admiral with one nation and its enemies will not raise you above Commodore. If two nations that both trust you that much go to war, you have six months to declare for one.

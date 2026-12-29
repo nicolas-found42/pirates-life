@@ -184,11 +184,13 @@ public sealed partial class Career
 
         foreach (var vessel in near.Values.ToArray())
         {
-            var ship = World.Find(vessel.Ship)!;
+            // One of the others may have taken her a moment ago.
+            if (World.Find(vessel.Ship) is not { } ship) continue;
             vessel.Position = ship.Position;
             LookTwice(vessel, ship, 0.25);
             if (World.Engagement is { } fight && (fight.Opponents.Contains(ship) || fight.Allies.Contains(ship))) continue;
             var captain = World.Captains.First(c => c.Ship == ship);
+            Impress(captain);
             captain.InCompany = vessel.Id == State.Consort?.Vessel || Concerning(vessel) is { Kind: Errand.Escort };
             if (vessel.Id == State.Consort?.Vessel) captain.Behaviour = Behaviour.Follower;
             else if (captain.Caught(Work.TakeSeconds) is { } caught && VesselOf(caught) is { } victim)
@@ -220,7 +222,7 @@ public sealed partial class Career
         if (vessel.Trade == Trade.Merchant || vessel.Id == State.Consort?.Vessel) return false;
         if (vessel.Trade == Trade.Warship)
         {
-            var enemy = Outlawed || State.Flag.Kind == Colours.Nation && AtWar(State.Flag.Nation, vessel.Nation) || !Fooled(vessel) && Hostile(vessel.Nation);
+            var enemy = Outlawed || State.Flag.Kind == Colours.Nation && AtWar(State.Flag.Nation, vessel.Nation) || !Fooled(vessel) && (Hostile(vessel.Nation) || vessel.Hunting);
             if (!enemy) return false;
         }
 
@@ -253,6 +255,7 @@ public sealed partial class Career
             .Select(h => (Vec2?)h.Value.Anchorage()).MinBy(h => (h!.Value - vessel.Position).Length);
         vessel.Ship = ship.Id;
         near[ship.Id] = vessel;
+        Impress(captain);
     }
 
     /// <summary>Copies what has happened to her back to the chart.</summary>

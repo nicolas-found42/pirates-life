@@ -109,17 +109,15 @@ public sealed partial class Career
             Launch(due.Nation, due.Trade, first: false);
         }
 
-        incoming.Clear();
         var summer = Passage.HurricaneSeason(Date);
         foreach (var ship in State.Vessels)
         {
             if (ship.Lying || ship.Id == State.Consort?.Vessel) continue;
-            Book(ship);
             // Only faraway ships use the daily storm roll. Nearby rigging is hit by the actual squall.
             if (ship.Ship < 0 && luck.Chance(summer ? .0024 : .00025))
                 ship.Sails *= .8;
         }
-        foreach (var vessel in State.Vessels.Where(v => v.Lying && v.SailsOn <= Day && !Waiting(v)).ToArray()) SetOut(vessel);
+        foreach (var vessel in State.Vessels.Where(v => v.Lying && v.SailsOn <= Day && !Waiting(v) && !Blockaded(v.From)).ToArray()) SetOut(vessel);
         MeetAtSea();
     }
 
@@ -195,6 +193,7 @@ public sealed partial class Career
         var traffic = Rules.Data.Traffic;
         var seen = AtSea && (vessel.Position - Player.Position).Length < Rules.Weather.Sight * World.Clearness;
         (vessel.From, vessel.Lying, vessel.Way, vessel.Along) = (vessel.To, true, [], 0);
+        (vessel.Harried, vessel.Spared) = (false, false);
         vessel.Position = Rules.Chart.Places[vessel.To];
         if (IsPort(vessel.To))
         {
@@ -256,15 +255,13 @@ public sealed partial class Career
 
     // Freight already promised to a destination matters: otherwise every merchant
     // chases the same shortage, and the next ship arrives to find a glutted market.
-    private readonly Dictionary<(string, Good), double> incoming = [];
-
-    private void Book(Vessel vessel)
+    private Dictionary<(string, Good), double> Incoming()
     {
-        foreach (var (good, tons) in vessel.Cargo)
-        {
-            var key = (vessel.To, good);
-            incoming[key] = incoming.GetValueOrDefault(key) + tons;
-        }
+        Dictionary<(string, Good), double> incoming = [];
+        foreach (var vessel in State.Vessels.Where(v => !v.Lying && v.Id != State.Consort?.Vessel))
+            foreach (var (good, tons) in vessel.Cargo)
+                incoming[(vessel.To, good)] = incoming.GetValueOrDefault((vessel.To, good)) + tons;
+        return incoming;
     }
 
     private void ChooseCargo(Vessel vessel, string? ordered = null)
@@ -274,6 +271,7 @@ public sealed partial class Career
         var origin = Rules.Chart.Places[from];
         var best = double.NegativeInfinity;
         var local = IsPort(from);
+        var incoming = Incoming();
         Span<double> spare = stackalloc double[Goods.Length];
         Span<double> costs = stackalloc double[Goods.Length];
         foreach (var good in Goods)
@@ -332,7 +330,6 @@ public sealed partial class Career
             if (local) State.Ports[from].Stores[choice] -= take;
             room -= take;
         }
-        Book(vessel);
     }
 
     private bool Welcome(Nation nation, string port) => Town(port).Haven || !AtWar(Town(port).Nation, nation) || State.Ports[port].TreatyUntil > Day;

@@ -35,6 +35,7 @@ public sealed partial class Career
             var out_ = State.Vessels.Where(v => v.Hunting && v.Nation == nation).ToArray();
             if (!Hostile(nation))
             {
+                if (Relieving(nation)) continue;
                 foreach (var hunter in out_) Recall(hunter);
                 continue;
             }
@@ -69,7 +70,7 @@ public sealed partial class Career
     private void SearchAgain(Vessel hunter)
     {
         var service = With(hunter.Nation);
-        if (!Hostile(hunter.Nation) || !Fresh(service)) Recall(hunter);
+        if (!Relieving(hunter.Nation) && (!Hostile(hunter.Nation) || !Fresh(service))) Recall(hunter);
         else hunter.SailsOn = Day + luck.Range(2, 6);
     }
 

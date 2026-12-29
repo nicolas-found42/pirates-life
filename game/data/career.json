@@ -189,12 +189,12 @@
   },
   "service": {
     "ranks": [
-      { "title": "Privateer", "benefit": "Lawful raids on its enemies", "standing": 10, "recruits": 1, "repairs": 1, "trade": 0, "pay": 1 },
-      { "title": "Captain", "benefit": "More men sign on", "standing": 25, "recruits": 1.3, "repairs": 1, "trade": 0, "pay": 1.15 },
-      { "title": "Commodore", "benefit": "Repairs at three quarters", "standing": 40, "recruits": 1.3, "repairs": 0.75, "trade": 0, "pay": 1.3 },
-      { "title": "Knight", "benefit": "Better prices and fresher letters", "standing": 55, "recruits": 1.4, "repairs": 0.6, "trade": 0.35, "pay": 1.45 },
-      { "title": "Vice-Admiral", "benefit": "A warship at your call, free repairs", "standing": 75, "recruits": 1.5, "repairs": 0, "trade": 0.35, "pay": 1.6 },
-      { "title": "Lieutenant-Governor", "benefit": "A say in who governs its towns", "standing": 90, "recruits": 1.6, "repairs": 0, "trade": 0.5, "pay": 1.8 }
+      { "title": "Privateer", "benefit": "Lawful raids on its enemies", "standing": 10, "recruits": 1, "repairs": 1, "trade": 0, "letters": 0, "pay": 1 },
+      { "title": "Captain", "benefit": "More men sign on", "standing": 25, "recruits": 1.3, "repairs": 1, "trade": 0, "letters": 0, "pay": 1.15 },
+      { "title": "Commodore", "benefit": "Repairs at three quarters", "standing": 40, "recruits": 1.3, "repairs": 0.75, "trade": 0, "letters": 0, "pay": 1.3 },
+      { "title": "Knight", "benefit": "Better prices and fresher letters", "standing": 55, "recruits": 1.4, "repairs": 0.6, "trade": 0.35, "letters": 3, "pay": 1.45 },
+      { "title": "Vice-Admiral", "benefit": "A warship at your call, free repairs", "standing": 75, "recruits": 1.5, "repairs": 0, "trade": 0.35, "letters": 3, "pay": 1.6 },
+      { "title": "Lieutenant-Governor", "benefit": "A say in who governs its towns", "standing": 90, "recruits": 1.6, "repairs": 0, "trade": 0.5, "letters": 5, "pay": 1.8 }
     ],
     "letter": [ 0, 250, 500, 1000 ],
     "exclusive": 5,
@@ -283,7 +283,8 @@
     "station": 520,
     "stationDays": 20,
     "boat": 110,
-    "castawayDays": 240
+    "castawayDays": 240,
+    "drawnDays": 60
   },
   "amends": {
     "steepAfter": 40,

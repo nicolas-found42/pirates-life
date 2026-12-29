@@ -193,7 +193,7 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
     {
         Write(Standing(), 17);
         var cost = Career.RepairCost;
-        Choice($"Put her right for {cost:N0} pesos\nAbout {Career.RepairDays:0} days. With less money he does what it will buy", () => Say(Career.Repair(), "stamp"), cost < 1 ? "She is sound from truck to keel." : null);
+        Choice($"Put her right{(cost < 1 ? ", at the crown's expense" : $" for {cost:N0} pesos")}\nAbout {Career.RepairDays:0} days. {(cost < 1 ? "Your rank pays for it" : "With less money he does what it will buy")}", () => Say(Career.Repair(), "stamp"), cost < 1 && Career.RepairDays < 1 ? "She is sound from truck to keel." : null);
         Rule();
         if (Career.State.Prizes.Count == 0) Write("Bring in a captured ship and he will buy her, or fit her out as your flagship.", 17, Ui.Faded);
         foreach (var prize in Career.State.Prizes.ToArray()) Offer(this, Career, prize, Choice, Say);

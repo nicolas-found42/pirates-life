@@ -141,10 +141,8 @@ public sealed partial class Career
 
             if (State.Divided is { } divided && pact.Between(divided.A, divided.B)) State.Divided = null;
         }
-        else if (With(pact.A).Rank >= Rules.Data.Service.Exclusive && With(pact.B).Rank >= Rules.Data.Service.Exclusive)
-        {
-            State.Divided = new Divided(pact.A, pact.B, Day + Rules.Data.Service.ChooseDays);
-        }
+
+        AskForAChoice();
 
         if (State.InPort is { } here && (Town(here).Nation == pact.A || Town(here).Nation == pact.B)) HearOfWars(here);
     }
@@ -193,10 +191,11 @@ public sealed partial class Career
     }
 
     /// <summary>The same for harm to one ship, which may be somebody you were asked to deal with.</summary>
-    private void Offend(Vessel vessel, double points, string why) => Offend(vessel.Nation, points, why, wanted: Wanted(vessel));
+    /// <param name="stale">Her enemies have thanked you for this already, on the same voyage.</param>
+    private void Offend(Vessel vessel, double points, string why, bool stale = false) => Offend(vessel.Nation, points, why, wanted: Wanted(vessel), stale: stale);
 
     /// <summary>Lowers your name with a nation. Its enemies, its allies and whoever gave you a commission all have a view.</summary>
-    private void Offend(Nation nation, double points, string why, bool rewardEnemies = true, bool wanted = false)
+    private void Offend(Nation nation, double points, string why, bool rewardEnemies = true, bool wanted = false, bool stale = false)
     {
         if (!State.Standing.ContainsKey(nation)) return;
         var tuning = Rules.Data.Standing;
@@ -218,6 +217,7 @@ public sealed partial class Career
                 var sworn = With(other).Rank > 0;
                 if (AtWar(other, nation))
                 {
+                    if (stale) continue;
                     if (!Outlawed)
                     {
                         var (was, now) = Raise(other, points * (sworn && lawful ? Rules.Data.Service.LawfulThanks : tuning.EnemyThanks), $"{why}, and {The(nation)} is the enemy");
@@ -254,6 +254,7 @@ public sealed partial class Career
         Note(LogKind.Nation, $"{Of(nation)}: your commission as {Rules.Data.Service.Ranks[service.Rank - 1].Title} is revoked.");
         service.Rank = 0;
         if (State.Divided is { } divided && (divided.A == nation || divided.B == nation)) State.Divided = null;
+        AskForAChoice();
         if (State.Consort is { } consort && State.Vessels.Find(v => v.Id == consort.Vessel)?.Nation == nation) Dismiss();
     }
 
@@ -343,6 +344,13 @@ public sealed partial class Career
         Note(LogKind.Nation, $"{Of(nation)}: you are only {RankOf(nation)!.Title} now. {why}.");
     }
 
+    /// <summary>Two nations at war both hold you high. They ask one question at a time, however many wars there are.</summary>
+    private void AskForAChoice()
+    {
+        if (State.Divided is null && State.Pacts.Find(p => p.War && With(p.A).Rank >= Rules.Data.Service.Exclusive && With(p.B).Rank >= Rules.Data.Service.Exclusive) is { } pact)
+            State.Divided = new Divided(pact.A, pact.B, Day + Rules.Data.Service.ChooseDays);
+    }
+
     /// <summary>Chooses between two nations at war that both hold you high.</summary>
     public Reply DeclareFor(Nation nation)
     {
@@ -351,6 +359,7 @@ public sealed partial class Career
         var other = divided.A == nation ? divided.B : divided.A;
         State.Divided = null;
         Reduce(other, $"You declared for {The(nation)}");
+        AskForAChoice();
         Please(nation, 5, "You chose its side when it mattered");
         return Reply.Yes($"{Of(nation)} will remember it.");
     }
@@ -360,6 +369,7 @@ public sealed partial class Career
         if (State.Divided is not { } divided || Day < divided.Until) return;
         State.Divided = null;
         Reduce(State.Standing[divided.A] < State.Standing[divided.B] ? divided.A : divided.B, "You never chose between them");
+        AskForAChoice();
     }
 
     // What the high ranks bring

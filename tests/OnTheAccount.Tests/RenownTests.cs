@@ -184,4 +184,25 @@ public class RenownTests
         NationTests.Take(career, Nation.France);
         Assert.True(career.State.Standing[Nation.England] < 20);
     }
+
+    [Fact]
+    public void A_captain_remembers_your_flag_after_the_career_is_loaded()
+    {
+        for (ulong seed = 1; seed <= 6; seed++)
+        {
+            var (career, her) = Meet(Colours.Own, 70, 60, apart: 220, hers: 30, seed: seed);
+            Assert.True(career.Hoist(new(Colours.Black)).Done);
+            career.Step();
+            var loaded = Career.Load(GameData.Rules, career.Save(), "Under the black flag");
+            foreach (var one in (Career[])[career, loaded])
+            {
+                one.Step(new Command.CutClock(true), new Command.Engage(her.Ship, false));
+                for (var i = 0; i < 240; i++) one.Step();
+            }
+
+            var (now, then) = (career.World.Find(her.Ship)!, loaded.World.Find(her.Ship)!);
+            Assert.Equal((now.Position, now.Heading, now.Fate), (then.Position, then.Heading, then.Fate));
+            Assert.Equal(career.World.Captains[0].Goal, loaded.World.Captains[0].Goal);
+        }
+    }
 }

@@ -125,6 +125,12 @@ public sealed partial class Career
             (bought, paid) = (bought + 1, paid + price);
         }
 
+        if (bought > 0)
+        {
+            port.Drawn[good] = Day;
+            foreach (var mission in Asked(key, good)) mission.Drawn += bought;
+        }
+
         if (bought > 0) return Reply.Yes($"{bought:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {paid:0} pesos.");
         if (good == Good.Provisions && Purse < PriceAt(key, good, port.Stores[good]) && Company.Cargo[good] < 2 && !port.Charity)
         {
@@ -135,6 +141,10 @@ public sealed partial class Career
 
         return Reply.No(Room < 1 ? "Your hold is full." : port.Stores[good] < 1 ? "There is none left." : "You can't pay for it.");
     }
+
+    /// <summary>Work that asks for this good to be brought here.</summary>
+    private IEnumerable<Mission> Asked(string port, Good good) =>
+        State.Missions.Where(m => m is { Kind: Errand.Supply, State: Progress.Offered or Progress.Taken } && m.To == port && m.Cargo == good);
 
     // Bid at stock after landing, the exact inverse of removing the same ton.
     // Even the narrower treaty spread must leave buying back unprofitable.
@@ -163,6 +173,7 @@ public sealed partial class Career
             (sold, got) = (sold + part, got + price);
         }
 
+        foreach (var mission in Asked(key, good)) mission.Drawn = Math.Max(0, mission.Drawn - sold);
         if (sold > 0) return Reply.Yes($"{sold:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {got:0} pesos.");
         return Reply.No(Company.Cargo[good] < 0.05 ? "You have none." : $"The merchant has only {port.Purse:0} pesos left. The purse fills slowly.");
     }
@@ -239,7 +250,7 @@ public sealed partial class Career
         Spend(cost * share);
         Player.Fit(Player.Hull + (1 - Player.Hull) * share, Player.Sails + (1 - Player.Sails) * share, guns: Player.Guns + (int)Math.Floor((Flagship.Guns - Player.Guns) * share + 1e-9));
         Pass(days);
-        return Reply.Yes(share < 1 ? $"All that {cost * share:0} pesos would buy, in {days:0} days." : $"As good as new, for {cost:0} pesos and {days:0} days.");
+        return Reply.Yes(share < 1 ? $"All that {cost * share:0} pesos would buy, in {days:0} days." : $"As good as new, {(cost < 1 ? "at the crown's expense," : $"for {cost:0} pesos and")} {(cost < 1 ? "in " : "")}{days:0} days.");
     }
 
     public double Fetches(Prize prize) => Here is null ? 0 : Math.Round(Rules.Ships[prize.Kind].Price * Rules.Data.Yard.Pays * (0.35 + 0.5 * prize.Hull + 0.15 * prize.Sails));

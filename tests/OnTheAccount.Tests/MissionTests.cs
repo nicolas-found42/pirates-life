@@ -193,6 +193,7 @@ public class MissionTests
         var settled = career.State.Missions.Single(m => m.Id == mission.Id);
         Assert.Equal(Progress.Done, settled.State);
         Assert.Equal(meets ? mission.Pay : Math.Round(mission.Pay * 0.4), settled.Pay);
+        Assert.Contains(career.Log, l => l.Text.EndsWith($"will pay you {settled.Pay:0} pesos."));
         Paid(career, settled, () => Assert.True(NationTests.Call(career, mission.From).Done));
     }
 
@@ -254,5 +255,151 @@ public class MissionTests
         NationTests.Call(other, given.From);
         Assert.All(other.Offers, o => Assert.Contains("promises to keep", other.CannotTake(o)));
         Assert.NotEmpty(other.Offers);
+    }
+
+    /// <summary>An enemy of a ship who could wait for her.</summary>
+    private static Vessel Enemy(Career career, Vessel of) =>
+        career.State.Vessels.First(v => v.Trade != Trade.Merchant && v.Ship < 0 && v.Id != of.Id && career.AtWar(v.Nation, of.Nation));
+
+    [Fact]
+    public void An_ambusher_who_was_there_first_can_take_the_convoy_in_plain_sight()
+    {
+        var (career, mission) = Take(Errand.Escort, m => m.Decree is null);
+        var ship = career.ShipOf(mission)!;
+        career.LeavePort();
+        var raider = Enemy(career, ship);
+        career.State.Vessels.RemoveAll(v => v != ship && v != raider);
+        raider.Prey = ship.Id;
+        var at = new Vec2(-900, 0);
+        TrafficTests.Lay(career, raider, at, new Vec2(200, 0), mission.To);
+        TrafficTests.Lay(career, ship, at, new Vec2(200, 30), mission.To);
+        Assert.True(raider.Ship < ship.Ship);
+        for (var i = 0; i < 60 * World.TicksPerSecond && mission.State == Progress.Taken; i++)
+        {
+            career.World.Find(ship.Ship)!.MoveTo(career.World.Find(raider.Ship)!.Position + new Vec2(0, 30), 90, 2);
+            career.Step();
+        }
+
+        Assert.Equal(Progress.Failed, mission.State);
+        Assert.DoesNotContain(ship, career.State.Vessels);
+    }
+
+    [Fact]
+    public void An_enemy_lying_in_the_port_she_is_bound_for_is_left_there()
+    {
+        var (career, mission) = Take(Errand.Escort);
+        var enemy = Enemy(career, career.ShipOf(mission)!);
+        career.State.Vessels.RemoveAll(v => v.Trade != Trade.Merchant && v != enemy && v.Id != mission.Vessel);
+        (enemy.Lying, enemy.From, enemy.To, enemy.Dispatch, enemy.Hunting) = (true, mission.To, mission.To, null, false);
+        enemy.Position = GameData.Chart.Places[mission.To];
+        career.LeavePort();
+        Assert.Null(enemy.Prey);
+        Assert.True(enemy.Lying);
+    }
+
+    [Fact]
+    public void A_convoy_loads_the_same_cargo_after_the_career_is_loaded()
+    {
+        var sailed = 0;
+        Parallel.For(1, 5, seed =>
+        {
+            var career = NationTests.Start((ulong)seed);
+            career.Pass(60);
+            foreach (var port in GameData.Rules.Data.Towns.Keys)
+            {
+                if (!NationTests.Call(career, port).Done) continue;
+                career.State.Missions.RemoveAll(m => m.State == Progress.Taken);
+                if (career.Offers.FirstOrDefault(o => o.Kind == Errand.Escort && career.CannotTake(o) is null) is not { } offer) continue;
+                Assert.True(career.Accept(offer).Done);
+                var loaded = Career.Load(GameData.Rules, career.Save(), "In port");
+                career.LeavePort();
+                loaded.LeavePort();
+                Assert.Equal(career.Save(), loaded.Save());
+                Interlocked.Increment(ref sailed);
+            }
+        });
+        Assert.True(sailed > 5, $"only {sailed} convoys");
+    }
+
+    [Fact]
+    public void Nobody_thanks_you_for_bringing_a_town_its_own_goods()
+    {
+        var (career, mission) = Take(Errand.Supply, m => m.To == m.From && m.Tons < 20);
+        var good = mission.Cargo!.Value;
+        career.Company.Chest = 100_000;
+        career.Company.Cargo[good] = mission.Tons - 3;
+        Assert.True(career.Buy(good, 3).Done);
+        Assert.True(career.Company.Cargo[good] >= mission.Tons);
+        Assert.Contains("own store", career.CannotLand(mission));
+
+        // Some from anywhere else makes up for it, and so does putting it back.
+        Assert.True(career.Sell(good, 3).Done);
+        career.Company.Cargo[good] = mission.Tons;
+        Assert.Null(career.CannotLand(mission));
+
+        // And a shortage you caused isn't advertised.
+        career.Abandon(mission);
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.True(NationTests.Call(career, mission.To).Done);
+            Assert.DoesNotContain(career.Offers, o => o.Kind == Errand.Supply && o.To == mission.To && o.Cargo == good);
+        }
+    }
+
+    [Fact]
+    public void Robbing_the_ship_in_your_care_breaks_the_promise_even_if_you_let_her_go()
+    {
+        var (career, mission) = Take(Errand.Escort, m => m.Decree is null);
+        var word = career.State.Renown.Word;
+        NationTests.Take(career, career.ShipOf(mission)!, PrizeFate.LetGo);
+        Assert.Equal(Progress.Failed, mission.State);
+        Assert.True(career.State.Renown.Word < word - 5);
+    }
+
+    [Fact]
+    public void Pirates_cannot_release_you_from_a_pardon()
+    {
+        var (career, mission) = Take(Errand.Intercept, m => m.For == Nation.Pirates);
+        var victim = mission.Against!.Value;
+        career.With(victim).PardonUntil = career.Day + 300;
+        var (word, standing) = (career.State.Renown.Word, career.State.Standing[victim]);
+        NationTests.Take(career, career.ShipOf(mission)!);
+        Assert.Equal(0, career.With(victim).PardonUntil);
+        Assert.True(career.State.Renown.Word < word - 10);
+        Assert.True(career.State.Standing[victim] < standing - 30);
+
+        // Nor does anybody ask you to break one.
+        career.With(victim).PardonUntil = double.MaxValue;
+        foreach (var port in GameData.Rules.Data.Towns.Keys)
+            if (NationTests.Call(career, port).Done) Assert.DoesNotContain(career.Offers, o => o.Against == victim && o.Kind is Errand.Hunt or Errand.Intercept or Errand.Blockade);
+    }
+
+    [Fact]
+    public void A_port_under_blockade_sends_for_help_and_nothing_leaves_it()
+    {
+        var (career, mission) = Take(Errand.Blockade);
+        var enemy = mission.Against!.Value;
+        career.State.Standing[enemy] = 10;
+        career.State.Peace = 0;
+        career.LeavePort();
+        var off = GameData.Chart.Map.Harbours[mission.To].Anchorage();
+        Vessel[] inside = [];
+        var helped = false;
+        for (var i = 0; i < 30 * 150 && mission.State == Progress.Taken && career.World.Engagement is null; i++)
+        {
+            if (i % 30 == 0) career.Player.MoveTo(off, 0, 0);
+            career.Step();
+            if (mission.Along == 1 && inside.Length == 0) inside = [.. career.State.Vessels.Where(v => v.Lying && v.From == mission.To)];
+            if (mission.Along > 0) Assert.All(inside, v => Assert.True(v.Lying || mission.State != Progress.Taken, $"the {v.Name} got out"));
+            if (mission.Along >= 3) helped |= career.State.Vessels.Any(v => v.Nation == enemy && v.Hunting && v.To == mission.To);
+        }
+
+        Assert.True(mission.Along >= 3);
+        Assert.True(helped, "nobody is on the way");
+        career.Player.MoveTo(GameData.Chart.Places["curacao"], 0, 0);
+        career.World.EndEngagement();
+        career.Abandon(mission);
+        for (var i = 0; i < 2 * 150; i++) career.Step();
+        Assert.DoesNotContain(career.State.Vessels, v => v.Nation == enemy && v.Hunting);
     }
 }

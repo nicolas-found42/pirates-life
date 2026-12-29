@@ -70,6 +70,9 @@ public sealed class Mission
     public double Until { get; set; }
     public Progress State { get; set; }
 
+    /// <summary>Tons of the cargo asked for that you bought from the very town that wants them.</summary>
+    public double Drawn { get; set; }
+
     /// <summary>Days on station, or 1 with the castaways aboard.</summary>
     public double Along { get; set; }
 }
@@ -128,4 +131,7 @@ public sealed record MissionTuning
 
     /// <summary>Days after which there is nobody left on a beach.</summary>
     [Limits(1, 1000)] public required double CastawayDays { get; init; }
+
+    /// <summary>Days before a town asks for something you bought there.</summary>
+    [Limits(0, 1000)] public required double DrawnDays { get; init; }
 }

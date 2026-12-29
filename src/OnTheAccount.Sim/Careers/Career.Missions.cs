@@ -16,7 +16,10 @@ public sealed partial class Career
 
     /// <summary>The mission that makes this ship fair game.</summary>
     private bool Wanted(Vessel vessel) => vessel.Prey is { } prey && State.Missions.Any(m => m.State == Progress.Taken && m.Vessel == prey)
-        || Concerning(vessel) is { Kind: Errand.Hunt or Errand.Intercept };
+        || Concerning(vessel) is { Kind: Errand.Hunt or Errand.Intercept } mission && IsCrown(mission.For);
+
+    /// <summary>True while a commission or a pardon holds you to leave a nation alone, so nobody asks you to hurt it.</summary>
+    private bool Bound(Nation nation) => IsCrown(nation) && (With(nation).Rank > 0 || With(nation).PardonUntil > Day);
 
     private bool Promised(Vessel vessel) => vessel.Prey is not null || State.Missions.Any(m => m.Vessel == vessel.Id && m.State is Progress.Offered or Progress.Taken);
 
@@ -149,7 +152,7 @@ public sealed partial class Career
         var here = Rules.Chart.Places[port];
         bool Prey(Vessel v) => v.Trade != Trade.Merchant && v is { Lying: false, Hunting: false } && v.Id != State.Consort?.Vessel && !Promised(v) && v.Nation != nation
             && (nation == Nation.Pirates ? v.Trade == Trade.Warship : pirates || State.Standing[nation] < 0 ? v.Nation == Nation.Pirates : AtWar(v.Nation, nation))
-            && (v.Position - here).Length < Work.Reach && !(IsCrown(v.Nation) && With(v.Nation).Rank > 0);
+            && (v.Position - here).Length < Work.Reach && !Bound(v.Nation);
         // One you could hope to beat, or nobody would ask.
         var mine = Player.Class.Guns * 3 + Player.Class.Crew * 0.5;
         var target = State.Vessels.Where(Prey).MinBy(v => Math.Abs(Math.Log((v.Guns * 3 + v.Crew * 0.5) / mine)) * 2500 + (v.Position - here).Length);
@@ -171,7 +174,7 @@ public sealed partial class Career
         var here = Rules.Chart.Places[port];
         var targets = State.Vessels.Where(v => v is { Lying: false, Hunting: false } && v.Nation != nation && IsCrown(v.Nation) && IsPort(v.To) && Town(v.To).Nation != nation && !Promised(v)
             && AtWar(v.Nation, nation) && (v.Trade == Trade.Merchant || v.Dispatch is { Purpose: not Consignment.None })
-            && (v.Position - here).Length < Work.Reach && !(With(v.Nation).Rank > 0)
+            && (v.Position - here).Length < Work.Reach && !Bound(v.Nation)
             // There has to be time to get there first.
             && Sailing(v.Position, v.To) > Sailing(here, v.To) * 0.8 + 300).ToArray();
         var target = targets.MaxBy(v => v.Gold + Worth(v.Cargo) * 0.3 + (v.Dispatch is { Purpose: not (Consignment.None or Consignment.Supplies) } ? 800 : 0));
@@ -191,7 +194,7 @@ public sealed partial class Career
 
     private Mission? BlockadeFor(string port, Nation nation)
     {
-        var to = Rules.Data.Towns.Where(t => IsCrown(t.Value.Nation) && AtWar(t.Value.Nation, nation) && With(t.Value.Nation).Rank == 0 && Metres(port, t.Key) < Work.Reach)
+        var to = Rules.Data.Towns.Where(t => IsCrown(t.Value.Nation) && AtWar(t.Value.Nation, nation) && !Bound(t.Value.Nation) && Metres(port, t.Key) < Work.Reach)
             .Select(t => t.Key).MinBy(k => Metres(port, k) - Town(k).Purse * 0.2);
         if (to is null) return null;
         var metres = Sailing(port, to);
@@ -210,7 +213,7 @@ public sealed partial class Career
         double Full(string key, Good good) => State.Ports[key].Stores[good] / Town(key).Stores[good].Usual;
         // The town itself, or a sister port the governor answers for.
         var places = giver == Giver.Governor ? Homes(town.Nation).Where(h => h == port || Metres(port, h) < Work.Reach * 0.6) : [port];
-        var (to, good, full) = places.SelectMany(p => Goods.Select(g => (p, g, Full(p, g)))).Where(x => x.g is Good.Provisions or Good.Munitions or Good.Cloth || giver != Giver.Governor)
+        var (to, good, full) = places.SelectMany(p => Goods.Select(g => (p, g, Full(p, g)))).Where(x => Day - State.Ports[x.p].Drawn.GetValueOrDefault(x.g, double.NegativeInfinity) > Work.DrawnDays).Where(x => x.g is Good.Provisions or Good.Munitions or Good.Cloth || giver != Giver.Governor)
             .DefaultIfEmpty((port, Good.Provisions, 1.0)).MinBy(x => x.Item3);
         if (full > 0.55) return null;
         var tons = Math.Clamp(Math.Round(Town(to).Stores[good].Usual * 0.35), 5, Math.Max(5, Math.Floor(Flagship.Hold * 0.6)));
@@ -331,7 +334,7 @@ public sealed partial class Career
         var goal = Rules.Chart.Places[mission.To];
         var length = (goal - ship.Position).Length;
         var wanted = ship.Gold > 2000 || mission.Decree is not null ? 2 : 1;
-        foreach (var raider in State.Vessels.Where(v => v.Trade != Trade.Merchant && AtWar(v.Nation, ship.Nation) && !v.Hunting && v.Prey is null && v.Id != State.Consort?.Vessel && v.Dispatch is null or { Purpose: Consignment.None } && v.Ship < 0 && Concerning(v) is null && (v.Position - goal).Length < length + 600)
+        foreach (var raider in State.Vessels.Where(v => v.Trade != Trade.Merchant && AtWar(v.Nation, ship.Nation) && !v.Hunting && v.Prey is null && v.Id != State.Consort?.Vessel && v.Dispatch is null or { Purpose: Consignment.None } && v.Ship < 0 && Concerning(v) is null && !(v.Lying && v.From == mission.To) && (v.Position - goal).Length < length + 600)
                      .OrderBy(v => (v.Position - goal).Length).Take(wanted).ToArray())
         {
             raider.Prey = ship.Id;
@@ -420,7 +423,8 @@ public sealed partial class Career
 
     /// <summary>Why a promised cargo can't be landed yet. Null when it can.</summary>
     public string? CannotLand(Mission mission) => mission is not { Kind: Errand.Supply, State: Progress.Taken, Cargo: { } good } || mission.To != State.InPort ? "That belongs somewhere else."
-        : Company.Cargo[good] < mission.Tons ? $"You have {Company.Cargo[good]:0} of the {mission.Tons:0} tons." : null;
+        : Company.Cargo[good] < mission.Tons ? $"You have {Company.Cargo[good]:0} of the {mission.Tons:0} tons."
+        : Company.Cargo[good] - mission.Drawn < mission.Tons - 0.01 ? $"{Math.Min(mission.Drawn, Company.Cargo[good]):0} tons of what you have came out of this town's own store. It has to come from somewhere else." : null;
 
     public Reply Land(Mission mission)
     {
@@ -461,8 +465,14 @@ public sealed partial class Career
         {
             var together = (Rules.Chart.Places[vessel.To] - Player.Position).Length < Work.Company;
             CallOffRaiders(vessel.Id);
+            if (!together)
+            {
+                var less = Halved(mission);
+                State.Missions[State.Missions.IndexOf(mission)] = less;
+                mission = less;
+            }
+
             Finish(mission, together ? $"The {vessel.Name} is safe in {PlaceName(vessel.To)}" : $"The {vessel.Name} got to {PlaceName(vessel.To)} without you");
-            if (!together) State.Missions[State.Missions.IndexOf(mission)] = Halved(mission);
         }
         else if (mission.Kind == Errand.Intercept && vessel.To == mission.To) Fail(mission, $"The {vessel.Name} is safe in {PlaceName(vessel.To)}", 0.5);
     }
@@ -536,6 +546,9 @@ public sealed partial class Career
         Lower(mission.Against!.Value, Work.Errands[Errand.Blockade].Standing, $"You blockaded {PlaceName(mission.To)}");
         Finish(mission, $"{PlaceName(mission.To)} has been shut up for {Work.StationDays:0} days");
     }
+
+    /// <summary>True while a nation has ships looking for you because you are blockading it.</summary>
+    private bool Relieving(Nation nation) => State.Missions.Any(m => m is { Kind: Errand.Blockade, State: Progress.Taken, Along: > 0 } && m.Against == nation);
 
     /// <summary>Whether a port is closed by your blockade.</summary>
     private bool Blockaded(string port) => State.Missions.Any(m => m is { Kind: Errand.Blockade, State: Progress.Taken, Along: > 0 } && m.To == port)

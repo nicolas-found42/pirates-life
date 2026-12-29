@@ -42,7 +42,7 @@ We start from history and let a ship carry each change across. The idea of ships
 | 8 Marquis | 39 | Merchants' money again |
 | 9 Duke | 48 | Free upgrades |
 
-- Any governor grants them, in person, one a visit [1172]. We kept that.
+- Any governor grants them, in person, one a visit [1172]. Ours also come in person and one step at a time, but you can be given all you have earned at once.
 - Rank *r* needs standing plus the town's own opinion of (r + 1)² ÷ 2 + r.
 - A letter costs 0, 250, 500 or 1,000 gold when 0, 1, 2 or 3 rivals already rank you. We use the same prices.
 - Points beyond a promotion become land, at 50 acres each. We have no land yet.

@@ -395,4 +395,85 @@ public class NationTests
         Assert.InRange(career.State.Standing[Nation.England], 27, 55);
         Assert.InRange(career.State.Standing[Nation.Spain], 0, 10);
     }
+
+    [Fact]
+    public void The_crown_mends_a_vice_admirals_ship_for_nothing()
+    {
+        var career = Serving(Nation.England, 5);
+        Call(career, "portRoyal");
+        career.Player.Fit(hull: 0.4, sails: 0.5);
+        (career.Company.Chest, career.Company.Fortune) = (0, 0);
+        Assert.Equal(0, career.RepairCost);
+        Assert.True(career.RepairDays >= 1);
+        Assert.True(career.Repair().Done);
+        Assert.Equal((1, 1), (career.Player.Hull, career.Player.Sails));
+    }
+
+    [Fact]
+    public void A_knight_sees_letters_that_strangers_only_hear_about()
+    {
+        foreach (var rank in (int[])[3, 4])
+        {
+            var career = Serving(Nation.England, rank);
+            career.Pass(200);
+            Assert.True(Call(career, "portRoyal").Done);
+            Assert.True(career.State.Ports["portRoyal"].Post.Count > 1);
+            Assert.Equal(rank < 4, career.State.Notebook.Values.Any(r => r.Approximate));
+        }
+    }
+
+    [Fact]
+    public void Taking_the_same_ship_twice_impresses_nobody()
+    {
+        var career = Serving(Nation.England, 1);
+        var prey = Take(career, Nation.France, PrizeFate.LetGo);
+        var (england, france, renown) = (career.State.Standing[Nation.England], career.State.Standing[Nation.France], (career.State.Renown.Fear, career.State.Renown.Word));
+        Assert.True(england > Service.Ranks[0].Standing);
+        Take(career, prey, PrizeFate.LetGo);
+        Assert.True(career.State.Standing[Nation.England] <= england);
+        Assert.True(career.State.Standing[Nation.France] < france);
+        Assert.True(career.State.Renown.Fear <= renown.Fear && career.State.Renown.Word <= renown.Word);
+
+        // Once she has been home there is a new story to tell.
+        Assert.True(prey is { Harried: true, Spared: true });
+        Call(career, "tortuga");
+        for (var i = 0; i < 400 && prey.Spared; i++) career.Pass(1);
+        Assert.False(prey.Harried || prey.Spared);
+    }
+
+    [Fact]
+    public void A_warship_will_not_help_you_rob_her_own_side()
+    {
+        var career = Serving(Nation.England, 5);
+        career.State.Standing[Nation.England] = 95;
+        Call(career, "portRoyal");
+        Assert.True(career.CallSupport().Done);
+        var ship = career.ConsortShip!;
+        career.LeavePort();
+        var prey = career.State.Vessels.First(v => v is { Nation: Nation.England, Trade: Trade.Merchant });
+        TrafficTests.Lay(career, prey, new Vec2(-900, 0), new Vec2(150, 0));
+        career.Step(new Command.CutClock(true), new Command.Engage(prey.Ship, false));
+        for (var i = 0; i < 120; i++) career.Step();
+        Assert.Null(career.State.Consort);
+        Assert.Empty(career.World.Engagement!.Allies);
+        Assert.Contains(ship, career.State.Vessels);
+    }
+
+    [Fact]
+    public void Two_wars_at_once_ask_you_twice()
+    {
+        var career = Serving(Nation.England, 5);
+        career.Proclaim(new Decree(Nation.England, Nation.France, War: false));
+        foreach (var other in (Nation[])[Nation.France, Nation.Spain]) (career.With(other).Rank, career.State.Standing[other]) = (5, 80);
+        career.State.Standing[Nation.England] = 90;
+        career.LeavePort();
+        career.Proclaim(new Decree(Nation.England, Nation.France, War: true));
+        career.Proclaim(new Decree(Nation.England, Nation.Spain, War: true));
+        Assert.True(Call(career, "portRoyal").Done);
+        Assert.True(career.DeclareFor(Nation.England).Done);
+        Assert.NotNull(career.State.Divided);
+        Assert.True(career.DeclareFor(Nation.England).Done);
+        Assert.Equal((5, 3, 3), (career.With(Nation.England).Rank, career.With(Nation.France).Rank, career.With(Nation.Spain).Rank));
+        Assert.False(career.DeclareFor(Nation.England).Done);
+    }
 }

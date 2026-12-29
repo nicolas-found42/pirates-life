@@ -49,6 +49,9 @@ public sealed record RankData
     /// <summary>Share of the merchant's margin that is waived.</summary>
     [Limits(0, 0.6)] public required double Trade { get; init; }
 
+    /// <summary>Shipping letters shown to you as if you had called this many times more.</summary>
+    [Limits(0, 6)] public required int Letters { get; init; }
+
     /// <summary>Multiplies what missions pay.</summary>
     [Limits(1, 5)] public required double Pay { get; init; }
 }

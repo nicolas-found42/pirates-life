@@ -198,7 +198,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
     {
         Ship = Ship.Id, Behaviour = Behaviour, Temper = Temper, Bound = Bound, Route = route, Leg = Leg, Arrivals = Arrivals, Finished = Finished, Chasing = Chasing, Refuge = Refuge,
         Station = Station, HasChain = HasChain, HasGrape = HasGrape, Closest = closest, SinceGained = sinceGained, Sulking = sulking, UntilSteered = untilSteered,
-        Steering = steering, Avoiding = avoiding, SinceDecided = sinceDecided, UntilThought = untilThought, WantedHeading = wantedHeading, WantedShot = wantedShot, Alongside = alongside, Quarry = Quarry?.Id,
+        Steering = steering, Avoiding = avoiding, SinceDecided = sinceDecided, UntilThought = untilThought, WantedHeading = wantedHeading, WantedShot = wantedShot, Alongside = alongside, Quarry = Quarry?.Id, Menace = Menace, Yields = Yields,
     };
 
     internal static Captain Restore(CaptainState s, Ship ship, IReadOnlyDictionary<string, Temperament> temperaments) => new(ship, s.Behaviour, s.Route)
@@ -206,7 +206,7 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
         Temperament = temperaments.GetValueOrDefault(s.Temper), Temper = s.Temper, Bound = s.Bound, Leg = s.Leg, Arrivals = s.Arrivals, Finished = s.Finished, Chasing = s.Chasing,
         Refuge = s.Refuge, Station = s.Station, HasChain = s.HasChain, HasGrape = s.HasGrape, closest = s.Closest, sinceGained = s.SinceGained, sulking = s.Sulking,
         untilSteered = s.UntilSteered, steering = s.Steering, avoiding = s.Avoiding, sinceDecided = s.SinceDecided, untilThought = s.UntilThought,
-        wantedHeading = s.WantedHeading, wantedShot = s.WantedShot, alongside = s.Alongside,
+        wantedHeading = s.WantedHeading, wantedShot = s.WantedShot, alongside = s.Alongside, Menace = s.Menace, Yields = s.Yields,
     };
 }
 
@@ -223,6 +223,8 @@ public sealed record CaptainState
     public required bool Finished { get; init; }
     public required bool Chasing { get; init; }
     public Vec2? Refuge { get; init; }
+    public double Menace { get; init; } = 1;
+    public double Yields { get; init; } = 1;
     public required Vec2 Station { get; init; }
     public required bool HasChain { get; init; }
     public required bool HasGrape { get; init; }

@@ -73,7 +73,9 @@ public sealed partial class Career
             if (fight.StartedBy == Player)
             {
                 Note(LogKind.Battle, $"You go after the {vessel.Name}, {Sort(vessel)}, off {place}.");
-                Offend(vessel, Rules.Data.Standing.Attack, $"You attacked the {vessel.Name} off {place}");
+                if (ConsortShip?.Nation == vessel.Nation) Dismiss();
+                Offend(vessel, Rules.Data.Standing.Attack, $"You attacked the {vessel.Name} off {place}", stale: vessel.Harried);
+                vessel.Harried = true;
             }
             else Note(LogKind.Battle, $"The {vessel.Name}, {Sort(vessel)}, is coming for you off {place}.");
         }
@@ -113,9 +115,9 @@ public sealed partial class Career
         if (wasOpponent)
         {
             State.Deeds.Sunk++;
-            Offend(vessel, Rules.Data.Standing.Sink, $"You sank the {vessel.Name}");
+            Offend(vessel, Rules.Data.Standing.Sink, $"You sank the {vessel.Name}", stale: vessel.Spared);
             Alarm(vessel.Nation, ship.Position);
-            SpreadFear(Repute.Sunk * (vessel.Trade == Trade.Merchant ? 1 : 2), $"You sank the {vessel.Name}");
+            if (!vessel.Spared) SpreadFear(Repute.Sunk * (vessel.Trade == Trade.Merchant ? 1 : 2), $"You sank the {vessel.Name}");
             Cheer(Rules.Data.Crew.Victory * 0.4);
         }
 
@@ -267,9 +269,10 @@ public sealed partial class Career
         State.Deeds.Plunder += gold;
         var place = Nearest(ship.Position);
         Note(LogKind.Battle, $"You have taken the {vessel.Name} off {place}: {gold:0} pesos and {vessel.Laden:0} tons of cargo.");
-        Offend(vessel, Rules.Data.Standing.Capture, $"You took the {vessel.Name} off {place}");
+        Offend(vessel, Rules.Data.Standing.Capture, $"You took the {vessel.Name} off {place}", stale: vessel.Spared);
+        if (Concerning(vessel) is { Kind: Errand.Escort } promise) Fail(promise, $"You took the {vessel.Name} yourself", 3);
         Alarm(vessel.Nation, ship.Position);
-        SpreadFear(Repute.Taken * (vessel.Trade == Trade.Merchant ? 1 : 2), $"You took the {vessel.Name}");
+        if (!vessel.Spared) SpreadFear(Repute.Taken * (vessel.Trade == Trade.Merchant ? 1 : 2), $"You took the {vessel.Name}");
         Cheer(Rules.Data.Crew.Victory * Math.Clamp((gold + Worth(vessel.Cargo)) / 1500, 0.4, 1.5));
         var keen = luck.Range(0.1, 0.35) * Company.Repute * (0.5 + Company.Morale / 100);
         Spoils = new Spoils(vessel, ship, gold, (int)Math.Min(ship.Crew - 1, Math.Floor(ship.Crew * Math.Min(0.6, keen))), kept);
@@ -328,8 +331,14 @@ public sealed partial class Career
         {
             ship.Fate = Fate.Afloat;
             Note(LogKind.Sea, $"You let the {vessel.Name} go on her way.");
-            Please(vessel.Nation, Rules.Data.Standing.Capture * 0.5, $"You spared the {vessel.Name} and her people");
-            GiveWord(Repute.Spared, $"The people of the {vessel.Name} tell how you let them go");
+            // It is a good story once.
+            if (!vessel.Spared)
+            {
+                Please(vessel.Nation, Rules.Data.Standing.Capture * 0.5, $"You spared the {vessel.Name} and her people");
+                GiveWord(Repute.Spared, $"The people of the {vessel.Name} tell how you let them go");
+            }
+
+            vessel.Spared = true;
             vessel.Doubt = double.MaxValue;
             if (Concerning(vessel) is { Kind: Errand.Intercept or Errand.Hunt } wanted) Finish(wanted, $"The {vessel.Name} struck to you, and carries nothing worth having");
             World.Captains.First(c => c.Ship == ship).Avoid(20);
