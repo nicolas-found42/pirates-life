@@ -18,8 +18,9 @@ public sealed partial class Career
 
     public double MonthsOut => (Day - Company.Began) / 30.4;
 
-    /// <summary>Tons of provisions eaten in a month, and how many months are left.</summary>
-    public double EatenAMonth => Men / Rules.Data.Crew.MenPerTon;
+    /// <summary>Monthly draw on shared stores, including spoilage prevented by a cooper.</summary>
+    public double EatenAMonth => Men / Rules.Data.Crew.MenPerTon *
+        (1 - (Aboard(Job.Cooper)?.Skill ?? 0) * OfficerRules.CooperSavingPerSkill);
     public double MonthsOfFood => Company.Cargo[Good.Provisions] / Math.Max(0.01, EatenAMonth);
 
     /// <summary>Pesos each man has coming so far, and what he thinks he should have.</summary>
@@ -51,6 +52,8 @@ public sealed partial class Career
                     : "The concertina keeps spirits up between prizes"));
             if (Aboard(Job.Quartermaster) is { } officer)
                 causes.Add((4 + 2 * officer.Skill, $"{officer.Name} keeps an honest tally of the shares"));
+            if (AtSea && Aboard(Job.Cook) is { } cook && Company.Hungry == 0 && Company.Cargo[Good.Provisions] > 0)
+                causes.Add((cook.Skill * OfficerRules.CookMoralePerSkill, $"{cook.Name} gives the crew a good meal"));
             return [.. causes.Where(c => Math.Abs(c.Item1) >= 0.5).OrderByDescending(c => Math.Abs(c.Item1))];
         }
     }

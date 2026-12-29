@@ -87,7 +87,10 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.CanVisitUnderCover(Giver.Governor))
             Choice("See the governor", () => Say(Career.AskCoverNews(), "page"));
         if (Career.CanVisitUnderCover(Giver.Tavern))
+        {
             Choice("Listen for reports in the tavern", () => Say(Career.AskCoverTavernNews(), "page"));
+            TavernContacts();
+        }
         if (Career.CanVisitContactsUnderCover)
             Choice("Talk to a harbour pilot", () => Say(Career.AskCoverNews(), "page"));
         Choice("The Good Intent account\nFollow leads your cover can reach", () => Pile.Open(new AccountSheet(Stage)));

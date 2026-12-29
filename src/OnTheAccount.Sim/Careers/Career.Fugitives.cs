@@ -177,8 +177,7 @@ public sealed partial class Career
             yield return new("hand-in", $"Hand over the prisoner · {dossier.Reward} pesos",
                 State.InPort == dossier.Port ? null : $"Bring the prisoner to {PlaceName(dossier.Port)}.");
             yield return new("release", "Free them for a letter of credit with victuallers");
-            yield return new("recruit", $"Offer a place as {Duty(profile.Job)}", State.Officers.Any(o => o.Job == profile.Job)
-                ? $"You already have a {Duty(profile.Job)}." : null);
+            yield return new("recruit", $"Offer a place as {Duty(profile.Job)}", NoOfficerPlace(profile.Job));
         }
         else if (f.Status == FugitiveStatus.Released && !f.FavourUsed)
         {
@@ -213,9 +212,7 @@ public sealed partial class Career
             case "recruit":
                 var recruit = Candidate(f.Id, OfficerRules.Roster[f.Id]);
                 f.Status = FugitiveStatus.Recruited;
-                State.Officers.Add(recruit);
-                EquipFleet();
-                if (State.NextOfficerDispute <= 0) State.NextOfficerDispute = Day + OfficerRules.FirstDisputeDays;
+                SignOfficer(recruit);
                 response = $"{name} signed on as your {Duty(recruit.Job)}.";
                 break;
             case "favour":

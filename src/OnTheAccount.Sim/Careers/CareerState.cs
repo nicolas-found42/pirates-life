@@ -37,6 +37,7 @@ public sealed class Vessel
     public required int Ship { get; set; }
 
     public Dispatch? Dispatch { get; set; }
+    public string? Passenger { get; set; }
 
     /// <summary>Sent out to find the captain.</summary>
     public bool Hunting { get; set; }

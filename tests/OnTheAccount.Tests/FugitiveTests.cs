@@ -86,6 +86,23 @@ public sealed class FugitiveTests
     }
 
     [Fact]
+    public void A_warrant_cannot_add_a_seventh_officer_even_if_the_job_is_open()
+    {
+        var (career, f) = Investigate();
+        var (trust, a, b) = Corroborate(career, f);
+        Assert.True(career.SearchForFugitive(f, trust, a, b).Done);
+        career.Company.Fortune = 2500;
+        var job = career.Rules.Data.Officers.Roster[f.Id].Job;
+        foreach (var other in Enum.GetValues<Job>().Where(j => j != job).Take(6)) OfficerTests.Hire(career, other);
+        Assert.True(NationTests.Call(career, career.FugitivePort(f)).Done);
+        Assert.False(career.ResolveFugitive(f, "recruit").Done);
+        Assert.Equal(FugitiveStatus.Caught, f.Status);
+        Assert.True(career.DismissOfficer(career.State.Officers[0]).Done);
+        Assert.True(career.ResolveFugitive(f, "recruit").Done);
+        Assert.Equal(6, career.State.Officers.Count);
+    }
+
+    [Fact]
     public void Release_buys_real_provisions_once()
     {
         var (career, f) = Investigate();

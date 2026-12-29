@@ -6,7 +6,7 @@ public class OfficerTests
 {
     internal static Officer Hire(Career career, Job job)
     {
-        var (id, profile) = career.Rules.Data.Officers.Roster.Single(pair => pair.Value.Job == job);
+        var (id, profile) = career.Rules.Data.Officers.Roster.Single(pair => pair.Value.Job == job && !pair.Value.Passenger);
         if (career.State.InPort != profile.HireAt) Assert.True(NationTests.Call(career, profile.HireAt).Done);
         var candidate = Assert.Single(career.Candidates, o => o.Id == id);
         Assert.Null(career.CannotRecruit(candidate));
@@ -26,6 +26,9 @@ public class OfficerTests
     [InlineData(Job.Boatswain)]
     [InlineData(Job.Carpenter)]
     [InlineData(Job.Surgeon)]
+    [InlineData(Job.Cooper)]
+    [InlineData(Job.Cook)]
+    [InlineData(Job.Sailmaker)]
     public void A_named_officer_has_a_personal_goal_you_can_finish_once(Job job)
     {
         var career = NationTests.Start();
@@ -50,6 +53,7 @@ public class OfficerTests
             Assert.True(NationTests.Call(career, port).Done);
             if (profile.Good is { } good)
             {
+                career.Company.Cargo[good] = 0;
                 Assert.False(career.ChooseOfficer(officer, "settle").Done);
                 career.Company.Cargo[good] = profile.Tons;
             }

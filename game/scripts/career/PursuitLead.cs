@@ -5,12 +5,19 @@ namespace OnTheAccount.Game;
 /// <summary>A reported voyage, using the announced endpoints even when the ship is over the horizon.</summary>
 internal sealed record PursuitLead(Vessel Vessel, string From, string To, string Harbour, string Title)
 {
+    internal BarmaidLead? Sighting { get; init; }
+
     internal static IEnumerable<PursuitLead> Reports(Career career)
     {
         if (career.PayShip is { Lying: false } payShip)
             yield return Report(career, payShip, "Paymaster's ship");
         foreach (var fugitive in career.FugitivePursuits.Where(ship => !ship.Lying))
             yield return Report(career, fugitive, "Fugitive's ship");
+        foreach (var lead in career.CurrentTavernReports)
+        {
+            var vessel = career.State.Vessels.First(ship => ship.Id == lead.VesselId);
+            yield return Report(career, vessel, lead.Detail) with { Sighting = lead };
+        }
     }
 
     private static PursuitLead Report(Career career, Vessel vessel, string title)
@@ -29,6 +36,9 @@ internal sealed record PursuitLead(Vessel Vessel, string From, string To, string
         if (stage.Career.ReturningCharter(vessel)) return "Leaving under safe conduct";
         if (stage.Career.IsFugitiveShip(vessel)) return "Fugitive's ship";
         if (ReferenceEquals(vessel, stage.Career.AccountHunter)) return "Subscribers' hunter";
+        foreach (var lead in stage.Career.State.TavernReports)
+            if (lead.VesselId == vessel.Id && stage.Career.IsBarmaidLeadCurrent(lead))
+                return BarmaidSheet.Subject(lead.Kind);
         return null;
     }
 }

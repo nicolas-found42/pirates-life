@@ -349,7 +349,7 @@ You can do this in any friendly port, pirate anchorage or your hideout.
 
 ### Officers
 
-You can have up to six. Each has a job, a temperament, a personal goal and a loyalty score.
+You can have up to six officers, each with a different job. Each has a temperament, a personal goal and a loyalty score. Hire them in a tavern or follow a barmaid’s report to a ship carrying a specialist. Take the ship intact to offer the specialist a place.
 
 | Job | Effect aboard your flagship |
 |---|---|
@@ -357,7 +357,10 @@ You can have up to six. Each has a job, a temperament, a personal goal and a loy
 | **Navigator** | Better speed, route estimates and storm warnings |
 | **Master gunner** | Faster reloading |
 | **Boatswain** | Stronger boarding, quicker sail changes |
-| **Carpenter** | Repairs at sea |
+| **Carpenter** | Patches the hull at sea |
+| **Sailmaker** | Mends damaged sails at sea |
+| **Cooper** | Reduces spoilage of provisions |
+| **Cook** | Lifts morale while the crew is fed at sea |
 | **Surgeon** | Fewer deaths, faster recovery from wounds |
 
 - **Loyalty** changes with pay, danger, promises, and whether you help with their goal.

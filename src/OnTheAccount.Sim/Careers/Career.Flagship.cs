@@ -46,12 +46,21 @@ public sealed partial class Career
                     : "Your wound has healed. You can lead the boarding party again.");
         }
 
-        if (!AtSea || World.Engagement is not null || Aboard(Job.Carpenter) is not { } carpenter || Player.Fate != Fate.Afloat) return;
-        // Patches at sea keep a ship going. The yard is still needed for a full refit.
-        var work = .002 * carpenter.Skill;
-        if (Player.Hull < .9) Player.Fit(hull: Math.Min(.9, Player.Hull + work));
-        else if (Player.Sails < .9) Player.Fit(sails: Math.Min(.9, Player.Sails + work * 1.5));
-        else return;
-        if (State.Calendar % 10 == 0) Note(LogKind.Crew, $"{carpenter.Name} is patching the {State.Flagship}. Hull {Player.Hull:P0}, sails {Player.Sails:P0}.");
+        if (!AtSea || World.Engagement is not null || Player.Fate != Fate.Afloat) return;
+
+        // Specialists can keep a ship going without the tools to refit her completely.
+        const double patchLimit = .9;
+        if (Player.Hull < patchLimit && Aboard(Job.Carpenter) is { } carpenter)
+        {
+            Player.Fit(hull: Math.Min(patchLimit, Player.Hull + OfficerRules.HullPatchPerSkill * carpenter.Skill));
+            if (State.Calendar % 10 == 0)
+                Note(LogKind.Crew, $"{carpenter.Name} is patching the {State.Flagship}'s hull. Hull {Player.Hull:P0}.");
+        }
+        if (Player.Sails < patchLimit && Aboard(Job.Sailmaker) is { } sailmaker)
+        {
+            Player.Fit(sails: Math.Min(patchLimit, Player.Sails + OfficerRules.SailPatchPerSkill * sailmaker.Skill));
+            if (State.Calendar % 10 == 0)
+                Note(LogKind.Crew, $"{sailmaker.Name} is mending the {State.Flagship}'s canvas. Sails {Player.Sails:P0}.");
+        }
     }
 }

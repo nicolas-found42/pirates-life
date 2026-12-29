@@ -97,7 +97,9 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         Write($"In three months they will hope for {Career.ExpectedAfter(Career.MonthsOut + 3):N0}, and in a year for {Career.ExpectedAfter(Career.MonthsOut + 12):N0}. The longer the voyage, the faster it grows, until you divide the plunder in a port.", 17);
         if (Figures) Write($"The chest is reckoned in {company.Shares:0} shares, one for the most men there have been this voyage. Shares of the dead go to their families.", 16, Ui.Faded);
         Rule();
-        Write($"{Career.Men:0} men eat {Career.EatenAMonth:0.0} tons a month. There is enough for {Career.MonthsOfFood:0.#} months.", 18);
+        Write($"{Career.Men:0} men draw {Career.EatenAMonth:0.0} tons a month from the stores. There is enough for {Career.MonthsOfFood:0.#} months.", 18);
+        if (Career.Aboard(Job.Cooper) is { } cooper)
+            Write($"{cooper.Name} packs the stores to reduce spoilage.", 17, Ui.Faded);
         Write(company.Repute switch { < 0.75 => "In the taverns they say you pay badly.", > 1.15 => "In the taverns they say you pay well.", _ => "In the taverns they say nothing much about you." }, 17);
     }
 

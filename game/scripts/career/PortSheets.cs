@@ -58,6 +58,12 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
     /// <summary>Says on the way in that there is work to be had.</summary>
     protected string Wants(Giver giver) => Career.Offers.Count(m => m.Giver == giver) switch { 0 => "", 1 => "   ★ work for you", var many => $"   ★ {many} pieces of work" };
 
+    protected void TavernContacts()
+    {
+        Choice("Ask the bartender\nWork, introductions, warrants and shipyards", () => Pile.Open(new BartenderSheet(Stage)));
+        Choice("Talk to the barmaid\nPassing ships, skilled passengers and pirates", () => Pile.Open(new BarmaidSheet(Stage)));
+    }
+
     protected void RivalTalk(RivalClueSource source)
     {
         var subjects = Career.RivalRumours(source).ToArray();
@@ -198,6 +204,7 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
     {
         Write(Standing(), 17);
         Choice("Meet a travelling merchant\nEquipment for your sea chest", () => Pile.Open(new EquipmentSheet(Stage, trading: true)));
+        TavernContacts();
         var (room, willing) = (Career.Berths, Career.Willing);
         var most = Math.Min(room, willing);
         var closed = room == 0 ? "Your ship has all the men she can hold." : willing == 0 ? "Pay a crew well, and word gets round." : null;
@@ -233,7 +240,6 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
             Choice($"{(report.Rumour ? "Local rumour" : "News from the quay")} · {report.Title}\nRead the chronicle",
                 () => Pile.Open(new HistorySheet(Stage)));
         foreach (var rumour in Career.Rumours()) Write($"“{rumour}”", 17);
-        RivalTalk(RivalClueSource.Tavern);
         Choice("Rivals\nRead the reports you have gathered", () => Pile.Open(new RivalsSheet(Stage)));
         foreach (var port in FortSheet.PlansNear(Stage))
             Choice($"Harbour plans for {Career.PlaceName(port)}", () => Pile.Open(new FortSheet(Stage, port)));

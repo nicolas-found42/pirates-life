@@ -198,7 +198,7 @@ public sealed partial class Career
         }
     }
 
-    private DateOnly ReportDay(double day) => new DateOnly(Rules.Data.Start.Year, 3, 1).AddDays((int)day);
+    public DateOnly ReportDay(double day) => new DateOnly(Rules.Data.Start.Year, 3, 1).AddDays((int)day);
 
     // Standing
 

@@ -132,6 +132,13 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         if (Career.Spoils is null) return;
+        if (Career.PrizeSpecialist is { } specialist)
+        {
+            Write(Career.OfficerReport(specialist), 17);
+            Choice($"Invite {specialist.Name} to join you · {FleetSheet.OfficerTitle(specialist.Job)}\n{FleetSheet.OfficerBenefit(specialist.Job)}. No signing fee.",
+                () => Say(Career.SignSpecialist(), "stamp"), Career.CannotSignSpecialist);
+            Rule();
+        }
         Write($"Your hold: {Career.Laden:0} of {Career.Hold:0} tons, {Career.Room:0} free.", 18, Career.Room < 1 ? Ui.Red : Ui.Ink);
         foreach (var good in Career.Goods)
         {
