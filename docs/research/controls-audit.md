@@ -12,6 +12,20 @@ Keep orders specific to each activity. At sea the helm has continuous port and s
 - **RUN-05**. Right-stick click toggles figures. Right shoulder switches the chase camera. The same shoulder still turns a page inside a book. Verified using scripted pad events, a held stick, V and I with the keypad off and a separate pad sequence in combat. The maintainer requested a simulated DualSense. SDL3 opened a virtual Sony 054c:0ce6 controller as PS5. A temporary test bridge sent the resulting button events into Godot by the same input route as the scripted controls. This exercised button mapping, holds and menu transitions. Physical pairing and the OS driver were outside this test.
 
 At 30 frames/s a 0.7 s R3 hold changed only figures, and a 0.4 s R1 hold changed only the view. Two Options presses entered and exited pause. D-pad right selected ship 8 and Square engaged her. Holding R3 and R1 again in battle turned off the respective settings, then V and I restored each separately. A separate launch saved figures on F8 and L3 in a temporary options file with the compact layout. After restart I and R3 were inert, F8 and L3 worked and Shift+J opened Quests. Reset restored R3 and removed the L3 override. Both full and compact layouts report shared actions, such as U for the fort survey and a custom U binding.
+
+The final embedded replay checked every frame with the keypad enabled and 150% text. Use Tortuga, four ships 170 metres away and the calm camera. Hold R3 from 0.7 to 1.4 s and R1 from 1.7 to 2.1 s. Press Options at 2.3 and 2.8 s, D-pad right at 3.2 s and Square at 3.5 s. Hold R3 from 4.2 to 4.9 s and R1 from 5.2 to 5.7 s. Finish with V at 6.25 s and I at 6.85 s. The virtual controller delivered one down and one up per press. These are the only changes to the three sampled fields in the [recorded sequence](https://github.com/nicolas-found42/pirates-life/issues/56#issuecomment-8202100000).
+
+| Frame | Chase view | Figures | Battle |
+| ---: | --- | --- | --- |
+| 0 | Off | Off | No |
+| 23 | Off | On | No |
+| 53 | On | On | No |
+| 107 | On | On | Yes |
+| 128 | On | Off | Yes |
+| 158 | Off | Off | Yes |
+| 190 | On | Off | Yes |
+| 208 | On | On | Yes |
+
 - **ART-02, ART-03**. The left side carries the date, purse, chest, food, crew, morale, fame and compass. Figures add speed in m/s and a numerical morale target. The selected ship, own ship, gun load, arc, distance and obstruction or hazard cues share the current target. The pad-off captures retained the keyboard routes. Estate and rank breakdowns stay in the papers so they do not obscure the sea.
 - **SYS-04, SYS-05**. With four other ships off Tortuga, two pointer selections picked different ships. Pursue prompted the Barley Sheaf to run with all twelve guns loaded. Fire then emptied the broadside. Fleet opened and closed in battle. Menu disabled manual saving and returned to the same encounter. The fight itself can still make the opponent fire.
 - **SYS-06**. In Options → Controls, preview a full or compact layout. Compact puts Quests on Shift+J, landing on B and the three loads on R, C and G. A custom binding takes precedence. The preview and conflict list use the same bindings as the hints. A restart in an isolated settings copy preserved the compact layout and a custom U binding for figures. That example deliberately shares the harbour survey key. Reset to clear custom bindings.
