@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace OnTheAccount.Sim;
 
 /// <summary>
@@ -20,6 +22,7 @@ public sealed class Chart
     private readonly byte[] weights;
     private readonly Dictionary<string, Vec2> lookouts = [];
     private sealed record Approach(string Key, float[] Cost);
+    private readonly Dictionary<string, Lazy<Dictionary<string, double>>> landmarkRuns = [];
     private volatile Approach? latest;
     private readonly Dictionary<string, Vec2[]> routes = [];
     private readonly Dictionary<string, float[]> tolls;
@@ -30,6 +33,8 @@ public sealed class Chart
         (Left, Top) = (map.West - Margin, map.North - Margin);
         Columns = (int)Math.Ceiling((map.East - map.West + 2 * Margin) / Cell) + 1;
         Rows = (int)Math.Ceiling((map.South - map.North + 2 * Margin) / Cell) + 1;
+        Across = (int)((map.East - map.West) / Step) + 1;
+        Down = (int)((map.South - map.North) / Step) + 1;
         (shore, shoal) = (new float[Columns * Rows], new float[Columns * Rows]);
         Survey();
         Marks = map.Landmarks.Select((mark, i) => (mark, i)).ToDictionary(m => $"mark{m.i}", m => m.mark);
@@ -47,7 +52,10 @@ public sealed class Chart
         tolls = stations.AsParallel().ToDictionary(p => p.Key, p => Spread(p.Value, weights));
         PlanRoutes(stations);
         foreach (var (key, mark) in Marks)
+        {
             lookouts[key] = Lookout(mark.Spot());
+            landmarkRuns[key] = new(() => MeasureFromPorts(key));
+        }
     }
 
     public MapData Map { get; }
@@ -74,6 +82,19 @@ public sealed class Chart
             }
         throw new InvalidDataException($"No safe approach to {feature}");
     }
+
+    // Castaway offers only need distances from fixed ports. Retain those numbers
+    // per landmark, rather than one full navigation grid per landmark per career.
+    private Dictionary<string, double> MeasureFromPorts(string key)
+    {
+        var field = Costs(key);
+        return Places.ToDictionary(p => p.Key, p => StillToSail(field, p.Value));
+    }
+
+    internal double StillFromPort(string from, string to) => landmarkRuns.TryGetValue(to, out var distances)
+        ? distances.Value[from] : StillToSail(to, Places[from]);
+
+    internal ReadOnlySpan<float> DistancesTo(string key) => Costs(key);
 
     // Only the selected landmark needs a distance field. Keeping one for every
     // outlying village would add over 200 MB to a chart.
@@ -147,22 +168,28 @@ public sealed class Chart
     /// Metres still to sail from a point to a place, going round the land. Shallows count for far more than they
     /// measure. A ship that keeps making this smaller always gets there, however the wind sends her.
     /// </summary>
-    public double StillToSail(string to, Vec2 at)
+    public double StillToSail(string to, Vec2 at) => StillToSail(Costs(to), at);
+
+    internal double StillToSail(ReadOnlySpan<float> cost, Vec2 at)
     {
-        var cost = Costs(to);
         var x = Math.Clamp((at.X - Map.West) / Step, 0, Across - 1.001);
         var z = Math.Clamp((at.Z - Map.North) / Step, 0, Down - 1.001);
         var (c, r) = ((int)x, (int)z);
+        var first = r * Across + c;
+        var (west, east) = (1 - x + c, x - c);
+        var (north, south) = (1 - z + r, z - r);
         var (sum, weight) = (0.0, 0.0);
-        for (var i = 0; i < 4; i++)
+        void Include(float toll, double area)
         {
-            var (dc, dr) = (i & 1, i >> 1);
-            var toll = cost[(r + dr) * Across + c + dc];
-            if (double.IsInfinity(toll)) continue; // land
-            var w = (dc == 1 ? x - c : 1 - x + c) * (dr == 1 ? z - r : 1 - z + r) + 1e-6;
+            if (float.IsInfinity(toll)) return; // land
+            var w = area + 1e-6;
             (sum, weight) = (sum + toll * w, weight + w);
         }
 
+        Include(cost[first], west * north);
+        Include(cost[first + 1], east * north);
+        Include(cost[first + Across], west * south);
+        Include(cost[first + Across + 1], east * south);
         return weight == 0 ? 1e6 : sum / weight;
     }
 
@@ -239,8 +266,8 @@ public sealed class Chart
 
     // Routes
 
-    private int Across => (int)((Map.East - Map.West) / Step) + 1;
-    private int Down => (int)((Map.South - Map.North) / Step) + 1;
+    private int Across { get; }
+    private int Down { get; }
     private Vec2 At(int cell) => new(Map.West + cell % Across * Step, Map.North + cell / Across * Step);
     private int Nearest(Vec2 at) => Math.Clamp((int)Math.Round((at.Z - Map.North) / Step), 0, Down - 1) * Across + Math.Clamp((int)Math.Round((at.X - Map.West) / Step), 0, Across - 1);
 
@@ -287,12 +314,24 @@ public sealed class Chart
         }
 
         // A ship that has drifted too close in still has to know which way is out.
-        for (var round = 0; round < 4; round++)
+        var before = ArrayPool<float>.Shared.Rent(cost.Length);
+        try
         {
-            var before = (float[])cost.Clone();
-            for (var cell = across; cell < cost.Length - across; cell++)
-                if (float.IsInfinity(before[cell]) && cell % across != 0 && cell % across != across - 1)
-                    cost[cell] = Math.Min(Math.Min(before[cell - 1], before[cell + 1]), Math.Min(before[cell - across], before[cell + across])) + 4 * (float)Step;
+            for (var round = 0; round < 4; round++)
+            {
+                cost.CopyTo(before, 0);
+                for (var row = 1; row < down - 1; row++)
+                {
+                    var offset = row * across;
+                    for (var cell = offset + 1; cell < offset + across - 1; cell++)
+                        if (float.IsInfinity(before[cell]))
+                            cost[cell] = Math.Min(Math.Min(before[cell - 1], before[cell + 1]), Math.Min(before[cell - across], before[cell + across])) + 4 * (float)Step;
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<float>.Shared.Return(before);
         }
 
         return cost;

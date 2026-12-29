@@ -185,7 +185,8 @@ public sealed partial class Career
     private void ValidateFittings()
     {
         static bool Valid(List<Fitting> fittings) => fittings.All(Enum.IsDefined) && fittings.Distinct().Count() == fittings.Count;
-        if (!Valid(State.Fittings) || State.Prizes.Any(prize => !Valid(prize.Fittings)) || State.Cruises.Any(cruise => !Valid(cruise.Prize.Fittings)))
+        if (!Valid(State.Fittings) || State.Prizes.Concat(HideoutGuards).Concat(State.Hideout.Berths).Any(prize => !Valid(prize.Fittings)) ||
+            State.Cruises.Any(cruise => !Valid(cruise.Prize.Fittings)))
             throw new InvalidDataException("A ship has invalid fittings.");
     }
 }

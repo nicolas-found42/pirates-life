@@ -296,6 +296,21 @@ public partial class CareerStage(Career career) : SeaStage
 
     private void PutIn()
     {
+        var hunts = career.TreasureCourses.Where(career.AtTreasure).ToArray();
+        var cove = career.NearbyCove;
+        if (hunts.Length > 0 || cove is not null)
+        {
+            if (career.Offing is not null || hunts.Length > 1 || hunts.Length == 1 && cove is not null)
+                Sheets.Open(new LandingSheet(this, hunts, cove));
+            else if (cove is not null) Sheets.Open(new HideoutSheet(this));
+            else Sheets.Open(FieldChartSheet.Activity(this, hunts[0]));
+            return;
+        }
+        PutIntoPort();
+    }
+
+    internal void PutIntoPort()
+    {
         var port = career.Offing;
         if (career.ClosedHarbour is not null)
         {

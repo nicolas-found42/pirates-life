@@ -11,7 +11,12 @@ public sealed partial class Career
 
     // Relations
 
-    public Pact? PactOf(Nation a, Nation b) => State.Pacts.Find(p => p.Between(a, b));
+    public Pact? PactOf(Nation a, Nation b)
+    {
+        foreach (var pact in State.Pacts)
+            if (pact.Between(a, b)) return pact;
+        return null;
+    }
 
     /// <summary>Pirates are at war with everyone, and the independent peoples with nobody else.</summary>
     public bool AtWar(Nation a, Nation b) => a != b && (a == Nation.Pirates || b == Nation.Pirates || PactOf(a, b)?.War == true);

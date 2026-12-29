@@ -39,7 +39,7 @@ public sealed partial class Career
         if (CannotOrder(prize, order, target) is { } why) return Reply.No(why);
         if (prize.Order == order && prize.Target == target?.Id) return Reply.Yes(PrizeOrder(prize));
 
-        var captain = World.Captains.FirstOrDefault(c => c.Ship.Id == prize.Ship);
+        var captain = FindCaptain(prize.Ship);
         if (captain is not null && World.Engagement is { } fight && fight.Allies.Contains(captain.Ship))
         {
             if (order == FleetOrder.Withdraw)
@@ -65,7 +65,7 @@ public sealed partial class Career
     public string PrizeOrder(Prize prize)
     {
         if (Skipper(prize) is null) return "Following astern";
-        var captain = World.Captains.FirstOrDefault(c => c.Ship.Id == prize.Ship);
+        var captain = FindCaptain(prize.Ship);
         if (World.Engagement is { } fight && captain is not null && !fight.Allies.Contains(captain.Ship) && prize.Order != FleetOrder.Withdraw)
             return $"In reserve · {prize.Order.ToString().ToLowerInvariant()} ordered";
         if (prize.Order == FleetOrder.Withdraw && captain?.HesitatesToWithdraw == true)
@@ -90,7 +90,7 @@ public sealed partial class Career
     private void ResetFleetOrder(Prize prize)
     {
         (prize.Order, prize.Target) = (FleetOrder.Screen, null);
-        if (World.Captains.FirstOrDefault(c => c.Ship.Id == prize.Ship) is not { } captain) return;
+        if (FindCaptain(prize.Ship) is not { } captain) return;
         World.Engagement?.Leave(captain.Ship);
         captain.SetFleet(null);
         captain.DelayWithdrawal(0);
@@ -142,7 +142,7 @@ public sealed partial class Career
 
             var target = FleetTarget(prize, ship, prize.Order, fight, officer.Skill, BoardingFactorFor(prize));
             if (target is null) continue;
-            var captain = World.Captains.First(c => c.Ship == ship);
+            var captain = FindCaptain(ship.Id) ?? throw new InvalidOperationException("A prize has no captain.");
             World.Join(captain, target);
             FollowOrders(prize, ship, ship.Position);
             Note(LogKind.Battle, $"{officer.Name} brings the {prize.Name} into the fight.");
@@ -161,7 +161,7 @@ public sealed partial class Career
 
     private void FollowOrders(Prize prize, Ship follower, Vec2 station)
     {
-        if (World.Captains.FirstOrDefault(c => c.Ship == follower) is not { } captain) return;
+        if (FindCaptain(follower.Id) is not { } captain) return;
         captain.Station = station;
 
         if (World.Engagement is { } fight && fight.Allies.Contains(follower))
@@ -205,7 +205,7 @@ public sealed partial class Career
             || !fight.Allies.Contains(by) || !fight.Opponents.Contains(target)
             || (target.Position - Player.Position).Length > Rules.Data.Meeting.HelpRange * World.Clearness
             || PrizeOf(by) is not { } prize || Skipper(prize) is not { } officer
-            || World.Captains.First(c => c.Ship == by).Fleet is not { Order: FleetOrder.Board } orders
+            || FindCaptain(by.Id)?.Fleet is not { Order: FleetOrder.Board } orders
             || by.Crew < 1 || orders.Target != target || !MayStorm(target, by, orders.Skill, orders.Boarding))
             return false;
 

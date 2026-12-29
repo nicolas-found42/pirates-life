@@ -23,7 +23,14 @@ public readonly record struct Vec2(double X, double Z)
 
 public static class Angles
 {
-    public static double Wrap360(double degrees) => (degrees % 360 + 360) % 360;
+    public static double Wrap360(double degrees)
+    {
+        // In the usual range a single subtraction gives the first remainder.
+        // Keep the addition even for positive inputs: its rounding is part of replays.
+        if (degrees < -360 || degrees >= 720) return (degrees % 360 + 360) % 360;
+        var shifted = (degrees >= 360 ? degrees - 360 : degrees) + 360;
+        return shifted >= 720 ? shifted - 720 : shifted >= 360 ? shifted - 360 : shifted;
+    }
 
     /// <summary>Signed difference from -180 to 180. Positive is clockwise.</summary>
     public static double Wrap180(double degrees) => Wrap360(degrees + 180) - 180;

@@ -60,6 +60,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     private double pace;
     private double rest;
     private bool cut;
+    private (int ElapsedDays, DateOnly Date, double TradeShift, bool HurricaneSeason)? weatherDate;
 
     public Tuning Tuning { get; private set; } = tuning;
     public SeaData Sea { get; } = sea;
@@ -115,7 +116,12 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         return ship;
     }
 
-    public Ship? Find(int id) => ships.Find(s => s.Id == id);
+    public Ship? Find(int id)
+    {
+        foreach (var ship in ships)
+            if (ship.Id == id) return ship;
+        return null;
+    }
 
     internal void Remove(Ship ship)
     {
@@ -171,18 +177,21 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         foreach (var captain in captains)
             if (captain.Decide(this, TickSeconds)) Engage(captain.Ship, captain.Ship, withGunfire: false);
 
-        var agility = Tuning.Sailing.TravelAgility + (1 - Tuning.Sailing.TravelAgility) * BattlePace;
+        var battlePace = BattlePace;
+        var agility = Tuning.Sailing.TravelAgility + (1 - Tuning.Sailing.TravelAgility) * battlePace;
+        var speedScale = SpeedScale;
+        var flow = speedScale / Tuning.Sailing.TravelSpeed;
         foreach (var ship in ships)
         {
             if (ship.IsBattery) continue;
-            ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), SpeedScale, agility, TickSeconds,
+            ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), speedScale, agility, TickSeconds,
                 startYear.HasValue && Sea.Chart is { } chart ? Passage.Current(chart, ship.Position) : default);
             if (Weather is null || Weather.HarmAt(ship.Position) is not (> 0 and var harm)) continue;
-            harm *= (Weather.Tuning.ReducedSailHarm + (1 - Weather.Tuning.ReducedSailHarm) * ship.SailSet) * Flow * TickSeconds;
+            harm *= (Weather.Tuning.ReducedSailHarm + (1 - Weather.Tuning.ReducedSailHarm) * ship.SailSet) * flow * TickSeconds;
             ship.Batter(Weather.Tuning.SailsPerSecond * harm, Weather.Tuning.HullPerSecond * harm);
         }
 
-        if (BattlePace > 0.5) Battle();
+        if (battlePace > 0.5) Battle();
 
         if (Engagement is null || !Engagement.Step(ships[0], Tuning.Engagement, Clearness, TickSeconds)) return;
         EndEngagement();
@@ -244,9 +253,16 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     private void Battle()
     {
         for (var i = 0; i < ships.Count; i++)
+        {
+            var first = ships[i];
+            if (first.IsBattery || first.Fate == Fate.Sunk) continue;
             for (var j = i + 1; j < ships.Count; j++)
-                if (!ships[i].IsBattery && !ships[j].IsBattery && ships[i].Fate != Fate.Sunk && ships[j].Fate != Fate.Sunk && Ship.Fend(ships[i], ships[j], TickSeconds))
-                    events.Add(new WorldEvent.ShipsTouched(ships[i], ships[j]));
+            {
+                var second = ships[j];
+                if (!second.IsBattery && second.Fate != Fate.Sunk && Ship.Fend(first, second, TickSeconds))
+                    events.Add(new WorldEvent.ShipsTouched(first, second));
+            }
+        }
 
         foreach (var ship in ships) ship.Reload(Tuning.Gunnery, TickSeconds);
         FireBatteries();
@@ -337,10 +353,15 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     private void AdvanceWeather(double seconds)
     {
         var centre = ships.Count > 0 ? ships[0].Position : default;
-        var date = startYear is int year ? new DateOnly(year, 3, 1).AddDays((int)Day) : default;
-        Weather?.Step(random, Wind, Sea, centre, SpeedScale, seconds, startYear.HasValue && Passage.HurricaneSeason(date));
-        Wind.Step(Tuning.Wind, random, centre, SpeedScale, seconds, startYear.HasValue ? Passage.TradeShift(date) : 0,
-            startYear.HasValue ? Passage.Norther(date, centre) : 0);
+        var speedScale = SpeedScale;
+        if (startYear is int year && (weatherDate is null || weatherDate.Value.ElapsedDays != (int)Day))
+        {
+            var date = new DateOnly(year, 3, 1).AddDays((int)Day);
+            weatherDate = ((int)Day, date, Passage.TradeShift(date), Passage.HurricaneSeason(date));
+        }
+        Weather?.Step(random, Wind, Sea, centre, speedScale, seconds, weatherDate?.HurricaneSeason ?? false);
+        Wind.Step(Tuning.Wind, random, centre, speedScale, seconds, weatherDate?.TradeShift ?? 0,
+            weatherDate is { } today ? Passage.Norther(today.Date, centre) : 0);
     }
 
     private void Apply(Command command)

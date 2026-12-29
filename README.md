@@ -3,6 +3,7 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Stage 7 guide to treasure, wrecks, legends and hideouts](docs/playtests/stage-7.md)
 - [Stage 6 guide to the Good Intent, shore contacts, fugitives and disguises](docs/playtests/stage-6.md)
 - [Stage 5 guide to rival captains, forts and taking towns](docs/playtests/stage-5.md)
 - [Stage 4 guide to officers, fleet orders and fittings](docs/playtests/stage-4.md)
@@ -19,6 +20,8 @@ Visit a tavern to hire an officer. Open **Fleet** in port or press **L** at sea.
 Ask about a rival in the tavern or get close enough to recognise their ship. Press **N** at sea for reports, agreements and the last sighting on the chart. Near a crown harbour press **U** to survey the battery, buy plans or prepare an assault. The survey is safe to open. Firing on the town is a separate decision.
 
 Open **Contacts and leads** in Tortuga to investigate the *Good Intent*, meet the mapmaker or ask about a warrant. At sea, press **J** to consult the ship’s papers. You can leave the story alone or keep sailing after any ending.
+
+Choose **Treasure and legends** under **Contacts and leads** to compare a torn chart with the coast. Match a landmark, plot a course and press **Enter** when you reach it. Recover a cache to open the four sea legends. Under **Hideout**, compare four coves and sail to the one you want to claim. Set aside 600 pesos of your own for the camp.
 
 ## Set up (macOS, Apple Silicon)
 

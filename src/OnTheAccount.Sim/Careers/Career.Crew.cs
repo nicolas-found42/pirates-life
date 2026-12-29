@@ -7,7 +7,7 @@ public sealed partial class Career
     public double Men => Player.Crew + State.Prizes.Sum(PrizeCrew);
 
     // Independent captains feed their own crews, but those hands are still owed their shares.
-    private double AllHands => Men + State.Cruises.Sum(c => PrizeCrew(c.Prize));
+    private double AllHands => Men + State.Cruises.Sum(c => PrizeCrew(c.Prize)) + State.Hideout.Guards.Sum(PrizeCrew);
 
     /// <summary>Free places for men aboard the flagship.</summary>
     public int Berths => Math.Max(0, BerthLimit - (int)Player.Crew);
@@ -23,7 +23,7 @@ public sealed partial class Career
     public double MonthsOfFood => Company.Cargo[Good.Provisions] / Math.Max(0.01, EatenAMonth);
 
     /// <summary>Pesos each man has coming so far, and what he thinks he should have.</summary>
-    public double EachHas => Company.Chest / Math.Max(1, Company.Shares);
+    public double EachHas => UndividedGold / Math.Max(1, Company.Shares);
     public double EachExpects => ExpectedAfter(MonthsOut);
     public double ExpectedAfter(double months) => Rules.Data.Crew.Expects * Math.Pow(Math.Max(0, months), Rules.Data.Crew.Rising);
 
@@ -60,7 +60,7 @@ public sealed partial class Career
         var eaten = Math.Min(needed, Company.Cargo[Good.Provisions]);
         Company.Cargo[Good.Provisions] -= eaten;
         Gone(Good.Provisions, eaten);
-        if (State.InPort is not null) Company.Hungry = Math.Max(0, Company.Hungry - 3); // they eat ashore
+        if (State.InPort is not null || VisitingHideout) Company.Hungry = Math.Max(0, Company.Hungry - 3); // they eat ashore
         else if (eaten < needed * 0.99)
         {
             if (Company.Hungry == 0) Note(LogKind.Crew, "The provisions are gone. The men are going hungry.");

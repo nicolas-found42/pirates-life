@@ -33,7 +33,7 @@ public sealed partial class Career
     private void FollowUp()
     {
         TendBattery();
-        if (World.Engagement?.Opponents.FirstOrDefault(o => o.Fate == Fate.Afloat) is { } enemy) foe = enemy;
+        if (World.Engagement is { } fight && FirstAfloat(fight.Opponents) is { } enemy) foe = enemy;
         State.GrappleRest = Math.Max(0, State.GrappleRest - World.TickSeconds);
         // Resolve the whole volley before choosing a rescue ship. Defeat can otherwise bring
         // a sunken prize or a detached command back to life when it clears the sea.
@@ -73,6 +73,13 @@ public sealed partial class Career
         if (Spoils is null && Scene is null && struck.TryDequeue(out var next)) TrySpoils(next);
     }
 
+    private static Ship? FirstAfloat(IReadOnlyList<Ship> ships)
+    {
+        for (var i = 0; i < ships.Count; i++)
+            if (ships[i].Fate == Fate.Afloat) return ships[i];
+        return null;
+    }
+
     private void Begun(Engagement fight)
     {
         ShowYourself(fight);
@@ -96,17 +103,17 @@ public sealed partial class Career
     /// <summary>Ships near a fight join it, or keep out of its way.</summary>
     private void TakeSides(Engagement fight)
     {
-        var foe = fight.Opponents.FirstOrDefault(o => o.Fate == Fate.Afloat);
+        var foe = FirstAfloat(fight.Opponents);
         if (foe is null) return;
         var defender = foe.IsBattery && Bombarding is { } port ? RulerOf(port) : VesselOf(foe)?.Nation;
         if (defender is not { } enemy) return;
-        foreach (var vessel in near.Values.ToArray())
+        foreach (var vessel in near.Values)
         {
             var ship = World.Find(vessel.Ship)!;
             var gap = (ship.Position - Player.Position).Length;
             if (ship.Fate != Fate.Afloat || ReturningCharter(vessel) || gap > Rules.Data.Meeting.HelpRange * World.Clearness ||
                 fight.Opponents.Contains(ship) || fight.Allies.Contains(ship)) continue;
-            var captain = World.Captains.First(c => c.Ship == ship);
+            var captain = FindCaptain(ship.Id) ?? throw new InvalidOperationException("A traffic ship has no captain.");
             if (vessel.Id != State.Consort?.Vessel && vessel.Trade != Trade.Merchant && vessel.Nation == enemy && vessel.Nation != Nation.Pirates && fight.Opponents.Count(o => o.Fate == Fate.Afloat) < 2)
             {
                 World.Join(captain, Player);
@@ -384,6 +391,7 @@ public sealed partial class Career
             // It is a good story once.
             if (!vessel.Spared)
             {
+                ExposeHideout(10, $"Released prisoners from the {vessel.Name} talked about the cove.");
                 Please(vessel.Nation, Rules.Data.Standing.Capture * 0.5, $"You spared the {vessel.Name} and her people");
                 GiveWord(Repute.Spared, $"The people of the {vessel.Name} tell how you let them go");
             }

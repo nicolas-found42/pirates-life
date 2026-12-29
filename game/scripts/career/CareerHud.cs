@@ -387,7 +387,10 @@ public partial class CareerHud(CareerStage stage) : Control
     private void ShowPrompt()
     {
         var text = "";
-        if (Career.Bombarding is null && Career.Offing is { } port)
+        if (Career.TreasureCourses.FirstOrDefault(Career.AtTreasure) is { } hunt)
+            text = $"[port]  {hunt.Title} · {(hunt.AtSea ? "Search the wreck" : "Go ashore")}";
+        else if (Career.NearbyCove is { } cove) text = $"[port]  Put in at {cove.Name}";
+        else if (Career.Bombarding is null && Career.Offing is { } port)
             text = Career.ClosedHarbour is not null ? $"[port]  Sneak into {Career.PlaceName(port)} or smuggle goods" : Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";
         else if (World.Engagement is null && stage.Target is { } her && Career.VesselOf(her) is { } vessel)
         {

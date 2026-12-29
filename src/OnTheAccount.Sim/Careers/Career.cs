@@ -17,6 +17,7 @@ public sealed partial class Career
     // Simultaneous arrivals draw gold and layover from the same random stream. Ship IDs
     // survive a save, but the order ships first came into sight and dictionary slots do not.
     private readonly SortedDictionary<int, Vessel> near = [];
+    private readonly List<Vessel> nearbySnapshot = [];
 
     public Career(CareerRules rules, ulong seed, bool singleSave = false, string? captain = null)
     {
@@ -44,6 +45,7 @@ public sealed partial class Career
         ship.Fit(crew: start.Crew);
         FillTheSea();
         StartRivals(seed);
+        DrawTreasures(seed);
         SetSpirits();
         State.InPort = start.Port;
         OfficersInPort(start.Port);
@@ -74,14 +76,27 @@ public sealed partial class Career
     public LossReport? Loss { get; private set; }
 
     /// <summary>True while the ships are moving.</summary>
-    public bool AtSea => State.InPort is null && Scene is null && Spoils is null && !UnderCover;
+    public bool AtSea => State.InPort is null && Scene is null && Spoils is null && !UnderCover && !VisitingHideout;
 
     /// <summary>Saving is allowed except in the middle of a fight or a scene.</summary>
     public bool CanSave => Scene is null && Spoils is null && World.Engagement is null && Bombarding is null && struck.Count == 0 && !UnderCover;
 
     /// <summary>The traffic ship behind a ship on the nearby sea. Null for the player and prizes.</summary>
     public Vessel? VesselOf(Ship ship) => near.GetValueOrDefault(ship.Id);
-    public Prize? PrizeOf(Ship ship) => State.Prizes.Find(p => p.Ship == ship.Id);
+    public Prize? PrizeOf(Ship ship)
+    {
+        foreach (var prize in State.Prizes)
+            if (prize.Ship == ship.Id) return prize;
+        return null;
+    }
+
+    private Captain? FindCaptain(int shipId)
+    {
+        var captains = World.Captains;
+        for (var i = 0; i < captains.Count; i++)
+            if (captains[i].Ship.Id == shipId) return captains[i];
+        return null;
+    }
 
     public string NameOf(Ship ship) => ship == Player ? State.Flagship : VesselOf(ship)?.Name ?? PrizeOf(ship)?.Name ?? AwayPrize(ship)?.Name ?? ship.Class.Name;
 
@@ -123,6 +138,7 @@ public sealed partial class Career
     {
         TendSubscriberShips();
         TendFugitives();
+        TendRaids();
         TendTowns();
         KeepCompany();
         TendTraffic();
@@ -187,11 +203,12 @@ public sealed partial class Career
         PickUpCastaways();
         foreach (var vessel in State.Vessels)
         {
-            var gap = (vessel.Position - Player.Position).Length;
-            if (vessel.Ship < 0 && !vessel.Lying && gap < traffic.Near) Appear(vessel);
+            if (vessel.Ship < 0 && !vessel.Lying && (vessel.Position - Player.Position).Length < traffic.Near) Appear(vessel);
         }
 
-        foreach (var vessel in near.Values.ToArray())
+        // Arrivals and captures can remove ships from near during this pass.
+        nearbySnapshot.AddRange(near.Values);
+        foreach (var vessel in nearbySnapshot)
         {
             // One of the others may have taken her a moment ago.
             if (World.Find(vessel.Ship) is not { } ship) continue;
@@ -199,7 +216,7 @@ public sealed partial class Career
             RivalWitnessed(vessel);
             LookTwice(vessel, ship, 0.25);
             if (World.Engagement is { } fight && (fight.Opponents.Contains(ship) || fight.Allies.Contains(ship))) continue;
-            var captain = World.Captains.First(c => c.Ship == ship);
+            var captain = FindCaptain(ship.Id) ?? throw new InvalidOperationException("A traffic ship has no captain.");
             Impress(captain);
             captain.InCompany = vessel.Id == State.Consort?.Vessel || Concerning(vessel) is { Kind: Errand.Escort };
             if (vessel.Id == State.Consort?.Vessel) captain.Behaviour = Behaviour.Follower;
@@ -221,11 +238,17 @@ public sealed partial class Career
 
             if (vessel.Trade == Trade.Merchant && captain.Behaviour == Behaviour.Trader && Afraid(vessel) && (ship.Position - Player.Position).Length < Repute.WaryRange * World.Clearness) captain.Avoid(2);
         }
+        nearbySnapshot.Clear();
 
-        foreach (var wreck in State.Wrecks.Where(w => World.Tick - w.Tick > 14 * World.TicksPerSecond).ToArray())
+        for (var i = 0; i < State.Wrecks.Count;)
         {
-            if (World.Find(wreck.Ship) is { } sunk) World.Remove(sunk);
-            State.Wrecks.Remove(wreck);
+            var wreck = State.Wrecks[i];
+            if (World.Tick - wreck.Tick > 14 * World.TicksPerSecond)
+            {
+                if (World.Find(wreck.Ship) is { } sunk) World.Remove(sunk);
+                State.Wrecks.RemoveAt(i);
+            }
+            else i++;
         }
 
         CheckCruises();
@@ -339,7 +362,7 @@ public sealed partial class Career
             FollowOrders(prize, follower, station);
         }
 
-        if (ConsortShip is { Ship: >= 0 } consort && World.Captains.FirstOrDefault(c => c.Ship.Id == consort.Ship) is { } captain)
+        if (ConsortShip is { Ship: >= 0 } consort && FindCaptain(consort.Ship) is { } captain)
         {
             captain.Station = State.Wake[Math.Max(0, State.Wake.Count - 1 - 4 * (State.Prizes.Count + 1))];
             var lag = (captain.Station - captain.Ship.Position).Length - 120;
@@ -399,7 +422,7 @@ public sealed partial class Career
 
     // Saving
 
-    public static readonly int SaveVersion = 6;
+    public static readonly int SaveVersion = 7;
 
     public string Save()
     {
@@ -489,6 +512,10 @@ public sealed partial class Career
         ValidateFugitives();
         ValidateSubscriberShips();
         ValidateAccount();
+        if (file.Version < 7 && State.Treasures.Count == 0) DrawTreasures(State.Luck);
+        ValidateTreasures();
+        ValidateHideout();
+        ValidateRaids();
         EquipFleet();
     }
 

@@ -23,7 +23,10 @@ public sealed partial class Career
     }
 
     /// <summary>One port that won't have you, because of what you did off its own coast. A rank buys some patience.</summary>
-    private bool Shut(string port) => State.Ports[port].Heat >= Rules.Data.Hunters.Shut + (IsCrown(Town(port).Nation) ? With(Town(port).Nation).Rank * 30 : 0);
+    private bool Shut(string port) => Shut(State.Ports[port], RulerOf(port));
+
+    private bool Shut(Port port, Nation ruler) =>
+        port.Heat >= Rules.Data.Hunters.Shut + (IsCrown(ruler) ? With(ruler).Rank * 30 : 0);
 
     private void TendHunters()
     {

@@ -16,7 +16,7 @@ public sealed partial class Officer
 
 public sealed partial class Career
 {
-    public int FleetCount => 1 + State.Prizes.Count + State.Cruises.Count;
+    public int FleetCount => 1 + State.Prizes.Count + State.Cruises.Count + State.Hideout.Guards.Count;
     public int BerthLimit => Capacity(Player.Kind, State.Fittings);
     public Officer? Skipper(Prize prize) => prize.Captain is null ? null : State.Officers.Find(o => o.Id == prize.Captain);
 
@@ -24,6 +24,7 @@ public sealed partial class Career
     {
         foreach (var prize in State.Prizes) if (prize.Captain == officer.Id) return prize;
         foreach (var cruise in State.Cruises) if (cruise.Prize.Captain == officer.Id) return cruise.Prize;
+        foreach (var prize in HideoutGuards) if (prize.Captain == officer.Id) return prize;
         return null;
     }
 
@@ -90,6 +91,11 @@ public sealed partial class Career
                 ResetFleetOrder(prize);
                 prize.Captain = null;
             }
+            else if (State.Hideout.Guards.Remove(prize))
+            {
+                ExposeHideout(45, $"{officer.Name} carried word of the cove ashore.");
+                Note(LogKind.Sea, $"The {prize.Name} is gone from the cove with {officer.Name}.");
+            }
             else ClearOfficerCruise(officer);
         }
         State.Officers.Remove(officer);
@@ -107,7 +113,7 @@ public sealed partial class Career
         HashSet<string> commanders = [];
         var live = State.Vessels.Where(v => v.Ship >= 0).Select(v => v.Ship).ToHashSet();
         if (FleetCount > 6 || State.Officers.Count > 6) throw new InvalidDataException("Too many officers or ships.");
-        foreach (var prize in State.Prizes.Concat(State.Cruises.Select(c => c.Prize)))
+        foreach (var prize in State.Prizes.Concat(State.Cruises.Select(c => c.Prize)).Concat(HideoutGuards))
         {
             if (prize.Ship >= 0 && (!live.Add(prize.Ship) || World.Find(prize.Ship)?.Fate == Fate.Sunk || State.InPort is not null))
                 throw new InvalidDataException("A prize is not sailing independently of the other hulls.");

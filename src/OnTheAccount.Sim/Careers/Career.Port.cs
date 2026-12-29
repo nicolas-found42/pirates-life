@@ -15,13 +15,38 @@ public sealed partial class Career
     private Port HerePort => State.Ports[State.InPort!];
 
     /// <summary>The port whose harbour the flagship is in.</summary>
-    public string? Offing => Rules.Chart.Map.Harbours.Where(h => (h.Value.Anchorage() - Player.Position).Length < Rules.Data.Meeting.HarbourRange).Select(h => h.Key).FirstOrDefault();
+    public string? Offing
+    {
+        get
+        {
+            foreach (var (key, harbour) in Rules.Chart.Map.Harbours)
+                if ((harbour.Anchorage() - Player.Position).Length < Rules.Data.Meeting.HarbourRange) return key;
+            return null;
+        }
+    }
+
+    private enum EntryRefusal { None, Hostile, Shut }
+
+    private EntryRefusal PortRefusal(string key, out Nation ruler)
+    {
+        var town = Rules.Data.Towns[key];
+        var port = State.Ports[key];
+        ruler = port.Ruler ?? town.Nation;
+        if (town.Haven || !IsCrown(ruler)) return EntryRefusal.None;
+        var refusal = Hostile(ruler) ? EntryRefusal.Hostile : Shut(port, ruler) ? EntryRefusal.Shut : EntryRefusal.None;
+        return refusal != EntryRefusal.None && UnderTruce(key) ? EntryRefusal.None : refusal;
+    }
+
+    /// <summary>Whether the harbour authorities will admit you when you arrive.</summary>
+    internal bool PortAllowsEntry(string port) => PortRefusal(port, out _) == EntryRefusal.None;
 
     /// <summary>Why a port won't have you. Null when it will.</summary>
-    public string? Refusal(string port) =>
-        Town(port).Haven || !IsCrown(Town(port).Nation) || UnderTruce(port) ? null
-            : Hostile(Town(port).Nation) ? $"The guns of {PlaceName(port)} are run out. {Of(Town(port).Nation)} wants you hanged."
-            : Shut(port) ? $"{PlaceName(port)} has shut its gates to you, over the ships you took off this coast. Give it a few months." : null;
+    public string? Refusal(string port) => PortRefusal(port, out var ruler) switch
+    {
+        EntryRefusal.Hostile => $"The guns of {PlaceName(port)} are run out. {Of(ruler)} wants you hanged.",
+        EntryRefusal.Shut => $"{PlaceName(port)} has shut its gates to you, over the ships you took off this coast. Give it a few months.",
+        _ => null,
+    };
 
     public Reply EnterPort()
     {
@@ -85,9 +110,12 @@ public sealed partial class Career
 
     public Quote Ask(string key, Good good)
     {
-        var (port, store) = (State.Ports[key], Town(key).Stores[good]);
-        var price = PriceAt(key, good, port.Stores[good]);
-        var full = port.Stores[good] / store.Usual;
+        var town = Rules.Data.Towns[key];
+        var port = State.Ports[key];
+        var store = town.Stores[good];
+        var stock = port.Stores[good];
+        var price = PriceAt(port, port.Ruler ?? town.Nation, good, store.Usual, stock);
+        var full = stock / store.Usual;
         var plenty = full switch { < 0.35 => "Almost none left", < 0.7 => "Running short", < 1.35 => "About the usual store", < 2 => "Plenty in store", _ => "More than they can use" };
         var landing = port.Landings.GetValueOrDefault(good);
         var news = landing is null ? store.Makes > store.Uses ? "It is made here" : "No ship has brought any lately"
@@ -97,7 +125,14 @@ public sealed partial class Career
         if (port.RaidUntil.GetValueOrDefault(good) > Day) news += ". Raided shipping";
         if (port.TreatyUntil > Day) news += ". Lower duties under treaty";
         if (good == Good.Munitions && AtWar(key)) news += ". Wartime demand";
-        return new Quote(price, Bid(key, good, port.Stores[good] + 1), Rules.Data.Goods[good].Price, port.Stores[good], store.Usual, $"{plenty}. {news}.");
+        return new Quote(price, Bid(port, town, good, stock + 1), Rules.Data.Goods[good].Price, stock, store.Usual, $"{plenty}. {news}.");
+    }
+
+    /// <summary>The amount paid for landing one ton at the current stock level.</summary>
+    internal double SellPrice(string key, Good good)
+    {
+        var port = State.Ports[key];
+        return Bid(port, Rules.Data.Towns[key], good, port.Stores[good] + 1);
     }
 
     /// <summary>Everything you can spend: the chest first, then your own fortune.</summary>
@@ -157,12 +192,15 @@ public sealed partial class Career
 
     // Bid at stock after landing, the exact inverse of removing the same ton.
     // Even the narrower treaty spread must leave buying back unprofitable.
-    private double Bid(string key, Good good, double stock)
+    private double Bid(string key, Good good, double stock) => Bid(State.Ports[key], Rules.Data.Towns[key], good, stock);
+
+    private double Bid(Port port, TownData town, Good good, double stock)
     {
+        var ruler = port.Ruler ?? town.Nation;
         var pays = Rules.Data.Trade.Pays;
-        if (State.Ports[key].TreatyUntil > Day) pays += (1 - pays) * .6;
-        if (!Town(key).Haven && RankOf(Town(key).Nation) is { } rank) pays += (1 - pays) * rank.Trade;
-        return PriceAt(key, good, stock) * pays;
+        if (port.TreatyUntil > Day) pays += (1 - pays) * .6;
+        if (!town.Haven && RankOf(ruler) is { } rank) pays += (1 - pays) * rank.Trade;
+        return PriceAt(port, ruler, good, town.Stores[good].Usual, stock) * pays;
     }
 
     public Reply Sell(Good good, double tons)
@@ -262,7 +300,8 @@ public sealed partial class Career
         return Reply.Yes(share < 1 ? $"All that {cost * share:0} pesos would buy, in {days:0} days." : $"As good as new, {(cost < 1 ? "at the crown's expense," : $"for {cost:0} pesos and")} {(cost < 1 ? "in " : "")}{days:0} days.");
     }
 
-    public double Fetches(Prize prize) => Here is null ? 0 : Math.Round(Rules.Ships[prize.Kind].Price * Rules.Data.Yard.Pays * (0.35 + 0.5 * prize.Hull + 0.15 * prize.Sails));
+    public double Fetches(Prize prize) => Here is null && !VisitingHideout ? 0
+        : Math.Round(Rules.Ships[prize.Kind].Price * Rules.Data.Yard.Pays * (0.35 + 0.5 * prize.Hull + 0.15 * prize.Sails));
 
     /// <summary>What stops a prize being sold. Null when nothing does.</summary>
     public string? CannotSell(Prize prize) => Here is not { Yard: > 0 } ? "There is no shipwright here."
@@ -320,31 +359,37 @@ public sealed partial class Career
     /// <param name="Extra">Pesos from selling the prizes and the cargo.</param>
     public sealed record Division(double Chest, double Extra, double Yours, double Each, double Expected, double Staying, double Repute);
 
+    public double UndividedGold => Company.Chest + State.Hideout.Gold;
+
     public Division Forecast()
     {
         var crew = Rules.Data.Crew;
         var extra = State.Prizes.Where(p => p.Captain is null).Sum(Fetches)
             + Math.Round(0.6 * Worth(Company.Cargo.Where(c => c.Key != Good.Provisions).ToDictionary()));
         if (Aboard(Job.Quartermaster) is { } broker) extra += Math.Round(extra * (.04 + .02 * broker.Skill));
-        var all = Company.Chest + extra;
+        var all = UndividedGold + extra;
         var each = all * (1 - crew.CaptainShare) / Math.Max(1, Company.Shares);
         var pleased = each / Math.Max(20, EachExpects);
         var stay = crew.FewestStay + (crew.MostStay - crew.FewestStay) * Math.Clamp(pleased / 1.5, 0, 1);
         var keeping = State.Prizes.Where(p => p.Captain is not null).Sum(PrizeCrew);
         var staying = keeping + Math.Clamp(Math.Round((Men - keeping) * stay), Flagship.MinCrew, BerthLimit);
-        return new Division(Company.Chest, extra, all * crew.CaptainShare, each, EachExpects, staying, Math.Clamp(0.55 + 0.45 * pleased, 0.55, 1.6));
+        return new Division(UndividedGold, extra, all * crew.CaptainShare, each, EachExpects, staying, Math.Clamp(0.55 + 0.45 * pleased, 0.55, 1.6));
     }
 
     public Reply Divide()
     {
-        if (State.InPort is not { } key) return Reply.No("The crew wants to be ashore with its money.");
+        var name = State.InPort is { } key ? PlaceName(key) : VisitingHideout ? HomeCove?.Name : null;
+        if (name is null) return Reply.No("The crew wants to be ashore with its money.");
         var share = Forecast();
         if (share.Chest + share.Extra < 1) return Reply.No("There is nothing to divide.");
         var (men, months) = (Men, MonthsOut);
         Company.Fortune += share.Yours;
         Company.Chest = 0;
+        State.Hideout.Gold = 0;
         Company.Repute = share.Repute;
+        foreach (var prize in State.Prizes.Where(p => p.Captain is null)) Stow(prize);
         State.Prizes.RemoveAll(p => p.Captain is null);
+        State.Wake.Clear();
         foreach (var good in Goods.Where(g => g != Good.Provisions)) Company.Cargo[good] = 0;
         Player.Fit(1, 1, share.Staying - State.Prizes.Sum(PrizeCrew), Flagship.Guns);
         OfficersDivided(share.Each / Math.Max(20, share.Expected));
@@ -355,6 +400,6 @@ public sealed partial class Career
         Pass(Rules.Data.Crew.DivideDays);
         Company.Cargo[Good.Provisions] = Math.Max(Company.Cargo[Good.Provisions], 3);
         NewVoyage(Rules.Data.Crew.Content + 20);
-        return Reply.Yes($"{share.Yours:0} pesos are yours, and the {State.Flagship} is refitted at {PlaceName(key)}.");
+        return Reply.Yes($"{share.Yours:0} pesos are yours, and the {State.Flagship} is refitted at {name}.");
     }
 }

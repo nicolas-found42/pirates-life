@@ -1,0 +1,32 @@
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+/// <summary>A buoy can be close enough to reach an expedition or a cove as well as the port.</summary>
+public partial class LandingSheet(CareerStage stage, TreasureHunt[] hunts, Cove? cove) : CareerSheet(stage)
+{
+    protected override string Title => "Where will you land?";
+
+    protected override void Fill()
+    {
+        foreach (var hunt in hunts)
+            Choice($"{hunt.Title} · {(hunt.AtSea ? "Search the wreck" : "Go ashore")}", () =>
+            {
+                Pile.Close(this);
+                Pile.Open(FieldChartSheet.Activity(Stage, hunt));
+            });
+        if (cove is not null)
+            Choice(cove.Name, () =>
+            {
+                Pile.Close(this);
+                Pile.Open(new HideoutSheet(Stage));
+            });
+        if (Career.Offing is { } port)
+            Choice($"Approach {Career.PlaceName(port)}", () =>
+            {
+                Pile.Close(this);
+                Stage.PutIntoPort();
+            });
+        Choice("Stay at sea", Back);
+    }
+}

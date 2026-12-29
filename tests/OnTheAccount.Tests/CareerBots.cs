@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using OnTheAccount.Sim;
 
 namespace OnTheAccount.Tests;
@@ -125,14 +126,15 @@ public sealed class CareerBot(Career career, bool raids)
         var here = career.State.InPort!;
         var home = career.Rules.Data.Towns[here].Yard > 0;
         foreach (var good in Career.Goods.Where(g => g != Good.Provisions))
-            if (raids || career.Ask(good).Sell > 0.8 * career.Ask(good).Usual)
+            if (raids || career.SellPrice(here, good) > 0.8 * career.Rules.Data.Goods[good].Price)
             {
                 var promised = Promised(good);
                 if (promised == 0) career.Sell(good, 1000);
                 else if (career.Company.Cargo[good] > promised) career.Sell(good, career.Company.Cargo[good] - promised);
             }
         var spare = Math.Floor(career.Company.Cargo[Good.Provisions] - Promised(Good.Provisions) - career.EatenAMonth * 6);
-        if (spare >= 1 && career.Ask(Good.Provisions).Sell > 0.8 * career.Ask(Good.Provisions).Usual) career.Sell(Good.Provisions, spare);
+        if (spare >= 1 && career.SellPrice(here, Good.Provisions) > 0.8 * career.Rules.Data.Goods[Good.Provisions].Price)
+            career.Sell(Good.Provisions, spare);
         if (home) foreach (var prize in career.State.Prizes.ToArray()) career.SellPrize(prize);
         Earned += Wealth - before;
         if (home && career.RepairCost > career.Flagship.Price * 0.05) career.Repair();
@@ -169,20 +171,35 @@ public sealed class CareerBot(Career career, bool raids)
     private string BestTrade(string here)
     {
         var chart = career.Rules.Chart;
+        var market = career.State.Ports[here];
+        var origin = chart.Places[here];
+        var room = career.Room;
+        var purse = career.Purse;
+        Span<(double Tons, double Buy)> offers = stackalloc (double, double)[Career.Goods.Length];
+        foreach (var g in Career.Goods)
+        {
+            var stock = market.Stores[g];
+            var buy = career.PriceAt(here, g, stock);
+            offers[(int)g] = (Math.Min(Math.Min(room, stock * 0.6), purse / buy), buy);
+        }
+
         var (best, place, good) = (0.0, "", Good.Provisions);
-        foreach (var to in chart.Map.Harbours.Keys.Where(k => k != here && career.Refusal(k) is null))
+        foreach (var to in chart.Map.Harbours.Keys)
+        {
+            if (to == here || !career.PortAllowsEntry(to)) continue;
+            var days = 15 + (chart.Places[to] - origin).Length / 60;
             foreach (var g in Career.Goods)
             {
-                var (from, there) = (career.Ask(here, g), career.Ask(to, g));
-                var tons = Math.Min(Math.Min(career.Room, from.Store * 0.6), career.Purse / from.Buy);
-                var gain = tons * (0.88 * there.Sell - 1.1 * from.Buy);
-                var days = 15 + (chart.Places[to] - chart.Places[here]).Length / 60;
+                var (tons, buy) = offers[(int)g];
+                var gain = tons * (0.88 * career.SellPrice(to, g) - 1.1 * buy);
                 if (gain / days > best) (best, place, good) = (gain / days, to, g);
             }
+        }
 
-        if (place == "") return chart.Map.Harbours.Keys.Where(k => k != here && career.Refusal(k) is null).OrderBy(k => (k.Length * 7 + (int)career.Day) % 11).First();
+        if (place == "") return chart.Map.Harbours.Keys.Where(k => k != here && career.PortAllowsEntry(k)).OrderBy(k => (k.Length * 7 + (int)career.Day) % 11).First();
         var before = Wealth;
-        for (var i = 0; i < 200 && career.Ask(good).Buy < career.Ask(place, good).Sell * 0.95; i++)
+        var bid = career.SellPrice(place, good) * 0.95;
+        for (var i = 0; i < 200 && career.PriceAt(here, good, market.Stores[good]) < bid; i++)
             if (!career.Buy(good, 1).Done) break;
         Earned += Wealth - before;
         return place;
@@ -196,7 +213,7 @@ public sealed class CareerBot(Career career, bool raids)
         var (world, me) = (career.World, career.Player);
         if (world.Engagement is { } fight && fight.Opponents.Where(o => o.Fate != Fate.Sunk).MinBy(o => (o.Position - me.Position).Length) is { } her) Fight(me, her);
         else Cruise(me);
-        career.Step([.. orders]);
+        career.Step(CollectionsMarshal.AsSpan(orders));
     }
 
     private IEnumerable<Mission> Errands => career.Orders.Where(m => m.State == Progress.Taken);
@@ -277,23 +294,23 @@ public sealed class CareerBot(Career career, bool raids)
             // for supplies. The nearest one is still where we just cast off.
             if (Works || unhelpfulPort is not null)
             {
-                if (homeward == "" || career.Refusal(homeward) is not null || career.Day - homewardSince > 60)
+                if (homeward == "" || !career.PortAllowsEntry(homeward) || career.Day - homewardSince > 60)
                 {
                     var tried = homeward;
-                    var open = career.Rules.Chart.Map.Harbours.Keys.Where(k => k != tried && k != unhelpfulPort && career.Refusal(k) is null && career.Rules.Data.Towns[k].Yard > 0).ToArray();
+                    var open = career.Rules.Chart.Map.Harbours.Keys.Where(k => k != tried && k != unhelpfulPort && career.PortAllowsEntry(k) && career.Rules.Data.Towns[k].Yard > 0).ToArray();
                     var own = Works && tried == "" ? open.Where(k => career.RulerOf(k) == Serves).ToArray() : [];
                     homeward = (own.Length > 0 ? own : open).MinBy(k => career.Rules.Chart.StillToSail(k, me.Position))
-                        ?? career.Rules.Chart.Map.Harbours.Keys.Where(k => k != unhelpfulPort && career.Refusal(k) is null)
+                        ?? career.Rules.Chart.Map.Harbours.Keys.Where(k => k != unhelpfulPort && career.PortAllowsEntry(k))
                             .MinBy(k => career.Rules.Chart.StillToSail(k, me.Position)) ?? "";
                     homewardSince = career.Day;
                 }
 
                 bound = homeward;
             }
-            else bound = career.Rules.Chart.Map.Harbours.Keys.Where(k => career.Refusal(k) is null && career.Rules.Data.Towns[k].Yard > 0).MinBy(k => career.Rules.Chart.StillToSail(k, me.Position))!;
+            else bound = career.Rules.Chart.Map.Harbours.Keys.Where(k => career.PortAllowsEntry(k) && career.Rules.Data.Towns[k].Yard > 0).MinBy(k => career.Rules.Chart.StillToSail(k, me.Position))!;
         }
 
-        if (bound == "") bound = career.Rules.Chart.Map.Harbours.Keys.Where(k => career.Refusal(k) is null).MinBy(k => career.Rules.Chart.StillToSail(k, me.Position))!;
+        if (bound == "") bound = career.Rules.Chart.Map.Harbours.Keys.Where(k => career.PortAllowsEntry(k)).MinBy(k => career.Rules.Chart.StillToSail(k, me.Position))!;
         if (bound == career.Offing && career.EnterPort().Done) return;
         Steer(me, Seamanship.Pilot(world, career.Rules.Chart, me, bound));
         var sail = world.Weather!.HarmAt(me.Position) > 0.1 ? Sim.Sail.Reduced : Sim.Sail.Full;
@@ -309,7 +326,7 @@ public sealed class CareerBot(Career career, bool raids)
         if (!raids)
         {
             // Run for it, into port if there is one.
-            if (career.Offing is { } port && career.Refusal(port) is null && career.EnterPort().Done) return;
+            if (career.Offing is { } port && career.PortAllowsEntry(port) && career.EnterPort().Done) return;
             if (world.Tick % 10 == 0) Steer(me, Seamanship.BestHeading(world, me, (me.Position - her.Position).Bearing, 0.9));
             if (me.Ready && world.Bears(me, her) && gap < 110) orders.Add(new Command.Fire());
             if (me.Shot != Shot.Chain) orders.Add(new Command.LoadShot(me.Id, Shot.Chain));

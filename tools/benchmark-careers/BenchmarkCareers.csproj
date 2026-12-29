@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- Use the simulation's existing friend assembly for the test bot and data loader. -->
+    <AssemblyName>OnTheAccount.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OnTheAccount.Sim/OnTheAccount.Sim.csproj" />
+    <Compile Include="../../tests/OnTheAccount.Tests/GameData.cs" Link="GameData.cs" />
+    <Compile Include="../../tests/OnTheAccount.Tests/CareerBots.cs" Link="CareerBots.cs" />
+    <None Include="../../game/data/**/*.json" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -24,6 +24,11 @@ public partial class ContactsSheet(CareerStage stage) : CareerSheet(stage)
         var news = pursuit is not null ? $"Follow the {pursuit.Name} to {Career.PlaceName(pursuit.To)}"
             : warrant is not null ? $"Warrant for {warrant.Name}" : "Witnesses, warrants and the people you caught";
         Choice($"Fugitives\n{news}", () => Pile.Open(new FugitiveSheet(Stage)));
+        Rule();
+        Choice($"Treasure and legends\n{Career.State.Treasures.Count(h => h.Solved)} sites searched · {Career.State.LegendsSolved.Count} of 4 mysteries answered", () => Pile.Open(new TreasureSheet(Stage)));
+        var warning = Career.Raid is { } raid ? $"Boats from {raid.Attacker} approach your base" :
+            Career.HomeCove?.Name ?? "Compare four coves and choose a base";
+        Choice($"Hideout\n{warning}", () => Pile.Open(new HideoutSheet(Stage)));
         Choice("Back", Back);
         Foot.Say("Arrows and Enter  choose      Esc  back", "D-pad  move      {A}  choose      {B}  back");
     }

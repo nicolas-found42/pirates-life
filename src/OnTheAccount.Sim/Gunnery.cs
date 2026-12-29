@@ -203,7 +203,17 @@ internal sealed class Gunnery
                 events.Add(new WorldEvent.BallSplashed(ball));
                 continue;
             }
-            var struck = ball.Left > tuning.ComingDown ? null : ships.FirstOrDefault(s => s != ball.By && s.Fate != Fate.Sunk && (!s.IsBattery || s == ball.At) && s.Covers(ball.Position));
+            Ship? struck = null;
+            if (ball.Left <= tuning.ComingDown)
+            {
+                for (var j = 0; j < ships.Count; j++)
+                {
+                    var ship = ships[j];
+                    if (ship == ball.By || ship.Fate == Fate.Sunk || (ship.IsBattery && ship != ball.At) || !ship.Covers(ball.Position)) continue;
+                    struck = ship;
+                    break;
+                }
+            }
             if (struck is not null)
             {
                 if (random.Range(0, 1) >= 2 * seconds / Math.Max(1e-6, ball.Left)) struck = null;
