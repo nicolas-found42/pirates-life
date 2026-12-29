@@ -121,10 +121,19 @@ public sealed class AutonomousWorldTests
         Assert.Contains("malaria", lossBranch.State.Ports[sickPort].Tidings, StringComparison.OrdinalIgnoreCase);
         Assert.True(lossBranch.State.Ports[sickPort].Population < popBeforeLoss);
 
-        // Delivery branch: arriving medicines cure the outbreak.
+        // Delivery branch: arriving medicines cure the outbreak and clear any pending overdue medicine loss.
+        c.State.Ports[sickPort].Expected.Add(new Overdue(c.Day + 5, "Lost Apothecary", "vital medicines", [], Consignment.None, c.RulerOf(sickPort), Consignment.Medicine));
         ForceArrival(c, ship);
         Assert.DoesNotContain(sickPort, c.MalariaPorts);
+        Assert.DoesNotContain(c.State.Ports[sickPort].Expected, e => e.LostKind == Consignment.Medicine);
         Assert.Contains("vital medicines", c.State.Ports[sickPort].Tidings, StringComparison.OrdinalIgnoreCase);
+
+        // Even if an overdue medicine entry arrives after an outbreak naturally expires, it must not restart malaria.
+        var popAfterCure = c.State.Ports[sickPort].Population;
+        c.State.Ports[sickPort].Expected.Add(new Overdue(c.Day + 1, "Late Schooner", "vital medicines", [], Consignment.None, c.RulerOf(sickPort), Consignment.Medicine));
+        c.Pass(2);
+        Assert.DoesNotContain(sickPort, c.MalariaPorts);
+        Assert.True(c.State.Ports[sickPort].Population >= popAfterCure - 1);
     }
 
     [Fact]
@@ -181,6 +190,16 @@ public sealed class AutonomousWorldTests
         Assert.False(failed.ActiveSettlement(source.Mark)!.HasHolyRelic);
         Assert.False(failed.ActiveSettlement(source.Mark)!.RelicInTransit);
         Assert.False(failed.ActiveSettlement(dest.Mark)!.HasHolyRelic);
+
+        // Legitimately lost relics stay lost after save/reload (RelicsSeeded == true), while pre-Stage-13 saves (RelicsSeeded == false) get migrated once.
+        foreach (var s in failed.Settlements) s.HasHolyRelic = false;
+        var afterLossReload = Career.Load(GameData.Rules, failed.Save(), "relic-stays-lost");
+        Assert.DoesNotContain(afterLossReload.Settlements, s => s.HasHolyRelic);
+
+        failed.State.RelicsSeeded = false;
+        var upgradedOldSave = Career.Load(GameData.Rules, failed.Save(), "pre-stage13-upgrade");
+        Assert.Equal(2, upgradedOldSave.Settlements.Count(s => s.HasHolyRelic));
+        Assert.True(upgradedOldSave.State.RelicsSeeded);
 
         // Delivery branch: transfers holy relic flag from source to destination settlement and harbour.
         ForceArrival(c, ship);

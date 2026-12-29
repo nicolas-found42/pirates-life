@@ -205,6 +205,7 @@ public sealed partial class Career
                 return;
             case Consignment.Medicine:
                 port.MalariaUntil = 0;
+                port.Expected.RemoveAll(e => e.LostKind == Consignment.Medicine);
                 port.Population = Math.Min(town.Population * 2, port.Population + 40);
                 port.Men += 3;
                 Record(port, $"{vessel.Name} brought vital medicines — the malaria outbreak subsides");
@@ -294,9 +295,14 @@ public sealed partial class Career
             MissDefence(port, late.Defence);
             if (late.LostKind == Consignment.Medicine)
             {
-                port.MalariaUntil = Math.Max(port.MalariaUntil, Day + 45);
-                port.Population = Math.Max(100, port.Population - 35);
-                Record(port, $"The {late.Ship} was lost with vital medicines — malaria worsens");
+                if (port.MalariaUntil > Day)
+                {
+                    port.MalariaUntil = Math.Max(port.MalariaUntil, Day + 45);
+                    port.Population = Math.Max(100, port.Population - 35);
+                    Record(port, $"The {late.Ship} was lost with vital medicines — malaria worsens");
+                }
+                else
+                    Record(port, $"The {late.Ship} was overdue with vital medicines");
             }
             else if (late.LostKind == Consignment.Relic)
                 Record(port, $"The {late.Ship} failed to arrive with the holy relic");

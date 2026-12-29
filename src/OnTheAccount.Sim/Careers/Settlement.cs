@@ -62,5 +62,6 @@ public sealed class CrewStash
 public sealed partial class CareerState
 {
     public List<Settlement> Settlements { get; init; } = [];
+    public bool RelicsSeeded { get; set; }
     public CrewStash? CrewStash { get; set; }
 }
