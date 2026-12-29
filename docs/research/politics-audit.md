@@ -47,7 +47,11 @@ The live probe ran the offline GOG Windows edition, version 1.0.2.0 build 30927,
 
 The two negative governor attempts without synthetic eligibility were Montserrat at Apprentice on 14 January 1660 and Guadeloupe at Journeyman on 1 January 1660. The governor provided commission or war news and a chart lead where applicable. Neither audience offered an escort.
 
-To test contact, first let the untouched Adventurer departure continue. Both French ships kept their assignment as the nearer one closed from 38.346 to 31.363 chart cells by tick 2166 on 12 January. Neither had engaged by that sample. In a second replay, move only the flagship and the settler ship near St. Martin, including speed and bearing, in a copy of the departure save. Leave both pursuers alone. Use the normal sailing clock and save again.
+To test contact, first let the untouched Adventurer departure continue. Both French ships kept their assignment as the nearer one closed from 38.346 to 31.363 chart cells by tick 2166 on 12 January. Neither had engaged by that sample. The flagship ran aground near Black Stone.
+
+For the two controlled approaches, move only the flagship and the settler ship near St. Martin, including speed and bearing, in separate copies of the departure save. Leave both pursuers alone. Use the normal sailing clock and save again. In the first approach, the nearer ship was 0.718 chart cells away at tick 1711 and 0.891 away at tick 1807. There was no combat link at either sample. At tick 1827 the game recorded arrival at St. Martin (event 3, city 39), cleared the settler slot and showed the port menu.
+
+The second controlled approach started closer to the first pursuer. Compare the reciprocal ship IDs at record offset `0x60` and the wait at `0x5c`. The original assignment is visible in the local listing at lines 331230–331257.
 
 | 9–10 January 1660, controlled replay | First hunter, slot 19 | Second hunter, slot 20 |
 | --- | --- | --- |
