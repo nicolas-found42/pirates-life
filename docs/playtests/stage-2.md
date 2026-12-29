@@ -33,6 +33,7 @@ out=$(mktemp -d)
 VOYAGE_LOG="$out/run" dotnet test --project tests/OnTheAccount.Tests
 dotnet build game/OnTheAccount.csproj
 tools/capture --stress
+tools/capture --stress --ships=20
 tools/capture "$out/chart" --movie --scene=career --seed=3 --at=0,0,90 --hour=.35 \
   --keys=M@1.15,pad.DpadDown@2.7,pad.A@3.6 --shots=1,2.4,3.35,4.3
 tools/capture "$out/reef" --movie --scene=career --seed=3 --at=0,0,90 --hour=.35 \

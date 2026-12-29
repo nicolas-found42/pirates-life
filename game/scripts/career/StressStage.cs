@@ -30,7 +30,7 @@ public static class Rehearsal
 }
 
 /// <summary>
-/// Twelve ships in a storm at dusk off Tortuga, always the same, with the frame times measured. It prints them and
+/// At least twelve other ships in a storm at dusk off Baracoa, with the frame times measured. It prints them and
 /// quits: `-- --scene=stress`. Sixty frames a second is 16.7 ms.
 /// </summary>
 public partial class StressStage() : CareerStage(Gather())
@@ -47,7 +47,9 @@ public partial class StressStage() : CareerStage(Gather())
         var career = new Career(Session.Rules, 12);
         career.Stand(new Vec2(900, -760), 270);
         // Sail at battle pace so that the convoy stays together for the whole measurement.
-        career.Muster(21, 135);
+        // Keep the original 15 neighbours for comparisons. --ships counts the other ships, as in Rehearsal.
+        var others = DevCapture.Argument("ships")?.ToInt() ?? 15;
+        career.Muster(others + 1, 135);
         career.Step(new Command.CutClock(true), new Command.SetClock(ClockSpeed.Engagement),
             new Command.SetHour(0.66), new Command.Brew(career.Player.Position, 900, 3600));
         career.Step([.. career.World.Ships.Select(s => new Command.SetSail(s.Id, Sail.Reduced))]);

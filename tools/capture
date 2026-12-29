@@ -4,6 +4,7 @@
 tools/capture /tmp/ship --scene=ships --ship=war_canoe --shots=2,5
 tools/capture /tmp/turn --movie --scene=ships --keys=E@2-5 --shots=6
 tools/capture --stress
+tools/capture --stress --ships=20
 """
 import os
 import socket
@@ -26,8 +27,10 @@ def main(args):
     if sys.platform != "darwin":
         sys.exit("Godot's embedded display driver requires macOS.")
     movie = []
-    if args == ["--stress"]:
-        game = ["--scene=stress"]
+    if args and args[0] == "--stress":
+        if len(args) > 1 and (len(args) != 2 or not args[1].startswith("--ships=") or not args[1][8:].isdecimal()):
+            sys.exit("Usage: tools/capture --stress [--ships=N]")
+        game = ["--scene=stress", *args[1:]]
     elif args and not args[0].startswith("--"):
         prefix = Path(args[0]).resolve()
         prefix.parent.mkdir(parents=True, exist_ok=True)
