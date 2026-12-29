@@ -36,8 +36,16 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
 
     public override void Back()
     {
-        Career.LeaveSettlement();
-        Sound.Play("sail_set");
+        if (Career.VisitingSettlement == settlement)
+        {
+            var reply = Career.LeaveSettlement();
+            if (!reply.Done)
+            {
+                Say(reply);
+                return;
+            }
+            Sound.Play("sail_set");
+        }
         Pile.Close(this);
     }
 
@@ -135,6 +143,9 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         }
 
         Rule();
+        if (Career.Laden > Career.Hold + 0.01)
+            Choice($"Jettison {Career.Laden - Career.Hold:0.#} t of excess cargo\nClears hold space so you can return to sea",
+                () => Say(Career.JettisonExcessCargo(), "page"));
         Choice("Ask for harbour news\nUpdates your chart with the nearest port", () => Say(Career.AskSettlementNews(), "page"));
         if (settlement.Kind is SettlementKind.European or SettlementKind.Haven)
             Choice("Divide the plunder · Pay the crew ashore", () => Pile.Open(new DivideSheet(Stage)));

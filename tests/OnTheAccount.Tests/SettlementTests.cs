@@ -381,4 +381,31 @@ public sealed class SettlementTests
         Assert.True(c.Purse < purseBefore, $"Expected loss on +5/-5 round trip, got {c.Purse} vs {purseBefore}");
         Assert.True(settlement.Purse > settlementPurseBefore);
     }
+
+    [Fact]
+    public void Overloaded_ship_after_settlement_charity_cannot_leave_until_excess_cargo_is_jettisoned()
+    {
+        var c = NewAtSea(7);
+        var mission = c.Settlements.First(s => s.Kind == SettlementKind.Mission);
+        c.Company.Cargo[Good.Provisions] = 0;
+        c.Company.Cargo[Good.Sugar] = Math.Floor(c.Room);
+        c.Company.Chest = 0;
+        c.Company.Fortune = 0;
+
+        SailToSettlement(c, mission);
+        Assert.True(c.CanRequestSettlementCharity(mission));
+        Assert.True(c.BuyAtSettlement(Good.Provisions, 1).Done);
+        Assert.Equal(2, c.Company.Cargo[Good.Provisions]);
+        Assert.True(c.Laden > c.Hold + 0.01);
+
+        var refusedLeave = c.LeaveSettlement();
+        Assert.False(refusedLeave.Done);
+        Assert.Equal(mission, c.VisitingSettlement);
+
+        var jettison = c.JettisonExcessCargo();
+        Assert.True(jettison.Done, jettison.Text);
+        Assert.Equal(2, c.Company.Cargo[Good.Provisions]); // cheap cargo dropped first, keeping charity provisions
+        Assert.True(c.LeaveSettlement().Done);
+        Assert.True(c.AtSea);
+    }
 }

@@ -138,7 +138,7 @@ public sealed partial class Career
     public Reply LeaveSettlement()
     {
         if (VisitingSettlement is not { } s) return Reply.No("You are already at sea.");
-        if (Laden > Hold + 0.01) return Reply.No($"You have {Laden - Hold:0} tons more than your ships can carry. Sell some first.");
+        if (Laden > Hold + 0.01) return Reply.No($"You have {Laden - Hold:0.#} tons more than your ships can carry. Sell or jettison some first.");
         VisitingSettlement = null;
         var spot = Rules.Chart.Aim(s.Mark);
         Player.MoveTo(spot, Player.Heading, Flagship.Speed * 0.3);
@@ -282,6 +282,22 @@ public sealed partial class Career
         }
         var left = good == Good.Provisions ? s.Provisions : s.StapleStock;
         return Reply.No(Room < 1 ? "Your hold is full." : left < 1 ? "They have none to spare." : "You cannot afford it.");
+    }
+
+    public Reply JettisonExcessCargo()
+    {
+        if (Laden <= Hold + 0.01) return Reply.No("Your holds are not overloaded.");
+        var excess = Laden - Hold;
+        foreach (var good in Goods.Where(g => g != Good.Provisions).OrderBy(g => Rules.Data.Goods[g].Price).Append(Good.Provisions))
+        {
+            var over = Laden - Hold;
+            if (over <= 0) break;
+            var drop = Math.Min(over, Company.Cargo[good]);
+            if (drop <= 0) continue;
+            Company.Cargo[good] -= drop;
+            Gone(good, drop);
+        }
+        return Reply.Yes($"Jettisoned {excess:0.#} tons of cargo to clear your holds.");
     }
 
     public Reply SellAtSettlement(Good good, int tons = 1)

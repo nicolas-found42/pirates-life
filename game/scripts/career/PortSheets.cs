@@ -118,6 +118,9 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
         Choice("Fleet · Officers, prizes and orders", () => Pile.Open(new FleetSheet(Stage)));
         Choice("Contacts and leads · Story, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
+        if (Career.Laden > Career.Hold + 0.01)
+            Choice($"Jettison {Career.Laden - Career.Hold:0.#} t of excess cargo\nClears hold space so you can make sail",
+                () => Say(Career.JettisonExcessCargo(), "page"));
         var sail = Choice("Make sail", () =>
         {
             var reply = Career.LeavePort();
