@@ -33,7 +33,8 @@ public sealed partial class Career
                 var full = port.Stores[good] / store.Usual;
 
                 // A town with full stores works less, and one that runs short learns to do without.
-                var made = store.Makes * Math.Clamp(2.2 - full, 0, 1.3);
+                var baseMakes = store.Makes + (good == Good.Sugar ? port.SugarBonus : 0);
+                var made = baseMakes * Math.Clamp(2.2 - full, 0, 1.3);
                 // When stores run out households ration what is left.
                 var used = store.Uses * Math.Min(full, 1.4)
                     * (good is Good.Cocoa or Good.Luxuries ? port.Wealth / town.Purse : (double)port.Population / town.Population);
@@ -237,8 +238,12 @@ public sealed partial class Career
                 if (vessel.Lying || vessel.Ship >= 0 || vessel.Id == State.Consort?.Vessel) continue;
                 // An ambush waits off the port, and a port under blockade takes nobody in.
                 if ((vessel.Prey is not null || Blockaded(vessel.To)) && (vessel.Position - Rules.Chart.Places[vessel.To]).Length < Work.Lurk) continue;
+                var moveDays = days;
+                if (State.SilverConvoy is { } convoy && convoy.DepartAt.TryGetValue(vessel.Id, out var departAt) && departAt > Day - days)
+                    moveDays = Math.Max(0, Day - departAt);
+                if (moveDays <= 0) continue;
                 vessel.Along += vessel.Sailing.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[vessel.Kind],
-                    vessel.Position, CurrentLeg(vessel), vessel.Sails, date, from, strength, held) * days;
+                    vessel.Position, CurrentLeg(vessel), vessel.Sails, date, from, strength, held) * moveDays;
                 MoveVessel(vessel, Reached(vessel, out var there));
                 if (there) Arrive(vessel);
             }
@@ -271,24 +276,47 @@ public sealed partial class Career
         vessel.Position = Rules.Chart.Places[vessel.To];
         // A frightened ship can run to shelter before reaching her orders' destination.
         // Pay and military stores stay aboard for the second leg, even if partly looted.
+        var specialHostile = vessel.Dispatch?.Purpose is Consignment.PirateRaid or Consignment.Invasion or Consignment.ColonialExpedition;
         var reliefInTransit = IsPort(vessel.To) && vessel.Dispatch is { Purpose: Consignment.Supplies } relief && relief.Destination != vessel.To;
         if (IsPort(vessel.To))
         {
             var port = State.Ports[vessel.To];
             Deliver(vessel, port);
             GotIn(vessel);
-            List<string> landed = [];
-            foreach (var (good, tons) in vessel.Cargo)
+            if (!specialHostile)
             {
-                if (reliefInTransit && good is Good.Provisions or Good.Munitions) continue;
-                if (tons < 0.5) continue;
-                var before = seen ? PriceAt(vessel.To, good, port.Stores[good]) : 0;
-                port.Stores[good] += tons;
-                port.Landings[good] = new Landing(Day, vessel.Name, Math.Round(tons));
-                if (seen) landed.Add($"{tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
-            }
+                List<string> landed = [];
+                foreach (var (good, tons) in vessel.Cargo)
+                {
+                    if (reliefInTransit && good is Good.Provisions or Good.Munitions) continue;
+                    if (tons < 0.5) continue;
+                    var before = seen ? PriceAt(vessel.To, good, port.Stores[good]) : 0;
+                    port.Stores[good] += tons;
+                    port.Landings[good] = new Landing(Day, vessel.Name, Math.Round(tons));
+                    if (seen) landed.Add($"{tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
+                }
 
-            if (seen && landed.Count > 0) Note(LogKind.Trade, $"The {vessel.Name} unloads at {PlaceName(vessel.To)}: {string.Join(", ", landed)}.");
+                if (seen && landed.Count > 0) Note(LogKind.Trade, $"The {vessel.Name} unloads at {PlaceName(vessel.To)}: {string.Join(", ", landed)}.");
+            }
+        }
+
+        // Hostile raiders, repelled invaders, and foreign expeditions sail straight home rather than lying in an enemy harbour.
+        if (specialHostile && IsPort(vessel.To) && !Welcome(vessel.Nation, vessel.To))
+        {
+            vessel.Dispatch = null;
+            vessel.Cargo.Clear();
+            var homes = Homes(vessel.Nation);
+            if (homes.Length > 0)
+            {
+                var refuge = homes.MinBy(h => (Rules.Chart.Places[h] - vessel.Position).Length)!;
+                if (refuge != vessel.From)
+                {
+                    vessel.To = refuge;
+                    vessel.SailsOn = Day;
+                    BeginVoyage(vessel);
+                    return;
+                }
+            }
         }
 
         // A rival has to live on the proceeds of the voyage and pay for repairs.

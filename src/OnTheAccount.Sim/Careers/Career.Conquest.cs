@@ -10,7 +10,7 @@ public sealed partial class Career
         .Where(h => RulerOf(h.Key) == vessel.Nation || vessel.Nation == Nation.Pirates && Town(h.Key).Haven)
         .Select(h => (Vec2?)h.Value.Anchorage()).MinBy(h => (h!.Value - vessel.Position).Length);
 
-    private void ChangeRuler(string port, Nation nation)
+    private void ChangeRuler(string port, Nation nation, bool playerLanding = true)
     {
         if (!CanChangeRuler(port) || !IsCrown(nation) || RulerOf(port) == nation)
             throw new InvalidOperationException("This town cannot change hands.");
@@ -20,7 +20,7 @@ public sealed partial class Career
         town.Leaning = Leaning.None;
         town.TreatyUntil = town.Heat = town.Inspection = 0;
         Record(town, $"{PlaceName(port)} now answers to {The(nation)}");
-        State.Notebook[port] = WriteReport(port, "Your own landing");
+        if (playerLanding) State.Notebook[port] = WriteReport(port, "Your own landing");
 
         // Political instructions die with the old administration. Freight and rescue
         // still matter, and a completed promise can be collected elsewhere.

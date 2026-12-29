@@ -57,6 +57,7 @@ public sealed partial class Career
                     StapleStock = 12,
                     Recruits = kind == SettlementKind.Haven ? 10 : kind == SettlementKind.European ? 6 : 0,
                     StrictTrade = kind == SettlementKind.European && (rng.NextULong() & 1) == 0,
+                    HasHolyRelic = kind == SettlementKind.Mission && i < 2,
                     Discovered = false,
                     LastVisitDay = -1,
                 });
@@ -70,6 +71,7 @@ public sealed partial class Career
         Pick("Mission", SettlementKind.Mission, Nation.Spain, 6, MissionAbbots, [Good.Tobacco, Good.Cocoa, Good.Cloth], missionDual: true);
         Pick("Village", SettlementKind.Village, Nation.Kalinago, 6, VillageChiefs, [Good.Logwood, Good.Cocoa, Good.Tobacco], villageDual: true);
         Pick("Pirate haven", SettlementKind.Haven, Nation.Pirates, 6, HavenCaptains, [Good.Sugar, Good.Luxuries, Good.Munitions]);
+        State.RelicsSeeded = true;
     }
 
     public Settlement? ActiveSettlement(string markKey) =>
@@ -590,13 +592,22 @@ public sealed partial class Career
     private void ValidateSettlements()
     {
         if (State.Settlements.Count == 0) DrawSettlements(State.Luck);
+        if (!State.RelicsSeeded)
+        {
+            State.RelicsSeeded = true;
+            if (!State.Settlements.Any(s => s.HasHolyRelic) && !State.Ports.Values.Any(p => p.HasHolyRelic))
+                foreach (var mission in State.Settlements.Where(s => s.Kind == SettlementKind.Mission).Take(2))
+                    mission.HasHolyRelic = true;
+        }
         foreach (var s in State.Settlements)
         {
             if (!Rules.Chart.Marks.ContainsKey(s.Mark) || !Enum.IsDefined(s.Kind) || !Enum.IsDefined(s.Nation) || !Enum.IsDefined(s.Prosperity) || !Enum.IsDefined(s.Staple))
                 throw new InvalidDataException("A settlement record is invalid.");
             if (!double.IsFinite(s.Purse) || !double.IsFinite(s.Provisions) || !double.IsFinite(s.StapleStock) ||
                 !double.IsFinite(s.IntercededUntil) || !double.IsFinite(s.CharityUntil) ||
-                s.Purse < 0 || s.Provisions < 0 || s.StapleStock < 0 || s.Recruits < 0 || s.IntercededUntil < 0 || s.CharityUntil < 0)
+                !double.IsFinite(s.RaidCooldownUntil) || !double.IsFinite(s.CivicEscortUntil) ||
+                s.Purse < 0 || s.Provisions < 0 || s.StapleStock < 0 || s.Recruits < 0 ||
+                s.IntercededUntil < 0 || s.CharityUntil < 0 || s.RaidCooldownUntil < 0 || s.CivicEscortUntil < 0)
                 throw new InvalidDataException("A settlement has negative stores.");
             if (s.Job is { } job && (!Enum.IsDefined(job.Kind) || !IsPort(job.TargetPort) || job.Pay < 0 || job.Tons < 0 ||
                 job.Cargo is { } cargo && !Enum.IsDefined(cargo)))
