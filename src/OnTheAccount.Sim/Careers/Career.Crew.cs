@@ -82,7 +82,7 @@ public sealed partial class Career
         Company.Morale = Math.Clamp(Company.Morale + (MoraleTarget - Company.Morale) * ease, 0, 100);
         SetSpirits();
         TellMood();
-        if (Company.Morale < crew.MutinyBelow && State.InPort is null && World.Engagement is null && Scene is null) Scene = Mutiny();
+        if (Company.Morale < crew.MutinyBelow && AtSea && World.Engagement is null) Scene = Mutiny();
     }
 
     /// <summary>Crew morale runs from 0 to 100 and a ship's from 1 to 4, as in 2004. A content crew fights at its best.</summary>

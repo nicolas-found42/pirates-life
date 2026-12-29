@@ -44,6 +44,7 @@ public sealed partial class Career
         Note(LogKind.Port, $"You anchor at {harbour.Name}.");
         Pass(Rules.Data.Trade.VisitDays);
         CallOnContacts(port);
+        HearPartnerWarnings(port);
         HearOfWars(port);
         AskAfterQuarry();
         SettleAccounts(port);

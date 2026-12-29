@@ -103,10 +103,11 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Choice($"{Town.Tavern}{Wants(Giver.Tavern)}\n{tavern}", () => Pile.Open(new TavernSheet(Stage)));
         Choice("The shipwright\nRepairs, fittings and prizes", () => Pile.Open(new YardSheet(Stage)), Town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
         Choice($"{Career.State.Ports[Career.State.InPort!].Governor}{(Honour() ?? Wants(Giver.Governor))}\n{Town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
-        Choice("Divide the plunder\nPay off the crew and begin a new voyage", () => Pile.Open(new DivideSheet(Stage)));
+        Choice("Divide the plunder · Pay the crew and start afresh", () => Pile.Open(new DivideSheet(Stage)));
         Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
-        Choice("Fleet\nOfficers, prizes and work for your ships", () => Pile.Open(new FleetSheet(Stage)));
+        Choice("Fleet · Officers, prizes and orders", () => Pile.Open(new FleetSheet(Stage)));
+        Choice("Contacts and leads · The Good Intent", () => Pile.Open(new ContactsSheet(Stage)));
         var sail = Choice("Make sail", () =>
         {
             var reply = Career.LeavePort();

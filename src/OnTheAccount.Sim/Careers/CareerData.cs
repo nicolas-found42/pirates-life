@@ -279,6 +279,9 @@ public sealed class CareerRules(CareerData data, Tuning tuning, WeatherTuning we
         data.Officers.Validate(data.Towns);
         data.Fittings.Validate(data.Towns);
         data.Rivals.Validate(data.Towns, ships);
+        data.ValidateSubscribers();
+        data.ValidatePartnerProfiles();
+        FugitiveCase.Validate(data);
         return data;
     }
     public WeatherTuning Weather { get; } = weather;

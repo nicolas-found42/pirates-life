@@ -3,6 +3,7 @@
 An original single-player age-of-sail game set in the Caribbean of 1690 to 1722, built with Godot and C#.
 
 - [Game design document](docs/design/game-design.md)
+- [Stage 6 guide to the Good Intent, shore contacts, fugitives and disguises](docs/playtests/stage-6.md)
 - [Stage 5 guide to rival captains, forts and taking towns](docs/playtests/stage-5.md)
 - [Stage 4 guide to officers, fleet orders and fittings](docs/playtests/stage-4.md)
 - [Stage 3 guide to nations, rank, work and flags](docs/playtests/stage-3.md)
@@ -16,6 +17,8 @@ Choose **New career** to leave Tortuga with a sloop, 40 men and 700 pesos. Trade
 Visit a tavern to hire an officer. Open **Fleet** in port or press **L** at sea. Give a prize a captain to keep it when you divide the plunder. The officer leaves their post on your flagship and can take the prize into battle or sail independently.
 
 Ask about a rival in the tavern or get close enough to recognise their ship. Press **N** at sea for reports, agreements and the last sighting on the chart. Near a crown harbour press **U** to survey the battery, buy plans or prepare an assault. The survey is safe to open. Firing on the town is a separate decision.
+
+Open **Contacts and leads** in Tortuga to investigate the *Good Intent*, meet the mapmaker or ask about a warrant. At sea, press **J** to consult the ship’s papers. You can leave the story alone or keep sailing after any ending.
 
 ## Set up (macOS, Apple Silicon)
 

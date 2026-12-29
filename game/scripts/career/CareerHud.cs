@@ -356,7 +356,9 @@ public partial class CareerHud(CareerStage stage) : Control
             if (stage.TargetRival is { } rival)
                 herWhat.Text = $"{Career.Profile(rival).Name} · {her.Class.Called}\n{stage.Gap(her):0} m off · {(Controls.Pad ? "Papers › Rivals" : "N for the dossier")}";
             ShowView(vessel, her);
-            hers.Show(World.Engagement is null ? Career.NameOf(her) : $"{Career.NameOf(her)} · {(int)her.Loaded}/{her.Guns} loaded", her);
+            var identified = vessel is not null && PursuitLead.Sighted(stage, her, vessel) is { } pursuit
+                ? $"{Career.NameOf(her)} · {pursuit}" : Career.NameOf(her);
+            hers.Show(World.Engagement is null ? identified : $"{identified} · {(int)her.Loaded}/{her.Guns} loaded", her);
         }
 
         sinceListed += delta;
@@ -386,7 +388,7 @@ public partial class CareerHud(CareerStage stage) : Control
     {
         var text = "";
         if (Career.Bombarding is null && Career.Offing is { } port)
-            text = Career.ClosedHarbour is not null ? $"[port]  Smuggle goods into {Career.PlaceName(port)}" : Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";
+            text = Career.ClosedHarbour is not null ? $"[port]  Sneak into {Career.PlaceName(port)} or smuggle goods" : Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";
         else if (World.Engagement is null && stage.Target is { } her && Career.VesselOf(her) is { } vessel)
         {
             var reach = World.Tuning.Engagement.CommitRange * World.Clearness;

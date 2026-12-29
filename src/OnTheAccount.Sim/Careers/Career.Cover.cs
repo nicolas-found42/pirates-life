@@ -1,0 +1,184 @@
+namespace OnTheAccount.Sim;
+
+public sealed partial class Career
+{
+    private sealed class CoverVisit(string harbour, ShoreCover guise)
+    {
+        public string Harbour { get; } = harbour;
+        public ShoreCover Guise { get; } = guise;
+        public ShoreArrest? Arrest { get; set; }
+        public int Provisions { get; set; }
+        public bool HeardNews { get; set; }
+        public bool HeardTavern { get; set; }
+    }
+
+    private CoverVisit? cover;
+    public bool UnderCover => cover is not null;
+    public string? CoverPort => cover is { Arrest: null } visit ? visit.Harbour : null;
+    public ShoreArrest? ArrestAshore => cover?.Arrest;
+    public bool CanVisitContactsUnderCover => cover is { Arrest: null, Guise: ShoreCover.Fisherman };
+
+    public bool CanVisitUnderCover(Giver giver) => cover is { Arrest: null } visit && (visit.Guise, giver) switch
+    {
+        (ShoreCover.Merchant, Giver.Merchant or Giver.Tavern) => true,
+        (ShoreCover.Fisherman, Giver.Tavern) => true,
+        (ShoreCover.Envoy, Giver.Governor) => true,
+        _ => false,
+    };
+
+    public CoverPlan? PlanCover(ShoreCover guise, ShoreWatch watch, ShoreBribe bribe)
+    {
+        if (UnderCover || ClosedHarbour is not { } port || Player.Fate != Fate.Afloat ||
+            !Enum.IsDefined(guise) || !Enum.IsDefined(watch) || !Enum.IsDefined(bribe)) return null;
+
+        var papers = (guise, watch) switch
+        {
+            (ShoreCover.Merchant, ShoreWatch.Daylight) => .34,
+            (ShoreCover.Merchant, ShoreWatch.Night) => .17,
+            (ShoreCover.Fisherman, ShoreWatch.Daylight) => .15,
+            (ShoreCover.Fisherman, ShoreWatch.Night) => .11,
+            (ShoreCover.Envoy, ShoreWatch.Daylight) => .20,
+            _ => .37,
+        };
+        var town = State.Ports[port];
+        var wanted = Hostile(RulerOf(port)) ? .10 + State.Renown.Fear * .001 : .025;
+        var watchful = Math.Min(.24, town.Fort / 700.0 + town.Garrison / 6000.0 + town.Inspection * .012);
+        var hush = bribe switch { ShoreBribe.Discreet => .09, ShoreBribe.Generous => .19, _ => 0 };
+        return new(port, Math.Clamp(papers + wanted + watchful - hush, .05, .85), watch == ShoreWatch.Night ? .5 : .25,
+            Purse < (int)bribe ? "There is too little money for the bribe." : null);
+    }
+
+    public Reply EnterUnderCover(ShoreCover guise, ShoreWatch watch, ShoreBribe bribe)
+    {
+        if (PlanCover(guise, watch, bribe) is not { } plan) return Reply.No("There is no closed harbour to slip into here.");
+        if (plan.Blocked is { } why) return Reply.No(why);
+
+        var port = plan.Harbour;
+        var town = State.Ports[port];
+        Spend((int)bribe);
+        cover = new(port, guise);
+        town.Inspection += 2;
+        var caught = luck.Chance(plan.Exposure);
+        if (caught)
+        {
+            town.Inspection += 3;
+            var harsh = guise == ShoreCover.Envoy;
+            var escape = (watch == ShoreWatch.Night ? .70 : .48) - (harsh ? .20 : 0) - (WoundDays > 0 ? .16 : 0);
+            cover.Arrest = new(escape, harsh ? 420 : 180, harsh ? 56 : 28, harsh ? 240 : 90, false);
+            Offend(RulerOf(port), harsh ? 8 : 4, $"The watch saw through your disguise at {PlaceName(port)}", rewardEnemies: false);
+        }
+
+        Pass(plan.Delay);
+        if (caught) return Reply.No("The watch knows your face. They have called for the guard.");
+        var text = $"You slipped into {PlaceName(port)}. The ship is waiting for your return.";
+        Note(LogKind.Port, text);
+        return Reply.Yes(text);
+    }
+
+    public CoverPurchase? QuoteCoverProvisions()
+    {
+        if (!CanVisitUnderCover(Giver.Merchant)) return null;
+        var visit = cover!;
+        var town = State.Ports[visit.Harbour];
+        var price = Math.Ceiling(PriceAt(visit.Harbour, Good.Provisions, town.Stores[Good.Provisions]) * 1.25);
+        var reason = visit.Provisions >= 3 ? "The boat has no room for more than three tons."
+            : Room < 1 ? "Your own hold is full."
+            : town.Stores[Good.Provisions] < 1 ? "There are no provisions to spare."
+            : Purse < price ? "You cannot pay for it." : null;
+        return new(price, reason);
+    }
+
+    public Reply BuyCoverProvisions()
+    {
+        if (QuoteCoverProvisions() is not { } quote) return Reply.No("Your cover will not take you to the merchant.");
+        if (quote.Blocked is { } why) return Reply.No(why);
+        var visit = cover!;
+        var town = State.Ports[visit.Harbour];
+        Spend(quote.Cost);
+        town.Purse += quote.Cost;
+        town.Stores[Good.Provisions]--;
+        Company.Cargo[Good.Provisions]++;
+        visit.Provisions++;
+        town.Drawn[Good.Provisions] = Day;
+        foreach (var mission in Asked(Good.Provisions).Where(m => m.To == visit.Harbour)) mission.Drawn++;
+        var text = $"The merchant sends a ton of provisions to the boat for {quote.Cost:0} pesos.";
+        Note(LogKind.Trade, text);
+        return Reply.Yes(text);
+    }
+
+    public Reply AskCoverNews()
+    {
+        if (cover is not { Arrest: null } visit) return Reply.No("You have not got into town.");
+        if (visit.Guise == ShoreCover.Merchant) return AskCoverTavernNews();
+        if (visit.HeardNews) return Reply.No("You have heard all there is for this visit.");
+        visit.HeardNews = true;
+        if (visit.Guise == ShoreCover.Envoy)
+        {
+            HearOfWars(visit.Harbour);
+            var source = State.Ports[visit.Harbour].Governor;
+            Keep(State.Notebook, WriteReport(visit.Harbour, source));
+            return Reply.Yes($"{source} receives your papers. The governor's report is in your chart.");
+        }
+        var pilot = $"A pilot at {PlaceName(visit.Harbour)}";
+        Keep(State.Notebook, WriteReport(visit.Harbour, pilot));
+        return Reply.Yes("A pilot speaks while you mend your nets. The harbour report is in your chart.");
+    }
+
+    public Reply AskCoverTavernNews()
+    {
+        if (!CanVisitUnderCover(Giver.Tavern)) return Reply.No("Your cover will not take you to the tavern.");
+        var visit = cover!;
+        if (visit.HeardTavern) return Reply.No("You have heard all the tavern has for this visit.");
+        visit.HeardTavern = true;
+        if (State.Ports[visit.Harbour].Post.Values.MaxBy(r => r.Day) is not { } report)
+            return Reply.Yes("The tavern has heard no report from another port lately.");
+        Keep(State.Notebook, report);
+        return Reply.Yes($"At the tavern you hear what the {report.Source} carried from {PlaceName(report.Origin)}. Look in your chart.");
+    }
+
+    public Reply ResolveArrest(ArrestChoice choice)
+    {
+        if (cover is not { Arrest: { } arrest } visit) return Reply.No("You are not under arrest.");
+        var town = State.Ports[visit.Harbour];
+        string result;
+        switch (choice)
+        {
+            case ArrestChoice.Run when !arrest.TriedToRun:
+                if (!luck.Chance(arrest.ChanceToEscape))
+                {
+                    visit.Arrest = arrest with { TriedToRun = true };
+                    WoundCaptain("trying to outrun the guard");
+                    return Reply.No("The guard catches you at the quay. They have barred the way to the boat.");
+                }
+                result = "You reach the boat before the watch shuts the quay.";
+                break;
+            case ArrestChoice.Ransom when Purse >= arrest.Ransom:
+                Spend(arrest.Ransom);
+                town.Purse += arrest.Ransom;
+                result = $"The keeper takes {arrest.Ransom} pesos and lets you out the side gate.";
+                break;
+            case ArrestChoice.Wait:
+                var seized = Math.Min(Purse, arrest.Seized);
+                Spend(seized);
+                town.Purse += seized;
+                Pass(arrest.JailDays);
+                result = $"After {arrest.JailDays} days in jail, you return to your ship. The watch kept {seized:0} pesos.";
+                break;
+            case ArrestChoice.Ransom:
+                return Reply.No("You cannot pay that ransom.");
+            default:
+                return Reply.No("The way to the boat is blocked.");
+        }
+
+        cover = null;
+        Note(LogKind.Port, result);
+        return Reply.Yes(result);
+    }
+
+    public Reply LeaveCover()
+    {
+        if (cover is not { Arrest: null }) return Reply.No("You have to settle with the watch first.");
+        cover = null;
+        return Reply.Yes("You make it back to your ship.");
+    }
+}

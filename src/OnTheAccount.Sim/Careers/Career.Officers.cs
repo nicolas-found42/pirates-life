@@ -7,7 +7,8 @@ public sealed partial class Career
 
     /// <summary>People at this tavern who have never sailed with you.</summary>
     public IEnumerable<Officer> Candidates => State.InPort is not { } here ? [] : OfficerRules.Roster
-        .Where(pair => pair.Value.HireAt == here && !State.DepartedOfficers.Contains(pair.Key) && State.Officers.All(o => o.Id != pair.Key))
+        .Where(pair => pair.Value.HireAt == here && !OfficerIsFugitive(pair.Key) &&
+            !State.DepartedOfficers.Contains(pair.Key) && State.Officers.All(o => o.Id != pair.Key))
         .Select(pair => Candidate(pair.Key, pair.Value));
 
     private static Officer Candidate(string id, OfficerProfile profile) => new()

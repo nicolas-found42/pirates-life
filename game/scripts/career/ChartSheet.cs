@@ -4,12 +4,12 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>The chart: coasts, shallows, towns, where you are and what you can see. Choosing a place sets a course for it.</summary>
-public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null) : CareerSheet(stage)
+public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, string? destination = null) : CareerSheet(stage)
 {
     private ChartView view = null!;
 
     private bool landmarks;
-    private Button? openedReport;
+    private Button? openingChoice;
 
     protected override string Title => landmarks ? "Landmarks" : "Chart";
     protected override string Subtitle => landmarks ? "Clues, settlements and reefs by distance from you." : $"{Career.Date:d MMMM yyyy}. Wind from the {CareerStage.Compass(Career.World.Wind.From)}.";
@@ -34,7 +34,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null) 
     protected override void Fill()
     {
         ports.Clear();
-        openedReport = null;
+        openingChoice = null;
         var chart = Career.Rules.Chart;
         if (landmarks)
         {
@@ -49,6 +49,22 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null) 
             }
             Foot.Say("I  ports     Enter  course     [ ]  page", "{R3}  ports    {A}  course    {L1} {R1}  page");
             return;
+        }
+        if (destination is not null && chart.Map.Harbours.TryGetValue(destination, out var requested))
+            openingChoice = AddHarbour(destination, requested.Name);
+        foreach (var lead in PursuitLead.Reports(Career))
+        {
+            var here = Career.State.InPort == lead.Harbour;
+            var line = here ? "You are at the nearest harbour." : $"Set course for {Career.PlaceName(lead.Harbour)}";
+            var choice = Choice($"⊡ {lead.Vessel.Name} · {lead.Title}\n{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)} (reported)\n{line}", () =>
+            {
+                if (here) Say(Reply.Yes(line), "page");
+                else Steer(lead.Harbour);
+            });
+            void Show() => view.Point(lead);
+            choice.FocusEntered += Show;
+            choice.MouseEntered += Show;
+            ports.Add(choice);
         }
         foreach (var cruise in Career.State.Cruises)
         {
@@ -72,7 +88,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null) 
             lead.FocusEntered += Show;
             lead.MouseEntered += Show;
             ports.Add(lead);
-            if (report.Captain == reportedRival) openedReport = lead;
+            if (report.Captain == reportedRival) openingChoice = lead;
         }
         foreach (var mission in Career.Orders)
         {
@@ -92,13 +108,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null) 
 
         foreach (var (key, harbour) in chart.Map.Harbours.OrderBy(h => chart.StillToSail(h.Key, Career.Player.Position)))
         {
-            var town = Career.Town(key);
-            var here = Career.State.InPort == key;
-            var state = Career.Refusal(key) is not null ? "shut to you" : town.Haven ? "takes anyone" : "open to you";
-            var button = Choice($"{(Stage.Course == key ? "◆ " : "")}{harbour.Name}\n{(town.Nation == Nation.Pirates ? "Pirates" : Career.Of(town.Nation))}, {state}{(here ? "" : $", {TravelTime(Career, key)}")}", () => Steer(key), here ? "You are here." : null);
-            button.FocusEntered += () => view.Point(key);
-            button.MouseEntered += () => view.Point(key);
-            ports.Add(button);
+            if (key != destination) AddHarbour(key, harbour.Name);
         }
 
         if (Stage.Course is not null) Choice("No course", () => Steer(null));
@@ -106,7 +116,19 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null) 
         Foot.Say("I  landmarks     Enter  course     [ ]  page", "{R3}  landmarks   {A}  course   {L1} {R1}  page");
     }
 
-    protected override Control First(List<Control> all) => openedReport ?? base.First(all);
+    private Button AddHarbour(string key, string name)
+    {
+        var town = Career.Town(key);
+        var here = Career.State.InPort == key;
+        var state = Career.Refusal(key) is not null ? "shut to you" : town.Haven ? "takes anyone" : "open to you";
+        var button = Choice($"{(Stage.Course == key ? "◆ " : "")}{name}\n{(town.Nation == Nation.Pirates ? "Pirates" : Career.Of(town.Nation))}, {state}{(here ? "" : $", {TravelTime(Career, key)}")}", () => Steer(key), here ? "You are here." : null);
+        button.FocusEntered += () => view.Point(key);
+        button.MouseEntered += () => view.Point(key);
+        ports.Add(button);
+        return button;
+    }
+
+    protected override Control First(List<Control> all) => openingChoice is { Disabled: false } ? openingChoice : base.First(all);
 
     private readonly List<Button> ports = [];
 
@@ -143,10 +165,17 @@ public partial class ChartView(CareerStage stage) : Control
     private LandmarkData? focus;
     private Cruise? vessel;
     private RivalChartReport? report;
+    private PursuitLead? pursuit;
+
+    internal void Point(PursuitLead lead)
+    {
+        (focus, pointed, vessel, report, pursuit) = (null, lead.Harbour, null, null, lead);
+        QueueRedraw();
+    }
 
     public void Point(RivalChartReport sighting)
     {
-        (focus, pointed, vessel, report) = (null, sighting.Harbour, null, sighting);
+        (focus, pointed, vessel, report, pursuit) = (null, sighting.Harbour, null, sighting, null);
         QueueRedraw();
     }
 
@@ -154,7 +183,7 @@ public partial class ChartView(CareerStage stage) : Control
 
     public void Point(LandmarkData mark, string near, string key)
     {
-        (focus, pointed, vessel, report) = (mark, near, null, null);
+        (focus, pointed, vessel, report, pursuit) = (mark, near, null, null, null);
         lookout = Chart.Aim(key);
         QueueRedraw();
     }
@@ -171,13 +200,13 @@ public partial class ChartView(CareerStage stage) : Control
 
     public void Point(string key)
     {
-        (focus, pointed, vessel, report) = (null, key, null, null);
+        (focus, pointed, vessel, report, pursuit) = (null, key, null, null, null);
         QueueRedraw();
     }
 
     public void Point(Cruise cruise, string near)
     {
-        (focus, pointed, vessel, report) = (null, near, cruise, null);
+        (focus, pointed, vessel, report, pursuit) = (null, near, cruise, null, null);
         QueueRedraw();
     }
 
@@ -267,6 +296,7 @@ public partial class ChartView(CareerStage stage) : Control
         var selected = pointed ?? stage.Course ?? Career.State.InPort;
         if (selected is not null && Chart.Marks.ContainsKey(selected)) selected = Career.State.InPort;
         var rivalReports = RivalsLedger.ChartReports(Career, report?.Captain).ToArray();
+        var pursuitInk = new Color("21575f");
         var reserved = new List<Rect2> { new(On(Career.Player.Position) - Vector2.One * 23, Vector2.One * 46) };
         foreach (var (key, harbour) in map.Harbours)
         {
@@ -287,10 +317,15 @@ public partial class ChartView(CareerStage stage) : Control
         foreach (var cruise in Career.State.Cruises)
             reserved.Add(new Rect2(On(Career.CruisePosition(cruise)) - Vector2.One * 11, Vector2.One * 22));
 
-        var reportMarkers = new List<(RivalChartReport Lead, Vector2 Spot, Vector2 Marker)>();
-        foreach (var lead in rivalReports.OrderByDescending(r => r.Captain == report?.Captain))
+        if (pursuit is { } expected && expected.From != expected.To)
         {
-            var spot = On(lead.Position);
+            var way = Chart.Route(expected.From, expected.To);
+            for (var i = 1; i < way.Count; i++)
+                DrawDashedLine(On(way[i - 1]), On(way[i]), pursuitInk, 2, 5);
+        }
+
+        Vector2 FreeMarker(Vector2 spot)
+        {
             var marker = spot;
             foreach (var offset in new Vector2[] { Vector2.Zero, new(35, -36), new(-35, -36), new(35, 36), new(-35, 36), new(50, 0), new(-50, 0) })
             {
@@ -300,8 +335,23 @@ public partial class ChartView(CareerStage stage) : Control
                 break;
             }
             reserved.Add(new Rect2(marker - Vector2.One * 12, Vector2.One * 24));
-            reportMarkers.Add((lead, spot, marker));
+            return marker;
         }
+
+        var reportMarkers = new List<(RivalChartReport Lead, Vector2 Spot, Vector2 Marker)>();
+        foreach (var lead in rivalReports.OrderByDescending(r => r.Captain == report?.Captain))
+        {
+            var spot = On(lead.Position);
+            reportMarkers.Add((lead, spot, FreeMarker(spot)));
+        }
+
+        var visiblePursuits = new List<(Vessel Vessel, string Title, Vector2 Spot, Vector2 Marker)>();
+        foreach (var ship in stage.InSight)
+            if (Career.VesselOf(ship) is { } vessel && PursuitLead.Sighted(stage, ship, vessel) is { } title)
+            {
+                var spot = On(ship.Position);
+                visiblePursuits.Add((vessel, title, spot, FreeMarker(spot)));
+            }
 
         // A ship beside its port needs a separate line of type. The sidebar always
         // carries the full name, even if every position on a crowded chart is taken.
@@ -342,9 +392,20 @@ public partial class ChartView(CareerStage stage) : Control
             if (Career.VesselOf(ship) is { } vessel)
             {
                 var at = On(ship.Position);
+                if (visiblePursuits.Any(s => s.Vessel == vessel)) continue;
                 if (stage.Hunting(ship)) DrawColoredPolygon([at + new Vector2(0, -9), at + new Vector2(8, 6), at + new Vector2(-8, 6)], Ui.Red);
                 else DrawRect(new Rect2(at - new Vector2(4, 4), new Vector2(8, 8)), Flags.Colour(vessel.Nation));
             }
+
+        foreach (var (vessel, title, spot, marker) in visiblePursuits)
+        {
+            var ink = ReferenceEquals(vessel, Career.AccountHunter) ? Ui.Red : pursuitInk;
+            if (marker != spot) DrawLine(spot, marker, ink, 1.5f, true);
+            DrawRect(new Rect2(marker - Vector2.One * 9, Vector2.One * 18), Ui.Paper);
+            DrawRect(new Rect2(marker - Vector2.One * 9, Vector2.One * 18), ink, false, 2);
+            DrawRect(new Rect2(marker - Vector2.One * 4, Vector2.One * 8), ink);
+            LabelAt(marker, $"{vessel.Name} · {title}", 16);
+        }
 
         foreach (var sighting in Career.State.ScoutSightings.Where(s => Career.Day - s.Day <= 90))
         {
@@ -414,6 +475,13 @@ public partial class ChartView(CareerStage stage) : Control
                     : $"Course for {Career.PlaceName(sighting.Harbour)} · {ChartSheet.TravelTime(Career, sighting.Harbour)}";
                 Letter(course, title + new Vector2(0, 53), 17);
             }
+            else if (pursuit is { } lead)
+            {
+                var title = new Vector2(frame.Position.X, frame.Position.Y / 2 - 19);
+                Letter(lead.Vessel.Name, title, 24);
+                Letter($"{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)}", title + new Vector2(0, 26), 17);
+                Letter("Dashed route follows the report", title + new Vector2(0, 53), 17, faint: true);
+            }
             else Describe(port, frame);
         }
 
@@ -426,11 +494,12 @@ public partial class ChartView(CareerStage stage) : Control
         Letter(weather, rose + new Vector2(50, -5), 20);
         Letter($"From the {CareerStage.Compass(world.Wind.From)}", rose + new Vector2(50, 19), 16, faint: true);
         var legend = rose + new Vector2(frame.Size.X * .36f, 0);
+        var leads = string.Join("     ", new[] { rivalReports.Length > 0 ? "◇  Rival report" : "", visiblePursuits.Count > 0 ? "⊡  Pursuit sighting" : "" }.Where(s => s.Length > 0));
         if (frame.Size.X < 860 * Ui.Scale)
         {
             Letter($"You  ○    Ship  ■    Hunter  ▲{(Career.Orders.Any() ? "    Orders  ★" : "")}", legend + new Vector2(0, -5), 16);
             Letter("Current  →    Shallows  ···", legend + new Vector2(0, 19), 16);
-            if (rivalReports.Length > 0) Letter("◇   Rival report", legend + new Vector2(0, 43), 16);
+            if (leads.Length > 0) Letter(leads, legend + new Vector2(0, 43), 16);
             return;
         }
         if (Career.Orders.Any())
@@ -448,7 +517,7 @@ public partial class ChartView(CareerStage stage) : Control
         Letter("→   Current", legend + new Vector2(300, 5), 17);
         for (var i = 0; i < 9; i++) DrawCircle(legend + new Vector2(434 + i % 3 * 6, -6 + i / 3 * 6), 1.7f, new Color("3f7a86"));
         Letter("Shallows", legend + new Vector2(458, 5), 17);
-        if (rivalReports.Length > 0) Letter("◇   Rival report", legend + new Vector2(0, 29), 17);
+        if (leads.Length > 0) Letter(leads, legend + new Vector2(0, 29), 17);
     }
 
     // A local survey with the whole Caribbean in the lower corner. Use the same
