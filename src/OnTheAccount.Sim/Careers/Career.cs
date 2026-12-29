@@ -531,6 +531,7 @@ public sealed partial class Career
                 captain.SafeConduct = ReturningCharter(vessel);
             }
         ValidateOfficers();
+        ValidateTavernRecords();
         ValidateCruises();
         ValidateFittings();
         ValidateFleetOrders();

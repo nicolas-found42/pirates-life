@@ -11,7 +11,7 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
     private Officer? dismissing;
 
     protected override string Title => WorldInBattle ? "Fleet orders" : "Your fleet";
-    protected override string Subtitle => $"{Career.FleetCount} of 6 ships · {Career.State.Officers.Count} of 6 officers";
+    protected override string Subtitle => $"{Career.FleetCount} of 6 ships · {Career.State.Officers.Count} of {OnTheAccount.Sim.Career.OfficerCapacity} officers";
     protected override (float Left, float Right) Place => (0.20f, 0.80f);
 
     private bool WorldInBattle => Career.World.Engagement is not null;
@@ -174,7 +174,10 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
         Job.Navigator => "Faster passages, better estimates and storm warnings",
         Job.MasterGunner => "Faster reloading",
         Job.Boatswain => "Stronger boardings and faster sail changes",
-        Job.Carpenter => "Repairs at sea",
+        Job.Carpenter => "Hull repairs at sea",
+        Job.Cooper => "Provisions last longer",
+        Job.Cook => "Better morale when the crew is fed at sea",
+        Job.Sailmaker => "Sail repairs at sea",
         Job.Surgeon => "Fewer casualties and faster recovery",
         _ => throw new ArgumentOutOfRangeException(nameof(job)),
     };

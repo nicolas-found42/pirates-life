@@ -10,8 +10,10 @@ Start a new career at Tortuga. Sign Mary Blake at the Turned Turtle for 90 pesos
 | Inés Vidal, navigator | Santiago de Cuba | Faster passages, finer route estimates and early storm warnings |
 | Antoine Rivet, master gunner | Petit-Goâve | Faster reloads |
 | Theo Brandt, boatswain | Port-de-Paix | Faster sail changes and stronger boardings |
-| Elena Ferrón, carpenter | Baracoa | Hull and sail repairs at sea, up to 90% |
+| Elena Ferrón, carpenter | Baracoa | Hull repairs at sea, up to 90% |
 | Ruth Bell, surgeon | Port Royal | Fewer deaths and faster recovery from wounds |
+
+[Stage 10](stage-10.md) separates hull and sail repairs and adds three choices for the same six places. Look for Anne Holt, cooper, in Tortuga, Jeanne Lacroix, cook, in Port-de-Paix and Marie Quill, sailmaker, in Petit-Goâve.
 
 On **Officers**, promise to help Mary. Ask about the missing shares in Port Royal. Return to Tortuga and pay the widows. Check Mary's skill and loyalty. At the next port, check whether a shipmate has brought word of work. Keeping or breaking a contract matters to the officers aboard.
 

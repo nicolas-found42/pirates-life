@@ -136,7 +136,7 @@ public class ShipmateTests
         captain.Pass(11);
 
         Assert.Equal(.9, career.Player.Hull);
-        Assert.Equal(.9, career.Player.Sails);
+        Assert.Equal(sails, career.Player.Sails);
         Assert.Equal(hull, captain.Player.Hull);
         Assert.Equal(sails, captain.Player.Sails);
         Assert.False(career.Repair().Done);

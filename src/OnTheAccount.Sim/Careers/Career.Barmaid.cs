@@ -1,0 +1,111 @@
+namespace OnTheAccount.Sim;
+
+public enum BarmaidLeadKind { Cargo, Transport, Pirate, Specialist }
+
+/// <summary>A tavern report records a sighting. It does not track a ship after it leaves.</summary>
+public sealed record BarmaidLead(BarmaidLeadKind Kind, int VesselId, string Ship, string ShipType, string From, string To,
+    Vec2 Position, double Day, double SailsOn, string Detail, string? Passenger = null, Consignment Transport = Consignment.None)
+{
+    public Good? Cargo { get; init; }
+    public double? Quantity { get; init; }
+}
+
+public sealed partial class Career
+{
+    private const double BarmaidReportDays = 30;
+
+    public IReadOnlyList<BarmaidLead> BarmaidLeads()
+    {
+        if (BartenderPort is not { } port || !IsPort(port)) return [];
+
+        var here = Rules.Chart.Aim(port);
+        var local = State.Vessels.Where(v => CanReport(v) && (v.Position - here).Length <= Work.Reach)
+            .OrderBy(v => (v.Position - here).Length).ThenBy(v => v.Id).ToArray();
+        List<BarmaidLead> leads = [];
+        var cargo = local.Where(v => NotableCargo(v) is not null && CanReach(v, port))
+            .MaxBy(v => Worth(v.Cargo) / (1 + (v.Position - here).Length / Work.Reach));
+        if (cargo is not null && NotableCargo(cargo) is { } good)
+        {
+            var quantity = cargo.Cargo[good];
+            var name = Rules.Data.Goods[good].Name.ToLowerInvariant();
+            var report = Describe(cargo, BarmaidLeadKind.Cargo, $"Her cargo includes about {quantity:0} tons of {name}.");
+            leads.Add(report with { Cargo = good, Quantity = quantity });
+        }
+
+        var transport = local.FirstOrDefault(v => TransportOrder(v) != Consignment.None && CanReach(v, port));
+        if (transport is not null)
+            leads.Add(Describe(transport, BarmaidLeadKind.Transport, $"Carrying {Purpose(transport)}.", transport: TransportOrder(transport)));
+
+        var pirate = local.FirstOrDefault(v => v.Trade == Trade.Pirate);
+        if (pirate is not null)
+        {
+            var warning = RivalOf(pirate) is { } rival ? $"Captained by {Profile(rival).Name}." : "A pirate reported in local waters.";
+            leads.Add(Describe(pirate, BarmaidLeadKind.Pirate, warning));
+        }
+
+        var specialist = local.Where(v => v.Passenger is not null && CanReach(v, port))
+            .Select(v => (Vessel: v, Officer: SpecialistAboard(v)))
+            .Where(pair => pair.Officer is not null)
+            .OrderBy(pair => State.Officers.Any(o => o.Job == pair.Officer!.Job))
+            .FirstOrDefault();
+        if (specialist.Officer is { } officer)
+        {
+            var detail = $"Carrying {officer.Name}, a {Duty(officer.Job)}.";
+            if (NoOfficerPlace(officer.Job) is { } blocked) detail += $" {blocked}";
+            leads.Add(Describe(specialist.Vessel, BarmaidLeadKind.Specialist, detail, passenger: officer.Id));
+        }
+        return leads;
+    }
+
+    public string BarmaidLeadText(BarmaidLead lead) =>
+        $"{lead.Ship}, {lead.ShipType}, was seen off {Nearest(lead.Position)} on {ReportDay(lead.Day):d MMM yyyy}, "
+        + $"bound for {PlaceName(lead.To)}. {lead.Detail}";
+
+    public bool IsBarmaidLeadCurrent(BarmaidLead lead)
+    {
+        if (Day - lead.Day is < 0 or > BarmaidReportDays) return false;
+        foreach (var vessel in State.Vessels)
+        {
+            if (vessel.Id != lead.VesselId) continue;
+            if (!CanReport(vessel) || vessel.SailsOn != lead.SailsOn || vessel.From != lead.From ||
+                vessel.To != lead.To || vessel.Name != lead.Ship)
+                return false;
+
+            return lead.Kind switch
+            {
+                BarmaidLeadKind.Cargo => lead.Cargo is { } good && lead.Quantity is { } tons && vessel.Cargo.GetValueOrDefault(good) >= tons,
+                BarmaidLeadKind.Transport => lead.Transport != Consignment.None && TransportOrder(vessel) == lead.Transport,
+                BarmaidLeadKind.Pirate => vessel.Trade == Trade.Pirate,
+                BarmaidLeadKind.Specialist => lead.Passenger is not null && vessel.Passenger == lead.Passenger,
+                _ => false,
+            };
+        }
+
+        return false;
+    }
+
+    private bool CanReport(Vessel vessel) => !vessel.Lying && !vessel.Spared && vessel.Way.Length > 1
+        && vessel.Id != State.Consort?.Vessel && Spoils?.Vessel != vessel
+        && Concerning(vessel) is not { Kind: Errand.Escort };
+
+    // A ship across a headland can be close as the crow flies and weeks away by sea.
+    // Offer nearby traffic or a voyage on which we have a head start to the destination.
+    private bool CanReach(Vessel vessel, string port) =>
+        Sailing(vessel.Position, port) <= Work.Company ||
+        Sailing(vessel.Position, vessel.To) > Sailing(port, vessel.To) + 300;
+
+    private Good? NotableCargo(Vessel vessel) => vessel.Trade != Trade.Merchant ? null : vessel.Cargo
+        .Where(pair => pair.Value >= 1 && pair.Value * Rules.Data.Goods[pair.Key].Price >= 100)
+        .OrderByDescending(pair => pair.Value * Rules.Data.Goods[pair.Key].Price)
+        .ThenBy(pair => pair.Key)
+        .Select(pair => (Good?)pair.Key)
+        .FirstOrDefault();
+
+    private static Consignment TransportOrder(Vessel vessel) => vessel.Dispatch is { } orders
+        && orders.Destination == vessel.To && orders.Purpose is Consignment.Soldiers or Consignment.Settlers or Consignment.Payroll
+        ? orders.Purpose : Consignment.None;
+
+    private BarmaidLead Describe(Vessel vessel, BarmaidLeadKind kind, string detail, string? passenger = null,
+        Consignment transport = Consignment.None) => new(kind, vessel.Id, vessel.Name, Sort(vessel), vessel.From, vessel.To,
+        vessel.Position, Day, vessel.SailsOn, detail, passenger, transport);
+}

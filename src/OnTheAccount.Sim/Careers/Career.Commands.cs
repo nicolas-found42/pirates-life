@@ -1,6 +1,6 @@
 namespace OnTheAccount.Sim;
 
-public enum Job { Quartermaster, Navigator, MasterGunner, Boatswain, Carpenter, Surgeon }
+public enum Job { Quartermaster, Navigator, MasterGunner, Boatswain, Carpenter, Surgeon, Cooper, Cook, Sailmaker }
 public enum Disposition { Cautious, Steady, Reckless }
 
 /// <summary>One individual, whether serving aboard the flagship or commanding a prize.</summary>
@@ -16,6 +16,8 @@ public sealed partial class Officer
 
 public sealed partial class Career
 {
+    public const int OfficerCapacity = 6;
+
     public int FleetCount => 1 + State.Prizes.Count + State.Cruises.Count + State.Hideout.Guards.Count;
     public int BerthLimit => Capacity(Player.Kind, State.Fittings);
     public Officer? Skipper(Prize prize) => prize.Captain is null ? null : State.Officers.Find(o => o.Id == prize.Captain);
@@ -112,7 +114,7 @@ public sealed partial class Career
                 throw new InvalidDataException("A mission has an unknown sponsor.");
         HashSet<string> commanders = [];
         var live = State.Vessels.Where(v => v.Ship >= 0).Select(v => v.Ship).ToHashSet();
-        if (FleetCount > 6 || State.Officers.Count > 6) throw new InvalidDataException("Too many officers or ships.");
+        if (FleetCount > 6) throw new InvalidDataException("Too many ships.");
         foreach (var prize in State.Prizes.Concat(State.Cruises.Select(c => c.Prize)).Concat(HideoutGuards))
         {
             if (prize.Ship >= 0 && (!live.Add(prize.Ship) || World.Find(prize.Ship)?.Fate == Fate.Sunk || State.InPort is not null))

@@ -28,6 +28,10 @@ public sealed record OfficerDispute(string Cautious, string Reckless, double Unt
 public sealed record OfficerTuning
 {
     public required Dictionary<string, OfficerProfile> Roster { get; init; }
+    [Limits(0, 0.2)] public required double CooperSavingPerSkill { get; init; }
+    [Limits(0.5, 5)] public required double CookMoralePerSkill { get; init; }
+    [Limits(0.001, 0.01)] public required double HullPatchPerSkill { get; init; }
+    [Limits(0.001, 0.01)] public required double SailPatchPerSkill { get; init; }
     [Limits(1, 90)] public required double WarnBelow { get; init; }
     [Limits(1, 100)] public required double ReassuredAt { get; init; }
     [Limits(1, 365)] public required double WarningDays { get; init; }
@@ -41,11 +45,11 @@ public sealed record OfficerTuning
 
     internal void Validate(IReadOnlyDictionary<string, TownData> towns)
     {
-        if (Roster.Count != Enum.GetValues<Job>().Length || !Roster.Values.Select(p => p.Job).ToHashSet().SetEquals(Enum.GetValues<Job>()) ||
+        if (!Roster.Values.Where(p => !p.Passenger).Select(p => p.Job).ToHashSet().SetEquals(Enum.GetValues<Job>()) ||
             ReassuredAt <= WarnBelow)
-            throw new DataFileException("career.json", "officers", "needs one candidate for each job and a recovery point above the warning");
+            throw new DataFileException("career.json", "officers", "needs a tavern candidate for every job and a recovery point above the warning");
         foreach (var (id, officer) in Roster)
-            if (string.IsNullOrWhiteSpace(id) || !Enum.IsDefined(officer.Temperament) || !towns.ContainsKey(officer.HireAt) ||
+            if (string.IsNullOrWhiteSpace(id) || !Enum.IsDefined(officer.Job) || !Enum.IsDefined(officer.Temperament) || !towns.ContainsKey(officer.HireAt) ||
                 !towns.ContainsKey(officer.AskAt) || (officer.SettleAt is null ? officer.Job != Job.Boatswain : !towns.ContainsKey(officer.SettleAt)) ||
                 (officer.Good is { } good ? !Enum.IsDefined(good) || officer.Tons == 0 : officer.Tons != 0) ||
                 new[] { officer.Name, officer.Bio, officer.Goal, officer.Lead, officer.Next, officer.Ask, officer.Settle, officer.Done }.Any(string.IsNullOrWhiteSpace))
@@ -62,6 +66,7 @@ public sealed record OfficerProfile
     [Limits(0, 10000)] public required int Fee { get; init; }
     [Limits(1, 100)] public required double Loyalty { get; init; }
     public required string HireAt { get; init; }
+    public bool Passenger { get; init; }
     public required string Bio { get; init; }
     public required string Goal { get; init; }
     public required string AskAt { get; init; }

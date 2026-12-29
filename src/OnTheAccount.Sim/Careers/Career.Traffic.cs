@@ -236,6 +236,7 @@ public sealed partial class Career
     private void Arrive(Vessel vessel)
     {
         if (ArrivedFugitive(vessel)) return;
+        vessel.Passenger = null;
         ExpireInterceptionOffer(vessel);
         if (vessel.Ship >= 0)
         {
@@ -315,6 +316,7 @@ public sealed partial class Career
         else vessel.To = to;
         SealOrders(vessel);
         BeginVoyage(vessel);
+        BoardPassenger(vessel);
     }
 
     private void BeginVoyage(Vessel vessel)

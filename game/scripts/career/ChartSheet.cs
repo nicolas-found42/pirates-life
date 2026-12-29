@@ -4,7 +4,7 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>The chart: coasts, shallows, towns, where you are and what you can see. Choosing a place sets a course for it.</summary>
-public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, string? destination = null) : CareerSheet(stage)
+public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, string? destination = null, BarmaidLead? sighting = null) : CareerSheet(stage)
 {
     private ChartView view = null!;
 
@@ -65,12 +65,15 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         foreach (var lead in PursuitLead.Reports(Career))
         {
             var here = Career.State.InPort == lead.Harbour;
-            var line = here ? "You are at the nearest harbour." : $"Set course for {Career.PlaceName(lead.Harbour)}";
+            var line = here && lead.Sighting is not null && lead.To == lead.Harbour
+                ? "Inbound here. Make sail to meet her."
+                : here ? "You are at the nearest harbour." : $"Set course for {Career.PlaceName(lead.Harbour)}";
             var choice = Choice($"⊡ {lead.Vessel.Name} · {lead.Title}\n{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)} (reported)\n{line}", () =>
             {
                 if (here) Say(Reply.Yes(line), "page");
                 else Steer(lead.Harbour);
             });
+            if (sighting is not null && lead.Sighting == sighting) openingChoice = choice;
             void Show() => view.Point(lead);
             choice.FocusEntered += Show;
             choice.MouseEntered += Show;
@@ -352,6 +355,12 @@ public partial class ChartView(CareerStage stage) : Control
             var way = Chart.Route(expected.From, expected.To);
             for (var i = 1; i < way.Count; i++)
                 DrawDashedLine(On(way[i - 1]), On(way[i]), pursuitInk, 2, 5);
+            if (expected.Sighting is { } seen)
+            {
+                var spot = On(seen.Position);
+                DrawCircle(spot, 7, pursuitInk, false, 2);
+                DrawCircle(spot, 2, pursuitInk);
+            }
         }
 
         Vector2 FreeMarker(Vector2 spot)
@@ -529,7 +538,10 @@ public partial class ChartView(CareerStage stage) : Control
                 var title = new Vector2(frame.Position.X, frame.Position.Y / 2 - 19);
                 Letter(lead.Vessel.Name, title, 24);
                 Letter($"{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)}", title + new Vector2(0, 26), 17);
-                Letter("Dashed route follows the report", title + new Vector2(0, 53), 17, faint: true);
+                var info = lead.Sighting is { } report
+                    ? $"Circle marks the sighting on {Career.ReportDay(report.Day):d MMM yyyy}"
+                    : "Dashed route follows the report";
+                Letter(info, title + new Vector2(0, 53), 17, faint: true);
             }
             else if (harbour is not null) Describe(port, frame);
             else if (map.Passages.ContainsKey(port))

@@ -7,7 +7,7 @@ public sealed partial class Career
 
     /// <summary>People at this tavern who have never sailed with you.</summary>
     public IEnumerable<Officer> Candidates => State.InPort is not { } here ? [] : OfficerRules.Roster
-        .Where(pair => pair.Value.HireAt == here && !OfficerIsFugitive(pair.Key) &&
+        .Where(pair => !pair.Value.Passenger && pair.Value.HireAt == here && !OfficerIsFugitive(pair.Key) &&
             !State.DepartedOfficers.Contains(pair.Key) && State.Officers.All(o => o.Id != pair.Key))
         .Select(pair => Candidate(pair.Key, pair.Value));
 
@@ -21,12 +21,15 @@ public sealed partial class Career
 
     public double OfficerFee(Officer officer) => Profile(officer).Fee;
 
+    private string? NoOfficerPlace(Job job) => State.Officers.Any(o => o.Job == job)
+        ? $"You already have a {Duty(job)}."
+        : State.Officers.Count >= OfficerCapacity ? "All six officer places are filled." : null;
+
     public string? CannotRecruit(Officer officer)
     {
         if (!Candidates.Any(c => c.Id == officer.Id)) return "That officer is no longer at this tavern.";
         var profile = Profile(officer);
-        if (State.Officers.Count >= 6) return "All six places are filled.";
-        if (State.Officers.Any(o => o.Job == profile.Job)) return $"You already have a {Duty(profile.Job)}.";
+        if (NoOfficerPlace(profile.Job) is { } blocked) return blocked;
         if (Purse < profile.Fee) return $"You need {profile.Fee:0} pesos to sign them on.";
         return null;
     }
@@ -37,11 +40,16 @@ public sealed partial class Career
         var profile = Profile(officer);
         var recruit = Candidate(officer.Id, profile);
         Spend(profile.Fee);
+        SignOfficer(recruit);
+        Note(LogKind.Crew, $"{recruit.Name} signed on as {Duty(recruit.Job)} for {profile.Fee:0} pesos.");
+        return Reply.Yes($"{recruit.Name} is your {Duty(recruit.Job)}.");
+    }
+
+    private void SignOfficer(Officer recruit)
+    {
         State.Officers.Add(recruit);
         EquipFleet();
         if (State.NextOfficerDispute <= 0) State.NextOfficerDispute = Day + OfficerRules.FirstDisputeDays;
-        Note(LogKind.Crew, $"{recruit.Name} signed on as {Duty(recruit.Job)} for {profile.Fee:0} pesos.");
-        return Reply.Yes($"{recruit.Name} is your {Duty(recruit.Job)}.");
     }
 
     private bool CanSpeakTo(Officer officer) => IsAboard(officer) ||
@@ -363,7 +371,7 @@ public sealed partial class Career
     private void ValidateOfficers()
     {
         var roster = OfficerRules.Roster;
-        if (State.Officers.Count > 6 || State.Officers.Select(o => o.Id).Distinct().Count() != State.Officers.Count ||
+        if (State.Officers.Count > OfficerCapacity || State.Officers.Select(o => o.Id).Distinct().Count() != State.Officers.Count ||
             State.Officers.Select(o => o.Job).Distinct().Count() != State.Officers.Count ||
             State.Officers.Any(o => !roster.TryGetValue(o.Id, out var profile) || o.Name != profile.Name || o.Job != profile.Job ||
                 o.Temperament != profile.Temperament || o.Skill is < 1 or > 3 || o.Loyalty is < 0 or > 100 ||
