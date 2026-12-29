@@ -46,6 +46,7 @@ A beat is a dotted quarter note: two to a bar.
 | `sting_victory` | Battle won |
 | `sting_defeat` | Battle lost |
 | `sting_divide` | Dividing the plunder |
+| `coda_epilogue` | Retirement. A fiddle takes up the sea theme over cello and plucked strings. The 15.31-second piece plays once, even if the player turns several pages. |
 
 ## Loops
 

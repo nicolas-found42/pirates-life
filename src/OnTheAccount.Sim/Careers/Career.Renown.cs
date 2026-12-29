@@ -95,7 +95,7 @@ public sealed partial class Career
         var closeness = Math.Clamp(1 - (gap - 60) / Math.Max(1, reach - 60), 0, 1);
         var eyes = vessel.Trade == Trade.Merchant ? 1 : Repute.WarshipEyes;
         var bows = gap < 300 * World.Clearness && Angles.Between((ship.Position - Player.Position).Bearing, Player.Heading) < 25 ? Repute.BowsOn : 1;
-        vessel.Doubt += Repute.Suspicion * closeness * closeness * eyes * bows * (1 + State.Renown.Fear / 100) * seconds * World.Flow;
+        vessel.Doubt += Repute.Suspicion * closeness * closeness * eyes * bows * (1 + State.Renown.Fear / 100) * seconds * World.Flow * SpecialtyBonus(Specialty.Cunning, .75);
         if (vessel.Doubt < vessel.Wits) return;
         Note(LogKind.Battle, $"The {vessel.Name} has seen through your colours.");
         GiveWord(-Repute.Unmasked, "You were caught under a false flag");

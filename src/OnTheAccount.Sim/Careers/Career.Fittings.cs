@@ -140,7 +140,7 @@ public sealed partial class Career
     public int Capacity(string kind, List<Fitting> fittings) =>
         (int)Math.Floor(Rules.Ships[kind].Crew * Effect(fittings, Fitting.Hammocks));
 
-    public double SailingFactor => Effect(State.Fittings, Fitting.CleanHull) * Specialist(Job.Navigator, FittingRules.Navigator);
+    public double SailingFactor => Effect(State.Fittings, Fitting.CleanHull) * Specialist(Job.Navigator, FittingRules.Navigator) * SpecialtyBonus(Specialty.Navigation, 1.12);
 
     public double FittingsTravelFactor(Prize prize) => Effect(prize.Fittings, Fitting.CleanHull);
 
@@ -148,13 +148,16 @@ public sealed partial class Career
 
     public double BoardingFactorFor(Prize prize) => Effect(prize.Fittings, Fitting.SwivelGuns);
 
-    public double SurgeonFactor => 1 - 1 / Specialist(Job.Surgeon, FittingRules.Surgeon);
+    public double SurgeonFactor => 1 - 1 / (Specialist(Job.Surgeon, FittingRules.Surgeon) * SpecialtyBonus(Specialty.Medicine, 1.24));
 
     private double Specialist(Job job, double perPoint) => 1 + (Aboard(job)?.Skill ?? 0) * perPoint;
 
+    private double GunneryReloading => Specialist(Job.MasterGunner, FittingRules.Gunner) * SpecialtyBonus(Specialty.Gunnery, 1.18);
+
     private void EquipFleet()
     {
-        if (State.Fittings.Count != 0 || State.Officers.Count != 0) Equip(Player, State.Fittings, flagship: true);
+        if (State.Fittings.Count != 0 || State.Officers.Count != 0 || State.Profile.Specialty != Specialty.None)
+            Equip(Player, State.Fittings, flagship: true);
         else Player.Effects = ShipEffects.Ordinary;
 
         foreach (var prize in State.Prizes)
@@ -176,10 +179,11 @@ public sealed partial class Career
             Sailing: flagship ? SailingFactor : Effect(fittings, Fitting.CleanHull),
             SailWork: sailWork,
             HullGuard: Effect(fittings, Fitting.StrongFrames),
-            Reloading: flagship ? Specialist(Job.MasterGunner, FittingRules.Gunner) : 1,
+            Reloading: flagship ? GunneryReloading : 1,
             Powder: Effect(fittings, Fitting.FinePowder),
             CasualtyShare: flagship ? 1 - SurgeonFactor : 1,
-            Berths: Capacity(ship.Kind, fittings));
+            Berths: Capacity(ship.Kind, fittings),
+            Aiming: flagship ? SpecialtyBonus(Specialty.Gunnery, 1.2) : 1);
     }
 
     private void ValidateFittings()

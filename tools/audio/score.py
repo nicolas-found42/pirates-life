@@ -375,6 +375,27 @@ def sting_divide():
                  "Bb5:1 A5:1 G5:1 E5:1 D5:1 C#5:1 | D5:3 D5:3", "Dm F Gm/A D5th", build)
 
 
+def coda_epilogue():
+    """The opening sea call, carried by a single fiddle into a quiet major close."""
+    def build(p):
+        p.play_tune("fiddle", 1, 8, .62)
+        p.pad("cello_low", 1, 7, .46, (45, 50))
+        p.note("cello_low", 42, 5.6, 38, .4)
+        for bar in range(8):
+            at = bar * 6
+            chord = p.chord(bar)
+            p.note("lute", at, 2.6, root(chord, 36), .54)
+            if bar < 7:
+                p.note("lute", at + 2, 2.0, nearest(chord, 57), .4)
+                p.note("cittern_low", at + 4, 1.8, nearest(p.chord(bar, 1), 62), .36)
+        p.note("cittern_low", 42, 5, 54, .43)
+
+    return short("epilogue", """
+        D5:3 A4:2 D5:1 | F5:2 E5:1 D5:3 | E5:3 G5:1 F5:1 E5:1 | E5:3 C#5:2 A4:1
+        Bb4:2 D5:1 G5:3 | F5:2 E5:1 D5:3 | G4:2 Bb4:1 A4:2 C#5:1 | D5:6
+        """, "Dm Dm C A Gm Dm Gm/A D", build)
+
+
 CHORDS["Gmaj"] = (7, 11, 2)
 CHORDS["D5th"] = (2, 9)
-PIECES = {f.__name__: f for f in (music_calm, music_chase, music_battle, music_port, sting_victory, sting_defeat, sting_divide)}
+PIECES = {f.__name__: f for f in (music_calm, music_chase, music_battle, music_port, sting_victory, sting_defeat, sting_divide, coda_epilogue)}

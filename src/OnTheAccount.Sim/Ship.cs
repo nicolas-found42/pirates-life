@@ -110,7 +110,7 @@ public sealed record SailingTuning
 
 /// <summary>Modifiers derived from a ship's fittings and the officers serving aboard her.</summary>
 internal readonly record struct ShipEffects(double Sailing, double SailWork, double HullGuard,
-    double Reloading, double Powder, double CasualtyShare, int Berths)
+    double Reloading, double Powder, double CasualtyShare, int Berths, double Aiming = 1)
 {
     public static ShipEffects Ordinary { get; } = new(1, 1, 1, 1, 1, 1, 0);
 }

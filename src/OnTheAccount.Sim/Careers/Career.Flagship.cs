@@ -4,14 +4,14 @@ public sealed partial class Career
 {
     /// <summary>Remaining days at the current rate of recovery. A surgeon can be posted elsewhere mid-treatment.</summary>
     public int WoundDays => (int)Math.Ceiling(State.Wound / RecoveryRate);
-    private double RecoveryRate => Has(Job.Surgeon) ? 1.5 : 1;
+    private double RecoveryRate => (Has(Job.Surgeon) ? 1.5 : 1) * SpecialtyBonus(Specialty.Medicine, 1.33);
     private Officer? BoardingLeader => State.Officers.Where(IsAboard).MaxBy(o => o.Skill);
     internal double BoardingStrength => BoardingFactor * (WoundDays == 0 ? 1 : .65 + .07 * (BoardingLeader?.Skill ?? 0));
 
     internal void BoardingLosses(int casualties, string how)
     {
         var saved = Math.Round(casualties * SurgeonFactor);
-        if (saved > 0) Note(LogKind.Crew, $"{Aboard(Job.Surgeon)!.Name} saved {saved:0} men after the fight.");
+        if (saved > 0) Note(LogKind.Crew, $"{Aboard(Job.Surgeon)?.Name ?? "Your treatment"} saved {saved:0} men after the fight.");
         if (WoundDays == 0 && casualties >= Math.Max(5, Player.Crew / 5)) WoundCaptain(how);
         LoseMen(casualties - saved, how);
     }

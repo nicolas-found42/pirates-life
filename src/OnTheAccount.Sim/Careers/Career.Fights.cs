@@ -230,7 +230,7 @@ public sealed partial class Career
     private BoardingSide Aboard(Ship ship) => new()
     {
         // A good crew of 4 counts in full, and a merchant's 1 fights a good deal worse.
-        Crew = Math.Clamp((int)ship.Crew, 1, 500), Morale = 0.5 + ship.Morale / 8, Officers = ship == Player ? BoardingStrength : 1,
+        Crew = Math.Clamp((int)ship.Crew, 1, 500), Morale = 0.5 + ship.Morale / 8, Officers = ship == Player ? BoardingStrength : 1 + DifficultyPressure * 2,
         Condition = 0.7 + 0.3 * ship.Hull, Guns = Math.Min(60, ship.Broadside),
     };
 
@@ -475,6 +475,7 @@ public sealed partial class Career
         var tuning = Rules.Data.Loss;
         var ransom = Math.Round(tuning.Ransom + Company.Fortune * tuning.RansomShare);
         var (days, tries) = (0.0, 0);
+        double EscapeChance() => Math.Clamp(tuning.EscapeChance + tries * .25 - DifficultyPressure, 0, .95);
         var help = State.Officers.Where(o => o.Loyalty >= 75 && IsAboard(o)).MaxBy(o => o.Loyalty);
         var red = State.Flag.Kind == Colours.Red;
 
@@ -500,7 +501,7 @@ public sealed partial class Career
         SceneStep Face(string story)
         {
             if (help is not null) story += $" {help.Name} is looking for you. Their help cuts a third off the waiting time.";
-            var chance = Math.Min(0.95, tuning.EscapeChance + tries * 0.25);
+            var chance = EscapeChance();
             var last = days + tuning.TryDays >= tuning.MostDays;
             return captor is { } nation
                 ? new SceneStep($"In irons at {PlaceName(Homes(nation)[0])}", story,
@@ -535,7 +536,7 @@ public sealed partial class Career
                     return (null, () => Home(captor is null ? "A turtling sloop took you off in the end." : "They opened the door one morning and told you to go."));
             }
 
-            var worked = luck.Chance(Math.Min(0.95, tuning.EscapeChance + tries * 0.25));
+            var worked = luck.Chance(EscapeChance());
             days += tuning.TryDays;
             tries++;
             if (worked) return (null, () => Home(captor is null ? "A fishing boat saw your smoke." : "You went over the wall on a moonless night."));

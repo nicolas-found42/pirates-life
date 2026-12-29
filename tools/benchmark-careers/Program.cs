@@ -6,10 +6,12 @@ using System.Text;
 using OnTheAccount.Sim;
 using OnTheAccount.Tests;
 
-if (args.Length > 4 || !Positive(0, 32, out var years) || !Positive(1, 18, out var careerCount) ||
+var endings = args.FirstOrDefault() == "endings";
+var years = 32;
+if (args.Length > 4 || (!endings && !Positive(0, 32, out years)) || !Positive(1, 18, out var careerCount) ||
     !Positive(2, Math.Min(18, careerCount), out var workerCount) || workerCount > careerCount)
 {
-    Console.Error.WriteLine("Usage: dotnet run -c Release --project tools/benchmark-careers -- [years [careers [workers [snapshot-directory]]]]");
+    Console.Error.WriteLine("Usage: dotnet run -c Release --project tools/benchmark-careers -- [years|endings [careers [workers [snapshot-directory]]]]");
     return 2;
 }
 
@@ -18,13 +20,13 @@ using var process = Process.GetCurrentProcess();
 var boot = Stopwatch.StartNew();
 var rules = GameData.Rules;
 var start = new DateOnly(rules.Data.Start.Year, 3, 1);
-if (years > DateOnly.MaxValue.Year - start.Year)
+if (years > Career.LastDay.Year - start.Year || start.AddYears(years) > Career.LastDay)
 {
-    Console.Error.WriteLine("The requested career would run beyond the calendar.");
+    Console.Error.WriteLine($"The requested run exceeds the final career date of {Career.LastDay:yyyy-MM-dd}.");
     return 2;
 }
 
-var end = start.AddYears(years);
+var end = endings ? Career.LastDay.AddDays(1) : start.AddYears(years);
 var days = end.DayNumber - start.DayNumber;
 Console.WriteLine($"CPUs={Environment.ProcessorCount} serverGC={GCSettings.IsServerGC} dataSeconds={boot.Elapsed.TotalSeconds:F3}");
 boot.Restart();
@@ -41,7 +43,7 @@ var workers = Enumerable.Range(0, workerCount).Select(worker => Task.Factory.Sta
     ready.Signal();
     gate.Wait();
     for (var i = worker; i < careerCount; i = Interlocked.Increment(ref next) - 1)
-        results[i] = Run(i + 1, days);
+        results[i] = Run(i + 1, days, endings);
 }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
 
 ready.Wait();
@@ -57,8 +59,10 @@ var cores = (process.TotalProcessorTime - cpu).TotalSeconds / wallSeconds;
 allocated = GC.GetTotalAllocatedBytes(precise: true) - allocated;
 collections = GC.CollectionCount(0) - collections;
 process.Refresh();
-Console.WriteLine($"years={years} careers={careerCount} workers={workerCount} wallSeconds={wallSeconds:F3} " +
-    $"yearsPerSecond={(double)years * careerCount / wallSeconds:F3} careersPerMinute={careerCount * 60.0 / wallSeconds:F3}");
+var span = endings ? $"through={Career.LastDay:yyyy-MM-dd}" : $"years={years}";
+var simulatedYears = endings ? days / 365.2425 : years;
+Console.WriteLine($"{span} careers={careerCount} workers={workerCount} wallSeconds={wallSeconds:F3} " +
+    $"yearsPerSecond={simulatedYears * careerCount / wallSeconds:F3} careersPerMinute={careerCount * 60.0 / wallSeconds:F3}");
 Console.WriteLine($"averageCores={cores:F2} rssMiB={process.WorkingSet64 / 1048576.0:F1} allocatedBytes={allocated} gen0Collections={collections} " +
     $"ticks={results.Sum(result => result.Career.World.Tick)} captures={results.Sum(result => result.Captures)}");
 
@@ -71,6 +75,14 @@ for (var i = 0; i < results.Length; i++)
     var canSave = career.CanSave;
     // A bot can cross the horizon during an engagement. Record the state there without playing extra turns.
     var snapshot = canSave ? career.Save() : DataFile.Write(career.State) + "\n" + DataFile.Write(career.World.Save());
+    if (endings)
+    {
+        if (career.Epilogue is not { Automatic: true, Age: 52 } ending || ending.Date != Career.LastDay ||
+            Career.Load(rules, snapshot, $"Seed {seed}").Save() != snapshot)
+            throw new InvalidOperationException($"Seed {seed} did not produce a stable automatic ending.");
+        Console.WriteLine($"seed={seed} difficulty={career.State.Difficulty} specialty={career.State.Profile.Specialty} " +
+            $"pardon={career.State.RoyalPardon} fame={ending.Score:F2} ending=\"{ending.Title}\"");
+    }
     var bytes = Encoding.UTF8.GetBytes(snapshot);
     var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
     Console.WriteLine($"seed={seed} date={career.Date:yyyy-MM-dd} day={career.Day:R} ticks={career.World.Tick} " +
@@ -91,14 +103,18 @@ bool Positive(int index, int fallback, out int value)
     return args.Length <= index || int.TryParse(args[index], NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
 }
 
-Result Run(int seed, int stopDay)
+Result Run(int seed, int stopDay, bool throughEnding = false)
 {
     var careerTimer = Stopwatch.StartNew();
-    var career = new Career(rules, (ulong)seed);
+    var i = seed - 1;
+    var career = throughEnding
+        ? new Career(rules, (ulong)seed, true, $"Crew {seed}",
+            new CaptainProfile((Gender)(seed % 2), i % 3, Career.Crowns[i % 4], (Specialty)(1 + i % 5)), (Difficulty)(i % 4))
+        : new Career(rules, (ulong)seed);
     var bot = new CareerBot(career, raids: seed % 2 == 1);
     long turns = 0;
     var stuck = 0;
-    while (career.Day < stopDay)
+    while (throughEnding ? !career.Retired : career.Day < stopDay)
     {
         var before = career.Day;
         bot.Turn();

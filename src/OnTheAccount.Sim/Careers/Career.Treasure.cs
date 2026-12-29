@@ -68,6 +68,7 @@ public sealed partial class Career
 
     public bool HasChart(TreasureHunt hunt)
     {
+        if (IsHistoryWreck(hunt)) return AvailableWreck(hunt) is not null || hunt.Solved;
         if (!OwnsChart(hunt)) return false;
         if (hunt.Legend < 0) return hunt.Price == 0 || hunt.Bought;
         return hunt.Chapter == 0 ? State.Treasures.Any(h => h.Legend < 0 && h.Solved) : State.Treasures[hunt.Id - 1].Solved;
@@ -113,18 +114,20 @@ public sealed partial class Career
     public bool AtTreasure(TreasureHunt hunt) => hunt.Matched && !hunt.Solved && CanSave && AtSea && Player.Fate == Fate.Afloat &&
         HasChart(hunt) && (Rules.Chart.Aim(hunt.Mark) - Player.Position).Length <= 90;
 
-    public IEnumerable<TreasureHunt> TreasureCourses => State.Treasures.Where(h => h.Matched && !h.Solved);
+    public IEnumerable<TreasureHunt> TreasureCourses => State.Treasures.Where(h => h.Matched && !h.Solved).Concat(HistoryWrecks());
 
     internal Reply RecoverTreasure(TreasureHunt hunt)
     {
         if (!AtTreasure(hunt)) return Reply.No("There is nothing to recover here.");
+        var reward = TreasureValue(hunt);
+        if (IsHistoryWreck(hunt)) hunt.SalvagedPesos = reward;
         hunt.Solved = true;
-        Company.Chest += hunt.Reward;
-        State.Deeds.Plunder += hunt.Reward;
-        var next = hunt.Legend >= 0
+        Company.Chest += reward;
+        State.Deeds.Plunder += reward;
+        var next = IsHistoryWreck(hunt) ? "" : hunt.Legend >= 0
             ? hunt.Chapter == TreasureHunt.Chapters - 1 ? "Weigh the evidence in your journal." : "The next chart is in your journal."
             : State.Treasures.Count(h => h.Solved) == 1 ? "Four sea legends have come to light." : "";
-        var text = $"{hunt.Title} · Recovered {hunt.Reward:N0} pesos at {PlaceName(hunt.Mark)}. {next}".TrimEnd();
+        var text = $"{hunt.Title} · Recovered {reward:N0} pesos at {PlaceName(hunt.Mark)}. {next}".TrimEnd();
         Note(LogKind.Name, text);
         return Reply.Yes(text);
     }
@@ -153,7 +156,7 @@ public sealed partial class Career
         for (var i = 0; i < State.Treasures.Count; i++)
         {
             var hunt = State.Treasures[i];
-            if (hunt.Id != i || !visited.Add(hunt.Mark) || !marks.TryGetValue(hunt.Mark, out var point) || point.Offshore() != hunt.AtSea ||
+            if (hunt.Id != i || hunt.SalvagedPesos is not null || !visited.Add(hunt.Mark) || !marks.TryGetValue(hunt.Mark, out var point) || point.Offshore() != hunt.AtSea ||
                 !marks.ContainsKey(hunt.Reference) || hunt.Options.Length != 3 || hunt.Options.Distinct().Count() != 3 ||
                 !hunt.Options.Contains(hunt.Mark) || hunt.Options.Any(k => k == hunt.Reference || !marks.ContainsKey(k)) ||
                 hunt.Bought && hunt.Price == 0 || hunt.Corrected && !hunt.Misprint || hunt.Solved && !hunt.Matched ||

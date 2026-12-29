@@ -43,7 +43,7 @@ public sealed class StageSevenSaveTests
         Assert.True(career.State.Treasures.Count >= 10);
         Assert.Null(career.State.Hideout.Mark);
         var migrated = career.Save();
-        Assert.Equal(7, SaveFile.Read(migrated, name).Version);
+        Assert.Equal(Career.SaveVersion, SaveFile.Read(migrated, name).Version);
         Assert.Equal(migrated, Career.Load(GameData.Rules, json, name).Save());
 
         var replay = Career.Load(GameData.Rules, migrated, name);

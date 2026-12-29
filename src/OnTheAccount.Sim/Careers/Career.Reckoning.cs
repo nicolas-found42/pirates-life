@@ -37,7 +37,8 @@ public sealed partial class Career
         facingSubscriber = id;
         var advantage = (State.Renown.Word - 50) / 650 - (WoundDays > 0 ? .1 : 0);
         Scene = new FaceOff(new(SubscriberName(id), Rules.Data.Subscribers[id].Temperament, true, advantage,
-            hunt.LastMove, hunt.Repetitions, Subscriber: true, Proof: hunt.Proof, LastChance: hunt.Attempts == 2), luck.NextULong());
+            hunt.LastMove, hunt.Repetitions, Subscriber: true, Proof: hunt.Proof, LastChance: hunt.Attempts == 2,
+            BluffBonus: HasSpecialty(Specialty.Cunning) ? .10 : 0, DifficultyPressure: DifficultyPressure), luck.NextULong());
     }
 
     private bool FinishSubscriberFaceOff(IScene scene)

@@ -88,6 +88,7 @@ public sealed class Ball(Ship by, Ship at, Shot shot, Vec2 from, Vec2 velocity, 
 {
     public Ship By { get; } = by;
     internal double Powder { get; } = by.Effects.Powder;
+    internal double AccuracyAgainstFlagship { get; init; } = 1;
 
     /// <summary>The ship it was aimed at. It hits whatever is in the way.</summary>
     public Ship At { get; } = at;
@@ -158,13 +159,13 @@ internal sealed class Gunnery
         if (by.Battery is { } site) return site.Covers(at.Position);
         var beam = Beam(by, Facing(by, at));
         foreach (var along in (ReadOnlySpan<double>)[0, -0.4, 0.4])
-            if (Angles.Between((Lead(by.Position, at, along, tuning.Shots[by.Shot].Speed) - by.Position).Bearing, beam) <= tuning.AimHelp + 1) return true;
+            if (Angles.Between((Lead(by.Position, at, along, tuning.Shots[by.Shot].Speed) - by.Position).Bearing, beam) <= tuning.AimHelp * by.Effects.Aiming + 1) return true;
         return false;
     }
 
     /// <summary>Fires whatever is loaded out of the side that faces the target, lined up or not.</summary>
     /// <returns>False when nothing is loaded.</returns>
-    public bool Fire(Ship by, Ship at, GunneryTuning tuning, SimRandom random, List<WorldEvent> events)
+    public bool Fire(Ship by, Ship at, GunneryTuning tuning, SimRandom random, List<WorldEvent> events, double accuracyAgainstFlagship = 1)
     {
         if (by.Fate != Fate.Afloat || at.Fate == Fate.Sunk || by.Broadside == 0) return false;
         if (by.Battery is { } fort && !fort.Covers(at.Position)) return false;
@@ -177,10 +178,13 @@ internal sealed class Gunnery
         {
             var from = by.Position + Vec2.FromBearing(by.Heading, ((gun + 0.5) / balls - 0.5) * by.Class.Length * 0.67);
             var to = Lead(from, at, 0, data.Speed) - from;
-            var aimed = by.IsBattery || Angles.Between(to.Bearing, beam) <= tuning.AimHelp && random.Range(0, 1) < by.AimedShare;
-            var error = random.Range(-1, 1) * (aimed ? tuning.Spread : tuning.UnaimedSpread / (by.Morale * (0.5 + by.Hull)));
+            var aimed = by.IsBattery || Angles.Between(to.Bearing, beam) <= tuning.AimHelp * by.Effects.Aiming && random.Range(0, 1) < by.AimedShare;
+            var error = random.Range(-1, 1) * (aimed ? tuning.Spread : tuning.UnaimedSpread / (by.Morale * (0.5 + by.Hull))) / by.Effects.Aiming;
             var carries = Math.Clamp(to.Length, Math.Min(tuning.LeastRange, range), range) + random.Range(-1, 1) * tuning.FlightError * data.Speed;
-            this.balls.Add(new Ball(by, at, by.Shot, from, Vec2.FromBearing((aimed ? to.Bearing : beam) + error, data.Speed), carries));
+            this.balls.Add(new Ball(by, at, by.Shot, from, Vec2.FromBearing((aimed ? to.Bearing : beam) + error, data.Speed), carries)
+            {
+                AccuracyAgainstFlagship = accuracyAgainstFlagship,
+            });
         }
 
         by.Tally.Broadsides++;
@@ -217,7 +221,7 @@ internal sealed class Gunnery
             if (struck is not null)
             {
                 if (random.Range(0, 1) >= 2 * seconds / Math.Max(1e-6, ball.Left)) struck = null;
-                else if (struck == ships[0] && random.Range(0, 1) >= tuning.EnemyLuck)
+                else if (struck == ships[0] && random.Range(0, 1) >= Math.Min(1, tuning.EnemyLuck * ball.AccuracyAgainstFlagship))
                 {
                     // Luck is tried once. A ball that fails is spent, and doesn't get another go further on.
                     balls.RemoveAt(i);

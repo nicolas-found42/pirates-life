@@ -43,12 +43,18 @@ public sealed class CareerBot(Career career, bool raids)
     public void Play(double days)
     {
         var until = career.Day + days;
-        while (career.Day < until) Turn();
+        while (career.Day < until && !career.FinishIfDue()) Turn();
     }
 
     public void Turn()
     {
+        if (career.FinishIfDue()) return;
         career.AcknowledgeLoss();
+        if (career.PardonPending && career.CanSave && career.Player.Fate == Fate.Afloat)
+        {
+            career.AnswerRoyalPardon(!raids || Serves == Nation.England || Spares.Contains(Nation.England));
+            return;
+        }
         if (career.Scene is FaceOff { Now: { } exchange } faceOff)
         {
             var open = exchange.Choices.Where(c => c.Closed is null).ToArray();
@@ -179,7 +185,7 @@ public sealed class CareerBot(Career career, bool raids)
         foreach (var g in Career.Goods)
         {
             var stock = market.Stores[g];
-            var buy = career.PriceAt(here, g, stock);
+            var buy = career.BuyPrice(here, g);
             offers[(int)g] = (Math.Min(Math.Min(room, stock * 0.6), purse / buy), buy);
         }
 
@@ -199,7 +205,7 @@ public sealed class CareerBot(Career career, bool raids)
         if (place == "") return chart.Map.Harbours.Keys.Where(k => k != here && career.PortAllowsEntry(k)).OrderBy(k => (k.Length * 7 + (int)career.Day) % 11).First();
         var before = Wealth;
         var bid = career.SellPrice(place, good) * 0.95;
-        for (var i = 0; i < 200 && career.PriceAt(here, good, market.Stores[good]) < bid; i++)
+        for (var i = 0; i < 200 && career.BuyPrice(here, good) < bid; i++)
             if (!career.Buy(good, 1).Done) break;
         Earned += Wealth - before;
         return place;

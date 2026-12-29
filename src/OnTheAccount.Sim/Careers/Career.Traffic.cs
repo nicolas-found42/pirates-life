@@ -386,7 +386,7 @@ public sealed partial class Career
                 if (margin > 0) gain += margin * Math.Min(tons, hold * .35);
             }
             // A distance estimate shortlists the route. Only the winner needs a full manifest.
-            var score = (gain + (port is not null ? 120 : 2850)) / (4000 + (position - origin).Length) * luck.Range(.65, 1.35);
+            var score = (gain + (port is not null ? 120 : 2850)) / (4000 + (position - origin).Length) * luck.Range(.65, 1.35) * HistoricalTradeWeight(to);
             if (score > best) (best, vessel.To) = (score, to);
         }
 

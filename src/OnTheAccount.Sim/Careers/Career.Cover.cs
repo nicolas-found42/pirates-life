@@ -44,7 +44,7 @@ public sealed partial class Career
         var wanted = Hostile(RulerOf(port)) ? .10 + State.Renown.Fear * .001 : .025;
         var watchful = Math.Min(.24, town.Fort / 700.0 + town.Garrison / 6000.0 + town.Inspection * .012);
         var hush = bribe switch { ShoreBribe.Discreet => .09, ShoreBribe.Generous => .19, _ => 0 };
-        return new(port, Math.Clamp(papers + wanted + watchful - hush, .05, .85), watch == ShoreWatch.Night ? .5 : .25,
+        return new(port, Math.Clamp(papers + wanted + watchful - hush - (HasSpecialty(Specialty.Cunning) ? .08 : 0) + DifficultyPressure, .05, .85), watch == ShoreWatch.Night ? .5 : .25,
             Purse < (int)bribe ? "There is too little money for the bribe." : null);
     }
 

@@ -14,6 +14,8 @@ public sealed partial class Career
             ? Relationship.Crisis : record?.Relationship;
     }
 
+    private double PartnerGiftCost(PartnerProfile contact) => Math.Ceiling(contact.GiftPrice * SpecialtyBonus(Specialty.Charm, .8));
+
     private static bool Committed(Partner record) => record.Relationship is Relationship.Partners or Relationship.Married;
 
     private bool Trusted(PartnerProfile profile, Partner record) =>
@@ -65,8 +67,8 @@ public sealed partial class Career
             if (State.InPort == contact.Correspondent && !record.Favour)
                 actions.Add(new("favour", contact.Favour, Company.Cargo[contact.FavourGood] >= contact.FavourTons ? null : "Bring the cargo before you offer it."));
             if (here && !record.Gift)
-                actions.Add(new("gift", $"Give {contact.Gift.ToLowerInvariant()} · {contact.GiftPrice} pesos",
-                    Purse >= contact.GiftPrice ? null : "You do not have enough money."));
+                actions.Add(new("gift", $"Give {contact.Gift.ToLowerInvariant()} · {PartnerGiftCost(contact):0} pesos",
+                    Purse >= PartnerGiftCost(contact) ? null : "You do not have enough money."));
             if (here && record.Memory != contact.Preference)
                 actions.Add(new("reconcile", "Listen and agree to handle the matter on their terms"));
             if (here && record.Memory == contact.Preference && record.Favour && record.Gift)
@@ -146,7 +148,7 @@ public sealed partial class Career
                 GiveWord(2, $"You delivered what you promised {contact.Name}");
                 return RememberPartner(contact, "The delivery was accepted. Their correspondent will tell them what you brought.");
             case "gift":
-                Spend(contact.GiftPrice);
+                Spend(PartnerGiftCost(contact));
                 record.Gift = true;
                 return RememberPartner(contact, $"{contact.Gift} will go to work straight away.");
             case "court":

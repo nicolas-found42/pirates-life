@@ -1,0 +1,184 @@
+using Godot;
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+public partial class NewCareerSheet : Sheet
+{
+    private static readonly (Specialty Value, string Name, string Detail)[] Specialties =
+    [
+        (Specialty.Gunnery, "Gunnery", "Aim more surely and reload more quickly."),
+        (Specialty.Navigation, "Navigation", "Make better time under sail and plot better routes."),
+        (Specialty.Medicine, "Medicine", "Save more crew after boardings and heal your wounds sooner."),
+        (Specialty.Charm, "Charm", "Recruit more hands, bargain for better prices and find favour ashore."),
+        (Specialty.Cunning, "Cunning", "Bluff more convincingly and read treasure clues more clearly."),
+    ];
+
+    private static readonly (Nation Value, string Name, string Detail)[] Nations =
+    [
+        (Nation.England, "England", "Begin with +5 standing with the English crown."),
+        (Nation.France, "France", "Begin with +5 standing with the French crown."),
+        (Nation.Spain, "Spain", "Begin with +5 standing with the Spanish crown."),
+        (Nation.Netherlands, "Netherlands", "Begin with +5 standing with the Dutch crown."),
+    ];
+
+    private readonly StartData start = Session.Rules.Data.Start;
+    private string captain = Session.FirstFreeName();
+    private CaptainProfile profile = new(Gender.Man, 0, Nation.France, Specialty.Gunnery);
+    private Difficulty difficulty = Difficulty.AbleSeaman;
+    private int names;
+    private bool single;
+    private LineEdit? box;
+
+    public override bool Typing => box?.HasFocus() == true;
+    protected override string Title => "A new career";
+    protected override string Subtitle => $"{Session.Rules.Chart.Map.Harbours[start.Port].Name}, {start.Year} · {start.Crew} hands and {start.Fortune:N0} pesos aboard the {start.ShipName}";
+    protected override string Portrait => CaptainPortrait.Key(profile);
+    protected override (float Left, float Right) Place => (0.28f, 0.72f);
+
+    protected override void Fill()
+    {
+        Write("Captain’s name", 18);
+        box = new LineEdit { Text = captain, MaxLength = 28, PlaceholderText = "Enter a name" };
+        box.AddThemeFontSizeOverride("font_size", Ui.Points(24));
+        box.AddThemeFontOverride("font", Ui.Heading);
+        box.TextChanged += text => captain = text;
+        box.TextSubmitted += _ => Begin();
+        Body.AddChild(box);
+        Choice("Another name", SuggestName);
+        Rule();
+        Choice($"Gender · {profile.Gender}", () => Choose("Gender", profile.Gender,
+            [(Gender.Man, "Man", ""), (Gender.Woman, "Woman", "")], gender => profile = profile with { Gender = gender }));
+        Choice($"Portrait · {CaptainPortrait.Name(profile.Portrait)}", ChoosePortrait);
+        Choice($"Nation · {Nations.First(n => n.Value == profile.Nation).Name}",
+            () => Choose("Nation", profile.Nation, Nations, nation => profile = profile with { Nation = nation }));
+        var specialty = Specialties.First(s => s.Value == profile.Specialty);
+        Choice($"Specialty · {specialty.Name}\n{specialty.Detail}",
+            () => Choose("Specialty", profile.Specialty, Specialties, skill => profile = profile with { Specialty = skill }));
+        var preset = CareerDifficultyInfo.Options.First(d => d.Value == difficulty);
+        Choice($"Difficulty · {preset.Name}\n{preset.Detail}",
+            () => Choose("Difficulty", difficulty, CareerDifficultyInfo.Options, value => difficulty = value));
+        Choice(single ? "Saving · One save, updated automatically" : "Saving · Manual saves and autosave", () =>
+        {
+            single = !single;
+            Refresh();
+        });
+        Rule();
+        Choice("Begin", Begin);
+        Choice("Back", Back);
+        Foot.Say("Esc  back", "{B}  back");
+    }
+
+    protected override Control First(List<Control> all) => all.OfType<Button>().First(b => b.Text == "Begin");
+
+    private void SuggestName()
+    {
+        var choices = profile.Gender == Gender.Woman
+            ? new[] { "Anne Vane", "Mary Rooke", "Jeanne Mercier", "Isabel de la Cruz", "Margriet Smit" }
+            : start.OtherNames;
+        for (var i = 0; i < choices.Length; i++)
+        {
+            var name = choices[names++ % choices.Length];
+            if (name == captain || Session.Taken(name)) continue;
+            captain = name;
+            Hush();
+            Refresh();
+            return;
+        }
+        Say(Reply.No("These names already have a career. Enter a different name."));
+    }
+
+    private void Choose<T>(string title, T current, (T Value, string Name, string Detail)[] options, Action<T> select)
+    {
+        var choices = options.Select(item => new CaptainChoice(item.Name, item.Detail, () =>
+        {
+            select(item.Value);
+            Hush();
+        })).ToArray();
+        var selected = Array.FindIndex(options, item => EqualityComparer<T>.Default.Equals(item.Value, current));
+        Pile.Open(new CaptainChoiceSheet(title, choices, selected));
+    }
+
+    private void ChoosePortrait()
+    {
+        var choices = Enumerable.Range(0, CaptainPortrait.Count).Select(id =>
+        {
+            var sample = profile with { Portrait = id };
+            return new CaptainChoice(CaptainPortrait.Name(id), "", () =>
+            {
+                profile = sample;
+                Hush();
+            }, CaptainPortrait.Texture(sample));
+        }).ToArray();
+        Pile.Open(new CaptainChoiceSheet("Portrait", choices, profile.Portrait));
+    }
+
+    private void Begin()
+    {
+        var name = string.Join(' ', captain.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (name == "") Say(Reply.No("A captain needs a name."));
+        else if (Session.Taken(name)) Say(Reply.No($"There is already a saved career for {name}. Choose another name, or delete that one first."));
+        else
+        {
+            var seed = DevCapture.Argument("seed") is { } given ? ulong.Parse(given) : (ulong)Time.GetUnixTimeFromSystem();
+            Prototypes.Show(GetTree(), new CareerStage(new Career(Session.Rules, seed, single, name, profile, difficulty)));
+        }
+    }
+}
+
+internal sealed record CaptainChoice(string Name, string Detail, Action Select, Texture2D? Preview = null);
+
+internal partial class CaptainChoiceSheet(string title, CaptainChoice[] choices, int selected) : Sheet
+{
+    protected override string Title => title;
+    protected override (float Left, float Right) Place => (0.28f, 0.72f);
+
+    protected override void Fill()
+    {
+        foreach (var choice in choices)
+        {
+            void Select()
+            {
+                choice.Select();
+                Back();
+            }
+
+            var name = choice.Detail == "" ? choice.Name : $"{choice.Name}\n{choice.Detail}";
+            if (choice.Preview is null)
+            {
+                Choice(name, Select);
+                continue;
+            }
+            var row = Row(12);
+            row.AddChild(new TextureRect
+            {
+                Texture = choice.Preview,
+                CustomMinimumSize = new Vector2(72, 90),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = MouseFilterEnum.Ignore,
+            });
+            var button = row.Button(name, Select, 19);
+            button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        }
+        Choice("Back", Back);
+        Foot.Say("Esc  back", "{B}  back");
+    }
+
+    protected override Control First(List<Control> all) => all[Math.Clamp(selected, 0, choices.Length - 1)];
+}
+
+internal static class CareerDifficultyInfo
+{
+    public static readonly (Difficulty Value, string Name, string Detail)[] Options =
+    [
+        Preset(Difficulty.Landsman, "Landsman", "Less dangerous enemies and more forgiving odds."),
+        Preset(Difficulty.AbleSeaman, "Able Seaman", "Standard enemies and odds."),
+        Preset(Difficulty.SeaDog, "Sea Dog", "More dangerous enemies and harder odds."),
+        Preset(Difficulty.Terror, "Terror", "The most dangerous enemies and odds."),
+    ];
+
+    private static (Difficulty Value, string Name, string Detail) Preset(Difficulty value, string name, string detail) =>
+        (value, name, $"{detail} Fame ×{Career.MultiplierFor(value):0.##}.");
+}

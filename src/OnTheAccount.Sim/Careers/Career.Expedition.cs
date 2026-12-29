@@ -51,7 +51,10 @@ public sealed partial class Career
     public string ExpeditionClue(TreasureHunt hunt)
     {
         var leg = hunt.Expedition.Leg;
-        return leg < ExpeditionLegs ? Trails[leg][TrailAnswer(hunt, leg)].Clue : "";
+        if (leg >= ExpeditionLegs) return "";
+        var trail = Trails[leg][TrailAnswer(hunt, leg)];
+        return HasSpecialty(Specialty.Cunning)
+            ? $"{trail.Clue} You recognise the {trail.Name.ToLowerInvariant()} from the description." : trail.Clue;
     }
 
     public IReadOnlyList<ExpeditionRoute> ExpeditionRoutes(TreasureHunt hunt)

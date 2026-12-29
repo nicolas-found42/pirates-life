@@ -1,0 +1,161 @@
+using OnTheAccount.Sim;
+
+namespace OnTheAccount.Game;
+
+/// <summary>Dated reports from the ports and the terms of the royal proclamation.</summary>
+public partial class HistorySheet(CareerStage stage) : CareerSheet(stage)
+{
+    private bool? accepting;
+    private bool answered;
+    private int? selectedReport;
+
+    private bool MayAnswer => Career.PardonPending && Career.CanSave && Career.Player.Fate == Fate.Afloat;
+    protected override string Title => MayAnswer || answered ? "The royal pardon" : "Caribbean chronicle";
+    protected override string Subtitle => MayAnswer
+        ? $"The king’s proclamation · {Career.Date:d MMMM yyyy}"
+        : $"{Career.Date:d MMMM yyyy}";
+    protected override string Picture => "scenes/chart_paper.jpg";
+    protected override (float Left, float Right) Place => (0.36f, 0.975f);
+    protected override bool CanGoBack => !MayAnswer;
+
+    protected override void Fill()
+    {
+        if (MayAnswer)
+        {
+            Pardon();
+            return;
+        }
+
+        Foot.Say("Esc  back", "{B}  back");
+        if (answered)
+        {
+            Write(Career.State.RoyalPardon == RoyalPardonAnswer.Accepted
+                ? "You signed the proclamation. English hunters have been called off."
+                : "You refused the proclamation. English captains now have orders to hunt you.", 21);
+            Choice("Continue", Back);
+            return;
+        }
+
+        var reports = Career.HistoryReports;
+        if (selectedReport is int index && index < reports.Count)
+        {
+            Report(reports[index]);
+            Choice("Back to the chronicle", Back);
+            return;
+        }
+
+        if (reports.Count == 0)
+            Write("There are no reports yet.", 19, Ui.Faded);
+        else
+        {
+            Report(reports[0]);
+
+            if (reports.Count > 1)
+            {
+                Rule();
+                Write("Earlier reports", 22);
+                for (var i = 1; i < reports.Count; i++)
+                {
+                    var page = i;
+                    var report = reports[page];
+                    Choice($"{report.Title}\n{ReportDate(report)}", () =>
+                    {
+                        selectedReport = page;
+                        Hush();
+                        RefreshPage();
+                    });
+                }
+            }
+        }
+        Choice("Back", Back);
+    }
+
+    private static string ReportDate(HistoryReport report) =>
+        $"{report.Date:d MMMM yyyy}{(report.Rumour ? " · Unconfirmed report" : "")}";
+
+    private void Report(HistoryReport report)
+    {
+        Write(ReportDate(report), 16, Ui.Faded);
+        Write(report.Title, 24);
+        Write(report.Text, 19);
+
+        if (report.Relief)
+            Choice("Land 10 tons of provisions for relief", BringRelief, Career.CannotBringEarthquakeRelief);
+        if (report.Wreck is { } wreck)
+            Choice(wreck.Solved ? "Read the recovered wreck’s chart" : "Open the wreck chart",
+                () => Pile.Open(new FieldChartSheet(Stage, wreck)));
+
+        // A relief delivery and its nearby wreck are two separate destinations.
+        if (report.Place is { } place && Career.State.InPort != place && (report.Relief || report.Wreck is null))
+            Choice($"Find {Career.PlaceName(place)} on the chart",
+                () => Pile.Open(new ChartSheet(Stage, destination: place)));
+    }
+
+    private void Pardon()
+    {
+        if (accepting is not { } accept)
+        {
+            Write("England offers a pardon to pirates who give up attacking its ships.", 22);
+            Write("Accepting restores English standing and binds you to leave English ships alone. Refusing keeps you outside the pardon and gives England a reason to send another captain after you.", 19);
+            Rule();
+            Choice("Read the terms of acceptance", () => Review(true));
+            Choice("Consider refusing the pardon", () => Review(false));
+            Foot.Say("Arrows and Enter  choose", "D-pad and {A}  choose");
+            return;
+        }
+
+        Write(accept ? "Sign the promise?" : "Refuse the king’s pardon?", 25);
+        Write(accept
+            ? "You will give your word to leave English ships alone. Breaking that promise brings back the pursuit and costs you the trust of other captains."
+            : "The proclamation will pass you by. England can commission a pirate captain who knows these waters to hunt you.", 20);
+        Rule();
+        Choice("Go back to the offer", Back);
+        Choice(accept ? "Sign and accept" : "Refuse the pardon", () => Answer(accept));
+        Foot.Say("Enter  choose     Esc  review the offer", "{A}  choose     {B}  review the offer");
+    }
+
+    public override void Back()
+    {
+        if (MayAnswer && accepting is not null)
+        {
+            accepting = null;
+            Hush();
+            RefreshPage();
+            return;
+        }
+        if (!MayAnswer && selectedReport is not null)
+        {
+            selectedReport = null;
+            Hush();
+            RefreshPage();
+            return;
+        }
+        base.Back();
+    }
+
+    private void Review(bool accept)
+    {
+        accepting = accept;
+        Hush();
+        RefreshPage();
+    }
+
+    private void Answer(bool accept)
+    {
+        var answer = Career.AnswerRoyalPardon(accept);
+        if (answer.Done)
+        {
+            accepting = null;
+            answered = true;
+            Stage.SaveNow();
+        }
+        Say(answer, "stamp");
+    }
+
+    private void BringRelief()
+    {
+        var result = Career.BringEarthquakeRelief();
+        if (result.Done) Stage.SaveNow();
+        Say(result, "stamp");
+    }
+}

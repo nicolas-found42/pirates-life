@@ -21,19 +21,23 @@ public sealed partial class TreasureHunt
     public bool Corrected { get; set; }
     public bool Matched { get; set; }
     public bool Solved { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SalvagedPesos { get; set; }
 
     private int Index => Id >= 0 && Id < Count ? Id : 0;
     [JsonIgnore] public int Legend => Index < Charts.Length ? -1 : (Index - Charts.Length) / Chapters;
     [JsonIgnore] public int Chapter => Legend < 0 ? 0 : (Id - Charts.Length) % Chapters;
-    [JsonIgnore] public string Title => Legend < 0 ? Charts[Index].Title : SeaLegends.All[Legend].Title;
-    [JsonIgnore] public bool AtSea => Offshore(Index);
+    [JsonIgnore] public string Title => Id == QuakeId ? "The sunken quay" : Id == FleetId ? "The treasure fleet wreck"
+        : Legend < 0 ? Charts[Index].Title : SeaLegends.All[Legend].Title;
+    [JsonIgnore] public bool AtSea => Id is QuakeId or FleetId || Offshore(Index);
     [JsonIgnore] public int Price => Legend < 0 ? Charts[Index].Price : 0;
-    [JsonIgnore] public int Reward => Legend < 0 ? Charts[Index].Pesos : 1500 + 500 * Chapter;
-    [JsonIgnore] public bool Misprint => Id == 2 || Id > 2 && Seed % 4 == 1;
+    [JsonIgnore] public int Reward => Id == QuakeId ? 2400 : Id == FleetId ? 12000 : Legend < 0 ? Charts[Index].Pesos : 1500 + 500 * Chapter;
+    [JsonIgnore] public bool Misprint => Id == 2 || Id > 2 && Id < Count && Seed % 4 == 1;
     [JsonIgnore] public double Bearing { get; internal set; }
     [JsonIgnore] public double InkBearing { get; internal set; }
     [JsonIgnore] public double ShownBearing => Corrected ? Bearing : InkBearing;
 
+    internal const int QuakeId = -1, FleetId = -2;
     internal const int Chapters = 5;
     internal static int Count => Charts.Length + SeaLegends.All.Count * Chapters;
     internal static bool Offshore(int id) => id < Charts.Length ? id % 2 == 1 :

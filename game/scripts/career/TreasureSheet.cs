@@ -40,7 +40,7 @@ public partial class FieldChartSheet(CareerStage stage, TreasureHunt hunt) : Car
 {
     private TreasureSketch? sketch;
     protected override string Title => hunt.Title;
-    protected override string Subtitle => $"{(hunt.AtSea ? "Wreck" : "Shore expedition")}   ·   {hunt.Reward:N0} pesos for the chest";
+    protected override string Subtitle => $"{(hunt.AtSea ? "Wreck" : "Shore expedition")}   ·   {Career.TreasureValue(hunt):N0} pesos for the chest";
     protected override (float Left, float Right) Place => (.435f, .975f);
     protected override bool Widens => false;
     protected override string Picture => "scenes/chart_paper.jpg";
@@ -70,12 +70,12 @@ public partial class FieldChartSheet(CareerStage stage, TreasureHunt hunt) : Car
             Write(SeaLegends.All[hunt.Legend].Chapters[hunt.Chapter].Lead, 18);
         if (hunt.Solved)
         {
-            Write($"Recovered at {Career.PlaceName(hunt.Mark)}. The crew put {hunt.Reward:N0} pesos in the chest.", 20, Ui.Green);
+            Write($"Recovered at {Career.PlaceName(hunt.Mark)}. The crew put {Career.TreasureValue(hunt):N0} pesos in the chest.", 20, Ui.Green);
             if (hunt.Legend >= 0) Write(SeaLegends.All[hunt.Legend].Chapters[hunt.Chapter].Find);
         }
         else if (hunt.Matched)
         {
-            Write($"The bearing leads to {Career.PlaceName(hunt.Mark)} near {Career.Nearest(Career.Rules.Chart.Aim(hunt.Mark))}.", 21);
+            Write($"From {Career.PlaceName(hunt.Reference)}, the bearing leads to {Career.PlaceName(hunt.Mark)} near {Career.Nearest(Career.Rules.Chart.Aim(hunt.Mark))}.", 21);
             if (Career.AtTreasure(hunt))
                 Choice(hunt.AtSea ? "Launch the diving boat" : "Land a shore party", () => Pile.Open(Activity(Stage, hunt)));
             else

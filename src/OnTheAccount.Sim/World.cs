@@ -63,11 +63,14 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     private (int ElapsedDays, DateOnly Date, double TradeShift, bool HurricaneSeason)? weatherDate;
 
     public Tuning Tuning { get; private set; } = tuning;
+    internal double EnemyAccuracy { get; set; } = 1;
+    internal double EnemyReloading { get; set; } = 1;
     public SeaData Sea { get; } = sea;
     public long Tick { get; private set; }
 
     /// <summary>Calendar days since the career began.</summary>
     public double Day { get; private set; }
+    internal double DayLimit { get; init; } = double.PositiveInfinity;
 
     /// <summary>The speed the clock is at or easing towards.</summary>
     public ClockSpeed Clock { get; private set; } = ClockSpeed.Travel;
@@ -169,8 +172,8 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         pace = Math.Clamp(pace + towards * ease, 0, 1);
 
         // Blend the length of a day by ratio, because the two paces are so far apart.
-        Day += TickSeconds / (Tuning.Clock.TravelSecondsPerDay
-            * Math.Pow(Tuning.Clock.EngagementSecondsPerDay / Tuning.Clock.TravelSecondsPerDay, BattlePace));
+        Day = Math.Min(DayLimit, Day + TickSeconds / (Tuning.Clock.TravelSecondsPerDay
+            * Math.Pow(Tuning.Clock.EngagementSecondsPerDay / Tuning.Clock.TravelSecondsPerDay, BattlePace)));
 
         rest = Math.Max(0, rest - TickSeconds);
         AdvanceWeather(TickSeconds);
@@ -246,7 +249,13 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
 
     internal SimRandom Random => random;
 
-    internal bool Fire(Ship by, Ship at) => ClearOfLand(by, at) && gunnery.Fire(by, at, Tuning.Gunnery, random, events);
+    internal bool Fire(Ship by, Ship at)
+    {
+        if (!ClearOfLand(by, at)) return false;
+        // A round can hit either side. Its crew's accuracy stays with it after firing.
+        var accuracy = EnemyAccuracy != 1 && Engagement is { } fight && fight.Opponents.Contains(by) ? EnemyAccuracy : 1;
+        return gunnery.Fire(by, at, Tuning.Gunnery, random, events, accuracy);
+    }
 
     internal void Report(WorldEvent happened) => events.Add(happened);
 
@@ -264,7 +273,11 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
             }
         }
 
-        foreach (var ship in ships) ship.Reload(Tuning.Gunnery, TickSeconds);
+        foreach (var ship in ships)
+        {
+            var hostile = EnemyReloading != 1 && Engagement is { } fight && fight.Opponents.Contains(ship);
+            ship.Reload(Tuning.Gunnery, hostile ? TickSeconds * EnemyReloading : TickSeconds);
+        }
         FireBatteries();
         gunnery.Step(ships, Tuning.Gunnery, random, events, TickSeconds, Sea.Chart);
         foreach (var ship in ships)

@@ -303,7 +303,7 @@ public sealed partial class Career
     {
         if (RivalOf(vessel) is not { } rival) return false;
         var at = vessel.From;
-        if (rival.Id == "hornigold" && rival.Patron is null && Date.Year >= 1717 && IsPort(at) && (Town(at).Haven || RulerOf(at) == Nation.England))
+        if (rival.Id == "hornigold" && rival.Patron is null && Date >= PardonIssued && IsPort(at) && (Town(at).Haven || RulerOf(at) == Nation.England))
         {
             rival.Patron = Nation.England;
             ReportRival(rival, "Hornigold put his name to an English pardon. He has offered to hunt pirates for the crown.");
@@ -528,11 +528,13 @@ public sealed partial class Career
     private double RivalBattleFactor(Vessel vessel) => RivalOf(vessel) is { } rival
         ? (.94 + Profile(rival).Cunning * .025 + Profile(rival).Boldness * .011) * RivalDiscipline(rival) : 1;
 
-    private bool RivalWantsPlayer(Rival rival)
+    internal bool RivalWantsPlayer(Rival rival)
     {
         if (rival.Encounters.Allied || Day < rival.Encounters.CanSailAfter || rival.ToPlayer.Respect >= 60 && rival.ToPlayer.Grudge < 50) return false;
         if (rival.Patron is { } patron && State.Flag is { Kind: Colours.Nation, Nation: var flying } && flying == patron) return false;
-        if (rival.Id == "hornigold" && rival.Patron == Nation.England) return Outlawed && rival.Goal is RivalGoal.Raid or RivalGoal.Hunt;
+        if (rival.Patron == Nation.England && State.RoyalPardon == RoyalPardonAnswer.Accepted && HasPardon(Nation.England)) return false;
+        if (rival.Id == "hornigold" && rival.Patron == Nation.England) return (Outlawed || State.RoyalPardon == RoyalPardonAnswer.Refused && Hostile(Nation.England))
+            && rival.Goal is RivalGoal.Raid or RivalGoal.Hunt;
         return rival.Goal == RivalGoal.Hunt || rival.ToPlayer.Grudge >= 68 ||
             rival.Goal == RivalGoal.Raid && !Outlawed && Profile(rival).Boldness >= 6 && rival.ToPlayer.Fear < 60;
     }
