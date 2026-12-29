@@ -339,10 +339,13 @@ public partial class CareerStage(Career career) : SeaStage
     {
         var hunts = career.TreasureCourses.Where(career.AtTreasure).ToArray();
         var cove = career.NearbyCove;
-        if (hunts.Length > 0 || cove is not null)
+        var settlement = career.NearbySettlement;
+        if (hunts.Length > 0 || cove is not null || settlement is not null)
         {
-            if (career.Offing is not null || hunts.Length > 1 || hunts.Length == 1 && cove is not null)
-                Sheets.Open(new LandingSheet(this, hunts, cove));
+            var options = hunts.Length + (cove is not null ? 1 : 0) + (settlement is not null ? 1 : 0) + (career.Offing is not null ? 1 : 0);
+            if (options > 1)
+                Sheets.Open(new LandingSheet(this, hunts, cove, settlement));
+            else if (settlement is not null) Sheets.Open(new SettlementSheet(this, settlement));
             else if (cove is not null) Sheets.Open(new HideoutSheet(this));
             else Sheets.Open(FieldChartSheet.Activity(this, hunts[0]));
             return;

@@ -409,6 +409,7 @@ public partial class CareerHud(CareerStage stage) : Control
         var text = "";
         if (Career.TreasureCourses.FirstOrDefault(Career.AtTreasure) is { } hunt)
             text = $"[port]  {hunt.Title} · {(hunt.AtSea ? "Search the wreck" : "Go ashore")}";
+        else if (Career.NearbySettlement is { } settlement) text = $"[port]  Visit {settlement.Name} ({settlement.Leader})";
         else if (Career.NearbyCove is { } cove) text = $"[port]  Put in at {cove.Name}";
         else if (Career.Bombarding is null && Career.Offing is { } port)
             text = Career.ClosedHarbour is not null ? $"[port]  Sneak into {Career.PlaceName(port)} or smuggle goods" : Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";

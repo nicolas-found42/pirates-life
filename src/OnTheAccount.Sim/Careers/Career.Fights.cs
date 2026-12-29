@@ -501,9 +501,10 @@ public sealed partial class Career
             List<string> gone = [$"The {ship}, her guns and her crew", $"{lost:0} pesos of undivided plunder"];
             if (laden >= 1) gone.Add($"{laden:0} tons of cargo");
             gone.AddRange(lostGear);
-            StartAgain(captor, days);
+            StartAgain(captor, days, lost, help is not null);
             Note(LogKind.Sea, $"{how} {days:0} days have gone by.");
-            Loss = new LossReport(captor is null ? "Marooned" : $"A prisoner of {Of(captor.Value)}", why, gone, (int)days, $"{how} You are in {PlaceName(State.InPort!)}, with the {State.Flagship} and {Player.Crew:0} men who still believe in you.");
+            var stashNote = State.CrewStash is { } stash ? $" Word reaches you that loyal hands hid part of your property at {PlaceName(stash.Port)}." : "";
+            Loss = new LossReport(captor is null ? "Marooned" : $"A prisoner of {Of(captor.Value)}", why, gone, (int)days, $"{how} You are in {PlaceName(State.InPort!)}, with the {State.Flagship} and {Player.Crew:0} men who still believe in you.{stashNote}");
         }
 
         SceneStep Face(string story)
@@ -560,9 +561,14 @@ public sealed partial class Career
     }
 
     /// <summary>A small ship and a few men, in the nearest place that will have you. The world has moved on meanwhile.</summary>
-    private void StartAgain(Nation? captor, double days)
+    private void StartAgain(Nation? captor, double days, double lostChest, bool loyalOfficer)
     {
         var start = Rules.Data.Start;
+        var fittingsBefore = State.Fittings.ToList();
+        var cargoBefore = Company.Cargo.ToDictionary(c => c.Key, c => c.Value);
+        var prizesBefore = State.Prizes.ToList();
+        var moraleBefore = Company.Morale;
+
         ClearTheSea();
         State.Prizes.Clear();
         State.Fittings.Clear();
@@ -575,6 +581,10 @@ public sealed partial class Career
         }
 
         var port = Rules.Data.Towns.Keys.Where(k => Refusal(k) is null).MinBy(k => (Rules.Chart.Places[k] - Player.Position).Length)!;
+        if (captor is not null)
+            StashCrewProperty(port, lostChest, fittingsBefore, cargoBefore, prizesBefore, loyalOfficer, moraleBefore);
+        else
+            State.CrewStash = null;
         var harbour = Rules.Chart.Map.Harbours[port];
         var ship = World.AddShip(Rules.Ships[start.Ship], harbour.Anchorage(), harbour.Seaward, start.Ship);
         World.TakeCommand(ship, keepOld: false);

@@ -48,6 +48,26 @@ public sealed partial class Career
         _ => null,
     };
 
+    /// <summary>Why a merchant refuses service even when the harbour itself admits your ship (PORT-11).</summary>
+    public string? MerchantRefusal(string port)
+    {
+        if (Refusal(port) is { } harbourClosed) return harbourClosed;
+        var town = Rules.Data.Towns[port];
+        var state = State.Ports[port];
+        var ruler = state.Ruler ?? town.Nation;
+        if (town.Haven || !IsCrown(ruler) || state.TreatyUntil > Day || UnderTruce(port)) return null;
+        var standing = State.Standing[ruler];
+        var strained = standing <= -15;
+        var heated = state.Heat >= 10;
+        if (!strained && !heated) return null;
+        if (Tier(Gear.Disguise) >= 1) return null;
+        if (RankOf(ruler) is not null) return null;
+        if (HasSpecialty(Specialty.Charm) && standing > -25 && state.Heat < 15) return null;
+        return strained
+            ? $"The merchant refuses to trade while {Of(ruler)} holds you in poor standing. A disguise, better standing, or a small settlement may open the counter."
+            : $"The merchant at {PlaceName(port)} refuses your custom while coastal patrols are watching this quay. A disguise or time offshore will ease it.";
+    }
+
     public Reply EnterPort()
     {
         if (!AtSea || Offing is not { } port) return Reply.No("There is no harbour here.");
@@ -73,6 +93,7 @@ public sealed partial class Career
         HearOfWars(port);
         AskAfterQuarry();
         SettleAccounts(port);
+        SettleMayorDispatches(port);
         OfficersInPort(port);
         FindWork(port);
         Desert();
@@ -164,6 +185,16 @@ public sealed partial class Career
     {
         if (State.InPort is not { } key) return Reply.No("You are at sea.");
         var port = HerePort;
+        if (MerchantRefusal(key) is { } refused)
+        {
+            if (good == Good.Provisions && Purse < BuyPrice(key, good) && Company.Cargo[good] < 2 && !port.Charity)
+            {
+                port.Charity = true;
+                Company.Cargo[good] += 3;
+                return Reply.Yes("The merchant looks at your men, sighs, and has three tons rolled down to the boat.");
+            }
+            return Reply.No(refused);
+        }
         var (bought, paid) = (0.0, 0.0);
 
         // A ton at a time, because each one makes the next dearer.
@@ -226,6 +257,7 @@ public sealed partial class Career
     public Reply Sell(Good good, double tons)
     {
         if (State.InPort is not { } key) return Reply.No("You are at sea.");
+        if (MerchantRefusal(key) is { } refused) return Reply.No(refused);
         var port = HerePort;
         var (sold, got) = (0.0, 0.0);
         while (sold < tons && Company.Cargo[good] >= 0.05)
@@ -329,7 +361,7 @@ public sealed partial class Career
         return Reply.Yes(paid < 1 ? $"{work}, at the crown's expense, in {days:0} days." : $"{work} for {paid:0} pesos, in {days:0} days.");
     }
 
-    public double Fetches(Prize prize) => Here is null && !VisitingHideout ? 0
+    public double Fetches(Prize prize) => Here is null && !VisitingHideout && VisitingSettlement is null ? 0
         : Math.Round(Rules.Ships[prize.Kind].Price * Rules.Data.Yard.Pays * (0.35 + 0.5 * prize.Hull + 0.15 * prize.Sails));
 
     /// <summary>What stops a prize being sold. Null when nothing does.</summary>
@@ -426,7 +458,10 @@ public sealed partial class Career
     public Reply Divide()
     {
         if (Retired) return Reply.No("Your career has ended.");
-        var name = State.InPort is { } key ? PlaceName(key) : VisitingHideout ? HomeCove?.Name : null;
+        var name = State.InPort is { } key ? PlaceName(key)
+            : VisitingHideout ? HomeCove?.Name
+            : VisitingSettlement is { Kind: SettlementKind.European or SettlementKind.Haven } settlement ? settlement.Name
+            : null;
         if (name is null) return Reply.No("The crew wants to be ashore with its money.");
         var share = Forecast();
         if (share.Chest + share.Extra < 1) return Reply.No("There is nothing to divide.");

@@ -38,11 +38,15 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         var chart = Career.Rules.Chart;
         if (landmarks)
         {
-            foreach (var (key, mark) in chart.Marks.Where(m => Career.HasLandmarkOnChart(m.Value)).OrderBy(m => (m.Value.Spot() - Career.Player.Position).Length))
+            foreach (var (key, mark) in chart.Marks
+                .Where(m => !Career.IsInactiveMinorLandmark(m.Key, m.Value) &&
+                    (Career.ActiveSettlement(m.Key) is { } s ? Career.HasSettlementOnChart(s) : Career.HasLandmarkOnChart(m.Value)))
+                .OrderBy(m => (m.Value.Spot() - Career.Player.Position).Length))
             {
                 var near = chart.Map.Harbours.MinBy(h => (h.Value.Town() - mark.Spot()).Length).Key;
                 var direction = CareerStage.Compass((mark.Spot() - chart.Map.Harbours[near].Town()).Bearing);
-                var entry = Choice($"{mark.Name}\n{direction} of {Career.PlaceName(near)}", () => Steer(key));
+                var kindTag = Career.ActiveSettlement(key) is { } active ? $"{Career.SettlementRoleTitle(active.Kind)} {active.Leader} · " : "";
+                var entry = Choice($"{mark.Name}\n{kindTag}{direction} of {Career.PlaceName(near)}", () => Steer(key));
                 entry.FocusEntered += () => view.Point(mark, near, key);
                 entry.MouseEntered += () => view.Point(mark, near, key);
                 ports.Add(entry);
@@ -645,7 +649,9 @@ public partial class ChartView(CareerStage stage) : Control
             }
             LabelPoint(at, h.Name, true);
         }
-        foreach (var m in Chart.Map.Landmarks.Where(Career.HasLandmarkOnChart)) LabelPoint(Local(m.Spot()), m.Name, false);
+        foreach (var (key, m) in Chart.Marks.Where(pair => !Career.IsInactiveMinorLandmark(pair.Key, pair.Value) &&
+            (Career.ActiveSettlement(pair.Key) is { } s ? Career.HasSettlementOnChart(s) : Career.HasLandmarkOnChart(pair.Value))))
+            LabelPoint(Local(m.Spot()), m.Name, false);
         DrawRect(inset, new Color("eedfbe"));
         DrawTextureRect(drawn!, inset, false);
         DrawRect(inset, Ui.Ink, false, 1.7f);
