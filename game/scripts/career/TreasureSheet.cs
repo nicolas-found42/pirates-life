@@ -6,7 +6,7 @@ namespace OnTheAccount.Game;
 public partial class TreasureSheet(CareerStage stage) : CareerSheet(stage)
 {
     protected override string Title => "Treasure and legends";
-    protected override string Subtitle => $"{Career.State.Treasures.Count(h => h.Solved)} sites searched   ·   {Career.State.LegendsSolved.Count} of four mysteries answered";
+    protected override string Subtitle => $"{Career.State.Treasures.Count(h => h.Solved) + Career.RivalCaches.Count(c => c.Hunt.Solved)} sites searched   ·   {Career.State.LegendsSolved.Count} of four mysteries answered";
     protected override string Picture => "scenes/tavern.jpg";
     protected override (float Left, float Right) Place => (.40f, .975f);
 
@@ -21,7 +21,7 @@ public partial class TreasureSheet(CareerStage stage) : CareerSheet(stage)
             Choice($"{hunt.Title}   ·   {(hunt.AtSea ? "Wreck" : "Ashore")}\n{line}", () => Pile.Open(new FieldChartSheet(Stage, hunt)));
         }
         Rule();
-        var locked = Career.State.Treasures.All(h => !h.Solved);
+        var locked = !Career.LegendsAvailable;
         Write("Sea legends", 22);
         if (locked) Write("Recover your first treasure to hear the four stories.", 17, Ui.Faded);
         foreach (var first in Career.State.Treasures.Where(h => h.Legend >= 0 && h.Chapter == 0))
@@ -32,6 +32,9 @@ public partial class TreasureSheet(CareerStage stage) : CareerSheet(stage)
             Choice($"{first.Title}   ·   {progress}", () => Pile.Open(new LegendSheet(Stage, first.Legend)),
                 locked ? "Recover a treasure first." : null);
         }
+        Rule();
+        var recovered = Career.RivalCaches.Count(cache => cache.Hunt.Solved);
+        Choice($"Rival caches   ·   {recovered} recovered", () => Pile.Open(new RivalCachesSheet(Stage)));
         Choice("Back", Back);
     }
 }

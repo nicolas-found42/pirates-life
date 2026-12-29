@@ -282,6 +282,7 @@ public partial class HideoutSheet(CareerStage stage) : CareerSheet(stage)
         Choice(recruits == 1 ? "Sign on one hand" : $"Sign on {recruits} hands", () => Say(Career.RecruitAtHideout(recruits), "stamp"),
             recruits <= 0 ? "Nobody is ready to sign on today." : null);
         Choice("Ask for news", () => Say(Career.HearHideoutRumours(), "page"));
+        Choice("Compare map fragments · Rival caches", () => Pile.Open(new RivalCachesSheet(Stage)));
     }
 
     private void Lookout()

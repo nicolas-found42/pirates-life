@@ -107,8 +107,9 @@ public sealed partial class Career
     private int WreckRemaining(TreasureHunt hunt)
     {
         if (!IsHistoryWreck(hunt)) return hunt.Reward;
+        var opening = hunt.Id == TreasureHunt.FleetId ? State.FleetSilverAvailable ?? hunt.Reward : hunt.Reward;
         var days = Math.Max(0, Date.DayNumber - (hunt.Id == TreasureHunt.QuakeId ? Earthquake : FleetLost).DayNumber);
-        return days >= WreckDays ? 0 : hunt.Reward - days / 30 * (hunt.Reward / 12);
+        return days >= WreckDays ? 0 : opening - days / 30 * (opening / 12);
     }
 
     private void TendHistory()
@@ -124,6 +125,7 @@ public sealed partial class Career
             if (today == FleetLost.AddDays(-7)) AnnounceSilverFleet();
             if (today == FleetLost)
             {
+                WreckSilverFleet();
                 State.FleetWreck = HistoryWreck(TreasureHunt.FleetId);
                 Note(LogKind.Sea, "The treasure fleet broke up off Florida. Spanish boats are already looking for silver.");
                 Record(State.Ports[SpanishDeparture], "Crews are fitting out to recover silver from the treasure fleet");
@@ -152,7 +154,7 @@ public sealed partial class Career
     {
         Note(LogKind.Sea, "The Spanish silver fleet is sailing into heavy weather in the Florida passage.");
         Record(State.Ports[SpanishDeparture], "The silver fleet is due to make for the Florida Channel");
-        if (!Rules.Chart.Map.Passages.ContainsKey("florida")) return;
+        if (State.SilverConvoy?.Year == FleetLost.Year || !Rules.Chart.Map.Passages.ContainsKey("florida")) return;
         var escort = State.Vessels.FirstOrDefault(v =>
             v.From == SpanishDeparture && v.Nation == Nation.Spain && v.Trade == Trade.Warship && Idle(v));
         if (escort is null) return;
@@ -297,7 +299,7 @@ public sealed partial class Career
         bool Valid(TreasureHunt? hunt, int id, bool enabled, DateOnly date)
         {
             if (hunt is null) return true;
-            if (!enabled || Date < date || hunt.Id != id || !hunt.Matched || hunt.Corrected || hunt.Bought ||
+            if (!enabled || Date < date || hunt.Id != id || hunt.CacheTitle is not null || !hunt.Matched || hunt.Corrected || hunt.Bought ||
                 HistoryWreck(id) is not { } expected || hunt.Mark != expected.Mark || hunt.Reference != expected.Reference ||
                 hunt.Options is not [var option] || option != hunt.Mark || hunt.Seed != expected.Seed ||
                 (hunt.Solved ? hunt.SalvagedPesos is null or <= 0 || hunt.SalvagedPesos > hunt.Reward : hunt.SalvagedPesos is not null))

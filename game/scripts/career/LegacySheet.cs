@@ -26,14 +26,16 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
         }
         Rule();
 
-        foreach (var line in fame) Source(line);
+        foreach (var line in fame) AddSource(Body, line);
         Choice("Back", Back);
         Foot.Say("Esc  back", "{B}  back");
     }
 
-    private void Source(FameLine line)
+    internal static void AddSource(VBoxContainer body, FameLine line)
     {
-        var row = Row(12);
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 12);
+        body.AddChild(row);
         var name = row.Text(line.Source, 17);
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -50,7 +52,7 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
         };
         meter.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, .12f) });
         meter.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Ui.Green });
-        Body.AddChild(meter);
+        body.AddChild(meter);
     }
 }
 
@@ -134,6 +136,7 @@ public partial class EpilogueSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         Write($"Final fame  ·  {Ending.Score:0.#}", 26, Ui.Green);
+        if (Ending.Occupation is { Length: > 0 } occupation) Write(occupation, 19, Ui.Faded);
         Rule();
         page = Math.Min(page, Pages - 1);
         foreach (var line in Ending.Lines.Skip(page * PerPage).Take(PerPage)) Write(line, 19);
@@ -145,6 +148,8 @@ public partial class EpilogueSheet(CareerStage stage) : CareerSheet(stage)
         });
 
         Choice("View final fame breakdown", () => Pile.Open(new LegacySheet(Stage)));
+        if (page + 1 == Pages)
+            Choice("Retirement roll", () => Pile.Open(new CareerRollSheet()));
         if (page > 0) Choice("Previous page", Back);
         if (Pages > 1) Foot.Say($"Page {page + 1} of {Pages}", $"Page {page + 1} of {Pages}");
     }

@@ -22,7 +22,7 @@ public partial class CareerStage(Career career) : SeaStage
     private int gunsLoaded;
     private bool wasReady, stormTold, asked;
     private bool shownEnding;
-    private bool savedEnding = career.Retired;
+    private bool savedEnding = career.LoadedWithEnding;
     private readonly List<Rect2> labels = [];
 
     public Career Career => career;

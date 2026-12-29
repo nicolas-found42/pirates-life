@@ -51,6 +51,7 @@ public partial class Main : Control
         menu.Add(column.Button("Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials())));
         menu.Add(column.Button("Options", () => sheets.Open(new OptionsSheet())));
         menu.Add(column.Button("Stage 0 prototypes", () => sheets.Open(new PrototypesSheet())));
+        menu.Add(column.Button("Retirement roll", () => sheets.Open(new CareerRollSheet())));
         menu.Add(column.Button("Quit", () => Sound.Finish(GetTree())));
         problem = column.Text(size: 17, colour: Ui.Red);
         problem.AutowrapMode = TextServer.AutowrapMode.WordSmart;

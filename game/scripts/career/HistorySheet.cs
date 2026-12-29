@@ -3,14 +3,16 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>Dated reports from the ports and the terms of the royal proclamation.</summary>
-public partial class HistorySheet(CareerStage stage) : CareerSheet(stage)
+public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) : CareerSheet(stage)
 {
     private bool? accepting;
     private bool answered;
     private int? selectedReport;
+    private bool readingConvoy = silverConvoy;
 
     private bool MayAnswer => Career.PardonPending && Career.CanSave && Career.Player.Fate == Fate.Afloat;
-    protected override string Title => MayAnswer || answered ? "The royal pardon" : "Caribbean chronicle";
+    protected override string Title => MayAnswer || answered ? "The royal pardon"
+        : readingConvoy ? "Silver convoy report" : "Caribbean chronicle";
     protected override string Subtitle => MayAnswer
         ? $"The king’s proclamation · {Career.Date:d MMMM yyyy}"
         : $"{Career.Date:d MMMM yyyy}";
@@ -34,6 +36,23 @@ public partial class HistorySheet(CareerStage stage) : CareerSheet(stage)
                 : "You refused the proclamation. English captains now have orders to hunt you.", 21);
             Choice("Continue", Back);
             return;
+        }
+
+        if (readingConvoy)
+        {
+            ReadConvoy();
+            return;
+        }
+
+        if (Career.SilverConvoyLead is { } lead)
+        {
+            Choice($"Silver convoy report\n{Observed(lead)}", () =>
+            {
+                readingConvoy = true;
+                Hush();
+                RefreshPage();
+            });
+            Rule();
         }
 
         var reports = Career.HistoryReports;
@@ -68,6 +87,31 @@ public partial class HistorySheet(CareerStage stage) : CareerSheet(stage)
             }
         }
         Choice("Back", Back);
+    }
+
+    private string Observed(SilverConvoyLead lead)
+    {
+        var days = Math.Max(0, Career.Date.DayNumber - lead.Observed.DayNumber);
+        var age = days switch { 0 => "today", 1 => "yesterday", _ => $"{days} days ago" };
+        return $"Reported {lead.Observed:d MMM yyyy} · {age}";
+    }
+
+    private void ReadConvoy()
+    {
+        if (Career.SilverConvoyLead is { } lead)
+        {
+            Write(Observed(lead), 16, Ui.Faded);
+            Write(lead.Source, 20);
+            Write($"{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)}", 24);
+            Write($"{lead.Ships} {(lead.Ships == 1 ? "ship" : "ships")} reported on this passage.", 19);
+            Write("This is the course the witness reported. The convoy may have sailed on.", 17, Ui.Faded);
+            Choice($"Plot for {Career.PlaceName(lead.To)} · {ChartSheet.TravelTime(Career, lead.To)}",
+                () => Pile.Open(new ChartSheet(Stage, destination: lead.To)),
+                Career.State.InPort == lead.To ? "You are already here. Watch the approaches." : null);
+        }
+        else Write("No witness has reported the convoy’s course.", 19, Ui.Faded);
+        Rule();
+        Choice("Back to the chronicle", Back);
     }
 
     private static string ReportDate(HistoryReport report) =>
@@ -123,8 +167,9 @@ public partial class HistorySheet(CareerStage stage) : CareerSheet(stage)
             RefreshPage();
             return;
         }
-        if (!MayAnswer && selectedReport is not null)
+        if (!MayAnswer && (readingConvoy || selectedReport is not null))
         {
+            readingConvoy = false;
             selectedReport = null;
             Hush();
             RefreshPage();
@@ -146,6 +191,8 @@ public partial class HistorySheet(CareerStage stage) : CareerSheet(stage)
         if (answer.Done)
         {
             accepting = null;
+            readingConvoy = false;
+            selectedReport = null;
             answered = true;
             Stage.SaveNow();
         }

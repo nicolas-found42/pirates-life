@@ -19,7 +19,8 @@ public sealed class PassagePilot(string destination, string? via = null)
         var chart = world.Sea.Chart!;
         var at = world.Player.Position;
         if (world.Engagement is not null || world.Clock != ClockSpeed.Travel) return "Action stations";
-        if (Arrived(world)) return chart.Marks.ContainsKey(Destination) ? "Landmark abeam" : "In the roadstead";
+        if (Arrived(world)) return chart.Marks.ContainsKey(Destination) ? "Landmark abeam"
+            : chart.Map.Passages.ContainsKey(Destination) ? "Passage reached" : "In the roadstead";
         if (world.Weather?.Storm is { } storm && (storm.Position - at).Length < storm.Radius + 130) return "Storm ahead";
         if (world.Player.Ashore || lastGain != 0 && world.Tick - lastGain > 90 * World.TicksPerSecond) return "Take the helm";
         return null;

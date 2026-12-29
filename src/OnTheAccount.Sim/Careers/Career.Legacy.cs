@@ -1,13 +1,17 @@
 namespace OnTheAccount.Sim;
 
 /// <summary>The end of one captain's career, recorded once with its date and final score.</summary>
-public sealed record CareerEnding(string Title, string[] Lines, double Score, int Age, DateOnly Date, bool Automatic);
+public sealed record CareerEnding(string Title, string[] Lines, double Score, int Age, DateOnly Date, bool Automatic)
+{
+    public string? Occupation { get; init; }
+}
 public sealed record FameLine(string Source, double Earned, double Weight);
 
 public sealed partial class CareerState
 {
     public FameLedger Fame { get; set; } = new();
     public CareerEnding? Epilogue { get; set; }
+    public Guid? RecordId { get; set; }
 }
 
 public sealed class FameLedger
@@ -33,6 +37,14 @@ public sealed partial class Career
 {
     public CareerEnding? Epilogue => State.Epilogue;
     public bool Retired => Epilogue is not null;
+    /// <summary>An ending created during migration still needs its first autosave.</summary>
+    public bool LoadedWithEnding { get; }
+
+    /// <summary>Give a player-facing career an identity before it can leave a record.</summary>
+    public void AssignCareerRecord()
+    {
+        if (!Retired) State.RecordId ??= Guid.NewGuid();
+    }
 
     public IReadOnlyList<FameLine> Fame
     {
@@ -103,6 +115,7 @@ public sealed partial class Career
         {
             var finds = 0;
             foreach (var treasure in State.Treasures) if (treasure.Solved) finds++;
+            foreach (var cache in State.RivalCaches) if (cache.Hunt.Solved) finds++;
             Credit(fame.Treasure, (double)finds / TreasureHunt.Count, 10);
         }
         if (fame.Companions.Progress < 1)
@@ -121,7 +134,7 @@ public sealed partial class Career
 
     private bool ValidLegacy()
     {
-        if (State.Fame is null) return false;
+        if (State.Fame is null || State.RecordId == Guid.Empty) return false;
         var total = 0.0;
         foreach (var (_, credit, weight) in FameSources())
         {
@@ -136,6 +149,7 @@ public sealed partial class Career
             State.Fame.Rivals.Progress != Math.Min(1, settled.Count / 5.0)) return false;
         return Epilogue is not { } ending || (!string.IsNullOrWhiteSpace(ending.Title)
             && ending.Lines is { Length: > 0 } && ending.Lines.All(line => !string.IsNullOrWhiteSpace(line))
+            && (ending.Occupation is null || !string.IsNullOrWhiteSpace(ending.Occupation))
             && ending.Score == total && ending.Age == Age && ending.Date == Date);
     }
 
@@ -195,6 +209,9 @@ public sealed partial class Career
                 : $"Sailors remembered how you settled your business with {profile.Name}.");
         }
         var finds = State.Treasures.Count(treasure => treasure.Solved);
+        var caches = State.RivalCaches.Count(cache => cache.Hunt.Solved);
+        if (caches > 0)
+            lines.Add(caches == 1 ? "You unearthed one rival’s buried fortune." : $"You unearthed the buried fortunes of {caches} rivals.");
         if (finds > 0)
             lines.Add($"You recovered {finds} {(finds == 1 ? "find" : "finds")} from torn charts and legends, and finished {State.LegendsSolved.Count} of the four legends.");
         var bond = State.Partners.MaxBy(Bond);
@@ -209,6 +226,8 @@ public sealed partial class Career
         lines.Add($"You ended your career with {Company.Fortune:N0} pesos in your own purse and {voyages} completed {(voyages == 1 ? "voyage" : "voyages")}.");
 
         var strongest = sources.MaxBy(line => line.Credit.Earned).Label;
+        var life = AshoreLife(strongest, score, Book.Ending);
+        lines.Add(life.Later);
         var heading = score < 10 ? "A Quiet Retirement" : strongest switch
         {
             "Wealth" => "A Fortune Made at Sea",
@@ -219,6 +238,26 @@ public sealed partial class Career
             "Relationships and officers" => "A Company That Stayed",
             _ => "A Harbour of Your Own",
         };
-        State.Epilogue = new CareerEnding(heading, lines.ToArray(), score, Age, Date, automatic);
+        State.Epilogue = new CareerEnding(heading, lines.ToArray(), score, Age, Date, automatic)
+        {
+            Occupation = life.Occupation,
+        };
+    }
+
+    private static (string Occupation, string Later) AshoreLife(string strongest, double score, AccountEnding account)
+    {
+        if (score < 10) return ("Ferry hand", "You crossed the harbour for a living and slept ashore each night.");
+        return strongest switch
+        {
+            "Wealth" when score >= 70 => ("Shipping investor", "You financed voyages for captains who could now afford to sail under their own names."),
+            "Wealth" => ("Quayside merchant", "You rented a warehouse and kept your own books for the first time."),
+            "Main story" when account == AccountEnding.Blackmail => ("Broker", "You kept a desk near the harbour. People who trusted you with a secret knew its price."),
+            "Main story" => ("Seamen’s advocate", "You heard the claims of sailors whose names had disappeared from the books and took their papers to court."),
+            "Rank" => ("Harbour commissioner", "You heard petitions from arriving captains and answered for the ships under your watch."),
+            "Rivals" => ("Convoy pilot", "You taught merchant captains where an ambush was likely and how to bring their ships home together."),
+            "Treasure and legends" => ("Chartmaker", "You drew the soundings and landmarks that the printed charts had missed."),
+            "Relationships and officers" => ("Schoolkeeper", "Your old companions helped you open a school for the children of working sailors."),
+            _ => ("Boatyard keeper", "You took small craft under cover and trained apprentices to keep them sound."),
+        };
     }
 }

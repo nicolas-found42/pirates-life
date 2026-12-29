@@ -66,6 +66,8 @@ public sealed partial class Career
         Consignment.Peace => "peace terms",
         Consignment.Envoy => "your envoy",
         Consignment.Payroll => "the garrison's payroll",
+        _ when IsSilverConvoyShip(ship) => ship.Trade == Trade.Warship ? "silver convoy escort"
+            : ship.Gold >= SilverPerTransport ? "carrying silver bullion" : "silver convoy transport",
         _ => ship.Hunting ? "hunting" : ship.Trade == Trade.Pirate ? "raiding" : ship.Trade == Trade.Warship ? "patrol" : "merchant",
     };
 

@@ -19,6 +19,25 @@ public sealed partial class CareerState
 
 public sealed partial class Career
 {
+    /// <summary>The largest working yard under the captain's home flag at embarkation.</summary>
+    public static string HomePort(CareerRules rules, Nation nation) =>
+        rules.Data.Towns.Where(pair => pair.Value.Nation == nation && !pair.Value.Haven &&
+            pair.Value.Yard > 0 && rules.Chart.Map.Harbours.ContainsKey(pair.Key))
+        .OrderByDescending(pair => pair.Value.Population)
+        .ThenBy(pair => pair.Key, StringComparer.Ordinal)
+        .Select(pair => pair.Key)
+        .FirstOrDefault() ?? rules.Data.Start.Port;
+
+    /// <summary>The crew compares its shares with the length of this particular voyage.</summary>
+    public Difficulty? SuggestedDifficulty(Division payout)
+    {
+        if (payout.Chest + payout.Extra < 1) return null;
+        var ratio = payout.Each / Math.Max(20, payout.Expected);
+        if (ratio >= 1.5 && State.Difficulty < Difficulty.Terror) return State.Difficulty + 1;
+        if (ratio < .6 && State.Difficulty > Difficulty.Landsman) return State.Difficulty - 1;
+        return null;
+    }
+
     public static readonly DateOnly LastDay = new(1722, 12, 31);
     public int Age => 20 + Math.Clamp(Date.Year - Rules.Data.Start.Year, 0, 32);
 

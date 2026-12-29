@@ -27,12 +27,13 @@ public partial class NewCareerSheet : Sheet
     private CaptainProfile profile = new(Gender.Man, 0, Nation.France, Specialty.Gunnery);
     private Difficulty difficulty = Difficulty.AbleSeaman;
     private int names;
-    private bool single;
+    private bool single, homePort;
+    private string Departure => homePort ? Career.HomePort(Session.Rules, profile.Nation) : start.Port;
     private LineEdit? box;
 
     public override bool Typing => box?.HasFocus() == true;
     protected override string Title => "A new career";
-    protected override string Subtitle => $"{Session.Rules.Chart.Map.Harbours[start.Port].Name}, {start.Year} · {start.Crew} hands and {start.Fortune:N0} pesos aboard the {start.ShipName}";
+    protected override string Subtitle => $"{Session.Rules.Chart.Map.Harbours[Departure].Name}, {start.Year} · {start.Crew} hands and {start.Fortune:N0} pesos aboard the {start.ShipName}";
     protected override string Portrait => CaptainPortrait.Key(profile);
     protected override (float Left, float Right) Place => (0.28f, 0.72f);
 
@@ -52,6 +53,15 @@ public partial class NewCareerSheet : Sheet
         Choice($"Portrait · {CaptainPortrait.Name(profile.Portrait)}", ChoosePortrait);
         Choice($"Nation · {Nations.First(n => n.Value == profile.Nation).Name}",
             () => Choose("Nation", profile.Nation, Nations, nation => profile = profile with { Nation = nation }));
+        var harbours = Session.Rules.Chart.Map.Harbours;
+        var home = Career.HomePort(Session.Rules, profile.Nation);
+        if (home != start.Port)
+            Choice($"Departure · {harbours[Departure].Name}", () =>
+                Choose("Departure", homePort, new (bool, string, string)[]
+                {
+                    (false, harbours[start.Port].Name, "Set out from the free port among privateers."),
+                    (true, harbours[home].Name, $"Find local work and charts in this {Career.Adjective(profile.Nation)} harbour."),
+                }, value => homePort = value));
         var specialty = Specialties.First(s => s.Value == profile.Specialty);
         Choice($"Specialty · {specialty.Name}\n{specialty.Detail}",
             () => Choose("Specialty", profile.Specialty, Specialties, skill => profile = profile with { Specialty = skill }));
@@ -121,7 +131,9 @@ public partial class NewCareerSheet : Sheet
         else
         {
             var seed = DevCapture.Argument("seed") is { } given ? ulong.Parse(given) : (ulong)Time.GetUnixTimeFromSystem();
-            Prototypes.Show(GetTree(), new CareerStage(new Career(Session.Rules, seed, single, name, profile, difficulty)));
+            var career = new Career(Session.Rules, seed, single, name, profile, difficulty, homePort);
+            career.AssignCareerRecord();
+            Prototypes.Show(GetTree(), new CareerStage(career));
         }
     }
 }

@@ -22,7 +22,7 @@ public sealed partial class Career
     private bool trackingFame;
 
     public Career(CareerRules rules, ulong seed, bool singleSave = false, string? captain = null,
-        CaptainProfile? profile = null, Difficulty difficulty = Difficulty.AbleSeaman)
+        CaptainProfile? profile = null, Difficulty difficulty = Difficulty.AbleSeaman, bool homePort = false)
     {
         if (!ValidCaptain(profile ?? CaptainProfile.Original, difficulty)) throw new ArgumentException("Invalid captain or difficulty.");
         Rules = rules;
@@ -46,18 +46,20 @@ public sealed partial class Career
         if (profile is not null) State.Standing[profile.Nation] = 5;
         DrawUpPacts();
         Company.Cargo[Good.Provisions] = start.Provisions;
-        var harbour = rules.Chart.Map.Harbours[start.Port];
+        var departure = homePort && profile is not null ? HomePort(rules, profile.Nation) : start.Port;
+        var harbour = rules.Chart.Map.Harbours[departure];
         var ship = World.AddShip(rules.Ships[start.Ship], harbour.Anchorage(), harbour.Seaward, start.Ship);
         ship.Fit(crew: start.Crew);
         FillTheSea();
         StartRivals(seed);
-        DrawTreasures(seed);
+        DrawTreasures(seed, departure);
+        DrawRivalCaches(departure);
         SetSpirits();
-        State.InPort = start.Port;
+        State.InPort = departure;
         ApplyCaptainEffects();
-        OfficersInPort(start.Port);
-        CallOnContacts(start.Port);
-        FindWork(start.Port);
+        OfficersInPort(departure);
+        CallOnContacts(departure);
+        FindWork(departure);
         trackingFame = true;
         if (profile is not null) Note(LogKind.Port, $"Your name still carries some weight in {The(profile.Nation)}.", "standing +5");
         Note(LogKind.Port, $"{start.Year}. You have the {start.ShipName}, {start.Crew} men and {start.Fortune:0} pesos.");
@@ -226,6 +228,7 @@ public sealed partial class Career
             // One of the others may have taken her a moment ago.
             if (World.Find(vessel.Ship) is not { } ship) continue;
             MoveVessel(vessel, ship.Position);
+            ConvoyWitnessed(vessel);
             RivalWitnessed(vessel);
             LookTwice(vessel, ship, 0.25);
             if (World.Engagement is { } fight && (fight.Opponents.Contains(ship) || fight.Allies.Contains(ship))) continue;
@@ -450,6 +453,7 @@ public sealed partial class Career
     {
         Rules = rules;
         State = file.Career;
+        LoadedWithEnding = Retired;
         if (!ValidCaptain(State.Profile, State.Difficulty)) throw new InvalidDataException("The captain or difficulty is invalid.");
         luck = new SimRandom(State.Luck);
         World = new World(rules.Tuning, rules.Sea, 0, rules.Weather, rules.Data.Start.Year) { DayLimit = LastInstant(rules) };
@@ -530,6 +534,8 @@ public sealed partial class Career
         ValidateAccount();
         if (file.Version < 7 && State.Treasures.Count == 0) DrawTreasures(State.Luck);
         ValidateTreasures();
+        if (RivalCaches.Count == 0) DrawRivalCaches();
+        ValidateRivalCaches();
         ValidateHideout();
         ValidateRaids();
         if (file.Version < 8)
@@ -537,7 +543,7 @@ public sealed partial class Career
             UpgradeHistory();
             UpgradeLegacy();
         }
-        if (!ValidHistory() || !ValidLegacy()) throw new InvalidDataException("The chronicle or captain’s record is invalid.");
+        if (!ValidHistory() || !ValidSilverConvoy() || !ValidLegacy()) throw new InvalidDataException("The chronicle or captain’s record is invalid.");
         ApplyCaptainEffects();
         trackingFame = true;
         FinishIfDue();

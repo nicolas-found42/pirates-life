@@ -5,6 +5,46 @@ namespace OnTheAccount.Tests;
 
 public sealed class CareerBoundaryTests
 {
+    [Theory]
+    [InlineData(Nation.England, "barbados")]
+    [InlineData(Nation.Spain, "havana")]
+    [InlineData(Nation.France, "martinique")]
+    [InlineData(Nation.Netherlands, "curacao")]
+    public void A_home_start_opens_local_work_and_a_nearby_chart_without_a_free_commission(Nation nation, string home)
+    {
+        var profile = new CaptainProfile(Gender.Woman, 1, nation, Specialty.Navigation);
+        var career = new Career(GameData.Rules, 7, profile: profile, homePort: true);
+        Assert.Equal(home, career.State.InPort);
+        Assert.Equal(nation, career.RulerOf(home));
+        Assert.Equal(0, career.With(nation).Rank);
+        Assert.Equal(career.Rules.Chart.Map.Harbours[home].Anchorage(), career.Player.Position);
+        Assert.NotEmpty(career.Offers);
+        var cache = career.RivalCaches[0];
+        Assert.Equal(home, cache.Sources[0]);
+        Assert.True(career.ReadCacheFragment(cache, 0).Done);
+        var saved = career.Save();
+        var copy = Career.Load(GameData.Rules, saved, home);
+        Assert.Equal(saved, copy.Save());
+        Assert.True(copy.LeavePort().Done);
+        Assert.Equal(home, copy.Offing);
+        Assert.Equal("tortuga", new Career(GameData.Rules, 7, profile: profile).State.InPort);
+    }
+
+    [Fact]
+    public void Advice_follows_how_the_crew_fared_and_respects_both_difficulty_limits()
+    {
+        var career = NationTests.Start();
+        Assert.Null(career.SuggestedDifficulty(career.Forecast()));
+        var pay = career.Forecast() with { Chest = 2000, Expected = 50 };
+        Assert.Equal(Difficulty.SeaDog, career.SuggestedDifficulty(pay with { Each = 75 }));
+        Assert.Null(career.SuggestedDifficulty(pay with { Each = 50 }));
+        Assert.Equal(Difficulty.Landsman, career.SuggestedDifficulty(pay with { Each = 10 }));
+        Assert.True(career.ChangeDifficulty(Difficulty.Landsman).Done);
+        Assert.Null(career.SuggestedDifficulty(pay with { Each = 10 }));
+        Assert.True(career.ChangeDifficulty(Difficulty.Terror).Done);
+        Assert.Null(career.SuggestedDifficulty(pay with { Each = 75 }));
+    }
+
     [Fact]
     public void Origin_is_a_starting_tie_and_profile_and_single_save_survive_a_reload()
     {
@@ -55,11 +95,14 @@ public sealed class CareerBoundaryTests
         old.Career.Calendar = day;
         var late = old with { World = old.World with { Day = day } };
         var career = Career.Load(GameData.Rules, DataFile.Write(late), "Old salt");
+        Assert.False(career.LoadedWithEnding);
         Assert.Equal(Career.LastDay.AddDays(12), career.Epilogue?.Date);
         var saved = career.Save();
         new CareerBot(career, raids: false).Play(365);
         Assert.Equal(saved, career.Save());
-        Assert.Equal(saved, Career.Load(GameData.Rules, saved, "Old salt").Save());
+        var reopened = Career.Load(GameData.Rules, saved, "Old salt");
+        Assert.True(reopened.LoadedWithEnding);
+        Assert.Equal(saved, reopened.Save());
     }
 
     [Fact]

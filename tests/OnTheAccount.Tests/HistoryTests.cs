@@ -41,6 +41,17 @@ public sealed class HistoryTests
     }
 
     [Fact]
+    public void The_fleet_wreck_cannot_be_repriced_as_a_rival_cache()
+    {
+        var career = NationTests.Start();
+        Jump(career, new DateOnly(1715, 7, 30));
+        career.Pass(1);
+        var file = JsonNode.Parse(career.Save())!;
+        file["career"]!["fleetWreck"]!["cacheTitle"] = "A rival’s cache";
+        Assert.Throws<DataFileException>(() => Career.Load(career.Rules, file.ToJsonString(), "Mixed chart"));
+    }
+
+    [Fact]
     public void Florida_salvage_race_pays_the_remaining_silver_after_reload()
     {
         var career = NationTests.Start();

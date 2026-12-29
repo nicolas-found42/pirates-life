@@ -1,6 +1,6 @@
 # Stage 7 playtest
 
-[Design §§20–21 and 28](../design/game-design.md) ask for a reason to keep earning gold late in a career. Try using your first cache to fund a storehouse, then decide how much of your share you would spend on building and defending the cove. This guide includes puzzle solutions. Keep a separate copy of an older career before saving over it. Stage 7 reads versions 1–6 and writes version 7.
+[Design §§20–21 and 28](../design/game-design.md) ask for a reason to keep earning gold late in a career. Try using your first cache to fund a storehouse, then decide how much of your share you would spend on building and defending the cove. This guide includes puzzle solutions. Keep a separate copy of an older career before saving over it. The Stage 7 release writes version 7. The rival caches below arrived in [Stage 8](stage-8.md), which also reads older saves and writes version 8.
 
 ## Follow a torn chart
 
@@ -10,6 +10,14 @@ Open **Contacts and leads → Treasure and legends** in Tortuga. At sea start wi
 2. Take six hands beyond the sailing crew. Follow **Sailors’ cairn → Reed ford → Twin stones**. Watch the marker, hours and provisions. On a second attempt try a wrong turn, leave the expedition, save and return. The spent route should stay crossed out. Time the search from landing to recovery against the five-minute design target.
 3. Check that the crew chest grew by 1,800 pesos and the captain’s purse stayed put. Reopening the find must pay nothing.
 4. In a separate seed 7 start, buy **Salt in the strongbox**. Try the ink line at 299°. Ask the pilot in port to check it and try 185° toward Skull Rock. Reload and check that the corrected line survives. On another seed, compare the sites.
+
+## Hunt a rival’s buried fortune
+
+In a seed 7 start at Tortuga, go to **The Turned Turtle → Meet a chart dealer → Laurens de Graaf’s cache**. Buy the coastline for 90 pesos. The sketch shows one quarter. You can try a match now. A wrong choice costs six hours and stays crossed out after a reload.
+
+For the whole chart, collect the remaining pieces from Santo Domingo, Petit-Goâve and Léogâne. The four sellers charge 570 pesos altogether. You can also buy the bearing at a hideout tavern or claim it after bringing the rival to terms. New names enter the list as their years arrive.
+
+Match **C · Santa Laura**, plot the anchorage and land. Choose **Sailors’ cairn → Low stone bridge → Lime kiln**. The crew receives 5,600 pesos once. Check the rival’s grudge and reopen the journal. All four legends should be open even if this is your first find.
 
 ## Recover a wreck and solve a legend
 

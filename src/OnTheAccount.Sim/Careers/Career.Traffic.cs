@@ -138,6 +138,7 @@ public sealed partial class Career
             Launch(due.Nation, due.Trade, first: false);
         }
 
+        TendSilverConvoy();
         var summer = Passage.HurricaneSeason(Date);
         foreach (var ship in State.Vessels)
         {
@@ -146,7 +147,7 @@ public sealed partial class Career
             if (ship.Ship < 0 && luck.Chance(summer ? .0024 : .00025))
                 ship.Sails *= .8;
         }
-        foreach (var vessel in State.Vessels.Where(v => v.Lying && v.Id != State.Consort?.Vessel && v.SailsOn <= Day && !Waiting(v) && !Blockaded(v.From) && !RivalStaysInPort(v)).ToArray()) SetOut(vessel);
+        foreach (var vessel in State.Vessels.Where(v => v.Lying && v.Id != State.Consort?.Vessel && v.SailsOn <= Day && !IsSilverConvoyShip(v) && !Waiting(v) && !Blockaded(v.From) && !RivalStaysInPort(v)).ToArray()) SetOut(vessel);
         MeetAtSea();
     }
 
@@ -159,6 +160,7 @@ public sealed partial class Career
         var charter = SubscriberShipLost(vessel);
         RivalGone(vessel);
         State.Vessels.RemoveAt(index);
+        SilverShipLost(vessel);
         ExpireInterceptionOffer(vessel);
         Missed(vessel);
         Accounted(vessel, byPlayer);
@@ -291,7 +293,10 @@ public sealed partial class Career
         (vessel.Hull, vessel.Sails) = (1, 1);
         vessel.Crew = Math.Max(vessel.Crew, Math.Round(FullCrew(vessel.Trade, kind) * Math.Max(0.5, Rules.Temperaments[vessel.Temper].Manned)));
         vessel.Guns = Math.Max(vessel.Guns, (int)Math.Ceiling(kind.Guns * Rules.Temperaments[vessel.Temper].Manned / 2) * 2);
-        if (vessel.Dispatch?.Purpose != Consignment.Payroll) vessel.Gold = Gold(vessel.Trade, vessel.Kind);
+        // Silver stays in the vault through the ports and is unloaded abroad.
+        var deliveredSilver = vessel.To == FloridaChannel && State.SilverConvoy?.Leg == SilverConvoyLeg.Outbound;
+        if (vessel.Dispatch?.Purpose != Consignment.Payroll && (!IsSilverConvoyShip(vessel) || deliveredSilver))
+            vessel.Gold = Gold(vessel.Trade, vessel.Kind);
         vessel.SailsOn = Day + (IsPort(vessel.To) ? traffic.Layover : traffic.Abroad) * luck.Range(0.34, 1);
         // She ran in for shelter with orders still to carry out, or found nobody and wants news.
         if (vessel.Dispatch is not null || Concerning(vessel) is { Kind: Errand.Escort }) vessel.SailsOn = Day + 2;
@@ -309,6 +314,11 @@ public sealed partial class Career
         else if (to is null) Patrol(vessel);
         else vessel.To = to;
         SealOrders(vessel);
+        BeginVoyage(vessel);
+    }
+
+    private void BeginVoyage(Vessel vessel)
+    {
         var start = Rules.Chart.Places[vessel.From];
         vessel.Way = (Rules.Chart.Places[vessel.To] - start).Length < 3000 ? [.. Rules.Chart.Route(vessel.From, vessel.To)] :
             [.. Plot(vessel.From, start, vessel.To, Rules.Ships[vessel.Kind], vessel.Sails, local: false).Way];
