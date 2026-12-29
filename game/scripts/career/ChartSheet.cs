@@ -79,13 +79,13 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         });
         LinkHorizontal(zoomOut, zoomIn, zoomReset);
         var layerRow1 = Row(6);
-        var eventsBtn = CompactButton(layerRow1, $"{(filters.Events ? "●" : "○")} Events", () =>
+        var eventsBtn = ToggleChip(layerRow1, "Events", filters.Events, () =>
         {
             filters.Events = !filters.Events;
             view.QueueRedraw();
             Refresh();
         });
-        var romanceBtn = CompactButton(layerRow1, $"{(filters.Romance ? "●" : "○")} Romance", () =>
+        var romanceBtn = ToggleChip(layerRow1, "Romance", filters.Romance, () =>
         {
             filters.Romance = !filters.Romance;
             view.QueueRedraw();
@@ -93,13 +93,13 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         });
         LinkHorizontal(eventsBtn, romanceBtn);
         var layerRow2 = Row(6);
-        var soldiersBtn = CompactButton(layerRow2, $"{(filters.Soldiers ? "●" : "○")} Soldiers", () =>
+        var soldiersBtn = ToggleChip(layerRow2, "Soldiers", filters.Soldiers, () =>
         {
             filters.Soldiers = !filters.Soldiers;
             view.QueueRedraw();
             Refresh();
         });
-        var wealthBtn = CompactButton(layerRow2, $"{(filters.Wealth ? "●" : "○")} Wealth", () =>
+        var wealthBtn = ToggleChip(layerRow2, "Wealth", filters.Wealth, () =>
         {
             filters.Wealth = !filters.Wealth;
             view.QueueRedraw();
@@ -193,6 +193,15 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
     {
         var btn = row.Button(label, pressed, 14);
         btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (btn is InkButton ink) ink.SetCompact(58 * Ui.Scale);
+        return btn;
+    }
+
+    private static Button ToggleChip(HBoxContainer row, string label, bool active, Action pressed)
+    {
+        var btn = row.Button(label, pressed, 14);
+        btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (btn is InkButton ink) ink.SetTab(active);
         return btn;
     }
 

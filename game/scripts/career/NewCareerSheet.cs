@@ -42,19 +42,20 @@ public partial class NewCareerSheet : Sheet
 
     protected override void Fill()
     {
-        Write("Captain’s name", 18);
+        Section("Captain");
+        Write("Captain’s name", 16, Ui.Faded);
         box = new LineEdit { Text = captain, MaxLength = 28, PlaceholderText = "Enter a name" };
         box.AddThemeFontSizeOverride("font_size", Ui.Points(25));
         Ui.StyleInput(box);
-        box.CustomMinimumSize = new Vector2(0, 46);
+        box.CustomMinimumSize = new Vector2(0, 44);
         box.TextChanged += text => captain = text;
         box.TextSubmitted += _ => Begin();
         Body.AddChild(box);
         Choice("Another name", SuggestName);
-        Rule();
         Choice($"Gender · {profile.Gender}", () => Choose("Gender", profile.Gender,
             [(Gender.Man, "Man", ""), (Gender.Woman, "Woman", "")], gender => profile = profile with { Gender = gender }));
         Choice($"Portrait · {CaptainPortrait.Name(profile.Portrait)}", ChoosePortrait);
+        Section("Voyage & rules");
         var era = Career.EraFor(eraYear);
         var eras = Career.HistoricalEras.Select(e => (e.Year, $"{e.Year} — {e.Name}", e.Summary)).ToArray();
         Choice($"Historical era · {era.Year} — {era.Name}\n{era.Summary}",
@@ -83,13 +84,20 @@ public partial class NewCareerSheet : Sheet
             single = !single;
             Refresh();
         });
-        Rule();
-        Choice("Begin", Begin);
         Choice("Back", Back);
+
+        var startBtn = Footer.Button("Set sail", Begin, 25);
+        startBtn.CustomMinimumSize = new Vector2(0, 66);
+        if (startBtn is InkButton ink)
+        {
+            ink.Prominent = true;
+            ink.Caption = "Begin career  →";
+            ink.Alignment = HorizontalAlignment.Left;
+        }
         Foot.Say("Esc  back", "{B}  back");
     }
 
-    protected override Control First(List<Control> all) => all.OfType<Button>().First(b => b.Text == "Begin");
+    protected override Control First(List<Control> all) => all.OfType<Button>().FirstOrDefault(b => b.Text == "Set sail") ?? all[0];
 
     private void SuggestName()
     {

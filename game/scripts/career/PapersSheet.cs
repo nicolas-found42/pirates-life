@@ -24,11 +24,13 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
-        var tabs = Row();
+        var tabs = Row(6);
         for (var i = 0; i < Pages.Length; i++)
         {
             var index = i;
-            tabs.Button(i == page ? $"▶ {Pages[i]}" : Pages[i], () => Turn(index - page), 18).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var btn = tabs.Button(Pages[i], () => Turn(index - page), 18);
+            btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            if (btn is InkButton ink) ink.SetTab(i == page);
         }
 
         switch (page)
@@ -172,7 +174,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         foreach (var line in Career.Log.Reverse().Take(80))
         {
             var row = Row(10);
-            row.Text(CareerHud.Mark(line.Kind), 17, Ui.Red).CustomMinimumSize = new Vector2(22, 0) * Ui.Scale;
+            row.Glyph(CareerHud.LogIcon(line.Kind), 16f);
             var date = Career.ReportDay(line.Day);
             row.Text($"{date:d MMM yyyy}", 15, Ui.Faded).CustomMinimumSize = new Vector2(100, 0) * Ui.Scale;
             var text = row.Text(Figures && line.Change is { } change ? $"{line.Text} ({change})" : line.Text, 17);

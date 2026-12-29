@@ -13,6 +13,7 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
     protected override string Title => WorldInBattle ? "Fleet orders" : "Your fleet";
     protected override string Subtitle => $"{Career.FleetCount} of 6 ships · {Career.State.Officers.Count} of {OnTheAccount.Sim.Career.OfficerCapacity} officers";
     protected override (float Left, float Right) Place => (0.20f, 0.80f);
+    protected override bool Compact => true;
 
     private bool WorldInBattle => Career.World.Engagement is not null;
 
@@ -37,13 +38,14 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
             return;
         }
 
-        var tabs = Row();
+        var tabs = Row(6);
         for (var i = 0; i < Pages.Length; i++)
         {
             var tab = i;
-            var button = tabs.Button(tab == page ? $"▶ {Pages[tab]}" : Pages[tab], () => Turn(tab - page), 18);
+            var button = tabs.Button(Pages[tab], () => Turn(tab - page), 18);
             button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            if (button is InkButton ink) ink.SetTab(tab == page);
         }
 
         switch (page)

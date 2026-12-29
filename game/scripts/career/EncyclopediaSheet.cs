@@ -93,12 +93,13 @@ public partial class EncyclopediaSheet(string? initialArticleId = null) : Sheet
     private Button AddCategoryButton(HBoxContainer row, string? category, string label)
     {
         var active = string.Equals(activeCategory, category, StringComparison.OrdinalIgnoreCase);
-        var btn = row.Button(active ? $"▶ {label}" : label, () =>
+        var btn = row.Button(label, () =>
         {
             activeCategory = category;
             RefreshPage();
         }, 16);
         btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (btn is InkButton ink) ink.SetTab(active);
         return btn;
     }
 

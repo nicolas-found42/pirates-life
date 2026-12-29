@@ -11,8 +11,8 @@ public partial class FortView : Node3D
     private readonly Label3D name = new()
     {
         Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, NoDepthTest = true,
-        Font = Ui.Heading, FontSize = 38, OutlineSize = 13, OutlineModulate = Ui.Ink,
-        Modulate = Ui.Paper, PixelSize = 0.00065f,
+        Font = Ui.Heading, FontSize = 36, OutlineSize = 8, OutlineModulate = new Color("1f1710", 0.92f),
+        Modulate = Ui.PaperLight, PixelSize = 0.00062f,
     };
     private readonly Sprite3D colours = new()
     {

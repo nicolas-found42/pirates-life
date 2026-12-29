@@ -1,0 +1,1085 @@
+{
+  "format": "vectorcraft",
+  "version": 5,
+  "generator": "VectorCraft 0.27.0",
+  "pdfCompatible": true,
+  "preview": {
+    "mime": "image/png",
+    "data": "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AggAAAAAoAACAAAAACiAAAAAAAAKIAAAAACAAggAAAAAoAACAAAAACiAAAAAAAAKIAAAAACAAggAAAAAoAACAAAAACiAAAAAAAAKIAAAAACAAggAAAAAoAACAAAAACiAAAAAAAAKIAAAAACAAggAAAAAoAACAAAAACjAfwEAAP//7NpBEQAACMMwDv+i8UETB/v2tgMAAAC8t+8XAgAAAAIAAAAAFHgAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAAAAAAAQIAAAAABAgAAAAAECAAAAAAQIAAAAAAAAECAAAAAAQIAAAAABAgAAAAAECAAAAAAAABAgAAAAAECAAAAAAQIAAAAABAgAAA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"
+  },
+  "pdf": {
+    "mime": "application/pdf",
+    "data": "JVBERi0xLjcKJYCAgIAKCjEgMCBvYmoKPDwvVHlwZS9QYWdlcy9Db3VudCAxL0tpZHNbMyAwIFJdPj4KZW5kb2JqCjIgMCBvYmoKPDwvUHJvY1NldFsvUERGL1RleHQvSW1hZ2VDL0ltYWdlQl0+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUmVzb3VyY2VzIDIgMCBSL01lZGlhQm94WzAgMCA2NCA2NF0vQmxlZWRCb3hbMCAwIDY0IDY0XS9UcmltQm94WzAgMCA2NCA2NF0vUGFyZW50IDEgMCBSL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDEzMC9GaWx0ZXIvRmxhdGVEZWNvZGU+PgpzdHJlYW0KeJytjj0KAkEUg/s5RS7g8H5n3pxAsFs9gqAiu8XaeH15i2xlafWFhJCsYBAIh0QzXBdQZZdhzAGq2qJJt5YyQtQVrztUwIQFTlDDDB07PSm+c/PZvvnWm8uj3MpU1p/b2sVtcEri0ahHjlMnjxDD+QiphjcYJzCef/hyKdMHKiw0tAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwvVGl0bGUoaWNvbl91cCkvQ3JlYXRvcihWZWN0b3JDcmFmdCkvUHJvZHVjZXIoVmVjdG9yQ3JhZnQpL01vZERhdGUoRDoyMDI2MTIyOTE4MzYzMFopL0NyZWF0aW9uRGF0ZShEOjIwMjYxMjI5MTgzNjMwWik+PgplbmRvYmoKNiAwIG9iago8PC9MZW5ndGggMTEyNS9UeXBlL01ldGFkYXRhL1N1YnR5cGUvWE1MPj4Kc3RyZWFtCjw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+PHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0ieG1wLXdyaXRlciI+PHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj48cmRmOkRlc2NyaXB0aW9uIHJkZjphYm91dD0iIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iICB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iICB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgIHhtbG5zOnhtcFRQZz0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL3QvcGcvIiAgeG1sbnM6cGRmPSJodHRwOi8vbnMuYWRvYmUuY29tL3BkZi8xLjMvIiA+PGRjOnRpdGxlPjxyZGY6QWx0PjxyZGY6bGkgeG1sOmxhbmc9IngtZGVmYXVsdCI+aWNvbl91cDwvcmRmOmxpPjwvcmRmOkFsdD48L2RjOnRpdGxlPjx4bXA6Q3JlYXRvclRvb2w+VmVjdG9yQ3JhZnQ8L3htcDpDcmVhdG9yVG9vbD48cGRmOlByb2R1Y2VyPlZlY3RvckNyYWZ0PC9wZGY6UHJvZHVjZXI+PGRjOmxhbmd1YWdlPjxyZGY6QmFnPjxyZGY6bGk+ZW4tVVM8L3JkZjpsaT48L3JkZjpCYWc+PC9kYzpsYW5ndWFnZT48eG1wOk1vZGlmeURhdGU+MjAyNi0xMi0yOVQxODozNjozMCswMDowMDwveG1wOk1vZGlmeURhdGU+PHhtcDpDcmVhdGVEYXRlPjIwMjYtMTItMjlUMTg6MzY6MzArMDA6MDA8L3htcDpDcmVhdGVEYXRlPjx4bXBUUGc6TlBhZ2VzPjE8L3htcFRQZzpOUGFnZXM+PGRjOmZvcm1hdD5hcHBsaWNhdGlvbi9wZGY8L2RjOmZvcm1hdD48eG1wTU06SW5zdGFuY2VJRD5qTXl1aTFmUE4vZXNXU1R5a21qT2t3PT08L3htcE1NOkluc3RhbmNlSUQ+PHhtcE1NOkRvY3VtZW50SUQ+ak15dWkxZlBOL2VzV1NUeWttak9rdz09PC94bXBNTTpEb2N1bWVudElEPjx4bXBNTTpSZW5kaXRpb25DbGFzcz5kZWZhdWx0PC94bXBNTTpSZW5kaXRpb25DbGFzcz48cGRmOlBERlZlcnNpb24+MS43PC9wZGY6UERGVmVyc2lvbj48L3JkZjpEZXNjcmlwdGlvbj48L3JkZjpSREY+PC94OnhtcG1ldGE+PD94cGFja2V0IGVuZD0iciI/PgplbmRzdHJlYW0KZW5kb2JqCjcgMCBvYmoKPDwvVmlld2VyUHJlZmVyZW5jZXM8PC9EaXNwbGF5RG9jVGl0bGUgdHJ1ZT4+L1R5cGUvQ2F0YWxvZy9QYWdlcyAxIDAgUi9NZXRhZGF0YSA2IDAgUi9MYW5nKGVuLVVTKT4+CmVuZG9iagp4cmVmCjAgOAowMDAwMDAwMDAwIDY1NTM1IGYNCjAwMDAwMDAwMTYgMDAwMDAgbg0KMDAwMDAwMDA2NyAwMDAwMCBuDQowMDAwMDAwMTIwIDAwMDAwIG4NCjAwMDAwMDAyNTMgMDAwMDAgbg0KMDAwMDAwMDQ1MSAwMDAwMCBuDQowMDAwMDAwNTg4IDAwMDAwIG4NCjAwMDAwMDE3ODkgMDAwMDAgbg0KdHJhaWxlcgo8PC9TaXplIDgvUm9vdCA3IDAgUi9JbmZvIDUgMCBSL0lEWyhqTXl1aTFmUE4vZXNXU1R5a21qT2t3PT0pKGpNeXVpMWZQTi9lc1dTVHlrbWpPa3c9PSldPj4Kc3RhcnR4cmVmCjE5MDQKJSVFT0Y="
+  },
+  "document": {
+    "version": 3,
+    "title": "icon_up",
+    "units": "Pixels",
+    "rulers": "artboard",
+    "color_mode": "Rgb",
+    "artboards": [
+      {
+        "id": 1,
+        "name": "Artboard 1",
+        "rect": {
+          "x0": 0.0,
+          "y0": 0.0,
+          "x1": 64.0,
+          "y1": 64.0
+        },
+        "show_center_mark": false,
+        "show_cross_hairs": false
+      }
+    ],
+    "layers": [
+      {
+        "id": 1,
+        "name": "Layer 1",
+        "kind": {
+          "type": "layer",
+          "color": {
+            "Preset": 0
+          },
+          "template": false,
+          "printable": true,
+          "children": [
+            {
+              "id": 2,
+              "appearance": {
+                "items": [
+                  {
+                    "kind": "fill",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.15294118,
+                        "g": 0.36862746,
+                        "b": 0.3882353
+                      }
+                    }
+                  },
+                  {
+                    "kind": "stroke",
+                    "paint": {
+                      "type": "solid",
+                      "color": {
+                        "model": "rgb",
+                        "r": 0.13725491,
+                        "g": 0.101960786,
+                        "b": 0.07058824
+                      }
+                    },
+                    "width": 2.4,
+                    "cap": "Round",
+                    "join": "Round"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "path",
+                "path": {
+                  "subpaths": [
+                    {
+                      "anchors": [
+                        {
+                          "p": [
+                            32.0,
+                            10.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            50.0,
+                            34.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            39.0,
+                            34.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            39.0,
+                            54.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            25.0,
+                            54.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            25.0,
+                            34.0
+                          ]
+                        },
+                        {
+                          "p": [
+                            14.0,
+                            34.0
+                          ]
+                        }
+                      ],
+                      "closed": true
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "swatches": [
+      {
+        "name": "[None]",
+        "paint": {
+          "type": "none"
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "White",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 1.0,
+            "g": 1.0,
+            "b": 1.0
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Black",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.0,
+            "g": 0.0,
+            "b": 0.0
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Red",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.92941177,
+            "g": 0.10980392,
+            "b": 0.14117648
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Orange Red",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.94509804,
+            "g": 0.3529412,
+            "b": 0.14117648
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Orange",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.96862745,
+            "g": 0.5764706,
+            "b": 0.11764706
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Amber",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.9843137,
+            "g": 0.6901961,
+            "b": 0.23137255
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Yellow",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.9882353,
+            "g": 0.93333334,
+            "b": 0.12941177
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Yellow Green",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.8509804,
+            "g": 0.8784314,
+            "b": 0.12941177
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Lime",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.54901963,
+            "g": 0.7764706,
+            "b": 0.24705882
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Green",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.22352941,
+            "g": 0.70980394,
+            "b": 0.2901961
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Emerald",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.0,
+            "g": 0.57254905,
+            "b": 0.27058825
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Teal",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.0,
+            "g": 0.40784314,
+            "b": 0.21568628
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Aqua",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.13333334,
+            "g": 0.70980394,
+            "b": 0.4509804
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Cyan Green",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.0,
+            "g": 0.6627451,
+            "b": 0.6156863
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Cyan",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.16078432,
+            "g": 0.67058825,
+            "b": 0.8862745
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Azure",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.0,
+            "g": 0.44313726,
+            "b": 0.7372549
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Blue",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.18039216,
+            "g": 0.19215687,
+            "b": 0.57254905
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Indigo",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.105882354,
+            "g": 0.078431375,
+            "b": 0.39215687
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Violet",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.4,
+            "g": 0.1764706,
+            "b": 0.5686275
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Purple",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.5764706,
+            "g": 0.15294118,
+            "b": 0.56078434
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Magenta",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.61960787,
+            "g": 0.0,
+            "b": 0.3647059
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Rose",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.83137256,
+            "g": 0.078431375,
+            "b": 0.3529412
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Pink",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.92941177,
+            "g": 0.11764706,
+            "b": 0.4745098
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Brown",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.78039217,
+            "g": 0.69803923,
+            "b": 0.6
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Tan",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.6,
+            "g": 0.5254902,
+            "b": 0.45882353
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Coffee",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.4509804,
+            "g": 0.3882353,
+            "b": 0.34117648
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Chocolate",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.3254902,
+            "g": 0.2784314,
+            "b": 0.25490198
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Sand",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.7764706,
+            "g": 0.6117647,
+            "b": 0.42745098
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Copper",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.6509804,
+            "g": 0.4862745,
+            "b": 0.32156864
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Rust",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.54901963,
+            "g": 0.38431373,
+            "b": 0.22352941
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Walnut",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.45882353,
+            "g": 0.29803923,
+            "b": 0.14117648
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Espresso",
+        "paint": {
+          "type": "solid",
+          "color": {
+            "model": "rgb",
+            "r": 0.3764706,
+            "g": 0.21960784,
+            "b": 0.07450981
+          }
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "White, Black",
+        "paint": {
+          "type": "gradient",
+          "gradient": {
+            "kind": "Linear",
+            "stops": [
+              {
+                "offset": 0.0,
+                "color": {
+                  "model": "rgb",
+                  "r": 1.0,
+                  "g": 1.0,
+                  "b": 1.0
+                },
+                "opacity": 1.0,
+                "midpoint": 0.5
+              },
+              {
+                "offset": 1.0,
+                "color": {
+                  "model": "rgb",
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0
+                },
+                "opacity": 1.0,
+                "midpoint": 0.5
+              }
+            ]
+          },
+          "angle": 0.0
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Radial White, Black",
+        "paint": {
+          "type": "gradient",
+          "gradient": {
+            "kind": "Radial",
+            "stops": [
+              {
+                "offset": 0.0,
+                "color": {
+                  "model": "rgb",
+                  "r": 1.0,
+                  "g": 1.0,
+                  "b": 1.0
+                },
+                "opacity": 1.0,
+                "midpoint": 0.5
+              },
+              {
+                "offset": 1.0,
+                "color": {
+                  "model": "rgb",
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0
+                },
+                "opacity": 1.0,
+                "midpoint": 0.5
+              }
+            ]
+          },
+          "angle": 0.0
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Sunset",
+        "paint": {
+          "type": "gradient",
+          "gradient": {
+            "kind": "Linear",
+            "stops": [
+              {
+                "offset": 0.0,
+                "color": {
+                  "model": "rgb",
+                  "r": 0.9843137,
+                  "g": 0.6901961,
+                  "b": 0.23137255
+                },
+                "opacity": 1.0,
+                "midpoint": 0.5
+              },
+              {
+                "offset": 1.0,
+                "color": {
+                  "model": "rgb",
+                  "r": 0.83137256,
+                  "g": 0.078431375,
+                  "b": 0.3529412
+                },
+                "opacity": 1.0,
+                "midpoint": 0.5
+              }
+            ]
+          },
+          "angle": 0.0
+        },
+        "global": false,
+        "spot": false
+      },
+      {
+        "name": "Ocean",
+        "paint": {
+          "type": "gradient",
+          "gradient": {
+            "kind": "Linear",
+            "stops": [
+              {
+                "offset": 0.0,
+                "color": {
+                  "model": "rgb",
+                  "r": 0.16078432,
+                  "g": 0.67058825,
+                  "b": 0.8862745
+                },
+                "opacity": 1.0,
+                "midpoint": 0.5
+              },
+              {
+                "offset": 1.0,
+                "color": {
+                  "model": "rgb",
+                  "r": 0.18039216,
+                  "g": 0.19215687,
+                  "b": 0.57254905
+                },
+                "opacity": 1.0,
+                "midpoint": 0.5
+              }
+            ]
+          },
+          "angle": 0.0
+        },
+        "global": false,
+        "spot": false
+      }
+    ],
+    "swatch_groups": [
+      {
+        "name": "Grays",
+        "swatches": [
+          {
+            "name": "K=90",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.9
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "K=80",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.8
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "K=70",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.7
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "K=60",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.6
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "K=50",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.5
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "K=40",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.4
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "K=30",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.3
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "K=20",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.2
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "K=10",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "gray",
+                "k": 0.1
+              }
+            },
+            "global": false,
+            "spot": false
+          }
+        ]
+      },
+      {
+        "name": "Brights",
+        "swatches": [
+          {
+            "name": "Bright Red",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "rgb",
+                "r": 1.0,
+                "g": 0.11372549,
+                "b": 0.14509805
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "Bright Yellow",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "rgb",
+                "r": 1.0,
+                "g": 0.9019608,
+                "b": 0.0
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "Bright Green",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "rgb",
+                "r": 0.0,
+                "g": 0.9019608,
+                "b": 0.4627451
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "Bright Blue",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "rgb",
+                "r": 0.16078432,
+                "g": 0.4745098,
+                "b": 1.0
+              }
+            },
+            "global": false,
+            "spot": false
+          },
+          {
+            "name": "Bright Violet",
+            "paint": {
+              "type": "solid",
+              "color": {
+                "model": "rgb",
+                "r": 0.8352941,
+                "g": 0.0,
+                "b": 0.9764706
+              }
+            },
+            "global": false,
+            "spot": false
+          }
+        ]
+      }
+    ],
+    "graphic_styles": [
+      {
+        "name": "Default Graphic Style",
+        "appearance": {
+          "items": [
+            {
+              "kind": "fill",
+              "paint": {
+                "type": "solid",
+                "color": {
+                  "model": "rgb",
+                  "r": 1.0,
+                  "g": 1.0,
+                  "b": 1.0
+                }
+              }
+            },
+            {
+              "kind": "stroke",
+              "paint": {
+                "type": "solid",
+                "color": {
+                  "model": "rgb",
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0
+                }
+              },
+              "width": 1.0
+            }
+          ]
+        },
+        "id": 1,
+        "unit_box": true
+      },
+      {
+        "name": "Black Outline",
+        "appearance": {
+          "items": [
+            {
+              "kind": "fill",
+              "paint": {
+                "type": "none"
+              }
+            },
+            {
+              "kind": "stroke",
+              "paint": {
+                "type": "solid",
+                "color": {
+                  "model": "rgb",
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0
+                }
+              },
+              "width": 1.0
+            }
+          ]
+        },
+        "id": 2,
+        "unit_box": true
+      },
+      {
+        "name": "Heavy Ink",
+        "appearance": {
+          "items": [
+            {
+              "kind": "fill",
+              "paint": {
+                "type": "solid",
+                "color": {
+                  "model": "rgb",
+                  "r": 0.105882354,
+                  "g": 0.078431375,
+                  "b": 0.39215687
+                }
+              }
+            },
+            {
+              "kind": "stroke",
+              "paint": {
+                "type": "solid",
+                "color": {
+                  "model": "rgb",
+                  "r": 0.0,
+                  "g": 0.0,
+                  "b": 0.0
+                }
+              },
+              "width": 4.0
+            }
+          ]
+        },
+        "id": 3,
+        "unit_box": true
+      },
+      {
+        "name": "Sunshine",
+        "appearance": {
+          "items": [
+            {
+              "kind": "fill",
+              "paint": {
+                "type": "solid",
+                "color": {
+                  "model": "rgb",
+                  "r": 0.9843137,
+                  "g": 0.6901961,
+                  "b": 0.23137255
+                }
+              }
+            },
+            {
+              "kind": "stroke",
+              "paint": {
+                "type": "solid",
+                "color": {
+                  "model": "rgb",
+                  "r": 0.94509804,
+                  "g": 0.3529412,
+                  "b": 0.14117648
+                }
+              },
+              "width": 2.0
+            }
+          ]
+        },
+        "id": 4,
+        "unit_box": true
+      }
+    ],
+    "symbols": [],
+    "guides": [],
+    "grid": {
+      "spacing": 72.0,
+      "subdivisions": 8
+    },
+    "raster_effects_ppi": 72.0,
+    "images": {},
+    "next_id": 3,
+    "metadata": {
+      "author": "",
+      "authorTitle": "",
+      "description": "",
+      "keywords": [],
+      "rating": 0,
+      "copyrightStatus": "unknown",
+      "copyrightNotice": "",
+      "copyrightUrl": "",
+      "created": 1798569390,
+      "modified": 1798569390
+    }
+  },
+  "images": {}
+}

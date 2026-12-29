@@ -2,28 +2,27 @@ using Godot;
 
 namespace OnTheAccount.Game;
 
-/// <summary>Shared palette, type, paper surfaces and the small helpers every screen is built from.</summary>
+/// <summary>Shared palette, type, laid-rag surfaces, engraved ornaments and icon helpers.</summary>
 public static class Ui
 {
-    public static readonly Color Paper = new("f2e3c0");
-    public static readonly Color PaperLight = new("f8ecd0");
-    public static readonly Color PaperShade = new("e5cf9f");
-    public static readonly Color Ink = new("2a1d13");
-    public static readonly Color Soft = new("574231");
-    public static readonly Color Faded = new("69553f");
-    public static readonly Color Red = new("a23422");
-    public static readonly Color Green = new("436a4a");
-    public static readonly Color Gold = new("a97b2d");
-    public static readonly Color Sea = new("2e676a");
+    public static readonly Color Paper = new("f4ead5");
+    public static readonly Color PaperLight = new("faf3e4");
+    public static readonly Color PaperShade = new("e6d6b8");
+    public static readonly Color Ink = new("231a12");
+    public static readonly Color Soft = new("4d3a2a");
+    public static readonly Color Faded = new("634e3a");
+    public static readonly Color Red = new("9e2e1e");
+    public static readonly Color Green = new("3b6644");
+    public static readonly Color Gold = new("b38534");
+    public static readonly Color Sea = new("275e63");
 
     /// <summary>Multiplies the size of all text and of whatever holds it.</summary>
     public static float Scale { get; set; } = 1;
 
     private static readonly Dictionary<string, Font> Loaded = [];
 
-    // Type: IM Fell English keeps the hand-cut warmth for headings and small capitals;
-    // EB Garamond carries the reading text. Noto Sans Symbols 2 fills the few markers
-    // (stars, stars in boxes and the like) neither old face contains.
+    // Type: IM Fell English carries hand-cut historic warmth for titles and small capitals;
+    // EB Garamond carries clean editorial reading prose.
     public static Font Heading { get; } = Load("res://ui/fonts/IMFeENrm28P.ttf", "IM Fell English");
     public static Font HeadingItalic { get; } = Load("res://ui/fonts/IMFeENit28P.ttf", "IM Fell English Italic");
     public static Font SmallCaps { get; } = Load("res://ui/fonts/IMFeENsc28P.ttf", "IM Fell English SC");
@@ -62,63 +61,43 @@ public static class Ui
 
     public static int Points(int size) => Mathf.RoundToInt(size * Scale);
 
-    // Surfaces and textures
+    // Fallback StyleBoxTextures (Stretch mode on high-res seamless laid paper so even raw PanelContainers never show tile seams)
 
-    /// <summary>A large sheet of hand-cut rag paper for a page, map or panel.</summary>
     public static StyleBoxTexture Sheet(int padding = 16) => new()
     {
         Texture = Art.Picture("ui/panel.png"),
-        TextureMarginLeft = 64, TextureMarginTop = 64, TextureMarginRight = 64, TextureMarginBottom = 64,
-        AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Tile,
-        AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Tile,
-        ContentMarginLeft = padding + 34, ContentMarginRight = padding + 34,
-        ContentMarginTop = padding + 8, ContentMarginBottom = padding + 8,
+        TextureMarginLeft = 48, TextureMarginTop = 48, TextureMarginRight = 48, TextureMarginBottom = 48,
+        AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
+        AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
+        ContentMarginLeft = padding + 28, ContentMarginRight = padding + 24,
+        ContentMarginTop = padding + 10, ContentMarginBottom = padding + 10,
     };
 
-    /// <summary>A smaller card for instruments and notices over the sea.</summary>
     public static StyleBoxTexture Card(int padding = 8) => new()
     {
         Texture = Art.Picture("ui/card.png"),
-        TextureMarginLeft = 40, TextureMarginTop = 40, TextureMarginRight = 40, TextureMarginBottom = 40,
+        TextureMarginLeft = 32, TextureMarginTop = 32, TextureMarginRight = 32, TextureMarginBottom = 32,
         AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
         AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
         ContentMarginLeft = padding + 14, ContentMarginRight = padding + 14,
-        ContentMarginTop = padding + 12, ContentMarginBottom = padding + 12,
+        ContentMarginTop = padding + 11, ContentMarginBottom = padding + 11,
     };
 
-    public static StyleBoxTexture FocusWash() => ButtonTexture("btn_focus", 18);
-    public static StyleBoxTexture HoverWash() => ButtonTexture("btn_hover", 18);
-    public static StyleBoxTexture PrimaryWash(bool focused) => ButtonTexture(focused ? "btn_primary_focus" : "btn_primary", 32);
-
-    private static StyleBoxTexture ButtonTexture(string name, int margin)
-    {
-        var box = new StyleBoxTexture
-        {
-            Texture = Art.Picture($"ui/{name}.png"),
-            TextureMarginLeft = margin, TextureMarginTop = margin, TextureMarginRight = margin, TextureMarginBottom = margin,
-            ContentMarginLeft = 0, ContentMarginRight = 0, ContentMarginTop = 0, ContentMarginBottom = 0,
-            AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
-            AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
-        };
-        return box;
-    }
-
-    /// <summary>Used by plain controls (text fields, the odd raw button) that keep Godot's own drawing.</summary>
     public static StyleBoxFlat FocusRing() => new()
     {
         DrawCenter = false,
         BorderColor = Red,
         BorderWidthBottom = 2, BorderWidthTop = 2, BorderWidthLeft = 2, BorderWidthRight = 2,
-        CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3,
+        CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2,
         ExpandMarginBottom = 2, ExpandMarginTop = 2, ExpandMarginLeft = 2, ExpandMarginRight = 2,
     };
 
     public static StyleBoxFlat BarBackground() => new()
     {
-        BgColor = new Color(Ink, 0.12f),
-        BorderColor = new Color(Ink, 0.32f),
+        BgColor = new Color(Ink, 0.10f),
+        BorderColor = new Color(Ink, 0.42f),
         BorderWidthBottom = 1, BorderWidthTop = 1, BorderWidthLeft = 1, BorderWidthRight = 1,
-        CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2,
+        CornerRadiusBottomLeft = 1, CornerRadiusBottomRight = 1, CornerRadiusTopLeft = 1, CornerRadiusTopRight = 1,
     };
 
     public static StyleBoxFlat BarFill(Color colour) => new()
@@ -127,7 +106,7 @@ public static class Ui
         CornerRadiusBottomLeft = 1, CornerRadiusBottomRight = 1, CornerRadiusTopLeft = 1, CornerRadiusTopRight = 1,
     };
 
-    public static void StyleBar(ProgressBar bar, Color fill, int height = 14)
+    public static void StyleBar(ProgressBar bar, Color fill, int height = 13)
     {
         bar.AddThemeStyleboxOverride("background", BarBackground());
         bar.AddThemeStyleboxOverride("fill", BarFill(fill));
@@ -137,31 +116,40 @@ public static class Ui
     public static void StyleScroll(ScrollContainer scroll)
     {
         var bar = scroll.GetVScrollBar();
-        var clear = new StyleBoxEmpty();
-        clear.ContentMarginLeft = 3; clear.ContentMarginRight = 3;
-        bar.AddThemeStyleboxOverride("scroll", clear);
-        bar.AddThemeStyleboxOverride("scroll_focus", clear);
-        StyleGrabber(bar, "grabber", new Color(Ink, 0.24f));
-        StyleGrabber(bar, "grabber_highlight", new Color(Ink, 0.44f));
+        var track = new StyleBoxFlat
+        {
+            BgColor = new Color(Ink, 0.06f),
+            CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2,
+            ContentMarginLeft = 2, ContentMarginRight = 2,
+        };
+        bar.AddThemeStyleboxOverride("scroll", track);
+        bar.AddThemeStyleboxOverride("scroll_focus", track);
+        StyleGrabber(bar, "grabber", new Color(Soft, 0.36f));
+        StyleGrabber(bar, "grabber_highlight", new Color(Gold, 0.72f));
         StyleGrabber(bar, "grabber_pressed", Red);
-        bar.CustomMinimumSize = new Vector2(8, 0);
+        bar.CustomMinimumSize = new Vector2(7, 0);
     }
 
     private static void StyleGrabber(VScrollBar bar, string state, Color colour)
     {
-        var grab = new StyleBoxFlat { BgColor = colour, CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2 };
-        grab.ContentMarginLeft = 2.5f; grab.ContentMarginRight = 2.5f;
+        var grab = new StyleBoxFlat
+        {
+            BgColor = colour,
+            CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2,
+            ContentMarginLeft = 2, ContentMarginRight = 2,
+        };
         bar.AddThemeStyleboxOverride(state, grab);
     }
 
+    /// <summary>Calligraphic ledger-entry input: warm cream ink slip with ruled baseline instead of an HTML box.</summary>
     public static StyleBoxFlat InputStyle(bool focused = false) => new()
     {
-        BgColor = focused ? new Color("fbf3df") : new Color("f6ead0"),
-        BorderColor = focused ? Red : new Color(Ink, 0.6f),
-        BorderWidthBottom = focused ? 2 : 1, BorderWidthTop = focused ? 2 : 1, BorderWidthLeft = focused ? 2 : 1, BorderWidthRight = focused ? 2 : 1,
-        CornerRadiusBottomLeft = 2, CornerRadiusBottomRight = 2, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2,
-        ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 8, ContentMarginBottom = 8,
-        ShadowColor = new Color(Ink, 0.16f), ShadowSize = 3, ShadowOffset = new Vector2(0, 1),
+        BgColor = focused ? new Color("fbf4e4", 0.78f) : new Color("f7ecd4", 0.42f),
+        BorderColor = focused ? Red : new Color(Ink, 0.46f),
+        BorderWidthTop = 0, BorderWidthLeft = 0, BorderWidthRight = 0,
+        BorderWidthBottom = focused ? 2 : 1,
+        CornerRadiusBottomLeft = 0, CornerRadiusBottomRight = 0, CornerRadiusTopLeft = 2, CornerRadiusTopRight = 2,
+        ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 6,
     };
 
     public static void StyleInput(LineEdit box)
@@ -172,17 +160,33 @@ public static class Ui
         box.AddThemeColorOverride("font_color", Ink);
         box.AddThemeColorOverride("font_selected_color", PaperLight);
         box.AddThemeColorOverride("font_placeholder_color", Faded);
-        box.AddThemeColorOverride("selection_color", new Color(Red, 0.85f));
+        box.AddThemeColorOverride("selection_color", new Color(Red, 0.82f));
         box.AddThemeColorOverride("caret_color", Red);
         box.AddThemeFontOverride("font", Heading);
     }
 
+    // Bespoke VectorCraft engraved icon helper
+    public static TextureRect Glyph(this Node parent, string name, float size = 18f, Color? tint = null)
+    {
+        var rect = new TextureRect
+        {
+            Texture = Art.Picture($"ui/icons/{name}.png"),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(size, size) * Scale,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Modulate = tint ?? Colors.White,
+        };
+        parent.AddChild(rect);
+        return rect;
+    }
+
     // Containers and controls
 
-    public static PanelContainer Panel(this Node parent, Control.LayoutPreset corner, int margin = 20)
+    public static PaperPanel Panel(this Node parent, Control.LayoutPreset corner, int margin = 20, PaperStyle style = PaperStyle.Slip, int padding = 8)
     {
-        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        panel.AddThemeStyleboxOverride("panel", Card(8));
+        var panel = new PaperPanel(style, padding) { MouseFilter = Control.MouseFilterEnum.Ignore };
         parent.AddChild(panel);
         panel.SetAnchorsAndOffsetsPreset(corner, Control.LayoutPresetMode.Minsize, margin);
         panel.GrowHorizontal = corner is Control.LayoutPreset.TopRight or Control.LayoutPreset.BottomRight ? Control.GrowDirection.Begin
@@ -202,12 +206,11 @@ public static class Ui
         sea.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
     }
 
-    /// <summary>A plain coloured screen with one paper page on it. Returns the column to fill.</summary>
+    /// <summary>A plain coloured screen with one laid-paper folio page on it. Returns the column to fill.</summary>
     public static VBoxContainer Page(this Control screen, Control.LayoutPreset place)
     {
         screen.Backdrop();
-        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        panel.AddThemeStyleboxOverride("panel", Sheet(20));
+        var panel = new PaperPanel(PaperStyle.Ledger, 20) { MouseFilter = Control.MouseFilterEnum.Ignore };
         screen.AddChild(panel);
         panel.SetAnchorsAndOffsetsPreset(place, Control.LayoutPresetMode.Minsize, 28);
         var column = new VBoxContainer();
@@ -226,7 +229,6 @@ public static class Ui
         return label;
     }
 
-    /// <summary>A small hand-lettered heading or running label.</summary>
     public static Label Small(this Node parent, string text, int size = 14, Color? colour = null)
     {
         var label = parent.Text(text, size, colour ?? Red);
@@ -234,7 +236,6 @@ public static class Ui
         return label;
     }
 
-    /// <summary>Text in the italic hand, for a subtitle, aside or foot-of-page hint.</summary>
     public static Label Aside(this Node parent, string text, int size = 17, Color? colour = null)
     {
         var label = parent.Text(text, size, colour ?? Soft);
@@ -242,7 +243,6 @@ public static class Ui
         return label;
     }
 
-    /// <summary>Text that names keys or controller buttons, whichever the player used last.</summary>
     public static HintLabel Hint(this Node parent, string keys, string pad, int size = 16, Color? colour = null)
     {
         var label = new HintLabel(keys, pad);
@@ -253,7 +253,6 @@ public static class Ui
         return label;
     }
 
-    /// <summary>Keeps a menu's focus inside it: up and down go round, left and right stay.</summary>
     public static void Loop(params Button[] menu)
     {
         for (var i = 0; i < menu.Length; i++)
@@ -284,34 +283,71 @@ public static class Ui
         parent.AddChild(rule);
         return rule;
     }
+
+    /// <summary>Wraps a character portrait or silhouette inside the engraved copperplate bookplate frame.</summary>
+    public static Control PortraitMedallion(out TextureRect portraitImg, float width = 98f, float height = 118f)
+    {
+        var box = new Control
+        {
+            CustomMinimumSize = new Vector2(width, height),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        var mat = new ColorRect
+        {
+            Color = new Color("eadcc0", 0.65f),
+            AnchorLeft = 0.08f, AnchorRight = 0.92f, AnchorTop = 0.07f, AnchorBottom = 0.94f,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        box.AddChild(mat);
+        portraitImg = new TextureRect
+        {
+            AnchorLeft = 0.11f, AnchorRight = 0.89f, AnchorTop = 0.10f, AnchorBottom = 0.91f,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        box.AddChild(portraitImg);
+        var frame = new TextureRect
+        {
+            Texture = Art.Picture("ui/portrait_frame.png"),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        frame.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        box.AddChild(frame);
+        return box;
+    }
 }
 
 /// <summary>A hand-ruled hairline with a small gilded diamond at its centre.</summary>
 public partial class OrnamentRule : Control
 {
-    public Color Tint { get; set; } = new(Ui.Ink, 0.34f);
+    public Color Tint { get; set; } = new(Ui.Ink, 0.30f);
     public Color Jewel { get; set; } = Ui.Gold;
 
     public OrnamentRule()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(0, 13);
+        CustomMinimumSize = new Vector2(0, 12);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
     }
 
-    public override Vector2 _GetMinimumSize() => new(0, 13);
+    public override Vector2 _GetMinimumSize() => new(0, 12);
 
     public override void _Draw()
     {
         var mid = Size.X * 0.5f;
         var y = Size.Y * 0.5f;
         if (Size.X < 40) return;
-        DrawLine(new Vector2(0, y), new Vector2(mid - 15, y), Tint, 1.1f, true);
-        DrawLine(new Vector2(mid + 15, y), new Vector2(Size.X, y), Tint, 1.1f, true);
-        FillDiamond(new Vector2(mid, y), 4.0f, Jewel);
-        OutlineDiamond(new Vector2(mid, y), 4.0f, new Color(Ui.Ink, 0.72f), 1.1f);
-        FillDiamond(new Vector2(mid - 11, y), 1.5f, Tint);
-        FillDiamond(new Vector2(mid + 11, y), 1.5f, Tint);
+        DrawLine(new Vector2(2, y), new Vector2(mid - 14, y), Tint, 1.0f, true);
+        DrawLine(new Vector2(mid + 14, y), new Vector2(Size.X - 2, y), Tint, 1.0f, true);
+        FillDiamond(new Vector2(mid, y), 3.6f, Jewel);
+        OutlineDiamond(new Vector2(mid, y), 3.6f, new Color(Ui.Ink, 0.68f), 1.0f);
+        FillDiamond(new Vector2(mid - 10, y), 1.4f, Tint);
+        FillDiamond(new Vector2(mid + 10, y), 1.4f, Tint);
     }
 
     private void FillDiamond(Vector2 at, float r, Color colour) =>
@@ -321,6 +357,43 @@ public partial class OrnamentRule : Control
     {
         Vector2[] points = [at + new Vector2(0, -r), at + new Vector2(r * 0.78f, 0), at + new Vector2(0, r), at + new Vector2(-r * 0.78f, 0)];
         DrawPolyline([.. points, points[0]], colour, width, true);
+    }
+}
+
+/// <summary>Soft laid-paper fade curtains at the top and bottom of a <see cref="ScrollContainer"/> so rows never slice harshly.</summary>
+public partial class ScrollFadeOverlay(ScrollContainer scroll) : Control
+{
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+    }
+
+    public override void _Process(double delta) => QueueRedraw();
+
+    public override void _Draw()
+    {
+        if (!IsInstanceValid(scroll)) return;
+        var bar = scroll.GetVScrollBar();
+        if (!bar.Visible || bar.MaxValue <= bar.Page + 1.0) return;
+        var showTop = scroll.ScrollVertical > 2;
+        var showBot = scroll.ScrollVertical < bar.MaxValue - bar.Page - 2;
+        var fadeH = Math.Min(26f, Size.Y * 0.14f);
+        var w = Math.Max(0f, Size.X - 10f);
+        if (showTop) DrawFade(0f, fadeH, topDown: true, w);
+        if (showBot) DrawFade(Size.Y - fadeH, fadeH, topDown: false, w);
+    }
+
+    private void DrawFade(float y0, float h, bool topDown, float w)
+    {
+        var solid = new Color(Ui.Paper, 0.92f);
+        var clear = new Color(Ui.Paper, 0.0f);
+        var topCol = topDown ? solid : clear;
+        var botCol = topDown ? clear : solid;
+        DrawPolygon(
+            [new Vector2(0, y0), new Vector2(w, y0), new Vector2(w, y0 + h), new Vector2(0, y0 + h)],
+            [topCol, topCol, botCol, botCol]
+        );
     }
 }
 

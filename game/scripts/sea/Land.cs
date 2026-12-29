@@ -132,7 +132,7 @@ public partial class Land(Chart chart, World world) : Node3D
         {
             Text = mark.Name, Position = at.ToScene(HeightAt(at) + (mark.Offshore() ? 13 : 35)),
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = .00073f,
-            FontSize = 34, OutlineSize = 12, Modulate = Ui.Paper, OutlineModulate = Ui.Ink,
+            FontSize = 33, OutlineSize = 7, Modulate = Ui.PaperLight, OutlineModulate = new Color("1f1710", 0.90f),
             Font = Ui.Heading, VisibilityRangeEnd = 410,
         });
         switch (mark.Model)

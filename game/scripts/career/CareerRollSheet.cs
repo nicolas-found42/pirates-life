@@ -10,6 +10,7 @@ public partial class CareerRollSheet : Sheet
     protected override string Subtitle => "Your twelve best completed careers, ranked by fame.";
     protected override string Picture => "scenes/chart_paper.jpg";
     protected override (float Left, float Right) Place => (.22f, .78f);
+    protected override bool Compact => true;
 
     protected override void Fill()
     {
@@ -49,6 +50,7 @@ public partial class RetiredCaptainSheet(CareerRollEntry career) : Sheet
     protected override string Portrait => CaptainPortrait.Key(career.Profile);
     protected override string Picture => "scenes/chart_paper.jpg";
     protected override (float Left, float Right) Place => (.22f, .78f);
+    protected override bool Compact => true;
 
     protected override void Fill()
     {

@@ -173,6 +173,7 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
     {
         var button = row.Button(text, () => Say(Career.TakeCargo(good, tons), "gun_loaded"), 17);
         button.Disabled = !open;
+        if (button is InkButton ink) ink.SetCompact(86 * Ui.Scale);
     }
 
     private void Decide(PrizeFate fate)

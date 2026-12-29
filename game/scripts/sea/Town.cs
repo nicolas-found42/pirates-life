@@ -116,7 +116,7 @@ public partial class Town(HarbourData harbour, Nation nation, Chart chart, Land 
         AddChild(new Label3D
         {
             Text = harbour.Inland is null ? harbour.Name : $"{harbour.Name} · landing", Position = harbour.Town().ToScene(58), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, NoDepthTest = true,
-            PixelSize = 0.0008f, FontSize = 46, OutlineSize = 16, Modulate = Ui.Paper, OutlineModulate = Ui.Ink, Font = Ui.Heading, VisibilityRangeEnd = 1300,
+            PixelSize = 0.00078f, FontSize = 44, OutlineSize = 9, Modulate = Ui.PaperLight, OutlineModulate = new Color("1f1710", 0.92f), Font = Ui.Heading, VisibilityRangeEnd = 1300,
         });
         AddChild(banner = new Sprite3D
         {

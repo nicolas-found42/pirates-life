@@ -15,6 +15,8 @@ public partial class Main : Control
 
     private readonly Sheets sheets = new();
     private readonly List<Button> menu = [];
+    private PaperPanel placard = null!;
+    private Control ornaments = null!;
     private Label problem = null!;
     private bool covered;
     private Action? fitPlacard;
@@ -26,7 +28,6 @@ public partial class Main : Control
         {
             Options.Apply();
             Controls.Register();
-            // The root's theme wouldn't reach controls below a 3D scene or a layer.
             ThemeDB.Singleton.GetDefaultTheme().DefaultFont = Ui.Body;
             GetTree().Root.CallDeferred(Node.MethodName.AddChild, new DeviceWatch());
             Sound.Start(GetTree().Root);
@@ -37,48 +38,51 @@ public partial class Main : Control
         var painting = new TextureRect { Texture = Art.Picture("scenes/title.jpg"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered };
         AddChild(painting);
         painting.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var shade = new TextureRect { Texture = Art.Picture("ui/vignette.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.65f) };
+        var shade = new TextureRect { Texture = Art.Picture("ui/vignette.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.58f) };
         AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(sheets);
 
         var latest = Session.Saves.All.FirstOrDefault();
         var roomy = latest is null && Ui.Scale <= 1.16f;
-        var placard = new TitlePlacard();
-        placard.AddThemeStyleboxOverride("panel", Ui.Sheet(16));
+        placard = new PaperPanel(PaperStyle.Ledger, 16);
         placard.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterLeft, LayoutPresetMode.Minsize, 64);
         placard.GrowHorizontal = GrowDirection.End;
         placard.GrowVertical = GrowDirection.Both;
         AddChild(placard);
-        var column = new VBoxContainer { CustomMinimumSize = new Vector2(445 * Ui.Scale, 0) };
+
+        // Non-layout ornament overlay synced to the placard bounds (wax seal seated gracefully inside the folio, never clipping awkwardly off the edge).
+        ornaments = new TitleOrnaments(placard, showSeal: Ui.Scale <= 1.32f);
+        AddChild(ornaments);
+
+        var column = new VBoxContainer { CustomMinimumSize = new Vector2(452 * Ui.Scale, 0) };
         column.AddThemeConstantOverride("separation", 4);
         placard.AddChild(column);
 
-        // The crest and fleuron step aside when a save fills the menu or the type is enlarged.
         var crest = new TextureRect
         {
-            Texture = Art.Picture("ui/crest.png"), CustomMinimumSize = new Vector2(214, 132), Visible = roomy,
+            Texture = Art.Picture("ui/crest.png"), CustomMinimumSize = new Vector2(236, 132), Visible = roomy,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore,
         };
         column.AddChild(crest);
-        var titleSize = Ui.Scale > 1.3f ? 56 : 62;
+
+        var titleSize = Ui.Scale > 1.3f ? 54 : 60;
         var title = column.Text("On the Account", titleSize);
         title.AddThemeFontOverride("font", Ui.Heading);
         title.AddThemeFontSizeOverride("font_size", Ui.Points(titleSize));
         title.HorizontalAlignment = HorizontalAlignment.Center;
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        var subtitle = column.Aside("The Caribbean · 1690 to 1722", 22, Ui.Soft);
-        subtitle.AddThemeFontSizeOverride("font_size", Ui.Points(22));
+        var subtitle = column.Aside("The Caribbean · 1690 to 1722", 21, Ui.Soft);
+        subtitle.AddThemeFontSizeOverride("font_size", Ui.Points(21));
         subtitle.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(new TextureRect
         {
-            Texture = Art.Picture("ui/divider.png"), CustomMinimumSize = new Vector2(0, 32), Visible = Ui.Scale <= 1.3f,
+            Texture = Art.Picture("ui/divider.png"), CustomMinimumSize = new Vector2(0, 28), Visible = Ui.Scale <= 1.3f,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = MouseFilterEnum.Ignore,
         });
 
-        // The menu scrolls only when a save or enlarged type would push the page past the screen.
         var menuScroll = new ScrollContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         Ui.StyleScroll(menuScroll);
         column.AddChild(menuScroll);
@@ -100,8 +104,8 @@ public partial class Main : Control
         problem.AddThemeFontOverride("font", Ui.Italic);
         problem.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         problem.Visible = false;
-        column.AddChild(new OrnamentRule { Modulate = new Color(1, 1, 1, 0.7f) });
-        var hint = column.Hint("Arrows or mouse to choose   ·   Enter to confirm", "D-pad to choose   ·   {A} to confirm", 16, Ui.Faded);
+        column.AddChild(new OrnamentRule { Modulate = new Color(1, 1, 1, 0.72f) });
+        var hint = column.Hint("Arrows or mouse to choose   ·   Enter to confirm", "D-pad to choose   ·   {A} to confirm", 15, Ui.Faded);
         hint.AddThemeFontOverride("font", Ui.Italic);
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         var version = column.Text($"Version {ProjectSettings.GetSetting("application/config/version")}", 12, Ui.Faded);
@@ -162,15 +166,21 @@ public partial class Main : Control
 
     public override void _Process(double delta)
     {
-        // Coming back from a sheet, the menu takes the focus again.
+        // Hide the title folio cleanly while a modal sheet (New career, Options, Roll) is open so it never peeks behind.
+        var showTitle = !sheets.Any;
+        if (placard.Visible != showTitle)
+        {
+            placard.Visible = showTitle;
+            ornaments.Visible = showTitle;
+        }
         if (covered && !sheets.Any) menu[0].GrabFocus();
         covered = sheets.Any;
     }
 
     private void AddEntry(Node parent, string text, Action pressed)
     {
-        var entry = parent.Button(text, pressed, 27);
-        entry.CustomMinimumSize = new Vector2(0, 49);
+        var entry = parent.Button(text, pressed, 26);
+        entry.CustomMinimumSize = new Vector2(0, 47);
         menu.Add(entry);
     }
 
@@ -203,19 +213,52 @@ public partial class Main : Control
     }
 }
 
-/// <summary>The title page: a sheet of paper sealed with red wax at its top corner.</summary>
-public partial class TitlePlacard : PanelContainer
+/// <summary>Draws delicate VectorCraft folio corner brackets and the molded PhotoCraft Venetian wax seal seated cleanly on the title page.</summary>
+public partial class TitleOrnaments(Control placard, bool showSeal) : Control
 {
     public override void _Ready()
     {
-        base._Ready();
-        Resized += QueueRedraw;
+        MouseFilter = MouseFilterEnum.Ignore;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        placard.Resized += QueueRedraw;
     }
+
+    public override void _Process(double delta) => QueueRedraw();
 
     public override void _Draw()
     {
-        var seal = Art.Picture("ui/seal.png");
-        var top = Mathf.Max(-30f, 5f - (float)GlobalPosition.Y);
-        DrawTextureRect(seal, new Rect2(Size.X - 46, top, 82, 82), false);
+        if (!IsInstanceValid(placard) || placard.Size.X < 60) return;
+        var pos = placard.Position;
+        var sz = placard.Size;
+
+        // Delicate copperplate corner brackets tucked accurately inside all four folio corners via DrawSetTransform
+        var corner = Art.Picture("ui/corner.png");
+        const float cs = 36f;
+        const float inset = 22f;
+        var tint = new Color(1, 1, 1, 0.72f);
+        var box = new Rect2(Vector2.Zero, new Vector2(cs, cs));
+
+        DrawSetTransform(pos + new Vector2(inset, inset), 0f, Vector2.One);
+        DrawTextureRect(corner, box, false, tint);
+
+        DrawSetTransform(pos + new Vector2(sz.X - inset, inset), Mathf.Pi * 0.5f, Vector2.One);
+        DrawTextureRect(corner, box, false, tint);
+
+        DrawSetTransform(pos + new Vector2(sz.X - inset, sz.Y - inset), Mathf.Pi, Vector2.One);
+        DrawTextureRect(corner, box, false, tint);
+
+        DrawSetTransform(pos + new Vector2(inset, sz.Y - inset), -Mathf.Pi * 0.5f, Vector2.One);
+        DrawTextureRect(corner, box, false, tint);
+
+        DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+
+        // Molded Venetian wax seal with crimson silk ribbon seated gracefully in the lower-right footer margin of the title folio
+        if (showSeal)
+        {
+            var seal = Art.Picture("ui/seal.png");
+            const float s = 86f;
+            var at = pos + new Vector2(sz.X - s - 22f, sz.Y - s - 46f);
+            DrawTextureRect(seal, new Rect2(at, new Vector2(s, s)), false);
+        }
     }
 }
