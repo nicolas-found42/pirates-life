@@ -205,6 +205,30 @@ public class UsabilityPresentationTests
             Assert.NotNull(entry.Achievements);
             Assert.True(entry.Achievements!.Length >= 7);
             Assert.Contains(entry.Achievements, a => a.Category == "Rank & Estate" && a.CeremonyId is not null);
+
+            // Reopening a legacy completed save (no RecordId) whose 10-field hash record already exists must not create a duplicate.
+            var legacyDir = Path.Combine(rollDir, "legacy-id");
+            Directory.CreateDirectory(legacyDir);
+            var ending = career.Epilogue!;
+            var legacyEntry = new
+            {
+                career.State.Captain,
+                ending.Title,
+                ending.Occupation,
+                ending.Date,
+                ending.Age,
+                ending.Score,
+                career.State.Deeds.Voyages,
+                career.Company.Fortune,
+                career.State.Profile,
+                Fame = career.Fame.ToArray(),
+            };
+            var legacyHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(DataFile.Write(new { entry = legacyEntry, ending, career.State.Luck, career.World.Tick }))));
+            File.WriteAllText(Path.Combine(legacyDir, legacyHash + ".retired"), DataFile.Write(legacyEntry));
+            var legacyRoll = new CareerRoll(legacyDir);
+            legacyRoll.Record(career);
+            Assert.Single(legacyRoll.Top());
         }
         finally
         {

@@ -54,10 +54,24 @@ public sealed class CareerRoll(string path)
             ProtectedSavings = ending.ProtectedSavings,
             Achievements = career.AchievementRecaps().ToArray(),
         };
-        // Old completed saves have no ID. Their final report and saved simulation state
-        // give copied saves the same key. New starts get an ID from the player-facing session.
+        // Old completed saves have no ID. Hash only the original 10-field entry shape
+        // so reopening a pre-Stage-17 retired save matches its existing filename instead
+        // of writing a duplicate record.
+        var legacyEntry = new
+        {
+            entry.Captain,
+            entry.Title,
+            entry.Occupation,
+            entry.Date,
+            entry.Age,
+            entry.Score,
+            entry.Voyages,
+            entry.Fortune,
+            entry.Profile,
+            entry.Fame,
+        };
         var key = career.State.RecordId?.ToString("N") ?? Convert.ToHexStringLower(SHA256.HashData(
-            Encoding.UTF8.GetBytes(DataFile.Write(new { entry, ending, career.State.Luck, career.World.Tick }))));
+            Encoding.UTF8.GetBytes(DataFile.Write(new { entry = legacyEntry, ending, career.State.Luck, career.World.Tick }))));
         Directory.CreateDirectory(path);
         var record = Path.Combine(path, key + ".retired");
         if (File.Exists(record)) return;
