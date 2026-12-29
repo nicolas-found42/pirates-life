@@ -297,12 +297,14 @@ public class CruiseTests
     {
         var (career, prize, _) = Prepare();
         var cruise = Dispatch(career, prize, CruiseTask.Raid);
-        Until(career, () => cruise.Phase == CruisePhase.Working);
-        var nation = career.Rules.Data.Towns[cruise.Port].Nation;
-        var targets = career.State.Vessels.Where(v => v.Nation == nation && v.Trade == Trade.Merchant).ToArray();
-        var merchant = targets.First();
-        (merchant.Gold, merchant.Crew, merchant.Guns, merchant.Hull) = (600, 1, 0, .1);
+        var nation = career.Town(cruise.Destination).Nation;
+        var merchant = career.State.Vessels.First(v => v.Nation == nation && v.Trade == Trade.Merchant);
+        // Keep other ships out of this fixture and hold the target in port until the raid starts.
         career.State.Vessels.RemoveAll(v => v != merchant);
+        merchant.Lying = true;
+        merchant.SailsOn = double.MaxValue;
+        Until(career, () => cruise.Phase == CruisePhase.Working);
+        (merchant.Gold, merchant.Crew, merchant.Guns, merchant.Hull) = (600, 1, 0, .1);
         var before = career.State.Standing[nation];
         var fear = career.State.Renown.Fear;
         var starting = career.Company.Chest;

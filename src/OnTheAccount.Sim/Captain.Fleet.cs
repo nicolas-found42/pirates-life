@@ -41,7 +41,7 @@ public sealed partial class Captain
             var threat = enemy.Position - world.Player.Position;
             var distance = Math.Min(160 + 18 * orders.Station, threat.Length * (0.36 + 0.07 * orders.Station));
             var station = world.Player.Position + Vec2.FromBearing(threat.Bearing, distance);
-            if ((station - Ship.Position).Length < 38) TryFleetFire(world, enemy, Shot.Chain);
+            if ((station - Ship.Position).Length < 38) TryFleetFire(world, enemy, enemy.IsBattery ? Shot.Round : Shot.Chain);
             KeepFleetStation(world, station, seconds);
             return;
         }

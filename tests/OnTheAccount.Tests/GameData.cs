@@ -5,6 +5,15 @@ namespace OnTheAccount.Tests;
 /// <summary>The data files the game ships with.</summary>
 internal static class GameData
 {
+    /// <summary>Isolate a few ships in a fixture while preserving each captain's history in saves.</summary>
+    public static void RemoveTraffic(Career career, Predicate<Vessel> remove)
+    {
+        foreach (var rival in career.State.Rivals)
+            if (career.RivalShip(rival) is { } vessel && remove(vessel))
+                career.EndRival(rival, RivalStatus.Retired);
+        career.State.Vessels.RemoveAll(remove);
+    }
+
     public static readonly Tuning Tuning = Load<Tuning>("tuning.json");
     public static readonly Dictionary<string, ShipClass> Ships = Load<Dictionary<string, ShipClass>>("ships.json");
     public static readonly Dictionary<string, SeaData> Seas = Load<Dictionary<string, SeaData>>("seas.json");

@@ -65,27 +65,98 @@ public class TrafficTests
     [Theory, InlineData("santiago", Good.Cloth), InlineData("petitGoave", Good.Luxuries), InlineData("portRoyal", Good.Tobacco)]
     public void Cutting_a_port_off_raises_its_prices(string port, Good good)
     {
-        double Price(bool cut)
+        for (ulong seed = 1; seed <= 4; seed++)
         {
-            var total = 0.0;
-            for (ulong seed = 1; seed <= 4; seed++)
-            {
-                var career = Start(seed);
-                for (var day = 0; day < 240; day++)
-                {
-                    career.Pass(1);
-                    // A blockade: whoever is bound there never gets in.
-                    if (cut) foreach (var vessel in career.State.Vessels.Where(v => v.To == port && !v.Lying).ToArray()) career.Lose(vessel);
-                }
+            var (open, delivered) = ApproachMarket(port, good, seed, cut: false);
+            var (closed, heldOutside) = ApproachMarket(port, good, seed, cut: true);
+            var tons = open.Ask(port, good).UsualStore / 2;
 
-                total += career.Ask(port, good).Buy;
+            Assert.True(delivered.Lying);
+            Assert.Equal(port, delivered.From);
+            Assert.Empty(delivered.Cargo);
+            Assert.Equal(tons, open.State.Ports[port].Landings[good].Tons);
+            Assert.Equal(delivered.Name, open.State.Ports[port].Landings[good].Ship);
+
+            Assert.False(heldOutside.Lying);
+            Assert.Equal(port, heldOutside.To);
+            Assert.Equal(tons, heldOutside.Cargo[good]);
+            Assert.False(closed.State.Ports[port].Landings.ContainsKey(good));
+
+            var supplied = open.Ask(port, good);
+            var cutOff = closed.Ask(port, good);
+            Assert.Equal(tons, supplied.Store - cutOff.Store, 6);
+            Assert.True(cutOff.Buy > supplied.Buy * 1.4,
+                $"Seed {seed}: {supplied.Buy:0} when the merchant lands, {cutOff.Buy:0} when she's held outside");
+        }
+    }
+
+    private static (Career Career, Vessel Ship) ApproachMarket(string port, Good good, ulong seed, bool cut)
+    {
+        var career = Start(seed);
+        Assert.True(career.LeavePort().Done);
+        var chart = career.Rules.Chart;
+        var dock = chart.Places[port];
+        var approach = dock + Vec2.FromBearing(chart.Map.Harbours[port].Seaward, 2);
+        var tons = career.Ask(port, good).UsualStore / 2;
+        var merchant = career.State.Vessels.First(v => v.Trade == Trade.Merchant && v.From != port && career.Rules.Ships[v.Kind].Hold >= tons);
+        career.State.Ports[port].Stores[good] = tons;
+        merchant.Cargo.Clear();
+        merchant.Cargo[good] = tons;
+        (merchant.Lying, merchant.To, merchant.Position, merchant.Way, merchant.Along) = (false, port, approach, [approach, dock], 0);
+        merchant.Dispatch = null;
+
+        career.Player.MoveTo(dock, 0, 0);
+        if (cut)
+            career.State.Missions.Add(new Mission
+            {
+                Id = career.State.NextMission++, Kind = Errand.Blockade, Giver = Giver.Governor,
+                For = Nation.Pirates, Against = career.RulerOf(port), From = "tortuga", To = port,
+                Title = "Blockade", Story = "Keep ships outside the harbour.", Pay = 0, Standing = 0,
+                Days = 20, Until = career.Day + 20, State = Progress.Taken, Along = 1,
+            });
+
+        // A half day carries the distant ship into harbour before the daily economy or raid update.
+        career.Pass(.5);
+        return (career, merchant);
+    }
+
+    [Theory, InlineData("santiago", Good.Cloth), InlineData("petitGoave", Good.Luxuries), InlineData("portRoyal", Good.Tobacco)]
+    public void A_long_shipping_cut_raises_prices_across_working_markets(string port, Good good)
+    {
+        const int days = 240;
+        const int sampleFrom = days / 2;
+        const int sampleEvery = 30;
+        var careers = new (double Supplied, double CutOff, bool ReceivedCargo)[16];
+
+        Parallel.For(0, careers.Length, index =>
+        {
+            var seed = (ulong)(index + 1);
+            var open = Start(seed);
+            var closed = Start(seed);
+            double supplied = 0, cutOff = 0;
+            for (var day = 1; day <= days; day++)
+            {
+                open.Pass(1);
+                closed.Pass(1);
+                // Remove inbound traffic to isolate this market over a longer period than a mission lasts.
+                foreach (var vessel in closed.State.Vessels.Where(v => v.To == port && !v.Lying).ToArray())
+                    closed.Lose(vessel);
+
+                if (day < sampleFrom || day % sampleEvery != 0) continue;
+                supplied += open.Ask(port, good).Buy;
+                cutOff += closed.Ask(port, good).Buy;
             }
 
-            return total / 4;
-        }
+            Assert.False(closed.State.Ports[port].Landings.ContainsKey(good), $"A shipment reached {port} in cut-off seed {seed}");
+            careers[index] = (supplied, cutOff, open.State.Ports[port].Landings.ContainsKey(good));
+        });
 
-        var (open, cutOff) = (Price(false), Price(true));
-        Assert.True(cutOff > open * 1.4, $"{open:0} with ships coming in, {cutOff:0} without");
+        Assert.Contains(careers, sample => sample.ReceivedCargo);
+        var samples = careers.Length * ((days - sampleFrom) / sampleEvery + 1);
+        var supplied = careers.Sum(sample => sample.Supplied) / samples;
+        var cutOff = careers.Sum(sample => sample.CutOff) / samples;
+        Assert.True(cutOff > supplied * 1.4,
+            $"{port} {good}: {supplied:0.0} with ships coming in, {cutOff:0.0} without across {samples} quotes");
     }
 
     [Fact]

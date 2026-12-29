@@ -67,7 +67,7 @@ public sealed class Engagement(Ship startedBy, bool withGunfire)
         var left = opponents.Where(o => o.Fate == Fate.Afloat
             || o.Fate == Fate.Struck && (o.Position - player.Position).Length > tuning.TakeRange).ToArray();
         if (left.Length == 0 || player.Fate != Fate.Afloat) return true;
-        var apart = left.All(o => (o.Position - player.Position).Length > tuning.EscapeRange * clearness);
+        var apart = left.All(o => (o.Position - player.Position).Length > Math.Max(tuning.EscapeRange * clearness, o.Battery?.Range + 45 ?? 0));
         ApartFor = apart ? ApartFor + seconds : 0;
         return apart && ApartFor >= tuning.EscapeSeconds;
     }

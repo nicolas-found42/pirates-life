@@ -82,7 +82,8 @@ public sealed partial class Captain
         var tuning = world.Tuning.Gunnery;
         var range = (enemy.Position - Ship.Position).Length;
         sinceDecided += seconds;
-        if (sinceDecided >= Resolve || Ship.Dismasted) Choose(world, atBay ? Goal.Board : Weigh(Ship, enemy, temperament, enemy == world.Player ? Menace : 1));
+        if (enemy.IsBattery) Choose(world, Ship.Dismasted ? Goal.Flee : Goal.Outgun);
+        else if (sinceDecided >= Resolve || Ship.Dismasted) Choose(world, atBay ? Goal.Board : Weigh(Ship, enemy, temperament, enemy == world.Player ? Menace : 1));
 
         // The forts of a friendly harbour end the chase.
         if (Goal == Goal.Flee && Refuge is { } safe && (safe - Ship.Position).Length < 75)
@@ -95,7 +96,7 @@ public sealed partial class Captain
         if (Goal == Goal.Surrender || Goal == Goal.Flee && range < world.Tuning.Engagement.TakeRange && world.Balls.Count == 0)
         {
             // Unless they think that giving up would kill them just as surely.
-            if (Goal == Goal.Flee && Yields < 1 && enemy == world.Player && !world.Random.Chance(Yields))
+            if (RefusesQuarter || Goal == Goal.Flee && Yields < 1 && enemy == world.Player && !world.Random.Chance(Yields))
             {
                 atBay = true;
                 Choose(world, Goal.Board);
@@ -117,7 +118,7 @@ public sealed partial class Captain
         if (untilThought <= 0)
         {
             untilThought = 0.3;
-            wantedShot = PickShot(world.Random, Goal, enemy);
+            wantedShot = enemy.IsBattery ? Shot.Round : PickShot(world.Random, Goal, enemy);
             var meet = enemy.Position + Vec2.FromBearing(enemy.Heading, enemy.Speed * Math.Min(8, range / Ship.Class.Speed));
             wantedHeading = Goal switch
             {

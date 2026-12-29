@@ -11,7 +11,7 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
 
     private bool OnDeck => scene is Boarding or Repel;
     protected override string? Picture => scene.Title switch { "Marooned" => "scenes/marooned.jpg", "Taken prisoner" => "scenes/jail.jpg", "The crew comes aft" => "scenes/divide.jpg", _ => null };
-    protected override string? Portrait => scene.Title switch { "Taken prisoner" => "jailer", "The crew comes aft" => "quartermaster", "Marooned" => null, _ => FoeCaptain() };
+    protected override string? Portrait => scene.Title switch { "Taken prisoner" => "jailer", "The crew comes aft" => "quartermaster", "Marooned" or "Taking the town" => null, _ => FoeCaptain() };
     protected override string Title => scene.Now?.Heading ?? scene.Title;
     protected override string Subtitle => scene switch
     {
@@ -20,7 +20,7 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
         _ => scene.Title,
     };
     protected override bool CanGoBack => false;
-    protected override (float Left, float Right) Place => OnDeck ? (0.52f, 0.975f) : (0.47f, 0.975f);
+    protected override (float Left, float Right) Place => (OnDeck ? 0.52f : scene.Title == "Taking the town" ? 0.42f : 0.47f, 0.975f);
 
     private string? FoeCaptain()
     {

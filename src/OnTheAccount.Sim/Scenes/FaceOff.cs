@@ -1,0 +1,145 @@
+namespace OnTheAccount.Sim;
+
+public enum FaceOffTemperament { Proud, Cautious, Desperate, Calculating, Vain }
+public enum FaceOffApproach { Strike, Bluff, Bargain }
+public enum FaceOffEnd { Capture, Death, Deal, Escape }
+public enum FaceOffEdge { Weak, Even, Strong }
+
+public sealed record FaceOffSituation(
+    string Opponent,
+    FaceOffTemperament Temperament,
+    bool Known,
+    double Advantage,
+    FaceOffApproach? LastApproach = null,
+    int Repetitions = 0,
+    string? NoDeal = null);
+
+public sealed record FaceOffResult(
+    FaceOffEnd End,
+    int Won,
+    int Lost,
+    bool Wounded,
+    FaceOffApproach LastApproach,
+    int Repetitions);
+
+/// <summary>The last contest with a named captain or villain. The first side to win two exchanges decides its end.</summary>
+public sealed class FaceOff : IScene<FaceOffResult>
+{
+    private static readonly FaceOffApproach[] Approaches = Enum.GetValues<FaceOffApproach>();
+    private readonly FaceOffSituation situation;
+    private readonly SimRandom random;
+    private FaceOffApproach? last;
+    private int repetitions;
+    private bool wounded;
+
+    public FaceOff(FaceOffSituation situation, ulong seed)
+    {
+        this.situation = situation;
+        random = new SimRandom(seed);
+        (last, repetitions) = (situation.LastApproach, situation.Repetitions);
+        var face = situation.Known ? $"You know how {situation.Opponent} thinks: {situation.Temperament.ToString().ToLowerInvariant()}." : "You have no sure reading of your opponent yet.";
+        Now = Exchange($"{situation.Opponent} stands their ground while the fighting falls quiet. {face}");
+    }
+
+    public string Title => $"Face-off with {situation.Opponent}";
+    public SceneStep? Now { get; private set; }
+    public FaceOffResult? Result { get; private set; }
+    public int Won { get; private set; }
+    public int Lost { get; private set; }
+
+    public static FaceOffEdge Edge(FaceOffTemperament temper, FaceOffApproach approach) => (temper, approach) switch
+    {
+        (FaceOffTemperament.Proud, FaceOffApproach.Bluff) or
+        (FaceOffTemperament.Cautious or FaceOffTemperament.Desperate, FaceOffApproach.Bargain) or
+        (FaceOffTemperament.Calculating, FaceOffApproach.Strike) or
+        (FaceOffTemperament.Vain, FaceOffApproach.Bluff) => FaceOffEdge.Strong,
+        (FaceOffTemperament.Proud, FaceOffApproach.Bargain) or
+        (FaceOffTemperament.Cautious or FaceOffTemperament.Vain, FaceOffApproach.Strike) or
+        (FaceOffTemperament.Desperate or FaceOffTemperament.Calculating, FaceOffApproach.Bluff) => FaceOffEdge.Weak,
+        _ => FaceOffEdge.Even,
+    };
+
+    private double RepetitionCost(FaceOffApproach approach) => approach == last ? Math.Min(.3, .13 * repetitions) : 0;
+
+    private double Chance(FaceOffApproach approach)
+    {
+        var edge = Edge(situation.Temperament, approach) switch { FaceOffEdge.Weak => .31, FaceOffEdge.Strong => .73, _ => .52 };
+        return Math.Clamp(edge + Math.Clamp(situation.Advantage, -.19, .19) - RepetitionCost(approach), .07, .95);
+    }
+
+    private SceneStep Exchange(string story)
+    {
+        var choices = Approaches.Select(approach =>
+        {
+            var (label, detail) = approach switch
+            {
+                FaceOffApproach.Strike => ("Strike", "Close the distance before they can move. You risk taking a wound if you miss."),
+                FaceOffApproach.Bluff => ("Bluff", "Let them think you have men or a weapon they cannot see."),
+                _ => ("Bargain", "Offer a way out and see what they give up to take it."),
+            };
+            var repeat = RepetitionCost(approach);
+            if (repeat > 0) detail += " They are watching for that move now.";
+            var workings = situation.Known ? $"{situation.Temperament} · {Edge(situation.Temperament, approach).ToString().ToLowerInvariant()} approach · position {situation.Advantage:+0%;-0%;0%} · repetition −{repeat:0%}." : null;
+            return new SceneChoice(approach.ToString().ToLowerInvariant(), label, detail, situation.Known ? Chance(approach) : null, workings);
+        }).ToArray();
+        return new SceneStep($"Exchange {Won + Lost + 1} · {Won} to {Lost}", story, choices);
+    }
+
+    public void Choose(string choice)
+    {
+        var picked = Now?.Choices.FirstOrDefault(c => c.Key == choice) ?? throw new ArgumentException($"'{choice}' is not one of the choices now");
+        if (picked.Closed is not null) throw new ArgumentException($"'{choice}' can't be chosen: {picked.Closed}");
+
+        if (Won == 2)
+        {
+            Finish(choice switch
+            {
+                "capture" => FaceOffEnd.Capture,
+                "death" => FaceOffEnd.Death,
+                "deal" => FaceOffEnd.Deal,
+                _ => throw new ArgumentException($"'{choice}' is not an ending"),
+            });
+            return;
+        }
+
+        var approach = Enum.Parse<FaceOffApproach>(choice, ignoreCase: true);
+        var won = random.Chance(Chance(approach));
+        repetitions = approach == last ? Math.Min(3, repetitions + 1) : 1;
+        last = approach;
+        if (won) Won++;
+        else
+        {
+            Lost++;
+            wounded |= approach == FaceOffApproach.Strike;
+        }
+
+        if (Lost == 2)
+        {
+            Finish(FaceOffEnd.Escape);
+            return;
+        }
+
+        var line = (approach, won) switch
+        {
+            (FaceOffApproach.Strike, true) => "Your blade knocks theirs aside and drives them back.",
+            (FaceOffApproach.Strike, false) => "They turn your blade and draw blood.",
+            (FaceOffApproach.Bluff, true) => "They look for the danger behind them and give ground.",
+            (FaceOffApproach.Bluff, false) => "They call your bluff and step in.",
+            (FaceOffApproach.Bargain, true) => "They listen long enough for you to take the better position.",
+            _ => "They refuse your terms and take another step forward.",
+        };
+        if (Won < 2) Now = Exchange(line);
+        else Now = new SceneStep("Their guard is down", $"{line} This is your chance to decide what happens next.",
+        [
+            new("capture", "Take them alive", "Take their ship as a prize and keep the captain under guard."),
+            new("death", "Finish the fight", "The captain dies. Their ship is still yours to deal with."),
+            new("deal", "Let them sail on your terms", "Leave their ship and cargo alone in exchange for goodwill.", Closed: situation.NoDeal),
+        ]);
+    }
+
+    private void Finish(FaceOffEnd end)
+    {
+        Result = new FaceOffResult(end, Won, Lost, wounded, last!.Value, repetitions);
+        Now = null;
+    }
+}

@@ -58,20 +58,36 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
     /// <summary>Says on the way in that there is work to be had.</summary>
     protected string Wants(Giver giver) => Career.Offers.Count(m => m.Giver == giver) switch { 0 => "", 1 => "   ★ work for you", var many => $"   ★ {many} pieces of work" };
 
+    protected void RivalTalk(RivalClueSource source)
+    {
+        var subjects = Career.RivalRumours(source).ToArray();
+        if (subjects.Length == 0) return;
+
+        foreach (var suspect in subjects)
+            Choice($"Ask about {Career.Profile(suspect).Name}", () =>
+            {
+                var reply = Career.AskAboutRival(suspect, source);
+                if (reply.Done) Pile.Open(new RivalsSheet(Stage, suspect));
+                else Say(reply, "page");
+            });
+
+        Rule();
+    }
+
     protected string PictureOf(Nation nation) => $"scenes/port_{Word(nation)}.jpg";
     protected static string Word(Nation nation) => nation switch { Nation.England => "english", Nation.France or Nation.Netherlands => "french", Nation.Spain => "spanish", _ => "pirate" };
 }
 
 public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
 {
-    private readonly TownData town = stage.Career.Here!;
+    private TownData Town => Career.Here!;
 
-    protected override string Picture => PictureOf(town.Nation);
+    protected override string Picture => PictureOf(Town.Nation);
     protected override string Title => Career.PlaceName(Career.State.InPort!);
-    protected override string Subtitle => $"{(town.Nation == Nation.Pirates ? "A pirate haven" : $"{Career.Adjective(town.Nation)} harbour")}. {town.Story}";
+    protected override string Subtitle => $"{(Town.Nation == Nation.Pirates ? "A pirate haven" : $"{Career.Adjective(Town.Nation)} harbour")}. {Town.Story}";
     protected override bool CanGoBack => false;
 
-    private string? Honour() => !town.Haven && Career.Crowns.Contains(town.Nation) && Career.WhyNoHonour(town.Nation) is null ? $"   ★ {Career.NextRank(town.Nation)!.Title}" : null;
+    private string? Honour() => !Town.Haven && Career.Crowns.Contains(Town.Nation) && Career.WhyNoHonour(Town.Nation) is null ? $"   ★ {Career.NextRank(Town.Nation)!.Title}" : null;
 
     // Escape has to lead somewhere, and at sea it leads to the menu.
     public override void Back() => Pile.Open(new PauseSheet(Stage));
@@ -84,9 +100,9 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Rule();
         Choice($"The merchant{Wants(Giver.Merchant)}\nBuy and sell cargo and provisions", () => Pile.Open(new MerchantSheet(Stage)));
         var tavern = Career.Candidates.Any() ? "Crew and officers looking for a ship" : "Men looking for a ship, and talk";
-        Choice($"{town.Tavern}{Wants(Giver.Tavern)}\n{tavern}", () => Pile.Open(new TavernSheet(Stage)));
-        Choice("The shipwright\nRepairs, fittings and prizes", () => Pile.Open(new YardSheet(Stage)), town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
-        Choice($"{Career.State.Ports[Career.State.InPort!].Governor}{(Honour() ?? Wants(Giver.Governor))}\n{town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
+        Choice($"{Town.Tavern}{Wants(Giver.Tavern)}\n{tavern}", () => Pile.Open(new TavernSheet(Stage)));
+        Choice("The shipwright\nRepairs, fittings and prizes", () => Pile.Open(new YardSheet(Stage)), Town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
+        Choice($"{Career.State.Ports[Career.State.InPort!].Governor}{(Honour() ?? Wants(Giver.Governor))}\n{Town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
         Choice("Divide the plunder\nPay off the crew and begin a new voyage", () => Pile.Open(new DivideSheet(Stage)));
         Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
         Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
@@ -196,6 +212,10 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         }
         Write("What people are saying", 22);
         foreach (var rumour in Career.Rumours()) Write($"“{rumour}”", 17);
+        RivalTalk(RivalClueSource.Tavern);
+        Choice("Rivals\nRead the reports you have gathered", () => Pile.Open(new RivalsSheet(Stage)));
+        foreach (var port in FortSheet.PlansNear(Stage))
+            Choice($"Harbour plans for {Career.PlaceName(port)}", () => Pile.Open(new FortSheet(Stage, port)));
         Rule();
         Choice("Done", Back);
         Foot.Say("Esc  back", "{B}  back");
@@ -271,6 +291,7 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         if (!Town.Haven) Service();
         Rule();
         Jobs(Giver.Governor);
+        RivalTalk(RivalClueSource.Contacts);
         foreach (var (nation, standing) in Career.State.Standing)
         {
             NationLine(nation, standing);

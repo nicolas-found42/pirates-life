@@ -111,7 +111,8 @@ public sealed partial class Career
     private double Outmatched(Ship ship) => Player.Crew * Player.Morale / Math.Max(1, ship.Crew * ship.Morale);
 
     /// <summary>Under the red flag a crew with any hope expects no quarter, and gives none.</summary>
-    private bool Defiant(Ship ship) => State.Flag.Kind == Colours.Red && Outmatched(ship) < Repute.RedNeeds;
+    private bool Defiant(Ship ship) => State.Flag.Kind == Colours.Red && Outmatched(ship) < Repute.RedNeeds ||
+        VesselOf(ship) is { } vessel && RivalNeverStrikes(vessel);
 
     private double Menace(Ship ship) => Dread * (Defiant(ship) ? 1 : Flying.Menace);
 
@@ -120,6 +121,7 @@ public sealed partial class Career
     {
         if (VesselOf(captain.Ship) is not { } vessel || captain.Foe is not null) return;
         // A hunter was sent because of who you are, so your name doesn't put her off.
+        captain.RefusesQuarter = RivalNeverStrikes(vessel);
         captain.Menace = vessel.Hunting ? 1 : Menace(captain.Ship);
         captain.Yields = Defiant(captain.Ship) ? 0 : Math.Min(1, Flying.Caught + Flying.CaughtWord * State.Renown.Word / 100);
     }

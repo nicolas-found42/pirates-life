@@ -43,6 +43,7 @@ public sealed partial class Career
         var ship = World.AddShip(rules.Ships[start.Ship], harbour.Anchorage(), harbour.Seaward, start.Ship);
         ship.Fit(crew: start.Crew);
         FillTheSea();
+        StartRivals(seed);
         SetSpirits();
         State.InPort = start.Port;
         OfficersInPort(start.Port);
@@ -76,7 +77,7 @@ public sealed partial class Career
     public bool AtSea => State.InPort is null && Scene is null && Spoils is null;
 
     /// <summary>Saving is allowed except in the middle of a fight or a scene.</summary>
-    public bool CanSave => Scene is null && Spoils is null && World.Engagement is null;
+    public bool CanSave => Scene is null && Spoils is null && World.Engagement is null && Bombarding is null && struck.Count == 0;
 
     /// <summary>The traffic ship behind a ship on the nearby sea. Null for the player and prizes.</summary>
     public Vessel? VesselOf(Ship ship) => near.GetValueOrDefault(ship.Id);
@@ -123,6 +124,7 @@ public sealed partial class Career
         TendTowns();
         KeepCompany();
         TendTraffic();
+        TendRivals();
         TendCrew();
         FadeStanding();
         FadeRenown();
@@ -192,6 +194,7 @@ public sealed partial class Career
             // One of the others may have taken her a moment ago.
             if (World.Find(vessel.Ship) is not { } ship) continue;
             MoveVessel(vessel, ship.Position);
+            RivalWitnessed(vessel);
             LookTwice(vessel, ship, 0.25);
             if (World.Engagement is { } fight && (fight.Opponents.Contains(ship) || fight.Allies.Contains(ship))) continue;
             var captain = World.Captains.First(c => c.Ship == ship);
@@ -242,8 +245,8 @@ public sealed partial class Career
             if (!enemy) return false;
         }
 
-        // Pirates leave one of their own alone, and every other one would rather look for a merchant.
-        if (vessel.Trade == Trade.Pirate && (Outlawed || vessel.Id % 2 == 0)) return false;
+        if (vessel.Trade == Trade.Pirate && (RivalOf(vessel) is { } rival
+                ? !RivalWantsPlayer(rival) : Outlawed || vessel.Id % 2 == 0)) return false;
         return Captain.Weigh(ship, Player, Rules.Temperaments[vessel.Temper], vessel.Hunting ? 1 : Dread) is Goal.Outgun or Goal.Board;
     }
 
@@ -259,7 +262,6 @@ public sealed partial class Career
 
     private void Appear(Vessel vessel)
     {
-        var chart = Rules.Chart;
         var bearing = vessel.Way.Length > 1 ? Heading(vessel) : 0;
         var kind = Rules.Ships[vessel.Kind];
         var ship = World.AddShip(kind, vessel.Position, bearing, vessel.Kind);
@@ -267,8 +269,7 @@ public sealed partial class Career
         ship.UnderWay(kind.Speed * Math.Max(0.2, kind.WindShare(Angles.Between(bearing, World.Wind.From))) * 0.8);
         var captain = World.AddCaptain(ship, Behaviour.Trader, Rules.Temperaments[vessel.Temper], vessel.Temper, []);
         captain.Bound = vessel.To;
-        captain.Refuge = chart.Map.Harbours.Where(h => Rules.Data.Towns[h.Key] is var town && (town.Nation == vessel.Nation || town.Haven && vessel.Nation == Nation.Pirates))
-            .Select(h => (Vec2?)h.Value.Anchorage()).MinBy(h => (h!.Value - vessel.Position).Length);
+        captain.Refuge = RefugeFor(vessel);
         vessel.Ship = ship.Id;
         near[ship.Id] = vessel;
         Impress(captain);
@@ -291,6 +292,7 @@ public sealed partial class Career
     private void ClearTheSea()
     {
         World.EndEngagement();
+        ClearBattery();
         CountTheDead();
         StowCruises();
         foreach (var vessel in near.Values.ToArray()) Vanish(vessel);
@@ -393,7 +395,7 @@ public sealed partial class Career
 
     // Saving
 
-    public static readonly int SaveVersion = 4;
+    public static readonly int SaveVersion = 5;
 
     public string Save()
     {
@@ -427,8 +429,9 @@ public sealed partial class Career
             !State.Standing.Keys.ToHashSet().SetEquals([Nation.England, Nation.France, Nation.Spain, Nation.Netherlands]))
             throw new InvalidDataException("Port, cargo or nation records are missing.");
 
+        ValidateConquests();
         if (State.Ports.Values.Any(p => p.Inspection < 0 || p.Fort is < 0 or > 100 || p.Garrison < 0 || p.Wealth < 0 ||
-                p.Expected.Any(l => l.Day < 0 || l.Goods.Any(g => !Enum.IsDefined(g))) ||
+                p.Expected.Any(l => l.Day < 0 || !Enum.IsDefined(l.Defence) || l.Recipient is { } n && !Enum.IsDefined(n) || l.Goods.Any(g => !Enum.IsDefined(g))) ||
                 p.RaidUntil.Keys.Any(g => !Enum.IsDefined(g))))
             throw new InvalidDataException("A harbour has invalid records.");
 
@@ -454,7 +457,9 @@ public sealed partial class Career
             (id == -1 || World.Captains.Any(c => c.Ship.Id == id && c.Ship.Kind == kind));
         foreach (var vessel in State.Vessels)
         {
-            if (vessel.Dispatch is { } mail && (!IsPort(mail.Destination) || !Enum.IsDefined(mail.Purpose) || mail.Letter is { } letter && !Valid(letter)) ||
+            if (vessel.Dispatch is { } mail && (!IsPort(mail.Destination) || !Enum.IsDefined(mail.Purpose) ||
+                    mail.Payroll < 0 || !double.IsFinite(mail.Payroll) || mail.Recipient is { } recipient && !Enum.IsDefined(recipient) ||
+                    mail.Letter is { } letter && !Valid(letter)) ||
                 !Exists(vessel.Ship, vessel.Kind) || !rules.Temperaments.ContainsKey(vessel.Temper) ||
                 !rules.Chart.Places.ContainsKey(vessel.To) || !rules.Chart.Places.ContainsKey(vessel.From) ||
                 !vessel.Lying && vessel.Way.Length == 0)
@@ -462,6 +467,11 @@ public sealed partial class Career
             if (vessel.Ship >= 0) near.Add(vessel.Ship, vessel);
         }
         if (State.Prizes.Any(p => !Exists(p.Ship, p.Kind))) throw new InvalidDataException("A prize is missing.");
+        if (file.Version < 5) UpgradeRivals();
+        ValidateRivals();
+        ValidateRivalEncounters();
+        foreach (var captain in World.Captains)
+            if (VesselOf(captain.Ship) is { } vessel) captain.RefusesQuarter = RivalNeverStrikes(vessel);
         ValidateOfficers();
         ValidateCruises();
         ValidateFittings();

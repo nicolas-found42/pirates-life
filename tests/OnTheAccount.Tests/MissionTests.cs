@@ -211,7 +211,8 @@ public class MissionTests
         career.State.Vessels.RemoveAll(v => v != ship);
         var port = career.State.Ports[mission.To];
         var governor = port.Governor;
-        var peace = new Decree(Nation.England, Nation.France, War: false);
+        var sovereign = career.RulerOf(mission.To);
+        var peace = new Decree(sovereign, Career.Crowns.First(c => career.AtWar(sovereign, c)), War: false);
         ship.Dispatch = new Dispatch(mission.To, purpose, null, purpose == Consignment.Peace ? peace : null);
         Assert.True(career.AtWar(peace.By, peace.With));
         career.LeavePort();
@@ -271,7 +272,7 @@ public class MissionTests
         Assert.All(raiders, r => Assert.True(career.AtWar(r.Nation, ship.Nation) && r.To == mission.To));
 
         // Isolate the escort's pay from the outcome of an ambush.
-        career.State.Vessels.RemoveAll(v => v.Prey == ship.Id);
+        GameData.RemoveTraffic(career, v => v.Prey == ship.Id);
         var goal = GameData.Chart.Map.Harbours[mission.To].Anchorage();
         var away = GameData.Chart.Places.MaxBy(place => (place.Value - goal).Length).Value;
         var reloaded = false;
@@ -329,6 +330,11 @@ public class MissionTests
         Assert.True(lost > 0, "nobody lay in wait");
     }
 
+    // Names can be reused by later ships. A rescue is for a particular group, at one beach.
+    private static bool PromisedCrew(Castaways crew, Mission mission) =>
+        crew.Ship == mission.Ship && crew.Day == mission.SpotDay && crew.Place == mission.To &&
+        crew.Nation == mission.For && crew.People == mission.Tons;
+
     [Fact]
     public void Castaways_come_off_the_beach_and_home()
     {
@@ -341,7 +347,7 @@ public class MissionTests
         }
 
         Assert.Equal(1, mission.Along);
-        Assert.DoesNotContain(career.State.Castaways, c => c.Ship == mission.Ship);
+        Assert.DoesNotContain(career.State.Castaways, c => PromisedCrew(c, mission));
         Paid(career, mission, () => Assert.True(NationTests.Call(career, mission.From).Done));
     }
 
@@ -350,7 +356,7 @@ public class MissionTests
     {
         var (career, offer) = Find(Errand.Rescue);
         if (expired) career.Pass(offer.SpotDay + career.Rules.Data.Missions.CastawayDays - career.Day);
-        else career.State.Castaways.RemoveAll(c => c.Ship == offer.Ship);
+        else career.State.Castaways.RemoveAll(c => PromisedCrew(c, offer));
 
         Assert.DoesNotContain(offer, career.Offers);
         Assert.False(career.Accept(offer).Done);
@@ -393,7 +399,7 @@ public class MissionTests
     {
         var (career, mission) = Take(Errand.Rescue);
         var groups = career.State.Castaways;
-        var lost = groups.Single(c => c.Ship == mission.Ship);
+        var lost = groups.Single(c => PromisedCrew(c, mission));
         // Another wreck with the same name cannot supply the people we promised to find.
         groups.Remove(lost);
         groups.Add(lost with { Day = career.Day });
@@ -417,7 +423,7 @@ public class MissionTests
     {
         var (career, mission) = Take(Errand.Rescue);
         var groups = career.State.Castaways;
-        groups.RemoveAll(c => c.Ship != mission.Ship);
+        groups.RemoveAll(c => !PromisedCrew(c, mission));
         var promised = Assert.Single(groups);
         while (groups.Count < 30) groups.Add(promised with { Ship = $"Other {groups.Count}", Day = career.Day });
 
@@ -468,6 +474,9 @@ public class MissionTests
         var raider = Enemy(career, ship);
         career.State.Vessels.RemoveAll(v => v != ship && v != raider);
         raider.Prey = ship.Id;
+        // The convoy may already be within sight of the ambush site on its new route.
+        // Hold her in harbour until the raider is actually on the water.
+        ship.Lying = true;
         var at = new Vec2(-900, 0);
         TrafficTests.Lay(career, raider, at, new Vec2(200, 0), mission.To);
         TrafficTests.Lay(career, ship, at, new Vec2(200, 30), mission.To);
