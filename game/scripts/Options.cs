@@ -70,17 +70,32 @@ public static class Options
         Apply();
     }
 
+    private static Vector2I? initialWindowSize;
+    private static bool explicitResolutionApplied;
+
     public static void Apply()
     {
         Ui.Scale = (float)Now.TextSize;
         if (!DevCapture.Rehearsing)
         {
+            initialWindowSize ??= DisplayServer.WindowGetSize();
             var wanted = Now.FullScreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
             if (DisplayServer.WindowGetMode() != wanted && (Now.FullScreen || DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen)) DisplayServer.WindowSetMode(wanted);
-            if (!Now.FullScreen && Now.ResolutionWidth >= 800 && Now.ResolutionHeight >= 600)
+            if (!Now.FullScreen)
             {
-                var target = new Vector2I(Now.ResolutionWidth, Now.ResolutionHeight);
-                if (DisplayServer.WindowGetSize() != target) DisplayServer.WindowSetSize(target);
+                if (Now.ResolutionWidth >= 800 && Now.ResolutionHeight >= 600)
+                {
+                    var target = new Vector2I(Now.ResolutionWidth, Now.ResolutionHeight);
+                    if (DisplayServer.WindowGetSize() != target) DisplayServer.WindowSetSize(target);
+                    explicitResolutionApplied = true;
+                }
+                else if (Now.ResolutionWidth == 0 && Now.ResolutionHeight == 0 && explicitResolutionApplied)
+                {
+                    var usable = DisplayServer.ScreenGetUsableRect().Size;
+                    var automatic = usable.X >= 800 && usable.Y >= 600 ? usable : initialWindowSize ?? new Vector2I(1440, 900);
+                    if (DisplayServer.WindowGetSize() != automatic) DisplayServer.WindowSetSize(automatic);
+                    explicitResolutionApplied = false;
+                }
             }
         }
 
