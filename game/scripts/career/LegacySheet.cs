@@ -17,6 +17,7 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
         Write(specialty == Specialty.None ? "No specialty" : $"{Career.Adjective(origin)} captain  ·  {specialty}", 18, Ui.Faded);
         Choice($"Your sea chest   ·   {Career.State.Equipment.Count} of {Enum.GetValues<Gear>().Length} kinds", () => Pile.Open(new EquipmentSheet(Stage)));
         Choice($"Top Ten Pirates · Rank #{Career.PlayerPirateRank}  ·  Pirates Defeated {Career.PiratesDefeatedCount}/9", () => Pile.Open(new RivalsSheet(Stage)));
+        Choice($"Ceremonies & replays  ·  {Career.Ceremonies.Count} recorded", () => Pile.Open(new CeremonyReplaySheet(Stage)));
         var fame = Career.Fame;
         Write($"{fame.Sum(line => line.Earned):0.#} fame", 30, Ui.Ink);
         if (Career.Retired)
@@ -150,6 +151,8 @@ public partial class EpilogueSheet(CareerStage stage) : CareerSheet(stage)
         });
 
         Choice("View final fame breakdown", () => Pile.Open(new LegacySheet(Stage)));
+        if (Career.Ceremonies.Count > 0)
+            Choice($"Replay career ceremonies · {Career.Ceremonies.Count} recorded", () => Pile.Open(new CeremonyReplaySheet(Stage)));
         if (page + 1 == Pages)
             Choice("Retirement roll", () => Pile.Open(new CareerRollSheet()));
         if (page > 0) Choice("Previous page", Back);

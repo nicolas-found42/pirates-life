@@ -114,6 +114,7 @@ public sealed partial class Career
             var finds = 0;
             foreach (var treasure in State.Treasures) if (treasure.Solved) finds++;
             foreach (var cache in State.RivalCaches) if (cache.Hunt.Solved) finds++;
+            foreach (var city in State.LostCities) if (city.Discovered) finds += 2;
             Credit(fame.Treasure, (double)finds / TreasureHunt.Count, 10);
         }
         if (fame.Companions.Progress < 1)
@@ -210,10 +211,19 @@ public sealed partial class Career
         }
         var finds = State.Treasures.Count(treasure => treasure.Solved);
         var caches = State.RivalCaches.Count(cache => cache.Hunt.Solved);
+        var lostCities = State.LostCities.Count(city => city.Discovered);
         if (caches > 0)
             lines.Add(caches == 1 ? "You unearthed one rival’s buried fortune." : $"You unearthed the buried fortunes of {caches} rivals.");
+        if (lostCities > 0)
+            lines.Add(lostCities == 1 ? "Following local informants’ fragments, you uncovered a legendary lost city." : $"Following local informants’ fragments, you uncovered {lostCities} of the four lost cities.");
         if (finds > 0)
             lines.Add($"You recovered {finds} {(finds == 1 ? "find" : "finds")} from torn charts and legends, and finished {State.LegendsSolved.Count} of the four legends.");
+        if (State.RescuedPartners.Count > 0)
+        {
+            var rescued = State.RescuedPartners.Select(id => Rules.Data.Partners.FirstOrDefault(p => p.Id == id)?.Name).OfType<string>().ToArray();
+            if (rescued.Length > 0)
+                lines.Add($"You hunted down {MendozaName} at sea and brought {string.Join(" and ", rescued)} safely home.");
+        }
         var bond = State.Partners.MaxBy(Bond);
         if (bond is not null && Bond(bond) >= .8 && Rules.Data.Partners.FirstOrDefault(p => p.Id == bond.Id) is { } companion)
             lines.Add(bond.Relationship == Relationship.Married ? $"You settled in {PlaceName(companion.Port)} with your spouse, {companion.Name}."

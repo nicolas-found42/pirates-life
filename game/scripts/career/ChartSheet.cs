@@ -66,6 +66,8 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
             AddSite(home.Mark, Career.Raid is null ? home.Name : $"{home.Name} · Raid approaching");
         foreach (var hunt in Career.TreasureCourses.Where(h => h.Mark != destination))
             AddSite(hunt.Mark, hunt.Title);
+        foreach (var city in Career.LostCityCourses.Where(c => c.Mark != destination))
+            AddSite(city.Mark, $"Lost city · {city.Name}");
         foreach (var lead in PursuitLead.Reports(Career))
         {
             var here = Career.State.InPort == lead.Harbour;
@@ -384,7 +386,9 @@ public partial class ChartView(CareerStage stage) : Control
             return marker;
         }
 
-        foreach (var key in Career.TreasureCourses.Select(h => h.Mark).Append(Career.HomeCove?.Mark).OfType<string>().Distinct())
+        foreach (var key in Career.TreasureCourses.Select(h => h.Mark)
+            .Concat(Career.LostCityCourses.Select(c => c.Mark))
+            .Append(Career.HomeCove?.Mark).OfType<string>().Distinct())
         {
             var at = On(Chart.Aim(key));
             var marker = FreeMarker(at);

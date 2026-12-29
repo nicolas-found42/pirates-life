@@ -120,6 +120,7 @@ public sealed partial class Career
             .Concat(Rules.Data.Fugitives.Values.Select(f => f.Ship))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         taken.Add(State.Flagship);
+        taken.Add(MendozaShipName);
         var free = names.Where(n => !taken.Contains(n)).ToArray();
         // Keep one draw per launch at the same point in the career's random stream.
         if (free.Length > 0) return Pick(free);
@@ -165,7 +166,7 @@ public sealed partial class Career
             if (ship.Ship < 0 && luck.Chance(summer ? .0024 : .00025))
                 ship.Sails *= .8;
         }
-        foreach (var vessel in State.Vessels.Where(v => v.Lying && v.Id != State.Consort?.Vessel && v.SailsOn <= Day && !IsSilverConvoyShip(v) && !Waiting(v) && !Blockaded(v.From) && !RivalStaysInPort(v)).ToArray()) SetOut(vessel);
+        foreach (var vessel in State.Vessels.Where(v => v.Lying && v.Id != State.Consort?.Vessel && v.SailsOn <= Day && !IsSilverConvoyShip(v) && !IsMendozaShip(v) && !Waiting(v) && !Blockaded(v.From) && !RivalStaysInPort(v)).ToArray()) SetOut(vessel);
         MeetAtSea();
     }
 
@@ -175,6 +176,8 @@ public sealed partial class Career
         var index = State.Vessels.IndexOf(vessel);
         if (index < 0) return;
         if (LostFugitive(vessel)) return;
+        var mendoza = State.Kidnapping is { } kidnap && kidnap.VesselId == vessel.Id;
+        if (IsMendozaShip(vessel)) RescueFromMendoza(vessel, byPlayer);
         var charter = SubscriberShipLost(vessel);
         RivalGone(vessel);
         State.Vessels.RemoveAt(index);
@@ -183,7 +186,7 @@ public sealed partial class Career
         Missed(vessel);
         Accounted(vessel, byPlayer);
         if (vessel.Ship >= 0) near.Remove(vessel.Ship);
-        if (!charter) State.Replacements.Add(new Replacement(Day + Rules.Data.Traffic.ReplaceDays * luck.Range(0.34, 1), vessel.Nation, vessel.Trade));
+        if (!charter && !mendoza) State.Replacements.Add(new Replacement(Day + Rules.Data.Traffic.ReplaceDays * luck.Range(0.34, 1), vessel.Nation, vessel.Trade));
     }
 
     // Voyages
@@ -258,6 +261,7 @@ public sealed partial class Career
     private void Arrive(Vessel vessel)
     {
         if (ArrivedFugitive(vessel)) return;
+        if (ArrivedMendoza(vessel)) return;
         vessel.Passenger = null;
         ExpireInterceptionOffer(vessel);
         if (vessel.Ship >= 0)
@@ -479,7 +483,7 @@ public sealed partial class Career
     private void MeetAtSea()
     {
         var traffic = Rules.Data.Traffic;
-        foreach (var hunter in State.Vessels.Where(v => v.Trade != Trade.Merchant && v is { Lying: false, Ship: < 0 } && v.Id != State.Consort?.Vessel).ToArray())
+        foreach (var hunter in State.Vessels.Where(v => v.Trade != Trade.Merchant && v is { Lying: false, Ship: < 0 } && v.Id != State.Consort?.Vessel && !IsMendozaShip(v)).ToArray())
         {
             if (!State.Vessels.Contains(hunter)) continue;
             if (hunter.Prey is { } wanted)
@@ -500,7 +504,7 @@ public sealed partial class Career
             foreach (var vessel in State.Vessels)
             {
                 if (vessel == hunter || vessel.Lying || vessel.Ship >= 0 || (vessel.Position - hunter.Position).Length >= traffic.MeetRange
-                    || !RivalMayAttack(hunter, vessel) || vessel.Id == State.Consort?.Vessel) continue;
+                    || !RivalMayAttack(hunter, vessel) || vessel.Id == State.Consort?.Vessel || IsMendozaShip(vessel)) continue;
                 var priority = RivalPrizePriority(hunter, vessel);
                 if (prey is null || priority.CompareTo(best) < 0) (prey, best) = (vessel, priority);
             }

@@ -55,6 +55,7 @@ public sealed partial class Career
         DrawTreasures(seed, departure);
         DrawRivalCaches(departure);
         DrawSettlements(seed);
+        DrawLostCities(seed);
         SetSpirits();
         State.InPort = departure;
         ApplyCaptainEffects();
@@ -158,6 +159,7 @@ public sealed partial class Career
         TendRaids();
         TendTowns();
         TendAutonomousWorld();
+        TendAdventure();
         KeepCompany();
         TendTraffic();
         TendRivals();
@@ -247,7 +249,7 @@ public sealed partial class Career
             if (vessel.Id == State.Consort?.Vessel) captain.Behaviour = Behaviour.Follower;
             else if (captain.Caught(Work.TakeSeconds) is { } caught && VesselOf(caught) is { } victim)
             {
-                if (RouteGuarded(victim, vessel))
+                if (RouteGuarded(victim, vessel) || IsMendozaShip(victim) || IsMendozaShip(vessel))
                 {
                     captain.BreakChase();
                     captain.Behaviour = Behaviour.Trader;
@@ -553,6 +555,8 @@ public sealed partial class Career
         ValidateRaids();
         ValidateSettlements();
         ValidateAutonomousWorld();
+        UpgradeAdventure();
+        ValidateAdventure();
         if (file.Version < 8)
         {
             UpgradeHistory();

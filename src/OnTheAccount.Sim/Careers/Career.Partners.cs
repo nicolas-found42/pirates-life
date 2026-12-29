@@ -54,6 +54,7 @@ public sealed partial class Career
             return [new("meet", "Ask a local contact to introduce you", introduced ? null : "You can get an introduction on a return visit, after keeping a contract here, or by holding local rank.")];
         }
         if (record.Relationship == Relationship.Estranged) return [];
+        if (IsPartnerKidnapped(contact)) return [];
 
         var actions = new List<PartnerAction>();
         var status = PartnerStatus(contact);
@@ -94,9 +95,10 @@ public sealed partial class Career
             }
             else
             {
+                var rescued = State.RescuedPartners.Contains(contact.Id);
                 var blocked = Day >= record.CrisisStarts + PartnerCrisisDays ? "The chance to help has passed."
-                    : Purse < contact.HelpPrice ? "You do not have enough money." : null;
-                actions.Add(new("help", $"{contact.Help} · {contact.HelpPrice} pesos", blocked));
+                    : !rescued && Purse < contact.HelpPrice ? "You do not have enough money." : null;
+                actions.Add(new("help", rescued ? $"Stand by {contact.Name} after the rescue · free" : $"{contact.Help} · {contact.HelpPrice} pesos", blocked));
             }
             actions.Add(new("friend", Day >= record.CrisisStarts + PartnerCrisisDays && !record.Helped
                 ? "Hear what they decided and part as friends" : "Tell them you can stay only as a friend"));
@@ -178,14 +180,18 @@ public sealed partial class Career
                 record.CrisisStarts = Day + 7;
                 return RememberPartner(contact, contact.Letter);
             case "help":
-                Spend(contact.HelpPrice);
+                if (!State.RescuedPartners.Contains(contact.Id)) Spend(contact.HelpPrice);
                 record.Helped = true;
                 GiveWord(3, $"You stood by {contact.Name}");
                 return RememberPartner(contact, contact.Answer);
             case "commit":
             case "marry":
                 record.Relationship = key == "marry" ? Relationship.Married : Relationship.Partners;
-                if (key == "marry") State.MarriedOnce = contact.Id;
+                if (key == "marry")
+                {
+                    State.MarriedOnce = contact.Id;
+                    RecordWeddingCeremony(contact);
+                }
                 return RememberPartner(contact, key == "marry"
                     ? "They say yes. You agree what can be shared and what each of you will keep doing for yourselves."
                     : "They say yes. You each have work to do, and a place to come back to.");

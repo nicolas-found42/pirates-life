@@ -211,6 +211,7 @@ public sealed partial class Career
     /// <summary>What attacking a ship would mean for your promises. Null when you have made none that matter.</summary>
     public string? Licence(Vessel vessel)
     {
+        if (IsMendozaShip(vessel)) return $"{MendozaName} holds your sweetheart aboard";
         if (vessel.Nation == Nation.Pirates) return null;
         if (Concerning(vessel) is { Kind: Errand.Escort }) return "In your care";
         if (HasPardon(vessel.Nation)) return $"You promised {The(vessel.Nation)} to leave her alone";
@@ -363,6 +364,7 @@ public sealed partial class Career
         var service = With(nation);
         service.Rank++;
         var rank = RankOf(nation)!;
+        RecordPromotionCeremony(nation, service.Rank, rank, HerePort.Governor, State.InPort!);
         Note(LogKind.Nation, $"{HerePort.Governor} makes you {rank.Title} of {The(nation)}. {rank.Benefit}.", $"rank {service.Rank} of {Rules.Data.Service.Ranks.Length}");
         if (service.Rank == Rules.Data.Service.Exclusive)
             foreach (var enemy in Crowns.Where(c => AtWar(c, nation) && With(c).Rank > Rules.Data.Service.Capped))

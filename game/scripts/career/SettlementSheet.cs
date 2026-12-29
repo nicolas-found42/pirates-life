@@ -102,6 +102,12 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             foreach (var sick in Career.MalariaPorts.Take(2))
                 Choice($"Send vital medicines to {Career.PlaceName(sick)} · 120 pesos\nDispatches a medicine vessel to cure the malaria outbreak",
                     () => Say(Career.DispatchMedicine(sick), "stamp"), Career.CannotDispatchMedicine(sick));
+            var missionLcCost = Career.LostCityInformantCost(mission: true);
+            var missionLcLabel = missionLcCost == 0
+                ? $"Ask {settlement.Leader} about lost cities (free with holy relic)"
+                : $"Ask {settlement.Leader} about lost cities · {missionLcCost} pesos";
+            Choice($"{missionLcLabel}\nSupplies a map piece toward one of the four Lost Cities",
+                () => Say(Career.AskSettlementForLostCity(settlement), "stamp"), Career.CannotAskSettlementLostCity(settlement));
             Rule();
         }
         else if (settlement.Kind == SettlementKind.European)
@@ -136,6 +142,12 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             Write($"The Chief · {settlement.Leader}", 22);
             Choice("Seek herbalists for your crew\nLifts morale and halves remaining wound recovery",
                 () => Say(Career.TendAtSettlement(), "page"));
+            var villageLcCost = Career.LostCityInformantCost(mission: false);
+            var villageLcLabel = villageLcCost == 0
+                ? $"Ask {settlement.Leader} about lost cities (free with native artifact)"
+                : $"Ask {settlement.Leader} about lost cities · {villageLcCost} pesos";
+            Choice($"{villageLcLabel}\nSupplies a map piece toward one of the four Lost Cities",
+                () => Say(Career.AskSettlementForLostCity(settlement), "stamp"), Career.CannotAskSettlementLostCity(settlement));
             Rule();
         }
         else if (settlement.Kind == SettlementKind.Haven)

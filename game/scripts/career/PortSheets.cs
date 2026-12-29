@@ -347,10 +347,33 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.Day < port.TreatyUntil) Write($"Trade treaty in force for another {Math.Ceiling(port.TreatyUntil - Career.Day)} days.", 17, Ui.Green);
         Rule();
         if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
+        if (Career.CanAskGovernorKidnappingLead() && Career.ActiveKidnapping is { } kidnap)
+        {
+            var victim = Career.Rules.Data.Partners.Single(p => p.Id == kidnap.PartnerId);
+            Write($"Urgent · {kidnap.CaptorName} abducted {victim.Name} aboard the {kidnap.VesselName}!", 19, Ui.Red);
+            Choice(kidnap.LeadGiven
+                    ? $"Ask for latest sailing lead on {kidnap.CaptorName}\nLast reported: {Career.PlaceName(kidnap.FromPort)} → {Career.PlaceName(kidnap.ToPort)}"
+                    : $"Ask for {kidnap.CaptorName}’s sailing lead\nLearn which ports the {kidnap.VesselName} is sailing between",
+                () =>
+                {
+                    var reply = Career.AskGovernorKidnappingLead();
+                    if (reply.Done) Stage.SaveNow();
+                    Say(reply, "stamp");
+                });
+            if (kidnap.LeadGiven)
+                Choice("Plot interception on chart", () => Pile.Open(new ChartSheet(Stage)));
+            Rule();
+        }
         if (Town.Independent)
         {
             Write(Town.Story, 19);
             Write("No crown speaks for this community. Bring cloth and tools to trade.", 17);
+            var lcCost = Career.LostCityInformantCost(mission: false);
+            var lcLabel = lcCost == 0
+                ? $"Ask {Career.State.Ports[Career.State.InPort!].Governor} about lost cities (free with artifact)"
+                : $"Ask {Career.State.Ports[Career.State.InPort!].Governor} about lost cities · {lcCost} pesos";
+            Choice($"{lcLabel}\nSupplies a map piece toward one of the four Lost Cities",
+                () => Say(Career.AskIndependentPortForLostCity(), "stamp"), Career.CannotAskIndependentPortLostCity());
             Choice("Done", Back);
             return;
         }
@@ -407,9 +430,22 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
             Choice($"{(Career.With(nation).Rank == 0 ? "Take a letter of marque" : $"Be made {next.Title}")}{(price > 0 ? $" for {price:N0} pesos" : "")}\n{next.Benefit}", () =>
             {
                 var reply = Career.AcceptHonour();
+                if (reply.Done && Career.LatestCeremony is { Kind: CeremonyKind.Promotion } promo)
+                {
+                    Career.AcknowledgeCeremony();
+                    Stage.SaveNow();
+                    Sound.Play("sting_victory");
+                    Refresh();
+                    Pile.Open(new PromotionCeremonySheet(Stage, promo));
+                    return;
+                }
                 Say(reply, "sting_victory");
             }, Career.WhyNoHonour(nation) ?? (price > Career.Purse ? $"It costs {price:N0} pesos, and you have {Career.Purse:N0}." : null));
         }
+
+        if (Career.PromotionCeremonies.Any())
+            Choice($"Replay promotion ceremonies · {Career.PromotionCeremonies.Count()} recorded",
+                () => Pile.Open(new CeremonyReplaySheet(Stage, CeremonyKind.Promotion)));
 
         if (Career.With(nation).Rank >= Career.Rules.Data.Service.Exclusive)
         {

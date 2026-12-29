@@ -315,6 +315,7 @@ public sealed partial class Career
     {
         if (VesselOf(ship) is not { } vessel) return;
         if (CaptureFugitive(vessel)) return;
+        RescueFromMendoza(vessel, byPlayer: true);
         if (IsAccountHunter(vessel)) ReleaseSubscriberShip(vessel);
         SpokeToPrizeCrew(vessel);
         if (vessel.Dispatch?.Letter is { } letter) Keep(State.Notebook, letter);
