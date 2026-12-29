@@ -40,7 +40,7 @@ public partial class NewCareerSheet : Sheet
     protected override void Fill()
     {
         Write("Captain’s name", 18);
-        var box = new LineEdit { Text = captain, MaxLength = 28, PlaceholderText = "Enter a name" };
+        box = new LineEdit { Text = captain, MaxLength = 28, PlaceholderText = "Enter a name" };
         box.AddThemeFontSizeOverride("font_size", Ui.Points(25));
         Ui.StyleInput(box);
         box.CustomMinimumSize = new Vector2(0, 46);
