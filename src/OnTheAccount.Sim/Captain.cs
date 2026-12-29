@@ -59,6 +59,9 @@ public sealed partial class Captain(Ship ship, Behaviour behaviour, params Vec2[
     /// <summary>Sails with the player by agreement, so there is no need to slow down for her.</summary>
     public bool InCompany { get; internal set; }
 
+    /// <summary>Protected for the rest of a voyage after surrendering a passenger.</summary>
+    internal bool SafeConduct { get; set; }
+
     /// <summary>True while it keeps clear of a fight nearby.</summary>
     public bool KeepingClear => avoiding > 0;
 

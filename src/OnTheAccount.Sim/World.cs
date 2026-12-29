@@ -293,7 +293,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     {
         var reach = withGunfire ? Tuning.Engagement.FireRange : Tuning.Engagement.CommitRange * Clearness;
         if ((opponent.Position - ships[0].Position).Length > reach || opponent == Player || opponent.IsBattery
-            || captains.Any(c => c.Ship == opponent && c.Behaviour == Behaviour.Follower)
+            || captains.Any(c => c.Ship == opponent && (c.Behaviour == Behaviour.Follower || c.SafeConduct))
             || Engagement?.Allies.Contains(opponent) == true) return;
         if (Engagement is null)
         {

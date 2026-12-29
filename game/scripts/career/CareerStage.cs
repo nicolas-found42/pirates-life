@@ -299,7 +299,7 @@ public partial class CareerStage(Career career) : SeaStage
         var port = career.Offing;
         if (career.ClosedHarbour is not null)
         {
-            Sheets.Open(new SmugglingSheet(this));
+            Sheets.Open(new CoverSheet(this));
             return;
         }
         var reply = career.EnterPort();

@@ -74,10 +74,10 @@ public sealed partial class Career
     public LossReport? Loss { get; private set; }
 
     /// <summary>True while the ships are moving.</summary>
-    public bool AtSea => State.InPort is null && Scene is null && Spoils is null;
+    public bool AtSea => State.InPort is null && Scene is null && Spoils is null && !UnderCover;
 
     /// <summary>Saving is allowed except in the middle of a fight or a scene.</summary>
-    public bool CanSave => Scene is null && Spoils is null && World.Engagement is null && Bombarding is null && struck.Count == 0;
+    public bool CanSave => Scene is null && Spoils is null && World.Engagement is null && Bombarding is null && struck.Count == 0 && !UnderCover;
 
     /// <summary>The traffic ship behind a ship on the nearby sea. Null for the player and prizes.</summary>
     public Vessel? VesselOf(Ship ship) => near.GetValueOrDefault(ship.Id);
@@ -121,6 +121,8 @@ public sealed partial class Career
 
     private void LiveOneDay()
     {
+        TendSubscriberShips();
+        TendFugitives();
         TendTowns();
         KeepCompany();
         TendTraffic();
@@ -238,16 +240,17 @@ public sealed partial class Career
     private bool Hunts(Vessel vessel, Ship ship)
     {
         if (Day < State.Peace || ship.Fate != Fate.Afloat) return false;
-        if (vessel.Trade == Trade.Merchant || vessel.Id == State.Consort?.Vessel) return false;
+        if (vessel.Trade == Trade.Merchant || vessel.Id == State.Consort?.Vessel || ReturningCharter(vessel)) return false;
         if (vessel.Trade == Trade.Warship)
         {
-            var enemy = Outlawed || State.Flag.Kind == Colours.Nation && AtWar(State.Flag.Nation, vessel.Nation) || !Fooled(vessel) && (Hostile(vessel.Nation) || vessel.Hunting);
+            var enemy = IsAccountHunter(vessel) || Outlawed || State.Flag.Kind == Colours.Nation && AtWar(State.Flag.Nation, vessel.Nation) ||
+                !Fooled(vessel) && (Hostile(vessel.Nation) || vessel.Hunting);
             if (!enemy) return false;
         }
 
         if (vessel.Trade == Trade.Pirate && (RivalOf(vessel) is { } rival
                 ? !RivalWantsPlayer(rival) : Outlawed || vessel.Id % 2 == 0)) return false;
-        return Captain.Weigh(ship, Player, Rules.Temperaments[vessel.Temper], vessel.Hunting ? 1 : Dread) is Goal.Outgun or Goal.Board;
+        return Captain.Weigh(ship, Player, Rules.Temperaments[vessel.Temper], vessel.Hunting || IsAccountHunter(vessel) ? 1 : Dread) is Goal.Outgun or Goal.Board;
     }
 
     /// <summary>Waits off the port for one particular ship, and goes for her when she comes.</summary>
@@ -269,6 +272,7 @@ public sealed partial class Career
         ship.UnderWay(kind.Speed * Math.Max(0.2, kind.WindShare(Angles.Between(bearing, World.Wind.From))) * 0.8);
         var captain = World.AddCaptain(ship, Behaviour.Trader, Rules.Temperaments[vessel.Temper], vessel.Temper, []);
         captain.Bound = vessel.To;
+        captain.SafeConduct = ReturningCharter(vessel);
         captain.Refuge = RefugeFor(vessel);
         vessel.Ship = ship.Id;
         near[ship.Id] = vessel;
@@ -395,7 +399,7 @@ public sealed partial class Career
 
     // Saving
 
-    public static readonly int SaveVersion = 5;
+    public static readonly int SaveVersion = 6;
 
     public string Save()
     {
@@ -471,12 +475,20 @@ public sealed partial class Career
         ValidateRivals();
         ValidateRivalEncounters();
         foreach (var captain in World.Captains)
-            if (VesselOf(captain.Ship) is { } vessel) captain.RefusesQuarter = RivalNeverStrikes(vessel);
+            if (VesselOf(captain.Ship) is { } vessel)
+            {
+                captain.RefusesQuarter = RivalNeverStrikes(vessel);
+                captain.SafeConduct = ReturningCharter(vessel);
+            }
         ValidateOfficers();
         ValidateCruises();
         ValidateFittings();
         ValidateFleetOrders();
         ValidateCommands();
+        ValidatePartners();
+        ValidateFugitives();
+        ValidateSubscriberShips();
+        ValidateAccount();
         EquipFleet();
     }
 

@@ -104,7 +104,8 @@ public sealed partial class Career
         {
             var ship = World.Find(vessel.Ship)!;
             var gap = (ship.Position - Player.Position).Length;
-            if (ship.Fate != Fate.Afloat || gap > Rules.Data.Meeting.HelpRange * World.Clearness || fight.Opponents.Contains(ship) || fight.Allies.Contains(ship)) continue;
+            if (ship.Fate != Fate.Afloat || ReturningCharter(vessel) || gap > Rules.Data.Meeting.HelpRange * World.Clearness ||
+                fight.Opponents.Contains(ship) || fight.Allies.Contains(ship)) continue;
             var captain = World.Captains.First(c => c.Ship == ship);
             if (vessel.Id != State.Consort?.Vessel && vessel.Trade != Trade.Merchant && vessel.Nation == enemy && vessel.Nation != Nation.Pirates && fight.Opponents.Count(o => o.Fate == Fate.Afloat) < 2)
             {
@@ -234,7 +235,7 @@ public sealed partial class Career
         scene.Choose(choice);
         if (scene.Now is not null) return;
         Scene = null;
-        if (FinishRivalFaceOff(scene)) return;
+        if (FinishSubscriberFaceOff(scene) || FinishRivalFaceOff(scene)) return;
         switch (scene)
         {
             case Boarding boarding: Settle(boarding.Result!); break;
@@ -299,12 +300,14 @@ public sealed partial class Career
 
     private void TrySpoils(Ship ship, double share = 1)
     {
-        if (!OpenRivalFaceOff(ship, share)) OpenSpoils(ship, share);
+        if (!FacePaymaster(ship) && !OpenRivalFaceOff(ship, share)) OpenSpoils(ship, share);
     }
 
     private void OpenSpoils(Ship ship, double share = 1)
     {
         if (VesselOf(ship) is not { } vessel) return;
+        if (CaptureFugitive(vessel)) return;
+        if (IsAccountHunter(vessel)) ReleaseSubscriberShip(vessel);
         SpokeToPrizeCrew(vessel);
         if (vessel.Dispatch?.Letter is { } letter) Keep(State.Notebook, letter);
         var gold = Math.Round(vessel.Gold * share);

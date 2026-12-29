@@ -24,6 +24,12 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
 
     private string? FoeCaptain()
     {
+        if (Career.FacingSubscriber is { } subscriber)
+            return subscriber switch
+            {
+                Subscriber.Insurer => "merchant", Subscriber.Silver => "captain_proud",
+                Subscriber.Banker => "captain_cautious", Subscriber.Paymaster => "captain_wily", _ => "captain_ruthless",
+            };
         var her = Career.World.Ships.Where(s => Career.VesselOf(s) is not null).MinBy(Stage.Gap);
         return her is null ? null : $"captain_{Career.VesselOf(her)!.Temper switch { "hunter" => "ruthless", var temper => temper }}";
     }
@@ -62,6 +68,7 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
     {
         if (Time.GetTicksMsec() < ready || Career.Scene != scene) return;
         if (OnDeck && key is not ("yield" or "sheer" or "withdraw" or "terms")) Sound.Play("clash", 0.8f);
+        var subscriber = Career.FacingSubscriber;
         Career.Choose(key);
         if (Career.Scene == scene)
         {
@@ -71,6 +78,8 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
 
         if (scene is Boarding { Result.Won: true } or Repel { Result.End: RepelEnd.TookHer or RepelEnd.ThrownBack }) Sound.Play("cheer");
         Pile.Close(this);
+        if (subscriber is { } id && Career.Scene is null && Career.World.Engagement is null)
+            Pile.Open(new AccountSheet(Stage, id));
     }
 }
 

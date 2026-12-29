@@ -2,7 +2,7 @@ namespace OnTheAccount.Sim;
 
 public enum FaceOffTemperament { Proud, Cautious, Desperate, Calculating, Vain }
 public enum FaceOffApproach { Strike, Bluff, Bargain }
-public enum FaceOffEnd { Capture, Death, Deal, Escape }
+public enum FaceOffEnd { Capture, Death, Deal, Escape, Expose, Blackmail, Settle }
 public enum FaceOffEdge { Weak, Even, Strong }
 
 public sealed record FaceOffSituation(
@@ -12,7 +12,10 @@ public sealed record FaceOffSituation(
     double Advantage,
     FaceOffApproach? LastApproach = null,
     int Repetitions = 0,
-    string? NoDeal = null);
+    string? NoDeal = null,
+    bool Subscriber = false,
+    bool Proof = false,
+    bool LastChance = false);
 
 public sealed record FaceOffResult(
     FaceOffEnd End,
@@ -38,7 +41,10 @@ public sealed class FaceOff : IScene<FaceOffResult>
         random = new SimRandom(seed);
         (last, repetitions) = (situation.LastApproach, situation.Repetitions);
         var face = situation.Known ? $"You know how {situation.Opponent} thinks: {situation.Temperament.ToString().ToLowerInvariant()}." : "You have no sure reading of your opponent yet.";
-        Now = Exchange($"{situation.Opponent} stands their ground while the fighting falls quiet. {face}");
+        var opening = situation.Subscriber
+            ? $"{situation.Opponent} reaches for the accounts. {(situation.LastChance ? "This is your last chance." : "If they escape, you have one more chance.")}"
+            : $"{situation.Opponent} stands their ground while the fighting falls quiet.";
+        Now = Exchange($"{opening} {face}");
     }
 
     public string Title => $"Face-off with {situation.Opponent}";
@@ -61,8 +67,18 @@ public sealed class FaceOff : IScene<FaceOffResult>
 
     private double RepetitionCost(FaceOffApproach approach) => approach == last ? Math.Min(.3, .13 * repetitions) : 0;
 
+    private bool Proven(FaceOffApproach approach)
+    {
+        if (!situation.Subscriber || !situation.Proof) return false;
+        var edge = Edge(situation.Temperament, approach);
+        if (Won + Lost == 0) return edge == FaceOffEdge.Strong;
+        return situation.LastChance && Won == 1 && Lost == 0 && last is { } first &&
+            Edge(situation.Temperament, first) == FaceOffEdge.Strong && edge == FaceOffEdge.Even;
+    }
+
     private double Chance(FaceOffApproach approach)
     {
+        if (Proven(approach)) return 1;
         var edge = Edge(situation.Temperament, approach) switch { FaceOffEdge.Weak => .31, FaceOffEdge.Strong => .73, _ => .52 };
         return Math.Clamp(edge + Math.Clamp(situation.Advantage, -.19, .19) - RepetitionCost(approach), .07, .95);
     }
@@ -78,6 +94,8 @@ public sealed class FaceOff : IScene<FaceOffResult>
                 _ => ("Bargain", "Offer a way out and see what they give up to take it."),
             };
             var repeat = RepetitionCost(approach);
+            if (Proven(approach))
+                return new SceneChoice(approach.ToString().ToLowerInvariant(), label, "Your corroborating witness makes this certain.", 1, "Sworn proof overrides repetition.");
             if (repeat > 0) detail += " They are watching for that move now.";
             var workings = situation.Known ? $"{situation.Temperament} · {Edge(situation.Temperament, approach).ToString().ToLowerInvariant()} approach · position {situation.Advantage:+0%;-0%;0%} · repetition −{repeat:0%}." : null;
             return new SceneChoice(approach.ToString().ToLowerInvariant(), label, detail, situation.Known ? Chance(approach) : null, workings);
@@ -97,6 +115,9 @@ public sealed class FaceOff : IScene<FaceOffResult>
                 "capture" => FaceOffEnd.Capture,
                 "death" => FaceOffEnd.Death,
                 "deal" => FaceOffEnd.Deal,
+                "expose" => FaceOffEnd.Expose,
+                "blackmail" => FaceOffEnd.Blackmail,
+                "settle" => FaceOffEnd.Settle,
                 _ => throw new ArgumentException($"'{choice}' is not an ending"),
             });
             return;
@@ -129,6 +150,13 @@ public sealed class FaceOff : IScene<FaceOffResult>
             _ => "They refuse your terms and take another step forward.",
         };
         if (Won < 2) Now = Exchange(line);
+        else if (situation.Subscriber)
+            Now = new SceneStep("A page of the account", $"{line} You have the signed page. What will you do with {situation.Opponent}?",
+            [
+                new("expose", "Expose the fraud", "Publish a copy. Your Word improves and a witness will support a pardon."),
+                new("blackmail", "Demand a share", "Take 400 pesos and the names of the agents. Your Word suffers."),
+                new("settle", "Settle it yourself", "End their life. You gain Fear and lose Word."),
+            ]);
         else Now = new SceneStep("Their guard is down", $"{line} This is your chance to decide what happens next.",
         [
             new("capture", "Take them alive", "Take their ship as a prize and keep the captain under guard."),

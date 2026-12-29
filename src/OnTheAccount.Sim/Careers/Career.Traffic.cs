@@ -136,13 +136,15 @@ public sealed partial class Career
     {
         var index = State.Vessels.IndexOf(vessel);
         if (index < 0) return;
+        if (LostFugitive(vessel)) return;
+        var charter = SubscriberShipLost(vessel);
         RivalGone(vessel);
         State.Vessels.RemoveAt(index);
         ExpireInterceptionOffer(vessel);
         Missed(vessel);
         Accounted(vessel, byPlayer);
         if (vessel.Ship >= 0) near.Remove(vessel.Ship);
-        State.Replacements.Add(new Replacement(Day + Rules.Data.Traffic.ReplaceDays * luck.Range(0.34, 1), vessel.Nation, vessel.Trade));
+        if (!charter) State.Replacements.Add(new Replacement(Day + Rules.Data.Traffic.ReplaceDays * luck.Range(0.34, 1), vessel.Nation, vessel.Trade));
     }
 
     // Voyages
@@ -195,6 +197,7 @@ public sealed partial class Career
 
     private void Arrive(Vessel vessel)
     {
+        if (ArrivedFugitive(vessel)) return;
         ExpireInterceptionOffer(vessel);
         if (vessel.Ship >= 0)
         {
@@ -257,6 +260,7 @@ public sealed partial class Career
         // She ran in for shelter with orders still to carry out, or found nobody and wants news.
         if (vessel.Dispatch is not null || Concerning(vessel) is { Kind: Errand.Escort }) vessel.SailsOn = Day + 2;
         else if (vessel.Hunting) SearchAgain(vessel);
+        SubscriberShipArrived(vessel);
     }
 
     /// <param name="to">Where she has been told to go. Otherwise she decides for herself.</param>
