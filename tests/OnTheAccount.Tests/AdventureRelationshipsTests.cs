@@ -162,6 +162,14 @@ public class AdventureRelationshipsTests
         Assert.True(loaded.IsPartnerKidnapped(contact));
         var loadedMendoza = Assert.IsType<Vessel>(loaded.MendozaVessel);
 
+        // Hold a Dutch commission while the Netherlands and Spain are at peace (and not allied);
+        // capturing Mendoza must not incur a commission-breach penalty.
+        loaded.PactOf(Nation.France, Nation.Netherlands)!.Crown = false;
+        loaded.With(Nation.Netherlands).Rank = 1;
+        loaded.State.Standing[Nation.Netherlands] = 20;
+        Assert.False(loaded.AtWar(Nation.Netherlands, Nation.Spain));
+        Assert.False(loaded.Allied(Nation.Netherlands, Nation.Spain));
+
         // Sail out and intercept Mendoza's vessel; taking her rescues the sweetheart.
         loaded.Stand(loadedMendoza.Position + new Vec2(20, 0), 0);
         loaded.Step(); // Brings Mendoza onto the nearby sea
@@ -169,6 +177,7 @@ public class AdventureRelationshipsTests
         var mendozaShip = loaded.World.Find(loadedMendoza.Ship)!;
         var chestBefore = loaded.Company.Chest;
         var standingBefore = loaded.State.Standing[Nation.England];
+        var dutchBefore = loaded.State.Standing[Nation.Netherlands];
 
         loaded.Take(mendozaShip);
 
@@ -177,6 +186,7 @@ public class AdventureRelationshipsTests
         Assert.True(loaded.PartnerRecord(contact)!.Helped);
         Assert.True(loaded.Company.Chest >= chestBefore + Career.MendozaRescueReward);
         Assert.True(loaded.State.Standing[Nation.England] > standingBefore);
+        Assert.Equal(dutchBefore, loaded.State.Standing[Nation.Netherlands]);
         Assert.Contains(loaded.Ceremonies, c => c.Kind == CeremonyKind.Rescue && c.PartnerId == contact.Id);
 
         // Settle prize and verify reunion persists and unlocks marriage.
