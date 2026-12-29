@@ -4,9 +4,9 @@ namespace OnTheAccount.Tests;
 
 public class CruiseTests
 {
-    private static (Career Career, Prize Prize, Officer Officer) Prepare()
+    private static (Career Career, Prize Prize, Officer Officer) Prepare(Career? career = null)
     {
-        var career = NationTests.Start(3);
+        career ??= NationTests.Start(3);
         Assert.True(NationTests.Call(career, "portRoyal").Done);
         var candidate = career.Rules.Data.Officers.Roster.OrderBy(row => row.Key).First();
         var profile = candidate.Value;
@@ -222,6 +222,56 @@ public class CruiseTests
         Assert.DoesNotContain(saved.State.Officers, candidate => candidate.Id == officer.Id);
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public void An_independent_crew_mourns_encounter_losses_once_whether_rescued_or_lost(bool rescue)
+    {
+        var rules = GameData.Rules;
+        var data = rules.Data with { Cruises = rules.Data.Cruises with { GuardRisk = 1 } };
+        var (career, prize, _) = Prepare(new Career(new CareerRules(data, rules.Tuning, rules.Weather,
+            rules.Ships, rules.Temperaments, rules.Boarding, rules.Chart), 3));
+        var surgeon = OfficerTests.Hire(career, Job.Surgeon);
+        prize.Crew = 8;
+        career.Company.Shares = career.Men;
+        var cruise = Dispatch(career, prize, CruiseTask.Guard);
+        var attacker = career.State.Vessels.First(v => v.Trade == Trade.Pirate);
+        career.State.Vessels.RemoveAll(v => v != attacker);
+        if (rescue)
+        {
+            career.Stand(cruise.Position, 0);
+            career.Step();
+            Assert.Equal(8, career.World.Find(prize.Ship)!.Crew);
+            prize.Crew = 12; // The live muster is authoritative, even when the chart is stale.
+        }
+        LayFar(attacker, cruise.Position, cruise.Port);
+        (attacker.Hull, attacker.Crew, attacker.Guns) = (1, 300, 48);
+        cruise.ThreatAfter = career.Day;
+        var morale = career.Company.Morale;
+        var loyalty = surgeon.Loyalty;
+        var perHand = data.Crew.LostCrew / career.Company.Shares;
+
+        // Resolve the encounter and its aftermath before the daily morale adjustment.
+        career.Pass(.25);
+        Assert.Equal(CruisePhase.Distress, cruise.Phase);
+        Assert.Equal(6, career.PrizeCrew(prize));
+        Assert.Equal(2 * perHand, career.Company.Grief, 6);
+        Assert.Equal(morale - 2 * perHand * .25, career.Company.Morale, 6);
+        Assert.True(surgeon.Loyalty < loyalty);
+        if (rescue)
+        {
+            Assert.True(career.AidCruise(cruise).Done);
+            Assert.True(career.RejoinCruise(cruise).Done);
+            Assert.Equal(2, career.Company.Shares - career.Men);
+            Assert.Equal(2 * perHand, career.Company.Grief, 6);
+        }
+        else
+        {
+            cruise.RescueBy = career.Day + .125;
+            career.Pass(.25);
+            Assert.Empty(career.State.Cruises);
+            Assert.Equal(8 * perHand, career.Company.Grief, 6);
+        }
+    }
+
     [Fact]
     public void A_rescue_call_is_refused_after_the_deadline_between_sailing_updates()
     {
@@ -293,6 +343,7 @@ public class CruiseTests
         Assert.Null(attacker.Prey);
         Assert.True(attacker.Hull < .3);
         Assert.True(prize.Hull < 1);
+        Assert.Equal(0, career.Company.Grief);
         Until(career, () => cruise.Phase == CruisePhase.Waiting);
         Assert.True(career.RejoinCruise(cruise).Done);
     }

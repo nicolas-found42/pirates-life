@@ -497,9 +497,13 @@ public sealed partial class Career
         var prize = cruise.Prize;
         prize.Hull = Math.Max(.08, (ship?.Hull ?? prize.Hull) - hull / Effect(prize.Fittings, Fitting.StrongFrames));
         prize.Sails = Math.Max(.04, (ship?.Sails ?? prize.Sails) - sails);
-        prize.Crew = Math.Max(1, PrizeCrew(prize) - hands);
-        ship?.Fit(hull: prize.Hull, sails: prize.Sails, crew: prize.Crew);
-        if (prize.Hull < .23 || prize.Sails < .16 || prize.Crew < Rules.Ships[prize.Kind].MinCrew) CruiseInDistress(cruise);
+        var before = PrizeCrew(prize);
+        var survivors = Math.Max(1, before - hands);
+        prize.Crew = survivors;
+        ship?.Fit(hull: prize.Hull, sails: prize.Sails, crew: survivors);
+        // These encounters emit no gunfire events. A later ship loss counts only the survivors.
+        Mourn(before - survivors);
+        if (prize.Hull < .23 || prize.Sails < .16 || survivors < Rules.Ships[prize.Kind].MinCrew) CruiseInDistress(cruise);
     }
 
     private void CruiseInDistress(Cruise cruise)
