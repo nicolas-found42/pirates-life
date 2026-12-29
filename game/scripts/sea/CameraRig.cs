@@ -29,6 +29,14 @@ public partial class CameraRig : Node3D
     }
 
     public Vector3 Eye => camera.IsInsideTree() ? camera.GlobalPosition : Vector3.Zero;
+    public Vector2 OnScreen(Vector3 point) => camera.UnprojectPosition(point);
+
+    // Only cull scenery past the end of the fog. Leave room for the last shadow cascade.
+    public void Horizon(float fogEnd)
+    {
+        var limit = Mathf.Max(1200, Mathf.Ceil(fogEnd / 100) * 100 + 100);
+        if (camera.Far != limit) camera.Far = limit;
+    }
 
     /// <summary>Far enough back to see two ships this many metres apart.</summary>
     public static float ToSeeBoth(float gap) => Mathf.Clamp(gap * 1.5f + 90, 190, 640);

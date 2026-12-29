@@ -47,6 +47,7 @@ public partial class ShipView : Node3D
     }
 
     public Ship Ship => ship;
+    public Vector3 TagPosition => tag.GlobalPosition;
 
     /// <summary>Floating name above the ship. Empty hides it.</summary>
     public string Tag { set => tag.Text = value; }

@@ -21,6 +21,7 @@ public partial class CareerStage(Career career) : SeaStage
     private double sinceSaved, sinceShot = 100, toldWind, wait;
     private int gunsLoaded;
     private bool wasReady, stormTold, asked;
+    private readonly List<Rect2> labels = [];
 
     public Career Career => career;
     public Sheets Sheets { get; } = new();
@@ -468,20 +469,43 @@ public partial class CareerStage(Career career) : SeaStage
         arcs.Visible = World.Engagement is not null || Target is not null && Gap(Target) < 260;
         if (arcs.Visible) arcs.Show(ViewOf(Player), World.Tuning.Gunnery, Target is not null && World.Bears(Player, Target) && Gap(Target) < World.Tuning.Gunnery.Shots[Player.Shot].Range);
 
-        foreach (var ship in World.Ships)
-        {
-            var view = ViewOf(ship);
-            var (look, livery) = LookOf(ship);
-            view.Livery = livery;
-            var vessel = career.VesselOf(ship);
-            var hunting = vessel is not null && Hunting(ship);
-            view.TagColour = hunting ? new Color("ffb59b") : ship == Target ? new Color("ffe28a") : Ui.Paper;
-            view.Tag = ship == Player || ship.Fate == Fate.Sunk || Gap(ship) > 520 && ship != Target && !hunting ? ""
-                : vessel is null ? $"{career.NameOf(ship)}\nyour prize"
-                : !hunting && ship != Target && Gap(ship) > 200 && InSight.Count() > 4 ? vessel.Name
-                : $"{(hunting ? "▲ " : ship == Target ? "◆ " : "")}{vessel.Name}\n{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? ", after you" : "")}";
-        }
+        ShowNames();
 
         if (hud!.Visible) hud!.Show(delta);
+    }
+
+    private void ShowNames()
+    {
+        // Give the selected ship and pursuers first claim on the space above the fleet.
+        // Stable order within each group prevents names flickering when two ships cross.
+        labels.Clear();
+        var crowded = InSight.Skip(4).Any();
+        var scale = GetViewport().GetVisibleRect().Size.Y / 900f;
+        foreach (var ship in World.Ships.OrderBy(s => s == Target ? 0 : Hunting(s) ? 1 : 2))
+        {
+            var view = ViewOf(ship);
+            view.Livery = LookOf(ship).Livery;
+            var vessel = career.VesselOf(ship);
+            var hunting = vessel is not null && Hunting(ship);
+            if (!view.Visible || ship == Player || ship.Fate == Fate.Sunk || Gap(ship) > 520 && ship != Target && !hunting)
+            {
+                view.Tag = "";
+                continue;
+            }
+
+            var name = vessel is null ? career.NameOf(ship) : (hunting ? "▲ " : ship == Target ? "◆ " : "") + vessel.Name;
+            var detail = vessel is null ? "your prize" : crowded && !hunting && ship != Target && ship.Fate == Fate.Afloat ? ""
+                : $"{Career.Adjective(vessel.Nation)} {vessel.Trade.ToString().ToLowerInvariant()}{(ship.Fate == Fate.Struck ? ", surrendered" : hunting ? ", after you" : "")}";
+            var size = new Vector2(24 + 11 * Math.Max(name.Length, detail.Length), detail.Length == 0 ? 32 : 59) * scale;
+            var box = new Rect2(Rig.OnScreen(view.TagPosition) - size / 2, size);
+            if (labels.Exists(other => other.Intersects(box)))
+            {
+                view.Tag = "";
+                continue;
+            }
+            labels.Add(box);
+            view.TagColour = hunting ? new Color("ffb59b") : ship == Target ? new Color("ffe28a") : Ui.Paper;
+            view.Tag = detail.Length == 0 ? name : $"{name}\n{detail}";
+        }
     }
 }
