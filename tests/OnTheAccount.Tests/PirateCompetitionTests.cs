@@ -111,8 +111,8 @@ public sealed class PirateCompetitionTests
         var c = NationTests.Start(41);
         var rival = c.State.Rivals.First(r => r.Status == RivalStatus.Active && c.RivalShip(r) is not null);
         var ship = c.RivalShip(rival)!;
-        rival.Fortune = 1380;
-        ship.Gold = 420; // total 1800 -> rounded estimate ~1800
+        rival.Fortune = 1380; // banked ashore — must NOT inflate gold reported aboard
+        ship.Gold = 420;      // aboard strongroom -> rounded estimate ~400
 
         // Put the rival ship underway off Tortuga bound for Havana (separate destination from Tortuga sighting).
         var tortuga = c.Rules.Chart.Places["tortuga"];
@@ -125,32 +125,37 @@ public sealed class PirateCompetitionTests
 
         Assert.True(NationTests.Call(c, "tortuga").Done);
 
-        // 1. Tavern rumour (AskAboutRival) records EstimatedGold AND separate ReportedDestination on RivalIntel.
+        // 1. Tavern rumour (AskAboutRival) records aboard EstimatedGold (excluding shore fortune) AND separate ReportedDestination.
         var reply = c.AskAboutRival(rival, RivalClueSource.Tavern);
         Assert.True(reply.Done, reply.Text);
         var intel = Assert.IsType<RivalIntel>(c.RivalIntel(rival));
-        Assert.Equal(1800, intel.EstimatedGold);
+        Assert.Equal(400, intel.EstimatedGold);
         Assert.Equal("havana", intel.ReportedDestination);
         Assert.Equal("havana", c.RivalReportedDestination(rival));
         Assert.NotEqual("havana", c.Nearest(intel.At));
 
-        // 2. Barmaid pirate lead includes notoriety rank, estimated gold, sighting, and destination.
+        // 2. Barmaid pirate lead includes notoriety rank, aboard estimated gold, sighting, and destination.
         var pirateLead = c.BarmaidLeads().FirstOrDefault(l => l.Kind == BarmaidLeadKind.Pirate);
         Assert.NotNull(pirateLead);
         Assert.Equal("havana", pirateLead!.To);
-        Assert.True(pirateLead.EstimatedGold is >= 100);
-        Assert.Contains("pesos", pirateLead.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.True(pirateLead.EstimatedGold is >= 0);
         if (pirateLead.RivalId == rival.Id)
         {
+            Assert.Equal(400, pirateLead.EstimatedGold);
             Assert.NotNull(pirateLead.RivalRank);
             Assert.Contains("Top Ten", pirateLead.Detail, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("400 pesos", pirateLead.Detail, StringComparison.OrdinalIgnoreCase);
         }
+
+        // Empty strongroom reports 0 aboard even when shore-held fortune is large.
+        ship.Gold = 0;
+        Assert.Equal(0, c.EstimateRivalGold(rival));
 
         // 3. Intel fields persist cleanly across save and reload.
         var reloaded = Career.Load(GameData.Rules, c.Save(), "rival-intel-gold-dest");
         var savedRival = reloaded.State.Rivals.Single(r => r.Id == rival.Id);
         var savedIntel = Assert.IsType<RivalIntel>(reloaded.RivalIntel(savedRival));
-        Assert.Equal(1800, savedIntel.EstimatedGold);
+        Assert.Equal(400, savedIntel.EstimatedGold);
         Assert.Equal("havana", savedIntel.ReportedDestination);
     }
 }

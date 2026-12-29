@@ -138,7 +138,7 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
             if (RivalsLedger.DestinationLine(Career, captain) is { } destLine)
                 Write(destLine, 18, Ui.Green);
             if (intel.EstimatedGold is { } gold && intel.ReportedStatus == RivalStatus.Active)
-                Write($"Estimated gold aboard · ~{gold:N0} pesos", 18, Ui.Ink);
+                Write(gold > 0 ? $"Estimated gold aboard · ~{gold:N0} pesos" : "Estimated gold aboard · Sailing light", 18, Ui.Ink);
             var label = intel.ReportedStatus == RivalStatus.Active ? "Location report" : "Fate report";
             Write($"{label} · {intel.Source}", 16, Ui.Faded);
             if (intel.Hint.Length > 0) Write(intel.Hint, 18);
@@ -251,7 +251,7 @@ internal static class RivalsLedger
         var sighting = SightingLine(career, rival);
         if (career.RivalIntel(rival) is not { ReportedStatus: RivalStatus.Active } report) return sighting;
         var dest = career.RivalReportedDestination(rival) is { } d ? $" · Bound for {career.PlaceName(d)}" : "";
-        var gold = report.EstimatedGold is { } g ? $" · ~{g:N0} pesos" : "";
+        var gold = report.EstimatedGold is > 0 ? $" · ~{report.EstimatedGold.Value:N0} pesos aboard" : "";
         return $"{sighting}{dest}{gold}";
     }
 

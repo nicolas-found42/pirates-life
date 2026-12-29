@@ -41,11 +41,11 @@ public sealed partial class Career
 
     public bool IsRivalDefeated(Rival rival) => SettledRival(rival);
 
-    /// <summary>Rounded tavern estimate of the gold a rival currently holds or carries aboard.</summary>
+    /// <summary>Rounded tavern estimate of the gold currently carried aboard a rival's ship (excluding shore-banked fortune).</summary>
     public int EstimateRivalGold(Rival rival)
     {
-        var total = rival.Fortune + (RivalShip(rival)?.Gold ?? 0);
-        return Math.Max(100, (int)Math.Round(total / 50.0) * 50);
+        var aboard = RivalShip(rival)?.Gold ?? 0;
+        return aboard < 1 ? 0 : Math.Max(50, (int)Math.Round(aboard / 50.0) * 50);
     }
 
     /// <summary>Reported travel destination of an active rival ship, separate from its last sighted spot.</summary>

@@ -47,7 +47,8 @@ public sealed partial class Career
                 var rank = RivalNotorietyRank(rival);
                 var gold = EstimateRivalGold(rival);
                 var rankTag = rank is { } r ? $" (#{r} among the Top Ten)" : "";
-                var warning = $"Captained by {Profile(rival).Name}{rankTag}, carrying roughly {gold:N0} pesos.";
+                var vault = gold > 0 ? $", carrying roughly {gold:N0} pesos aboard." : ", sailing light with little gold aboard.";
+                var warning = $"Captained by {Profile(rival).Name}{rankTag}{vault}";
                 leads.Add(Describe(pirate, BarmaidLeadKind.Pirate, warning) with
                 {
                     EstimatedGold = gold,
@@ -57,8 +58,9 @@ public sealed partial class Career
             }
             else
             {
-                var gold = Math.Max(100, (int)Math.Round(pirate.Gold / 50.0) * 50);
-                leads.Add(Describe(pirate, BarmaidLeadKind.Pirate, $"A pirate reported in local waters, carrying roughly {gold:N0} pesos.") with
+                var gold = pirate.Gold < 1 ? 0 : Math.Max(50, (int)Math.Round(pirate.Gold / 50.0) * 50);
+                var vault = gold > 0 ? $", carrying roughly {gold:N0} pesos aboard." : ", sailing light with little gold aboard.";
+                leads.Add(Describe(pirate, BarmaidLeadKind.Pirate, $"A pirate reported in local waters{vault}") with
                 {
                     EstimatedGold = gold,
                 });
