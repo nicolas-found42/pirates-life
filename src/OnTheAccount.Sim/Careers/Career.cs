@@ -186,7 +186,7 @@ public sealed partial class Career
         {
             // One of the others may have taken her a moment ago.
             if (World.Find(vessel.Ship) is not { } ship) continue;
-            vessel.Position = ship.Position;
+            MoveVessel(vessel, ship.Position);
             LookTwice(vessel, ship, 0.25);
             if (World.Engagement is { } fight && (fight.Opponents.Contains(ship) || fight.Allies.Contains(ship))) continue;
             var captain = World.Captains.First(c => c.Ship == ship);
@@ -409,6 +409,7 @@ public sealed partial class Career
             !(State.Renown.Fear is >= 0 and <= 100) || !(State.Renown.Word is >= 0 and <= 100) || !Enum.IsDefined(State.Flag.Kind) || State.Flag.Kind == Colours.Nation && !IsCrown(State.Flag.Nation))
             throw new InvalidDataException("The records of wars, ranks or your name are incomplete.");
         if (State.Missions.Any(m => !IsPort(m.From) || !rules.Chart.Places.ContainsKey(m.To) && !rules.Chart.Marks.ContainsKey(m.To) || !Enum.IsDefined(m.Kind) || !Enum.IsDefined(m.State) || !Enum.IsDefined(m.For) ||
+                m.Guarded < 0 || m.Guarded > m.Sailed ||
                 m.Id >= State.NextMission || m.Kind is Errand.Supply or Errand.Freight && m.Cargo is null || m.Kind is Errand.Hunt or Errand.Intercept or Errand.Rescue && m.Spot is null || m.Kind == Errand.Blockade && !(m.Against is { } a && IsCrown(a))))
             throw new InvalidDataException("A mission has lost its port, ship or cargo.");
         if (State.Castaways.Any(c => !rules.Chart.Marks.ContainsKey(c.Place))) throw new InvalidDataException("Castaways are nowhere on the chart.");

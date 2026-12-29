@@ -98,7 +98,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         foreach (var mission in orders)
         {
             Write($"★ {mission.Title}", 22);
-            if (mission.State == Progress.Taken) Write(mission.Story, 17);
+            if (mission.State == Progress.Taken) Write(Career.MissionBrief(mission), 17);
             Write(Career.Standing(mission), 18, mission.State == Progress.Done ? Ui.Green : Ui.Ink);
             if (mission.State == Progress.Taken)
             {

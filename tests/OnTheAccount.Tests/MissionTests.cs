@@ -252,8 +252,12 @@ public class MissionTests
         Paid(career, mission, () => Assert.True(NationTests.Call(career, mission.From).Done));
     }
 
-    [Theory, InlineData(true), InlineData(false)]
-    public void A_convoy_waits_for_you_and_real_enemies_wait_for_her(bool meets)
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void An_escort_must_guard_the_crossing_and_see_the_convoy_in(bool guards, bool meets)
     {
         var (career, mission) = Take(Errand.Escort, m => m.Decree is null && m.For != Nation.Kalinago);
         var ship = career.ShipOf(mission)!;
@@ -266,18 +270,40 @@ public class MissionTests
         var raiders = career.State.Vessels.Where(v => v.Prey == ship.Id).ToArray();
         Assert.All(raiders, r => Assert.True(career.AtWar(r.Nation, ship.Nation) && r.To == mission.To));
 
-        // Wait for her at the far end.
+        // Isolate the escort's pay from the outcome of an ambush.
         career.State.Vessels.RemoveAll(v => v.Prey == ship.Id);
         var goal = GameData.Chart.Map.Harbours[mission.To].Anchorage();
+        var away = GameData.Chart.Places.MaxBy(place => (place.Value - goal).Length).Value;
+        var reloaded = false;
         for (var i = 0; i < 160 * 150 && mission.State == Progress.Taken && career.State.Missions.Contains(mission); i++)
         {
-            if (i % 60 == 0) career.Player.MoveTo(meets ? goal : GameData.Chart.Places["curacao"], 0, 0);
+            if (i % 15 == 0)
+            {
+                var position = ship.Ship < 0 ? ship.Position : career.World.Find(ship.Ship)!.Position;
+                var follow = guards && (meets || (position - goal).Length > 150);
+                career.Player.MoveTo(follow ? position + new Vec2(0, 80) : meets ? goal : away, 0, 0);
+            }
+            if (i == 120)
+            {
+                Assert.True(mission.Sailed > 0);
+                Assert.Equal(guards ? mission.Sailed : 0, mission.Guarded);
+                var save = career.Save();
+                career = Career.Load(GameData.Rules, save, "In convoy");
+                Assert.Equal(save, career.Save());
+                mission = career.Orders.Single();
+                ship = career.ShipOf(mission)!;
+                Assert.Contains(guards ? "in range" : "out of range", career.Standing(mission));
+                reloaded = true;
+            }
             career.Step();
         }
 
+        Assert.True(reloaded);
         var settled = career.State.Missions.Single(m => m.Id == mission.Id);
         Assert.Equal(Progress.Done, settled.State);
-        Assert.Equal(meets ? mission.Pay : Math.Round(mission.Pay * 0.4), settled.Pay);
+        var share = guards && meets ? 1 : GameData.Rules.Data.Missions.WithoutYou;
+        Assert.Equal(Math.Round(mission.Pay * share), settled.Pay);
+        Assert.Equal(mission.Standing * share, settled.Standing);
         Assert.Contains(career.Log, l => l.Text.EndsWith($"will pay you {settled.Pay:0} pesos."));
         Paid(career, settled, () => Assert.True(NationTests.Call(career, mission.From).Done));
     }

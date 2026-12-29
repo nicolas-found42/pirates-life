@@ -66,6 +66,100 @@ public class NationTests
     }
 
     [Fact]
+    public void Repeated_interceptions_keep_a_royal_peace_from_taking_effect()
+    {
+        var signed = new DateOnly(1690, 3, 2);
+        var career = WithHistory(new CrownAct { Date = signed, By = Nation.England, With = Nation.France, War = false });
+        StageCourier(career, Nation.England);
+
+        Vessel? Courier() => career.State.Vessels.Find(v => v.Dispatch?.Decree is { By: Nation.England, With: Nation.France, War: false, Local: 0 });
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            for (var days = 0; days < 500 && Courier() is null && career.AtWar(Nation.England, Nation.France); days++) career.Pass(1);
+            Assert.True(career.AtWar(Nation.England, Nation.France), $"No courier arrived after {attempt} interceptions.");
+            var intercepted = Assert.IsType<Vessel>(Courier());
+            Assert.False(intercepted.Lying);
+            Assert.Equal(attempt, intercepted.Dispatch!.Decree!.Lost);
+            career.Lose(intercepted, byPlayer: true);
+        }
+
+        // The written order and retry survive a save between voyages.
+        career = Career.Load(career.Rules, career.Save(), "waiting for peace");
+        for (var days = 0; days < 500 && Courier() is null && career.AtWar(Nation.England, Nation.France); days++) career.Pass(1);
+        Assert.True(career.AtWar(Nation.England, Nation.France));
+        var survivor = Assert.IsType<Vessel>(Courier());
+        for (var days = 0; days < 180 && !survivor.Lying && career.State.Vessels.Contains(survivor); days++) career.Pass(1);
+        Assert.True(survivor.Lying);
+        Assert.Equal(career.Capital(Nation.England), survivor.From);
+        Assert.False(career.AtWar(Nation.England, Nation.France));
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void New_royal_orders_retire_even_older_orders_already_at_sea(bool fromOldSave)
+    {
+        var signed = new DateOnly(1690, 3, 2);
+        var career = WithHistory(
+            new CrownAct { Date = signed, By = Nation.England, With = Nation.France, War = false },
+            new CrownAct { Date = signed.AddDays(1), By = Nation.France, With = Nation.England, War = true });
+        var former = StageCourier(career, Nation.England);
+        var latter = StageCourier(career, Nation.France);
+        career.Pass(1);
+        var obsolete = Assert.IsType<Decree>(former.Dispatch?.Decree);
+        var report = career.Knows("portRoyal");
+        var retired = former.Dispatch! with { Letter = report };
+        former.Dispatch = retired;
+        var destination = former.To;
+        var delayed = new Unsent(career.Day + 200, obsolete with { Lost = 1 });
+        var local = new Unsent(career.Day + 200, obsolete with { Local = 180 });
+        career.State.Decrees.AddRange([delayed, local]);
+
+        career.Pass(1);
+        if (fromOldSave)
+        {
+            // Before supersession, both copies of the older orders remained in this save.
+            former.Dispatch = retired;
+            if (!career.State.Decrees.Contains(delayed)) career.State.Decrees.Add(delayed);
+            career = Career.Load(career.Rules, career.Save(), "old orders on an old chart");
+            former = career.State.Vessels.Single(v => v.Id == former.Id);
+            latter = career.State.Vessels.Single(v => v.Id == latter.Id);
+        }
+
+        Assert.DoesNotContain(delayed, career.State.Decrees);
+        Assert.Contains(local, career.State.Decrees);
+        Assert.False(former.Lying);
+        Assert.Equal(destination, former.To);
+        Assert.Null(former.Dispatch?.Decree);
+        Assert.Equal(report?.Source, former.Dispatch?.Letter?.Source);
+        Assert.Equal(report?.Day, former.Dispatch?.Letter?.Day);
+        Assert.True(latter.Dispatch?.Decree?.War);
+
+        for (var days = 0; days < 180 && !former.Lying && career.State.Vessels.Contains(former); days++)
+        {
+            career.Pass(1);
+            Assert.True(career.AtWar(Nation.England, Nation.France));
+        }
+        Assert.True(former.Lying);
+        Assert.Equal(destination, former.From);
+    }
+
+    private static Career WithHistory(params CrownAct[] history)
+    {
+        var rules = GameData.Rules;
+        var diplomacy = rules.Data.Diplomacy with { History = history, TruceChance = 0, ReprisalChance = 0 };
+        var traffic = rules.Data.Traffic with { MeetChance = 0 };
+        return new Career(new CareerRules(rules.Data with { Diplomacy = diplomacy, Traffic = traffic }, rules.Tuning, rules.Weather,
+            rules.Ships, rules.Temperaments, rules.Boarding, rules.Chart), 3);
+    }
+
+    private static Vessel StageCourier(Career career, Nation nation)
+    {
+        var vessel = career.State.Vessels.First(v => v.Trade == Trade.Warship && v.Nation == nation);
+        var passage = GameData.Chart.Map.Passages.Keys.First();
+        (vessel.From, vessel.To, vessel.Position, vessel.SailsOn) = (passage, passage, GameData.Chart.Places[passage], 50);
+        return vessel;
+    }
+
+    [Fact]
     public void You_only_know_about_a_war_once_somebody_has_told_you()
     {
         var career = Start();

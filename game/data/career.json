@@ -184,7 +184,6 @@
     "leastDays": 150,
     "mostDays": 420,
     "retryDays": 60,
-    "couriers": 3,
     "newsDays": 45
   },
   "service": {

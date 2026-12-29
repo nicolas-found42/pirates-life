@@ -25,9 +25,8 @@ public sealed record DiplomacyTuning
     [Limits(30, 3650)] public required double LeastDays { get; init; }
     [Limits(30, 3650)] public required double MostDays { get; init; }
 
-    /// <summary>Days before a crown writes again when its courier is lost, and how many couriers it sends in all.</summary>
+    /// <summary>Days before a crown writes again when its courier is lost.</summary>
     [Limits(1, 1000)] public required double RetryDays { get; init; }
-    [Limits(1, 20)] public required int Couriers { get; init; }
 
     /// <summary>Days before everybody in every port knows about a war or a peace.</summary>
     [Limits(0, 1000)] public required double NewsDays { get; init; }

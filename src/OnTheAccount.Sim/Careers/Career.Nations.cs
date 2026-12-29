@@ -44,10 +44,20 @@ public sealed partial class Career
         foreach (var nation in Crowns) State.Service.TryAdd(nation, new Service());
     }
 
-    /// <summary>A career from before wars could change learns at once what has happened since it began.</summary>
+    /// <summary>Restores the state of diplomacy in saves made under older rules.</summary>
     private void CatchUpWithHistory()
     {
-        if (State.Pacts.Count > 0) return;
+        if (State.Pacts.Count > 0)
+        {
+            // Older saves can have conflicting royal orders on the same route.
+            var issued = Rules.Data.Diplomacy.History.Take(State.History);
+            foreach (var pact in State.Pacts)
+                if (issued.LastOrDefault(act => pact.Between(act.By, act.With)) is { } latest)
+                    RetireCrownOrders(pact, latest);
+            return;
+        }
+
+        // A career from before wars could change learns what has happened since it began.
         DrawUpPacts();
         foreach (var act in Rules.Data.Diplomacy.History)
         {
@@ -64,6 +74,7 @@ public sealed partial class Career
         while (State.History < tuning.History.Length && tuning.History[State.History] is var act && act.Date <= Date)
         {
             State.History++;
+            RetireCrownOrders(PactOf(act.By, act.With)!);
             State.Decrees.Add(new Unsent(Day, new Decree(act.By, act.With, act.War)));
         }
 
@@ -83,16 +94,20 @@ public sealed partial class Career
             }
 
         foreach (var unsent in State.Decrees.Where(d => d.Due <= Day).ToArray())
-        {
-            var decree = unsent.Decree;
-            if (decree.Lost >= tuning.Couriers)
-            {
-                // Every merchant skipper has the story by now, so it needs no courier.
-                State.Decrees.Remove(unsent);
-                Proclaim(decree);
-            }
-            else if (SendCourier(decree)) State.Decrees.Remove(unsent);
-        }
+            if (SendCourier(unsent.Decree)) State.Decrees.Remove(unsent);
+    }
+
+    /// <summary>New orders from Europe replace earlier royal orders for this pair of nations.</summary>
+    private void RetireCrownOrders(Pact pact, CrownAct? keep = null)
+    {
+        bool Superseded(Decree decree) => decree.Local == 0 && pact.Between(decree.By, decree.With)
+            && (keep is null || decree.By != keep.By || decree.War != keep.War);
+
+        State.Decrees.RemoveAll(unsent => Superseded(unsent.Decree));
+        foreach (var vessel in State.Vessels)
+            if (vessel.Dispatch is { Decree: { } decree } dispatch && Superseded(decree))
+                // Keep the voyage and any shipping report or contract tied to the ship.
+                vessel.Dispatch = dispatch with { Purpose = Consignment.None, Decree = null };
     }
 
     /// <summary>Governors here agree something of their own, for a while.</summary>

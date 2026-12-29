@@ -49,7 +49,7 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
                 var left = Career.Deadline(offer) - Career.Day;
                 time = left < 1 ? "Less than a day to reach them." : left < 2 ? "Reach them within a day." : $"Reach them within {Math.Floor(left):0} days.";
             }
-            Choice($"{offer.Title}\n{offer.Story}\n{offer.Pay:N0} pesos{thanks}. {time}", () => Say(Career.Accept(offer), "stamp"), Career.CannotTake(offer));
+            Choice($"{offer.Title}\n{Career.MissionBrief(offer)}\n{offer.Pay:N0} pesos{thanks}. {time}", () => Say(Career.Accept(offer), "stamp"), Career.CannotTake(offer));
         }
 
         Rule();

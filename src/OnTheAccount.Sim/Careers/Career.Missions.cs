@@ -483,27 +483,53 @@ public sealed partial class Career
     private void ExpireInterceptionOffer(Vessel vessel) =>
         State.Missions.RemoveAll(m => m is { Kind: Errand.Intercept, State: Progress.Offered } && m.Vessel == vessel.Id);
 
+    // Keep her in sight, and don't let the destination cover most of a short run.
+    private double EscortRange(Mission mission) =>
+        Math.Floor(Math.Min(Math.Min(Work.Company, Rules.Data.Traffic.Near), Metres(mission.From, mission.To) / 3));
+
+    public string MissionBrief(Mission mission) => mission.Kind != Errand.Escort ? mission.Story
+        : $"{mission.Story} Keep within {EscortRange(mission):0} m for over half the trip and see her in, or earn {Work.WithoutYou:P0}.";
+
+    /// <summary>Both chart and nearby ships cover ground. Time spent waiting doesn't count.</summary>
+    private void MoveVessel(Vessel vessel, Vec2 position)
+    {
+        var previous = vessel.Position;
+        vessel.Position = position;
+        foreach (var mission in State.Missions)
+        {
+            if (mission is not { Kind: Errand.Escort, State: Progress.Taken } || mission.Vessel != vessel.Id) continue;
+            var metres = (position - previous).Length;
+            mission.Sailed += metres;
+            if (AtSea && (position - Player.Position).Length <= EscortRange(mission)) mission.Guarded += metres;
+            break;
+        }
+    }
+
     /// <summary>A ship has got where she was going.</summary>
     private void GotIn(Vessel vessel)
     {
         if (Concerning(vessel) is not { } mission) return;
         if (mission.Kind == Errand.Escort && vessel.To == mission.To)
         {
-            var together = (Rules.Chart.Places[vessel.To] - Player.Position).Length < Work.Company;
+            var together = AtSea && (Rules.Chart.Places[vessel.To] - Player.Position).Length <= EscortRange(mission);
+            var guarded = mission.Guarded > mission.Sailed / 2;
             CallOffRaiders(vessel.Id);
-            if (!together)
+            if (!together || !guarded)
             {
-                var less = Halved(mission);
+                var less = ReducedPay(mission);
                 State.Missions[State.Missions.IndexOf(mission)] = less;
                 mission = less;
             }
 
-            Finish(mission, together ? $"The {vessel.Name} is safe in {PlaceName(vessel.To)}" : $"The {vessel.Name} got to {PlaceName(vessel.To)} without you");
+            var how = !together ? $"The {vessel.Name} got to {PlaceName(vessel.To)} without you"
+                : !guarded ? $"You met the {vessel.Name} at {PlaceName(vessel.To)} but guarded too little of her voyage"
+                : $"The {vessel.Name} is safe in {PlaceName(vessel.To)}";
+            Finish(mission, how);
         }
         else if (mission.Kind == Errand.Intercept && vessel.To == mission.To) Fail(mission, $"The {vessel.Name} is safe in {PlaceName(vessel.To)}", 0.5);
     }
 
-    private Mission Halved(Mission m) => new()
+    private Mission ReducedPay(Mission m) => new()
     {
         Id = m.Id, Kind = m.Kind, Giver = m.Giver, For = m.For, From = m.From, To = m.To, Title = m.Title, Story = m.Story, Vessel = m.Vessel, Ship = m.Ship, Decree = m.Decree,
         Pay = Math.Round(m.Pay * Work.WithoutYou), Standing = m.Standing * Work.WithoutYou, Days = m.Days, Until = m.Until, State = m.State,
@@ -620,11 +646,22 @@ public sealed partial class Career
             if (ShipOf(mission) is { } ship) (mission.Spot, mission.SpotDay) = (ship.Position, Day);
     }
 
+    private string ConvoyReport(Mission mission)
+    {
+        if (ShipOf(mission) is not { } ship) return "";
+        if (ship.Lying) return $"The {mission.Ship} is waiting to sail with you.";
+        var position = ship.Ship >= 0 ? World.Find(ship.Ship)!.Position : ship.Position;
+        var range = EscortRange(mission);
+        var company = AtSea && (position - Player.Position).Length <= range;
+        var progress = mission.Sailed > 0 ? $" · {mission.Guarded / mission.Sailed:P0} guarded" : "";
+        return $"Off {Nearest(position)}{progress}\nEscort limit {range:0} m · {(company ? "in range" : "out of range")}";
+    }
+
     /// <summary>One line on how a mission stands.</summary>
     public string Standing(Mission m) => m.State == Progress.Done ? $"Done. {m.Pay:0} pesos at any {(m.For == Nation.Pirates ? "haven" : $"{Adjective(m.For)} port")}."
         : m.Kind switch
         {
-            Errand.Escort => ShipOf(m) is { } ship ? ship.Lying ? $"The {m.Ship} is waiting to sail with you." : $"The {m.Ship} is off {Nearest(ship.Ship >= 0 ? World.Find(ship.Ship)!.Position : ship.Position)}." : "",
+            Errand.Escort => ConvoyReport(m),
             Errand.Hunt or Errand.Intercept => $"The {m.Ship} was last seen off {Nearest(m.Spot!.Value)}, {(Day - m.SpotDay is >= 1 and var days ? $"{days:0} days ago" : "today")}, bound for {PlaceName(m.To)}.",
             Errand.Blockade => m.Along > 0 ? $"{m.Along:0} of {Work.StationDays:0} days on station." : "Not on station yet.",
             Errand.Supply => $"{Math.Min(m.Tons, Company.Cargo[m.Cargo!.Value]):0} of {m.Tons:0} tons aboard.",

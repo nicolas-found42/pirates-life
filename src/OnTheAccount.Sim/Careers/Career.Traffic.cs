@@ -175,7 +175,7 @@ public sealed partial class Career
             vessel.Along += Passage.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[vessel.Kind],
                 vessel.Position, Heading(vessel), vessel.Sails, date, World.Wind.Held ? World.Wind.From : trades,
                 World.Wind.Held ? World.Wind.Strength : 1, World.Wind.Held) * days;
-            vessel.Position = Reached(vessel, out var there);
+            MoveVessel(vessel, Reached(vessel, out var there));
             if (there) Arrive(vessel);
         }
     }

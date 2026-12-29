@@ -20,7 +20,7 @@ A ★ marks work: on a door in port, on a ship, and on the chart. A ▲ marks a 
 1. Call on the governor at Port Royal. He tells you who is at war and what he needs done.
 2. With 10 standing he grants a letter of marque. It is free unless another nation already ranks you. Ranks come one step at a time, and only in person. The sheet says how much standing the next one needs.
 3. Raid only his enemies. The panel beside a ship says when attacking her would break your word to somebody.
-4. Take an escort. Stay near her. Real enemies wait close to where she is going. If they take her, you have failed. If she gets in without you, you are paid less than half.
+4. Take an escort. The offer gives a distance to keep from the ship. Stay within that range for more than half the distance she sails and see her into port from sea. The Orders page shows the share you have guarded so far. If you wait at the destination or miss her arrival, you earn only 40% of the pay and standing. If raiders take her, you have failed.
 5. Reach Vice-Admiral with one nation and its enemies will not raise you above Commodore. If two nations that both trust you that much go to war, you have six months to declare for one.
 
 | Rank | Standing | What it brings |
@@ -91,7 +91,7 @@ tools/capture "$out/orders" --scene=career --seed=3 --call=portRoyal --take=esco
 | Check | What it establishes |
 |---|---|
 | `LoyaltyTests` | An English privateer, a French one and a pirate play six years in the same world, on two seeds. They must rob different nations, take work from different people and have different ports closed to them. |
-| `NationTests` | Wars wait for the ship that carries them. Ranks, the limit on enemies, the six months to choose, hunters, fines, envoys and pardons. |
+| `NationTests` | A treaty waits through four intercepted couriers and a reload. New royal orders replace older ones still in transit. Ranks, the limit on enemies, the six months to choose, hunters, fines, envoys and pardons. |
 | `RenownTests` | Flags, Fear and Word. The chance of surrender on screen matches 300 trials. |
 | `MissionTests` | Every offer concerns something that is really there. Each kind of work can be finished, paid for and failed. |
 | `LivingWorldTests` | Two worlds run unattended from 1690 to 1722, and a save from year 16 must reproduce the final one exactly. |

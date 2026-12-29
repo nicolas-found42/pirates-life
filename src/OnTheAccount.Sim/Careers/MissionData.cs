@@ -75,6 +75,10 @@ public sealed class Mission
 
     /// <summary>Days on station, or 1 with the castaways aboard.</summary>
     public double Along { get; set; }
+
+    /// <summary>Metres the convoy has sailed, and how many of them we guarded.</summary>
+    public double Sailed { get; set; }
+    public double Guarded { get; set; }
 }
 
 /// <summary>People left on a beach when a ship was lost.</summary>
