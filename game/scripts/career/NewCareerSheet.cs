@@ -41,8 +41,9 @@ public partial class NewCareerSheet : Sheet
     {
         Write("Captain’s name", 18);
         box = new LineEdit { Text = captain, MaxLength = 28, PlaceholderText = "Enter a name" };
-        box.AddThemeFontSizeOverride("font_size", Ui.Points(24));
-        box.AddThemeFontOverride("font", Ui.Heading);
+        box.AddThemeFontSizeOverride("font_size", Ui.Points(25));
+        Ui.StyleInput(box);
+        box.CustomMinimumSize = new Vector2(0, 46);
         box.TextChanged += text => captain = text;
         box.TextSubmitted += _ => Begin();
         Body.AddChild(box);

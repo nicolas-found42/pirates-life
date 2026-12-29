@@ -63,9 +63,9 @@ public partial class Sheets : CanvasLayer
 /// <summary>One paper screen: a painting behind, and a column of text and buttons that is built again after every action.</summary>
 public abstract partial class Sheet : Control
 {
-    private Label reply = null!, title = null!, subtitle = null!;
+    private Label reply = null!, title = null!, subtitle = null!, taking = null!, takingRight = null!;
     private ScrollContainer scroll = null!;
-    private TextureRect portrait = null!;
+    private TextureRect portrait = null!, flourish = null!;
     private PanelContainer paper = null!;
     private string? said;
     private bool refused;
@@ -73,6 +73,9 @@ public abstract partial class Sheet : Control
 
     public Sheets Pile { get; set; } = null!;
     protected VBoxContainer Body { get; private set; } = null!;
+
+    /// <summary>A pinned strip below the scrolling choices, for the one action that should always be to hand.</summary>
+    protected VBoxContainer Footer { get; private set; } = null!;
 
     /// <summary>Fixed text at the foot, such as which buttons do what.</summary>
     protected HintLabel Foot { get; private set; } = null!;
@@ -82,8 +85,11 @@ public abstract partial class Sheet : Control
     protected abstract string Title { get; }
     protected virtual string Subtitle => "";
 
+    /// <summary>Small lettering at the top right of the page, such as the place and date.</summary>
+    protected virtual string RunningHead => "The Captain’s Ledger";
+
     /// <summary>Share of the screen's width where the paper starts and ends, with text of the ordinary size.</summary>
-    protected virtual (float Left, float Right) Place => (0.47f, 0.975f);
+    protected virtual (float Left, float Right) Place => (0.44f, 0.985f);
     protected virtual bool CanGoBack => true;
 
     /// <summary>Whether larger text also makes the paper wider.</summary>
@@ -101,51 +107,77 @@ public abstract partial class Sheet : Control
         MouseFilter = MouseFilterEnum.Stop;
         if (Picture is { } picture)
         {
-            var ground = new ColorRect { Color = Ui.Paper, MouseFilter = MouseFilterEnum.Ignore };
+            var ground = new ColorRect { Color = new Color("e7d6b4"), MouseFilter = MouseFilterEnum.Ignore };
             AddChild(ground);
             ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             var painting = new TextureRect { Texture = Art.Picture(picture), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore };
             AddChild(painting);
             painting.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            var shade = new TextureRect { Texture = Art.Picture("ui/vignette.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.8f) };
+            AddChild(shade);
+            shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         }
         else
         {
-            var dim = new ColorRect { Color = new Color(Ui.Ink, 0.35f), MouseFilter = MouseFilterEnum.Ignore };
+            var dim = new ColorRect { Color = new Color("17110d", 0.6f), MouseFilter = MouseFilterEnum.Ignore };
             AddChild(dim);
             dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         }
 
         Decorate();
-        paper = new PanelContainer { AnchorTop = 0.04f, AnchorBottom = 0.96f };
+        paper = new PanelContainer { AnchorTop = 0.035f, AnchorBottom = 0.965f };
         paper.AddThemeStyleboxOverride("panel", Ui.Sheet(20));
         AddChild(paper);
         var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 10);
+        column.AddThemeConstantOverride("separation", 7);
         paper.AddChild(column);
+
+        // Running head: the book's name at left, where and when at right.
+        var running = new HBoxContainer();
+        running.AddThemeConstantOverride("separation", 10);
+        column.AddChild(running);
+        taking = running.Text("On the Account", 14, Ui.Red);
+        taking.AddThemeFontOverride("font", Ui.SmallCaps);
+        running.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        takingRight = running.Text(size: 13, colour: Ui.Faded);
+        takingRight.AddThemeFontOverride("font", Ui.SmallCaps);
+
         var head = new HBoxContainer();
         head.AddThemeConstantOverride("separation", 16);
         column.AddChild(head);
         portrait = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(104, 128), Visible = false };
         head.AddChild(portrait);
         var names = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+        names.AddThemeConstantOverride("separation", 1);
         head.AddChild(names);
-        title = names.Text(size: 34);
+        title = names.Text(size: 40);
         title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        subtitle = names.Text(size: 17, colour: Ui.Faded);
+        subtitle = names.Text(size: 18, colour: Ui.Soft);
+        subtitle.AddThemeFontOverride("font", Ui.Italic);
         subtitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+
+        flourish = new TextureRect { Texture = Art.Picture("ui/divider.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(0, 24), MouseFilter = MouseFilterEnum.Ignore };
+        column.AddChild(flourish);
 
         scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         column.AddChild(scroll);
-        // Room for the focus ring, which is drawn outside its button.
+        Ui.StyleScroll(scroll);
+        // Room for the focus wash, which is drawn just outside the text column.
         var room = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var side in (string[])["left", "right", "top", "bottom"]) room.AddThemeConstantOverride($"margin_{side}", side == "right" ? 14 : 5);
+        foreach (var side in (string[])["left", "right", "top", "bottom"]) room.AddThemeConstantOverride($"margin_{side}", side == "right" ? 13 : 2);
         scroll.AddChild(room);
         Body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        Body.AddThemeConstantOverride("separation", 8);
+        Body.AddThemeConstantOverride("separation", 1);
         room.AddChild(Body);
-        reply = column.Text(size: 19);
+
+        reply = column.Text(size: 19, colour: Ui.Green);
+        reply.AddThemeFontOverride("font", Ui.BodySemi);
         reply.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Footer = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Footer.AddThemeConstantOverride("separation", 4);
+        column.AddChild(Footer);
         Foot = column.Hint("", "", 15, Ui.Faded);
+        Foot.AddThemeFontOverride("font", Ui.Italic);
         Refresh();
     }
 
@@ -205,12 +237,19 @@ public abstract partial class Sheet : Control
             Body.RemoveChild(old);
             old.QueueFree();
         }
+        foreach (var old in Footer.GetChildren())
+        {
+            Footer.RemoveChild(old);
+            old.QueueFree();
+        }
 
         Fit();
         (title.Text, subtitle.Text, subtitle.Visible) = (Title, Subtitle, Subtitle != "");
+        (takingRight.Text, takingRight.Visible) = (RunningHead, RunningHead != "");
         portrait.Visible = Portrait is not null;
         if (Portrait is { } who) portrait.Texture = Art.Picture($"portraits/{who}.png");
         Fill();
+        Footer.Visible = Footer.GetChildCount() > 0;
         (reply.Text, reply.Visible) = (said ?? "", said is not null);
         reply.AddThemeColorOverride("font_color", refused ? Ui.Red : Ui.Green);
         Foot.Visible = Foot.Text != "";
@@ -229,9 +268,10 @@ public abstract partial class Sheet : Control
         // A sheet in the middle grows both ways, and one at the side only towards the painting.
         if (Mathf.IsEqualApprox(left + right, 1)) (left, right) = (left - more / 2, right + more / 2);
         else left -= more;
-        (paper.AnchorLeft, paper.AnchorRight) = (Mathf.Max(0.02f, left), Mathf.Min(0.98f, right));
-        foreach (var (label, size) in new[] { (title, 34), (subtitle, 17), (reply, 19), (Foot, 15) }) label.AddThemeFontSizeOverride("font_size", Ui.Points(size));
+        (paper.AnchorLeft, paper.AnchorRight) = (Mathf.Max(0.02f, left), Mathf.Min(0.985f, right));
+        foreach (var (label, size) in new[] { (title, 40), (subtitle, 18), (reply, 19), (Foot, 15), (taking, 14), (takingRight, 13) }) label.AddThemeFontSizeOverride("font_size", Ui.Points(size));
         Foot.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        flourish.CustomMinimumSize = new Vector2(0, Ui.Points(24));
     }
 
     /// <summary>What has the focus when the sheet opens.</summary>
@@ -257,10 +297,26 @@ public abstract partial class Sheet : Control
 
     protected Button Choice(string text, Action pressed, string? closed = null)
     {
-        var button = Body.Button(closed is null ? text : $"{text.Split('\n')[0]}\n{closed}", pressed, 19);
+        var button = Body.Button(closed is null ? text : $"{text.Split('\n')[0]}\n{closed}", pressed, 20);
         button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         button.Disabled = closed is not null;
         return button;
+    }
+
+    /// <summary>A small hand-lettered heading with a trailing rule, to gather the choices below it.</summary>
+    protected void Section(string label)
+    {
+        Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 5) });
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        Body.AddChild(row);
+        var size = MathF.Max(5, MathF.Round(5 * Ui.Scale));
+        var diamond = new ColorRect { Color = Ui.Red, CustomMinimumSize = new Vector2(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter, PivotOffset = new Vector2(size, size) * 0.5f, Rotation = Mathf.Pi * 0.25f };
+        row.AddChild(diamond);
+        var heading = row.Text(label, 15, Ui.Red);
+        heading.AddThemeFontOverride("font", Ui.SmallCaps);
+        var line = new ColorRect { Color = new Color(Ui.Red, 0.28f), CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        row.AddChild(line);
     }
 
     protected HBoxContainer Row(int gap = 8)
@@ -277,9 +333,8 @@ public abstract partial class Sheet : Control
         var row = Row(12);
         if (flag is not null) row.Icon(flag, 24);
         row.Text(name, 18).CustomMinimumSize = new Vector2(110, 0) * Ui.Scale;
-        var bar = new ProgressBar { MaxValue = 1, Step = 0, Value = share, ShowPercentage = false, CustomMinimumSize = new Vector2(190, 16), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, 0.18f) });
-        bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = colour });
+        var bar = new ProgressBar { MaxValue = 1, Step = 0, Value = share, ShowPercentage = false, CustomMinimumSize = new Vector2(190, 15), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        Ui.StyleBar(bar, colour, 15);
         row.AddChild(bar);
         var label = row.Text(words, 17);
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -288,7 +343,6 @@ public abstract partial class Sheet : Control
 
     protected void Rule()
     {
-        var line = new ColorRect { Color = new Color(Ui.Ink, 0.25f), CustomMinimumSize = new Vector2(0, 2) };
-        Body.AddChild(line);
+        Body.AddChild(new OrnamentRule());
     }
 }

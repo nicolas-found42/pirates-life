@@ -52,8 +52,8 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
             CustomMinimumSize = new Vector2(0, 6),
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        meter.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(Ui.Ink, .12f) });
-        meter.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = Ui.Green });
+        meter.AddThemeStyleboxOverride("background", Ui.BarBackground());
+        meter.AddThemeStyleboxOverride("fill", Ui.BarFill(Ui.Green));
         body.AddChild(meter);
     }
 }

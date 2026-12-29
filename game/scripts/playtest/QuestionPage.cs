@@ -116,12 +116,7 @@ public partial class QuestionPage : Control
     /// <summary>A chosen answer has to stand out from the one that merely has focus.</summary>
     private static void Mark(Button option)
     {
-        var box = Ui.Sheet(8);
-        box.BgColor = Ui.Green;
-        option.AddThemeStyleboxOverride("pressed", box);
-        option.AddThemeStyleboxOverride("hover_pressed", box);
-        option.AddThemeColorOverride("font_pressed_color", Ui.Paper);
-        option.AddThemeColorOverride("font_hover_pressed_color", Ui.Paper);
+        if (option is InkButton ink) ink.ShowSelection = true;
     }
 
     private void Notes(VBoxContainer section, string text, Action<string> keep)
@@ -134,13 +129,14 @@ public partial class QuestionPage : Control
             WrapMode = TextEdit.LineWrappingMode.Boundary,
             TabInputMode = false,
         };
-        var box = Ui.Sheet(8);
-        box.BgColor = new Color("fbf5e4");
-        notes.AddThemeStyleboxOverride("normal", box);
-        notes.AddThemeStyleboxOverride("focus", Ui.FocusRing());
+        notes.AddThemeStyleboxOverride("normal", Ui.InputStyle());
+        notes.AddThemeStyleboxOverride("focus", Ui.InputStyle(true));
+        notes.AddThemeFontOverride("font", Ui.Body);
         notes.AddThemeFontSizeOverride("font_size", 18);
         notes.AddThemeColorOverride("font_color", Ui.Ink);
-        notes.AddThemeColorOverride("caret_color", Ui.Ink);
+        notes.AddThemeColorOverride("font_selected_color", Ui.PaperLight);
+        notes.AddThemeColorOverride("selection_color", new Color(Ui.Red, 0.85f));
+        notes.AddThemeColorOverride("caret_color", Ui.Red);
         notes.AddThemeColorOverride("font_placeholder_color", Ui.Faded);
         notes.TextChanged += () =>
         {

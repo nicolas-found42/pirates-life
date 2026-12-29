@@ -156,9 +156,15 @@ public partial class OptionsSheet : Sheet
         var row = Row();
         row.Text(name, 20).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var step = (int)Math.Round(value * 10);
-        row.Text($"{(step == 0 ? "off" : new string('●', step) + new string('○', 10 - step))}", 20);
-        row.Button("−", () => Move(-1), 20).Disabled = step == 0;
-        row.Button("+", () => Move(1), 20).Disabled = step == 10;
+        var dots = row.Text($"{(step == 0 ? "" : new string('◆', step) + new string('◇', 10 - step))}", 16, Ui.Gold);
+        dots.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        dots.CustomMinimumSize = new Vector2(190, 0) * Ui.Scale;
+        var minus = row.Button("−", () => Move(-1), 21);
+        var plus = row.Button("+", () => Move(1), 21);
+        if (minus is InkButton left) left.SetCompact(42 * Ui.Scale);
+        if (plus is InkButton right) right.SetCompact(42 * Ui.Scale);
+        minus.Disabled = step == 0;
+        plus.Disabled = step == 10;
 
         void Move(int by)
         {

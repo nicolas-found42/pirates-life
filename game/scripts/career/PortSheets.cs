@@ -9,6 +9,7 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
     protected CareerStage Stage => stage;
     protected Career Career => stage.Career;
     protected static bool Figures => Options.Now.Figures;
+    protected override string RunningHead => $"{Career.Date:d MMMM yyyy}";
 
     protected string Standing()
     {
@@ -91,6 +92,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Picture => PictureOf(Town.Nation);
     protected override string Title => Career.PlaceName(Career.State.InPort!);
     protected override string Subtitle => $"{(Town.Nation == Nation.Pirates ? "A pirate haven" : $"{Career.Adjective(Town.Nation)} harbour")}. {Town.Story}";
+    protected override string RunningHead => $"{Career.PlaceName(Career.State.InPort!)}  ·  {Career.Date:d MMMM yyyy}";
     protected override bool CanGoBack => false;
 
     private string? Honour() => !Town.Haven && Career.Crowns.Contains(Town.Nation) && Career.WhyNoHonour(Town.Nation) is null ? $"   ★ {Career.NextRank(Town.Nation)!.Title}" : null;
@@ -100,29 +102,39 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
-        Write(Standing(), 17);
+        var company = Career.Company;
+        var months = Career.MonthsOfFood;
+        Write($"{Career.Date:d MMMM yyyy}.   Chest {company.Chest:N0}, your own {company.Fortune:N0} pesos.", 18, Ui.Soft);
+        Write($"{Career.Men:0} men.   Hold {Career.Laden:0} of {Career.Hold:0} tons.   Food for {months:0.#} months{(months < 1.5 ? "  ·  low!" : "")}.", 18, Ui.Soft);
         var port = Career.State.Ports[Career.State.InPort!];
         if (port.MalariaUntil > Career.Day) Write("Malaria outbreak in the town — vital medicines needed.", 17, Ui.Red);
-        if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 17, Ui.Green);
+        if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 18, Ui.Green);
+        Section("Ashore");
         if (Career.HasCrewStashHere)
             Choice("Reunite with crew's saved property\nLoyal hands hid gold, fittings, cargo or a ship while you were imprisoned",
                 () => Say(Career.RecoverCrewStash(), "stamp"));
-        Rule();
         var merchantClosed = Career.MerchantRefusal(Career.State.InPort!) is not null ? " · counter refused" : "";
         Choice($"The merchant{merchantClosed}{Wants(Giver.Merchant)}\nBuy and sell cargo, provisions and cannon", () => Pile.Open(new MerchantSheet(Stage)));
         var tavern = Career.Candidates.Any() ? "Crew and officers looking for a ship" : "Men looking for a ship, and talk";
         Choice($"{Town.Tavern}{Wants(Giver.Tavern)}\n{tavern}", () => Pile.Open(new TavernSheet(Stage)));
         Choice("The shipwright\nRepairs, fittings and prizes", () => Pile.Open(new YardSheet(Stage)), Town.Yard > 0 ? null : "There is none here. You can still move your flag from the ship's papers.");
         Choice($"{Career.State.Ports[Career.State.InPort!].Governor}{(Honour() ?? Wants(Giver.Governor))}\n{Town.Office}", () => Pile.Open(new GovernorSheet(Stage)));
-        Choice("Divide the plunder · Pay the crew and start afresh", () => Pile.Open(new DivideSheet(Stage)));
-        Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
-        Choice("Ship's papers", () => Pile.Open(new PapersSheet(Stage)));
-        Choice("Fleet · Officers, prizes and orders", () => Pile.Open(new FleetSheet(Stage)));
-        Choice("Contacts and leads · Story, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
+        Section("Ship & crew");
+        Choice("Divide the plunder\nPay the crew and start afresh", () => Pile.Open(new DivideSheet(Stage)));
+        Choice("Fleet\nOfficers, prizes and orders", () => Pile.Open(new FleetSheet(Stage)));
+        Choice("Ship’s papers", () => Pile.Open(new PapersSheet(Stage)));
         if (Career.Laden > Career.Hold + 0.01)
             Choice($"Jettison {Career.Laden - Career.Hold:0.#} t of excess cargo\nClears hold space so you can make sail",
                 () => Say(Career.JettisonExcessCargo(), "page"));
-        var sail = Choice("Make sail", () =>
+        Section("Charts & chronicle");
+        Choice("Chart", () => Pile.Open(new ChartSheet(Stage)));
+        Choice("Contacts and leads\nStory, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
+        Choice("Captain’s record\nFame and difficulty", () => Pile.Open(new LegacySheet(Stage)));
+        Choice("Caribbean chronicle\nNews and relief", () => Pile.Open(new HistorySheet(Stage)));
+        if (Career.Player.Hull < 0.5) Write("She is badly hurt. Think of the shipwright before you go.", 17, Ui.Red);
+        if (Career.MonthsOfFood < 1.5) Write($"There is food for only {Career.MonthsOfFood * 30.4:0} days.", 17, Ui.Red);
+
+        var sail = Footer.Button("Make sail", () =>
         {
             var reply = Career.LeavePort();
             if (!reply.Done)
@@ -133,13 +145,14 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
 
             Sound.Play("sail_set");
             Pile.Close(this);
-        });
-        sail.AddThemeFontSizeOverride("font_size", Ui.Points(24));
-        Choice("Captain’s record · Fame and difficulty", () => Pile.Open(new LegacySheet(Stage)));
-        Choice("Caribbean chronicle · News and relief", () => Pile.Open(new HistorySheet(Stage)));
-        if (Career.Player.Hull < 0.5) Write("She is badly hurt. Think of the shipwright before you go.", 16, Ui.Red);
-        if (Career.MonthsOfFood < 1.5) Write($"There is food for only {Career.MonthsOfFood * 30.4:0} days.", 16, Ui.Red);
-        Foot.Say("Arrows and Enter, or the mouse", "D-pad  move      {A}  choose");
+        }, 26);
+        sail.CustomMinimumSize = new Vector2(0, 72);
+        if (sail is InkButton ink)
+        {
+            ink.Prominent = true;
+            ink.Caption = "Put to sea  →";
+            ink.Alignment = HorizontalAlignment.Left;
+        }
     }
 }
 
@@ -149,7 +162,7 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Portrait => "merchant";
     protected override string Title => "The merchant";
     protected override string Subtitle => $"His purse holds {Career.State.Ports[Career.State.InPort!].Purse:N0} pesos.{(Wants(Giver.Merchant) == "" ? "" : "   ★ He has work for you, below the goods.")}";
-    protected override (float Left, float Right) Place => (0.36f, 0.975f);
+    protected override (float Left, float Right) Place => (0.33f, 0.985f);
 
     protected override void Fill()
     {
@@ -166,9 +179,9 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
             Rule();
             var row = Row();
             var name = row.Text(Career.Rules.Data.Goods[good].Name, 22);
-            name.CustomMinimumSize = new Vector2(165, 0) * Ui.Scale;
+            name.CustomMinimumSize = new Vector2(140, 0) * Ui.Scale;
             var you = row.Text($"You have {held:0.#} t", 17);
-            you.CustomMinimumSize = new Vector2(130, 0) * Ui.Scale;
+            you.CustomMinimumSize = new Vector2(108, 0) * Ui.Scale;
             // An arrow as well as a colour says whether it is dear here.
             var ratio = quote.Buy / quote.Usual;
             row.Text($"{(ratio > 1.25 ? "▲" : ratio < 0.8 ? "▼" : "")} Buy {quote.Buy:0}, sell {quote.Sell:0}", 19, ratio > 1.25 ? Ui.Red : ratio < 0.8 ? Ui.Green : Ui.Ink).SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -205,8 +218,12 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
     {
         var button = row.Button(text, () => Say(act()), 17);
         button.Disabled = !open;
-        button.CustomMinimumSize = new Vector2(58, 0) * Ui.Scale;
-        button.Alignment = HorizontalAlignment.Center;
+        if (button is InkButton ink) ink.SetCompact(72 * Ui.Scale);
+        else
+        {
+            button.CustomMinimumSize = new Vector2(72, 0) * Ui.Scale;
+            button.Alignment = HorizontalAlignment.Center;
+        }
     }
 
     // The first thing under the thumb is buying food.

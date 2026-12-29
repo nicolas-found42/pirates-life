@@ -27,7 +27,10 @@ blender --background --factory-startup --python tools/blender/preview.py -- game
 | `game/art/scenes/*.jpg`, all others | `tools/blender/scenes.py` and `scene_ships.py`, painted by `ink.py` | Our own |
 | `game/art/portraits/*.png` | `tools/blender/portraits.py` | Our own |
 
-Every shape and colour comes from these scripts. No outside image, model or font is used.
+Every shape and colour comes from these scripts. No outside image, model or font is used in the
+3D, scene and portrait art. The separate interface skin (paper tiles in `game/art/ui`, fonts in
+`game/ui/fonts` and ornaments drawn with VectorCraft) is documented in
+[docs/design/ui/README.md](design/ui/README.md) and built with `tools/ui`.
 
 `kit.py` holds the shared shapes and the paint colours. `check.py` reads the finished files back and fails the build if a file is missing, or if its nodes, materials, size or weight are wrong. `game/art/.gdignore` stops the Godot editor importing the files, because the game loads them itself.
 

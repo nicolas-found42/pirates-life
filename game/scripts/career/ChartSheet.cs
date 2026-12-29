@@ -72,7 +72,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
             var line = here && lead.Sighting is not null && lead.To == lead.Harbour
                 ? "Inbound here. Make sail to meet her."
                 : here ? "You are at the nearest harbour." : $"Set course for {Career.PlaceName(lead.Harbour)}";
-            var choice = Choice($"⊡ {lead.Vessel.Name} · {lead.Title}\n{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)} (reported)\n{line}", () =>
+            var choice = Choice($"□ {lead.Vessel.Name} · {lead.Title}\n{Career.PlaceName(lead.From)} → {Career.PlaceName(lead.To)} (reported)\n{line}", () =>
             {
                 if (here) Say(Reply.Yes(line), "page");
                 else Steer(lead.Harbour);
@@ -86,7 +86,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         foreach (var cruise in Career.State.Cruises)
         {
             var to = Career.CruiseLandfall(cruise);
-            var order = Choice($"⚓ {cruise.Prize.Name} · {cruise.Task}\n{Career.CruiseReport(cruise)}\nSet course for {Career.PlaceName(to)}", () => Steer(to));
+            var order = Choice($"◆ {cruise.Prize.Name} · {cruise.Task}\n{Career.CruiseReport(cruise)}\nSet course for {Career.PlaceName(to)}", () => Steer(to));
             void Show() => view.Point(cruise, to);
             order.FocusEntered += Show;
             order.MouseEntered += Show;
@@ -569,16 +569,16 @@ public partial class ChartView(CareerStage stage) : Control
             }
         }
 
-        var rose = frame.Position + new Vector2(40, frame.Size.Y + 64);
+        var rose = frame.Position + new Vector2(40, frame.Size.Y + 68);
+        DrawTextureRect(Art.Picture("ui/compass_rose.png"), new Rect2(rose - new Vector2(41, 41), new Vector2(82, 82)), false);
         var blow = Vector2.Up.Rotated(Mathf.DegToRad((float)world.Wind.From + 180));
-        DrawArc(rose, 32, 0, Mathf.Tau, 40, new Color(Ui.Ink, .6f), 1.5f, true);
-        DrawLine(rose - blow * 25, rose + blow * 23, Ui.Ink, 3, true);
-        DrawColoredPolygon([rose + blow * 28, rose + blow.Rotated(2.6f) * 12 + blow * 19, rose + blow.Rotated(-2.6f) * 12 + blow * 19], Ui.Ink);
+        DrawLine(rose - blow * 22, rose + blow * 21, Ui.Red, 2.8f, true);
+        DrawColoredPolygon([rose + blow * 26, rose + blow.Rotated(2.5f) * 12 + blow * 16, rose + blow.Rotated(-2.5f) * 12 + blow * 16], Ui.Red);
         var weather = Passage.HurricaneSeason(Career.Date) ? "Hurricane season" : Passage.Norther(Career.Date, Career.Player.Position) > 0 ? "Winter norther" : "Trade winds";
-        Letter(weather, rose + new Vector2(50, -5), 20);
-        Letter($"From the {CareerStage.Compass(world.Wind.From)}", rose + new Vector2(50, 19), 16, faint: true);
+        Letter(weather, rose + new Vector2(54, -3), 21);
+        Letter($"From the {CareerStage.Compass(world.Wind.From)}", rose + new Vector2(54, 21), 17, faint: true);
         var legend = rose + new Vector2(frame.Size.X * .36f, 0);
-        var leads = string.Join("     ", new[] { rivalReports.Length > 0 ? "◇  Rival report" : "", visiblePursuits.Count > 0 ? "⊡  Pursuit sighting" : "" }.Where(s => s.Length > 0));
+        var leads = string.Join("     ", new[] { rivalReports.Length > 0 ? "◇  Rival report" : "", visiblePursuits.Count > 0 ? "□  Pursuit sighting" : "" }.Where(s => s.Length > 0));
         if (frame.Size.X < 860 * Ui.Scale)
         {
             Letter($"You  ○    Ship  ■    Hunter  ▲{(Career.Orders.Any() ? "    Orders  ★" : "")}", legend + new Vector2(0, -5), 16);

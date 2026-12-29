@@ -19,7 +19,7 @@ public partial class PlaytestStrip : CanvasLayer
         ProcessMode = ProcessModeEnum.Always;
         Layer = 10;
         var strip = this.Panel(Control.LayoutPreset.CenterTop, 6);
-        strip.AddThemeStyleboxOverride("panel", Ui.Sheet(4));
+        strip.AddThemeStyleboxOverride("panel", Ui.Card(4));
         progress = strip.Text(size: 16);
         progress.HorizontalAlignment = HorizontalAlignment.Center;
 
