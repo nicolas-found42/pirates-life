@@ -248,4 +248,124 @@ public sealed class SettlementTests
         Assert.Null(c.State.CrewStash);
         Assert.False(c.HasCrewStashHere);
     }
+
+    [Fact]
+    public void Dividing_at_a_settlement_with_no_provisions_feeds_the_crew_ashore_without_starvation()
+    {
+        var c = NewAtSea(7);
+        var settlement = c.Settlements.First(s => s.Kind == SettlementKind.European);
+        c.Player.Fit(crew: c.BerthLimit);
+        c.Company.Cargo[Good.Provisions] = 0;
+        c.Company.Chest = 4000;
+
+        SailToSettlement(c, settlement);
+        var forecast = c.Forecast();
+        Assert.True(forecast.Staying > c.Flagship.MinCrew);
+
+        var reply = c.Divide();
+        Assert.True(reply.Done, reply.Text);
+        Assert.Equal(forecast.Staying, c.Player.Crew);
+        Assert.Equal(0, c.Company.Hungry);
+        Assert.Null(c.CannotRetire());
+    }
+
+    [Fact]
+    public void Crew_stash_restores_tender_before_cargo_and_retains_unclaimed_cargo_and_ship_until_room_is_free()
+    {
+        var c = new Career(GameData.Rules, 7);
+        var port = c.State.InPort!;
+        var tender = new Prize
+        {
+            Name = "Saved Sloop",
+            Kind = c.Rules.Data.Start.Ship,
+            Hull = 0.9,
+            Sails = 0.9,
+            Guns = c.Flagship.Guns,
+            Ship = -1,
+            Crew = c.Flagship.MinCrew,
+        };
+        var tenderHold = c.Rules.Ships[tender.Kind].Hold;
+
+        // Fill flagship completely so cargo only fits once the tender is restored, plus 15 tons overflow beyond both holds.
+        c.Company.Cargo[Good.Sugar] = Math.Floor(c.Room);
+        Assert.Equal(0, Math.Floor(c.Room));
+        var stashTons = Math.Floor(tenderHold) + 15;
+        c.State.CrewStash = new CrewStash
+        {
+            Port = port,
+            Gold = 500,
+            Fittings = [],
+            Cargo = new Dictionary<Good, double> { [Good.Luxuries] = stashTons },
+            Prize = tender,
+            SavedDay = c.Day,
+        };
+
+        var first = c.RecoverCrewStash();
+        Assert.True(first.Done, first.Text);
+        Assert.Single(c.State.Prizes); // tender restored first
+        Assert.Equal(Math.Floor(tenderHold), c.Company.Cargo[Good.Luxuries]); // tender's hold used immediately
+        Assert.NotNull(c.State.CrewStash);
+        Assert.Equal(0, c.State.CrewStash!.Gold);
+        Assert.Null(c.State.CrewStash.Prize);
+        Assert.Equal(15, c.State.CrewStash.Cargo[Good.Luxuries]);
+
+        // Unclaimed remainder persists across save/reload and can be recovered after clearing hold space.
+        var reloaded = Career.Load(GameData.Rules, c.Save(), "partial-stash");
+        Assert.True(reloaded.HasCrewStashHere);
+        Assert.Equal(15, reloaded.State.CrewStash!.Cargo[Good.Luxuries]);
+        Assert.False(reloaded.RecoverCrewStash().Done); // still no room
+        Assert.NotNull(reloaded.State.CrewStash); // not deleted!
+
+        reloaded.Company.Cargo[Good.Sugar] -= 20;
+        var second = reloaded.RecoverCrewStash();
+        Assert.True(second.Done, second.Text);
+        Assert.Equal(stashTons, reloaded.Company.Cargo[Good.Luxuries]);
+        Assert.Null(reloaded.State.CrewStash);
+
+        // Full 6-ship fleet preserves a stashed prize rather than deleting it.
+        while (reloaded.FleetCount < 6)
+            reloaded.State.Prizes.Add(new Prize { Name = $"Extra {reloaded.FleetCount}", Kind = reloaded.Rules.Data.Start.Ship, Hull = 1, Sails = 1, Guns = 4, Ship = -1 });
+        reloaded.State.CrewStash = new CrewStash
+        {
+            Port = port,
+            Gold = 0,
+            Fittings = [],
+            Cargo = [],
+            Prize = new Prize { Name = "Waiting Bark", Kind = reloaded.Rules.Data.Start.Ship, Hull = 1, Sails = 1, Guns = 4, Ship = -1 },
+            SavedDay = reloaded.Day,
+        };
+        Assert.False(reloaded.RecoverCrewStash().Done);
+        Assert.NotNull(reloaded.State.CrewStash?.Prize);
+        reloaded.State.Prizes.RemoveAt(0);
+        Assert.True(reloaded.RecoverCrewStash().Done);
+        Assert.Null(reloaded.State.CrewStash);
+        Assert.Contains(reloaded.State.Prizes, p => p.Name == "Waiting Bark");
+    }
+
+    [Fact]
+    public void Batch_settlement_trade_reprices_each_ton_and_prevents_round_trip_arbitrage()
+    {
+        var c = NewAtSea(7);
+        var settlement = c.Settlements.First(s => s.Kind == SettlementKind.European);
+        settlement.StapleStock = 18;
+        settlement.Purse = 5000;
+        c.Company.Chest = 5000;
+        c.Company.Cargo[settlement.Staple] = 0;
+
+        SailToSettlement(c, settlement);
+        var purseBefore = c.Purse;
+        var settlementPurseBefore = settlement.Purse;
+
+        Assert.True(c.BuyAtSettlement(settlement.Staple, 5).Done);
+        Assert.Equal(13, settlement.StapleStock);
+        Assert.Equal(5, c.Company.Cargo[settlement.Staple]);
+
+        Assert.True(c.SellAtSettlement(settlement.Staple, 5).Done);
+        Assert.Equal(18, settlement.StapleStock);
+        Assert.Equal(0, c.Company.Cargo[settlement.Staple]);
+
+        // Round trip must strictly lose money for the player and never drain the settlement's purse.
+        Assert.True(c.Purse < purseBefore, $"Expected loss on +5/-5 round trip, got {c.Purse} vs {purseBefore}");
+        Assert.True(settlement.Purse > settlementPurseBefore);
+    }
 }

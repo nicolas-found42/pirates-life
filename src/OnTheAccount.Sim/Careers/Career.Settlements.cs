@@ -207,20 +207,31 @@ public sealed partial class Career
         return $"The factor at {s.Name} refuses trade while {Of(s.Nation)} distrusts you. A disguise or better standing will open the counter.";
     }
 
-    public SettlementQuote QuoteSettlement(Settlement s, Good good)
+    private double SettlementPriceAt(Settlement s, Good good, double stock)
     {
         var basePrice = Rules.Data.Goods[good].Price;
-        var stock = good == Good.Provisions ? s.Provisions : s.StapleStock;
         var factor = Math.Clamp(Math.Pow(10.0 / Math.Max(1, stock), 0.45), 0.65, 1.8);
         if (s.Kind == SettlementKind.Mission && good == Good.Provisions) factor *= 0.85;
         if (s.Kind == SettlementKind.Haven) factor *= 1.1;
-        var buy = basePrice * factor;
+        return basePrice * factor;
+    }
+
+    private double SettlementSellShare(Settlement s)
+    {
         var welcome = s.Kind == SettlementKind.Village ? Tier(Gear.Artifact) * 0.20
             : s.Kind == SettlementKind.Mission ? Tier(Gear.Relic) * 0.20 : 0;
         var share = Rules.Data.Trade.Pays + (1 - Rules.Data.Trade.Pays) * welcome;
         if (s.Kind == SettlementKind.Haven) share = Math.Min(0.95, share + 0.08);
-        var sell = Math.Max(1, buy * share);
-        return new SettlementQuote(good, buy, sell, stock, SettlementTradeRefusal(s));
+        return share;
+    }
+
+    public SettlementQuote QuoteSettlement(Settlement s, Good good)
+    {
+        var stock = good == Good.Provisions ? s.Provisions : good == s.Staple ? s.StapleStock : 10.0;
+        var available = good == Good.Provisions ? s.Provisions : good == s.Staple ? s.StapleStock : 0.0;
+        var buy = SettlementPriceAt(s, good, stock);
+        var sell = Math.Max(1, SettlementPriceAt(s, good, stock + 1) * SettlementSellShare(s));
+        return new SettlementQuote(good, buy, sell, available, SettlementTradeRefusal(s));
     }
 
     public Reply BuyAtSettlement(Good good, int tons = 1)
@@ -237,27 +248,31 @@ public sealed partial class Career
             }
             return Reply.No(why);
         }
-        var avail = good == Good.Provisions ? s.Provisions : s.StapleStock;
         var bought = 0;
         var paid = 0.0;
-        while (bought < tons && Room >= 1 && avail >= 1 && Purse >= quote.Buy)
+        // Reprice each ton as stock drops so batches cannot undercut the buy/sell spread.
+        while (bought < tons && Room >= 1)
         {
-            Spend(quote.Buy);
-            s.Purse += quote.Buy;
-            avail -= 1;
+            var avail = good == Good.Provisions ? s.Provisions : s.StapleStock;
+            if (avail < 1) break;
+            var price = QuoteSettlement(s, good).Buy;
+            if (Purse < price) break;
+            Spend(price);
+            s.Purse += price;
+            if (good == Good.Provisions) s.Provisions -= 1;
+            else s.StapleStock -= 1;
             Company.Cargo[good] += 1;
             bought++;
-            paid += quote.Buy;
+            paid += price;
         }
-        if (good == Good.Provisions) s.Provisions = avail;
-        else s.StapleStock = avail;
         if (bought > 0) return Reply.Yes($"Bought {bought} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} at {s.Name} for {paid:0} pesos.");
         if (good == Good.Provisions && s.Kind == SettlementKind.Mission && Company.Cargo[Good.Provisions] < 2)
         {
             Company.Cargo[Good.Provisions] += 2;
             return Reply.Yes($"{s.Leader} grants two tons of charity provisions from the mission larder.");
         }
-        return Reply.No(Room < 1 ? "Your hold is full." : avail < 1 ? "They have none to spare." : "You cannot afford it.");
+        var left = good == Good.Provisions ? s.Provisions : s.StapleStock;
+        return Reply.No(Room < 1 ? "Your hold is full." : left < 1 ? "They have none to spare." : "You cannot afford it.");
     }
 
     public Reply SellAtSettlement(Good good, int tons = 1)
@@ -267,15 +282,18 @@ public sealed partial class Career
         if (quote.Refusal is { } why) return Reply.No(why);
         var sold = 0;
         var got = 0.0;
-        while (sold < tons && Company.Cargo[good] >= 1 && s.Purse >= quote.Sell)
+        // Reprice each ton at stock + 1 (exact inverse of buying the same ton).
+        while (sold < tons && Company.Cargo[good] >= 1)
         {
+            var price = QuoteSettlement(s, good).Sell;
+            if (s.Purse < price) break;
             Company.Cargo[good] -= 1;
-            s.Purse -= quote.Sell;
-            Company.Chest += quote.Sell;
+            s.Purse -= price;
+            Company.Chest += price;
             if (good == Good.Provisions) s.Provisions += 1;
             else if (good == s.Staple) s.StapleStock += 1;
             sold++;
-            got += quote.Sell;
+            got += price;
         }
         Gone(good, sold);
         if (sold > 0) return Reply.Yes($"Sold {sold} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} at {s.Name} for {got:0} pesos.");
@@ -475,10 +493,12 @@ public sealed partial class Career
         if (State.InPort != stash.Port) return Reply.No($"Your crew hid the property at {PlaceName(stash.Port)}.");
 
         List<string> recovered = [];
-        if (stash.Gold >= 1)
+        var remainingGold = stash.Gold;
+        if (remainingGold >= 1)
         {
-            Company.Chest += stash.Gold;
-            recovered.Add($"{stash.Gold:N0} pesos");
+            Company.Chest += remainingGold;
+            recovered.Add($"{remainingGold:N0} pesos");
+            remainingGold = 0;
         }
         foreach (var fitting in stash.Fittings)
         {
@@ -488,28 +508,56 @@ public sealed partial class Career
                 recovered.Add(FittingName(fitting).ToLowerInvariant());
             }
         }
-        var cargoTotal = 0.0;
-        foreach (var (good, tons) in stash.Cargo)
-        {
-            var take = Math.Min(tons, Math.Floor(Room));
-            if (take >= 1)
-            {
-                Company.Cargo[good] += take;
-                cargoTotal += take;
-            }
-        }
-        if (cargoTotal >= 1) recovered.Add($"{cargoTotal:0} tons of cargo");
-        if (stash.Prize is { } prize && FleetCount < 6)
+
+        // Restore the saved tender before measuring hold capacity so its hold can carry saved cargo.
+        var remainingPrize = stash.Prize;
+        if (remainingPrize is { } prize && FleetCount < 6)
         {
             if (prize.Captain is { } cid && (State.Officers.FirstOrDefault(o => o.Id == cid) is not { } skipper || CommandOf(skipper) is not null))
                 prize.Captain = null;
             State.Prizes.Add(prize);
+            CountShares();
+            remainingPrize = null;
             recovered.Add($"the {prize.Name}");
         }
-        State.CrewStash = null;
+
+        var cargoTotal = 0.0;
+        var remainingCargo = new Dictionary<Good, double>();
+        foreach (var (good, tons) in stash.Cargo)
+        {
+            var take = Math.Min(tons, Math.Floor(Room));
+            if (take > 0)
+            {
+                Company.Cargo[good] += take;
+                cargoTotal += take;
+            }
+            var left = tons - take;
+            if (left >= 1e-9) remainingCargo[good] = left;
+        }
+        if (cargoTotal > 0) recovered.Add($"{cargoTotal:0.#} tons of cargo");
+
+        var remaining = remainingGold >= 1 || remainingCargo.Count > 0 || remainingPrize is not null;
+        State.CrewStash = remaining ? new CrewStash
+        {
+            Port = stash.Port,
+            Gold = remainingGold,
+            Fittings = [],
+            Cargo = remainingCargo,
+            Prize = remainingPrize,
+            SavedDay = stash.SavedDay,
+        } : null;
         EquipFleet();
-        var summary = recovered.Count == 0 ? "Your crew had little left to hand back."
-            : $"Reunited with property your crew saved — {string.Join(", ", recovered)}.";
+
+        if (recovered.Count == 0 && remaining)
+        {
+            return Reply.No(remainingPrize is not null && FleetCount >= 6
+                ? "Your fleet is already full (6 ships) and your holds cannot take the rest of the stash yet."
+                : "Make room in your hold to collect the rest of your crew’s saved cargo.");
+        }
+
+        var tail = remaining ? " The rest remains safely hidden here until you make room." : "";
+        var summary = recovered.Count == 0 ? "Your crew had nothing left that you did not already carry."
+            : $"Reunited with property your crew saved — {string.Join(", ", recovered)}.{tail}";
         Note(LogKind.Crew, summary);
         return Reply.Yes(summary);
     }
