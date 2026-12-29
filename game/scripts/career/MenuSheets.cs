@@ -8,6 +8,7 @@ public partial class PauseSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Title => "On the Account";
     protected override string Subtitle => $"Captain {Career.State.Captain}, {Career.Date:d MMMM yyyy}. {(Career.State.SingleSave ? "This career keeps one save, which updates by itself." : "Your progress is also saved by itself in every port.")}";
     protected override (float Left, float Right) Place => (0.32f, 0.68f);
+    protected override bool Compact => true;
 
     protected override void Fill()
     {
@@ -186,9 +187,7 @@ public partial class OptionsSheet : Sheet
         var row = Row();
         row.Text($"Brightness ({value:P0})", 20).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var step = Math.Clamp((int)Math.Round((value - 0.5) * 10), 0, 13);
-        var dots = row.Text(new string('◆', Math.Min(13, step)) + new string('◇', Math.Max(0, 13 - step)), 15, Ui.Gold);
-        dots.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        dots.CustomMinimumSize = new Vector2(190, 0) * Ui.Scale;
+        row.AddChild(new NotchMeter(step, 13));
         var minus = row.Button("−", () => Move(-1), 21);
         var plus = row.Button("+", () => Move(1), 21);
         if (minus is InkButton left) left.SetCompact(42 * Ui.Scale);
@@ -214,9 +213,7 @@ public partial class OptionsSheet : Sheet
         var row = Row();
         row.Text(name, 20).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var step = (int)Math.Round(value * 10);
-        var dots = row.Text($"{(step == 0 ? "" : new string('◆', step) + new string('◇', 10 - step))}", 16, Ui.Gold);
-        dots.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        dots.CustomMinimumSize = new Vector2(190, 0) * Ui.Scale;
+        row.AddChild(new NotchMeter(step, 10));
         var minus = row.Button("−", () => Move(-1), 21);
         var plus = row.Button("+", () => Move(1), 21);
         if (minus is InkButton left) left.SetCompact(42 * Ui.Scale);

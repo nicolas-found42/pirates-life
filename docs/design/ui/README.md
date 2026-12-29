@@ -1,132 +1,134 @@
-# Interface: the captain’s ledger
+# Interface: the hydrographer’s ledger & brass binnacle
 
-The game’s painted scenes and models look hand-made. The interface should look as if it came
-from the same ship: rag paper, iron-gall ink, a wax seal, and old types. This folder holds the
-art direction, source files and proofs for the interface refresh.
+The game’s painted scenes and wooden vessels are hand-crafted. The interface belongs to the same
+captain’s cabin: archival laid cotton rag paper, iron-gall ink, Venetian sealing wax, copperplate
+engravings and a turned antique-brass binnacle. This folder holds the art direction, editable
+Storytold source files and live captures.
 
-- **Field guide (PDF):** [field-guide.pdf](field-guide.pdf) — palette, types and three pages in use
-- **Mock-ups:** [mockups/port.jpg](mockups/port.jpg), [mockups/title.jpg](mockups/title.jpg)
+- **Field guide (PDF):** [field-guide.pdf](field-guide.pdf) — palette, typography, craft specimens and live screens
+- **Mock-ups:** [mockups/title.jpg](mockups/title.jpg), [mockups/port.jpg](mockups/port.jpg), [mockups/sea_hud.jpg](mockups/sea_hud.jpg)
 - **Game captures:** [screens/](screens/)
 - **Before refresh:** [before/](before/)
 - **Editable sources:** [sources/](sources/)
 
 ## Direction
 
-**The ledger, not the dashboard.** Every sheet is one piece of deckled paper laid over the
-painting. There are no floating cards inside cards, no rounded app boxes and no flat fill: the
-paper has fibre, foxing near the edge and a soft cast shadow. A menu is a list of entries
-written on that sheet.
+**The ledger, not the dashboard.** Every sheet and HUD slip is a piece of laid cotton rag paper
+drawn in screen space (`game/shaders/paper.gdshader`, `PaperPanel.cs`), completely eliminating
+nine-patch tiling seams. Surfaces differentiate by paper stock rather than floating card chrome:
 
-- **One ribbon.** The focused or hovered entry is the only one marked: a hand-painted warm wash,
-  a vermilion ribbon in the left margin, a diamond bullet and an inked underline. All other
-  entries are quiet. Text boxes and other controls Godot draws itself keep `Ui.FocusRing()`.
-- **Two voices.** The first line of an entry is set in EB Garamond SemiBold; the explanation
-  beneath it is smaller italic Garamond. Section headings are IM Fell English Small Capitals
-  with a red diamond and a trailing hairline.
-- **A single crimson action.** `Make sail` is the one painted vermilion button on the port page
-  and is pinned outside the scrolling list, so leaving port never scrolls away.
-- **Instruments, not panels.** At sea the HUD cards are cut down to the size of their contents
-  and use a smaller card slice of the same paper. The wind dial is a compass card with speed
-  envelopes, a no-go wedge, inward wind arrows and a tiny paper-sailed ship at the centre.
-- **Old marks.** The hourglass from the player’s flag is the ship’s crest and the device pressed
-  into the wax seal. The fleuron divider, crest and compass rose are vector drawings, not
-  borrowed ornament.
+- **Four archival stocks with Blaeu borders & brass hardware:** `Ledger` (full-height modal folios
+  with alternating Willem Blaeu latitude-longitude scale borders, faint Dutch paper-mill compass
+  watermark, bound-spine crease and PhotoCraft chiseled brass corner clasps), `Slip` (compact sea
+  HUD instruments with riveted brass corner mounts and engraved header bands), `Dispatch` (sleek
+  Admiralty banners with curled brass scroll finials) and `Slate` (dark maritime accent panels).
+- **Unstretched brushwork & illuminated rubrication:** Focused and hovered rows crop 1:1 from wide
+  1024 px PhotoCraft watercolour strips (`brush_focus.png`, `brush_hover.png`) paired with a
+  gold-stitched AniCraft crimson ribbon (`ribbon_mark.png`) and a hand-tinted 17th-century
+  printer's pointing manicule (`icons/manicule.png`).
+- **Bespoke maritime instruments:** The wind dial mounts a CADCraft 72-knurl 4-lug gimbaled bezel
+  clad in MaterialCraft antique brass (`binnacle_bezel.png`), topped by an EffectCraft convex watch
+  glass (`binnacle_glass.png`) over a rotating 32-point Blaeu mariner's card (`compass_card.png`).
+  Condition bars use brass-capped crosshatched `EngravedGauge` sight-glasses; Options sliders use
+  4-facet antique-gold `NotchMeter` studs on double brass rails.
+- **22 hand-tinted woodcut icons & rope-twist bookplate portraits:** Multi-tone VectorCraft woodcut
+  icons (`game/art/ui/icons/*.png`) cover condition meters, shot types, log events, section headers
+  and rubricated badges. Character portraits sit inside a rope-twist gilded bookplate cartouche
+  with a scallop-shell finial (`portrait_frame.png`).
+- **Gilded crimson morocco-leather command banners:** Primary commitments (`Make sail`, `Set sail`)
+  use pebbled MaterialCraft crimson morocco leather clipped into PhotoCraft oil-bristle strokes
+  with gold-leaf double border tooling (`btn_primary_strip.png`), corner diamond rosettes and a
+  gilded helm emblem.
 
 ### Palette
 
 | Swatch | Hex | Where |
 |---|---|---|
-| Paper | `#f2e3c0` | Sheet and card stock |
-| Paper light | `#f8ecd0` | Primary button lettering, washes |
-| Ink | `#2a1d13` | Titles, rules and primary text |
-| Soft ink | `#574231` | Secondary prose |
-| Faded ink | `#69553f` | Captions and hints (≥ 4.5:1 on paper) |
-| Vermilion | `#a23422` | Focus ribbon, warnings, primary action |
-| Sea | `#2e676a` | Speed envelope, chart sea marks |
-| Green | `#436a4a` | Good condition, success replies |
-| Gold | `#a97b2d` | Markers, course, rules (never small text) |
+| Laid paper | `#f4ead5` | Archival ledger and slip ground |
+| Paper light | `#faf3e4` | Primary button lettering, highlights |
+| Iron-gall ink | `#23170f` | Headings, rules and primary text |
+| Soft ink | `#554030` | Secondary prose and descriptions |
+| Faded ink | `#68533e` | Captions, hints and ticks (≥ 4.5:1 on paper) |
+| Venetian wax | `#9e2e1d` | Focus ribbon, warnings, primary CTA, rubrication |
+| Chart teal | `#225d63` | Speed polar envelope, chart sea marks |
+| Verdigris | `#3a6442` | Healthy condition gauges, ready broadsides |
+| Antique brass | `#a67827` | Binnacle highlights, course markers, notch pips |
 
 ### Type
 
 | Face | Use |
 |---|---|
-| IM Fell English | Page headings and the title page |
-| IM Fell English SC | Running head, section headings, HUD card labels, version |
-| EB Garamond Medium / SemiBold | Reading text, choice entries, figures |
-| EB Garamond Italic | Descriptions, subtitles, hints, primary button caption |
-| Noto Sans Symbols 2 (from `craft-fonts`) | Fallback for `★`, `○`, `☠` and similar marks |
+| IM Fell English | Page headings, title page, ship names and 3D cartographic harbour lettering |
+| IM Fell English SC | Running heads, section headings, HUD card headers and tally labels |
+| EB Garamond Medium / SemiBold | Reading text, choice entries and figures |
+| EB Garamond Italic | Descriptions, subtitles, hints and rubricated work badges |
+| Noto Sans Symbols 2 (from `craft-fonts`) | Fallback for residual cartographic marks |
 
 All faces are OFL 1.1; files and licences live in `game/ui/fonts/`.
 
 ## What changed in the game
 
-- `game/scripts/ui/Ui.cs` — palette, fonts, paper sheet and card styleboxes, ruled ornament,
-  gauges, scrollbars, input styling.
-- `game/scripts/ui/InkButton.cs` — the ledger-entry button drawn in code (`Button` subclass so
-  keyboard, mouse and controller behaviour stay native).
-- `game/scripts/ui/Sheets.cs` — running head, fleuron, italic subtitle, clean scrollbar,
-  decorative rule, sections and a pinned `Footer` strip.
-- `game/scripts/career/PortSheets.cs` — port page grouped into *Ashore*, *Ship & crew* and
-  *Charts & chronicle*; `Make sail` pinned as the primary action; merchant quantity buttons made
-  compact so rows stay on one line.
-- `game/scripts/Main.cs` — title page with crest, wax seal and table-of-contents menu; fits at
-  130–150 % text size by retiring the decorative crest and widening the page.
-- `game/scripts/career/CareerHud.cs`, `game/scripts/ui/ConditionPanel.cs`,
-  `game/scripts/ui/WindDial.cs` — compact paper cards, restructured target card, redrawn dial.
-- `game/scripts/career/ChartSheet.cs` — engraved compass rose in the weather corner, supported
-  marker glyphs; the hand-drawn survey is unchanged.
-- `game/scripts/career/NewCareerSheet.cs`, `MenuSheets.cs`, `QuestionPage.cs`, small progress
-  bars and test panels — input, stepper and toggle styling matched to the new skin.
+- `game/shaders/paper.gdshader` & `game/scripts/ui/PaperPanel.cs` — pixel-space seamless tiling
+  of laid cotton rag paper with procedural deckle edges, edge warmth and drop shadow across four
+  paper stocks (`Ledger`, `Slip`, `Dispatch`, `Slate`).
+- `game/scripts/ui/Ui.cs` — refined ink/paper palette, `Ui.Glyph()`, `Ui.PortraitMedallion()`,
+  scroll fade overlays, calligraphic baseline-only inputs and stretch-safe StyleBox fallbacks.
+- `game/scripts/ui/InkButton.cs` — 1:1 region-cropped PhotoCraft watercolour & crimson brush
+  strips, transparent AniCraft vermilion ribbon, right-aligned rubricated work badges, book-index
+  `SetTab(bool)` styling and compact control layout.
+- `game/scripts/ui/EngravedGauge.cs` & `game/scripts/ui/NotchMeter.cs` — copperplate tally meters
+  with quarter graduations and gold-inlaid diamond notch meters replacing flat progress bars and
+  Unicode diamond strings.
+- `game/scripts/ui/WindDial.cs` — brass binnacle bezel, domed watch glass, faint Blaeu compass
+  star and collision-free storm/wind/horizon markers.
+- `game/scripts/ui/ConditionPanel.cs` & `game/scripts/career/CareerHud.cs` — engraved condition,
+  reload and suspicion gauges, bespoke VectorCraft icons for hull/sails/guns/crew/shot/log lines,
+  horizontal gunnery selector and clean 150% text-scale layout.
+- `game/scripts/ui/Sheets.cs`, `Main.cs`, `PortSheets.cs`, `NewCareerSheet.cs`, `MenuSheets.cs`,
+  `FleetSheet.cs`, `PapersSheet.cs`, `EncyclopediaSheet.cs`, `CareerRollSheet.cs`, `ChartSheet.cs`,
+  `EventSheets.cs` — compact sheet fitting, mitered folio corner clasps, bookplate portraits,
+  book-index tabs, hairline separators and pinned primary CTAs.
+- `game/scripts/sea/Town.cs`, `ShipView.cs`, `FortView.cs`, `Land.cs` — cartographic serif 3D
+  sea labels using `IM Fell English` with warm sepia outlines.
 
 ## Tools used
 
-No image was generated by AI. Everything below was drawn, mapped, toned or set in software.
+No image was generated by AI. Every material, vector, brushstroke, glass reflection, mock-up and
+document was engineered in software using Storytold’s Craft suite:
 
 | Tool | Repository | What it made |
 |---|---|---|
-| **MaterialCraft** | [storytold/materialcraft](https://github.com/storytold/materialcraft) | `sources/parchment.mcmat`: a Bitmap grain map feeding a gradient-map parchment base colour, roughness and AO; base colour exported at 512 px |
-| **LightCraft** | [storytold/lightcraft](https://github.com/storytold/lightcraft) | Toned and grained the MaterialCraft base colour (`sources/paper-graded.png`): exposure +0.15, contrast +10, highlights −12, shadows +6, clarity +10, texture +8, grain 7 / 1.1 / 55 |
-| **VectorCraft** | [storytold/vectorcraft](https://github.com/storytold/vectorcraft) | `sources/vectors/*.vectorcraft` and the 2× transparent ornaments: fleuron divider, hourglass crest and compass rose |
-| **FigCraft** | [storytold/figcraft](https://github.com/storytold/figcraft) | `sources/title.figcraft`, `sources/port.figcraft` and `mockups/*.jpg`, rendered headlessly at 1440 × 900 |
-| **DesignCraft** | [storytold/designcraft](https://github.com/storytold/designcraft) | `field-guide.designcraft` and `field-guide.pdf`, set through its headless command script |
-| **craft-fonts** | [storytold/craft-fonts](https://github.com/storytold/craft-fonts) | Noto Sans Symbols 2, the fallback for marks Garamond and IM Fell lack |
-
-Supporting work is our own and lives in `tools/ui`:
-
-- `paper_grain.py` draws the seamless 1024 px grain map imported into MaterialCraft.
-- `paint.py` paints the 640 px sheet, 256 px card, four button 9-patches, vignette and wax seal
-  from `sources/paper-graded.png`.
-- `vectors.py` drives VectorCraft from a script and writes both `.vectorcraft` sources and PNGs.
-- `field_guide.py` writes the DesignCraft command script for the PDF.
+| **MaterialCraft** | [storytold/materialcraft](https://github.com/storytold/materialcraft) | `sources/materials/{laid_paper,antique_brass,sealing_wax,morocco_leather,ink_slate}.{sbs,mcmat}`: procedural PBR graphs for laid cotton rag paper (laid wires, chain lines & foxing), brushed antique brass, sealing wax, pebbled crimson morocco leather and ink slate |
+| **LightCraft** | [storytold/lightcraft](https://github.com/storytold/lightcraft) | Archival tone, clarity, highlights/shadows and organic film grain grading on all 5 material maps (`game/art/ui/laid_paper.png` and `sources/materials/*-graded.png`) |
+| **CADCraft** | [storytold/cadcraft](https://github.com/storytold/cadcraft) | `sources/cad/binnacle_bezel.{dxf,svg}`: precision 360° 72-knurl 4-lug gimbaled binnacle housing, degree ticks, diamond indexes, rivets and slotted screws |
+| **VectorCraft** | [storytold/vectorcraft](https://github.com/storytold/vectorcraft) | `sources/vectors/*.vectorcraft` and crisp 2× transparent PNGs: royal hourglass & cutlass crest, 32-point Blaeu compass rose, rotating mariner's card, paper-mill watermark, illuminated fleuron, rope-twist portrait cartouche, brass hardware masks, 44-pearl seal die and 22 hand-tinted woodcut icons (`game/art/ui/icons/`) |
+| **PhotoCraft** | [storytold/photocraft](https://github.com/storytold/photocraft) | `sources/{seal,binnacle_bezel,corner_ledger,corner_slip,dispatch_finial,brush_focus,brush_hover,btn_primary_strip,btn_primary_focus_strip}.pcraft`: wet-media watercolour washes, gilded morocco-leather banners, molten wax seal with gold-trimmed silk ribbons, riveted brass binnacle and chiseled brass corner hardware |
+| **EffectCraft** | [storytold/effectcraft](https://github.com/storytold/effectcraft) | `sources/binnacle_glass.ecproj` → `game/art/ui/binnacle_glass.png`: convex optical watch-glass specular crescent, rim depth shadow and caustic glaze |
+| **AniCraft** | [storytold/anicraft](https://github.com/storytold/anicraft) | `sources/ribbon_mark.anicraft` → `game/art/ui/ribbon_mark.png`: dry-brush crimson bookmark ribbon with antique-gold embroidery stitch |
+| **FigCraft** | [storytold/figcraft](https://github.com/storytold/figcraft) | `sources/{title,port,sea_hud}.figcraft` and 1440 × 900 `mockups/*.jpg` |
+| **DesignCraft** | [storytold/designcraft](https://github.com/storytold/designcraft) | `field-guide.designcraft` and `field-guide.pdf` |
+| **craft-fonts** | [storytold/craft-fonts](https://github.com/storytold/craft-fonts) | Noto Sans Symbols 2 fallback font |
 
 ### Rebuilding
 
+With the Storytold Craft CLIs on `PATH`:
+
 ```sh
-# 1. grain map -> import into MaterialCraft -> export basecolour (see parchment.mcmat)
-python3 tools/ui/paper_grain.py
-#    in MaterialCraft: load sources/parchment.mcmat, export basecolour at 512 px
-#    in LightCraft CLI:
-lightcraft-cli render basecolor.png -o paper-graded.png \
-  --set light.exposure=0.15 --set light.contrast=10 --set light.highlights=-12 --set light.shadows=6 \
-  --set effects.clarity=10 --set effects.texture=8 --set grain.amount=7 --set grain.size=1.1 \
-  --set grain.roughness=55 --size 512 --quality 100
-
-# 2. paper tiles, buttons, seal and vignette -> game/art/ui
-python3 tools/ui/paint.py
-
-# 3. vector ornaments (vectorcraft-cli on PATH or VECTORCRAFT_CLI set)
-python3 tools/ui/vectors.py divider crest compass_rose
-
-# 4. field guide
-python3 tools/ui/field_guide.py /tmp/field-guide.json
-designcraft-cli script /tmp/field-guide.json \
-  --save docs/design/ui/field-guide.designcraft --export docs/design/ui/field-guide.pdf
+python3 tools/ui/build.py
 ```
+
+Or run individual stages in `tools/ui/`:
+
+1. `python3 tools/ui/materials.py` — MaterialCraft + LightCraft seamless surface maps
+2. `python3 tools/ui/binnacle_cad.py` — CADCraft 360° brass binnacle drafting
+3. `python3 tools/ui/vectors.py` — VectorCraft ornaments, frames, seal die and 17 maritime icons
+4. `python3 tools/ui/raster_craft.py` — PhotoCraft, EffectCraft and AniCraft raster assets
+5. `python3 tools/ui/mockups.py` — FigCraft `.figcraft` sources and 1× JPEG mock-ups
+6. `python3 tools/ui/field_guide.py /tmp/field-guide.json && designcraft-cli script /tmp/field-guide.json --save docs/design/ui/field-guide.designcraft --export docs/design/ui/field-guide.pdf`
 
 ## Verification
 
-Captures use the game's own `tools/capture` (1440 × 900, Metal). Checked states include: title,
-new career, options, port, tavern, shipwright, governor, divide the plunder, fleet, papers,
-contacts, treasure, hideout, equipment, retirement roll, sailing HUD, battle HUD, chart overview
-and chart landmarks. Text sizes 1.3× and 1.5× were checked on the title, port, merchant, chart
-and sailing HUD; the title and port keep all controls on screen. All 1029 rule tests pass.
+Captures use `tools/capture` (1440 × 900, Godot 4.8 Metal). Verified screens include title, new
+career, options, retirement roll, Pirate-o-pedia, sea trials, port (Tortuga), merchant, tavern,
+fleet, papers, prize, chart, sailing HUD, battle HUD and on-screen command keypad, including 150%
+accessibility text scale on title, port, chart and sailing HUD.

@@ -35,7 +35,7 @@ public partial class ShipView : Node3D
     private readonly Label3D tag = new()
     {
         Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, NoDepthTest = true,
-        PixelSize = 0.00048f, FontSize = 40, OutlineSize = 14, LineSpacing = -4, Modulate = Ui.Paper, OutlineModulate = Ui.Ink,
+        PixelSize = 0.00046f, FontSize = 38, OutlineSize = 8, LineSpacing = -4, Modulate = Ui.PaperLight, OutlineModulate = new Color("1f1710", 0.90f), Font = Ui.Heading,
     };
     private readonly ImmediateMesh wakeMesh = new();
     private readonly List<(Vector3 At, Vector3 Side, float Strength)> wake = [];

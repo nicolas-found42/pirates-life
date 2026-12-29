@@ -162,7 +162,7 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Picture => "scenes/merchant.jpg";
     protected override string Portrait => "merchant";
     protected override string Title => "The merchant";
-    protected override string Subtitle => $"His purse holds {Career.State.Ports[Career.State.InPort!].Purse:N0} pesos.{(Wants(Giver.Merchant) == "" ? "" : "   ★ He has work for you, below the goods.")}";
+    protected override string Subtitle => $"His purse holds {Career.State.Ports[Career.State.InPort!].Purse:N0} pesos.{(Wants(Giver.Merchant) == "" ? "" : "  ·  He has work for you, below the goods.")}";
     protected override (float Left, float Right) Place => (0.33f, 0.985f);
 
     protected override void Fill()
@@ -177,15 +177,16 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         {
             var quote = Career.Ask(good);
             var held = Career.Company.Cargo[good];
-            Rule();
+            Hairline();
             var row = Row();
-            var name = row.Text(Career.Rules.Data.Goods[good].Name, 22);
-            name.CustomMinimumSize = new Vector2(140, 0) * Ui.Scale;
-            var you = row.Text($"You have {held:0.#} t", 17);
-            you.CustomMinimumSize = new Vector2(108, 0) * Ui.Scale;
-            // An arrow as well as a colour says whether it is dear here.
+            var name = row.Text(Career.Rules.Data.Goods[good].Name, 21);
+            name.CustomMinimumSize = new Vector2(142, 0) * Ui.Scale;
+            var you = row.Text($"You have {held:0.#} t", 17, Ui.Soft);
+            you.CustomMinimumSize = new Vector2(106, 0) * Ui.Scale;
             var ratio = quote.Buy / quote.Usual;
-            row.Text($"{(ratio > 1.25 ? "▲" : ratio < 0.8 ? "▼" : "")} Buy {quote.Buy:0}, sell {quote.Sell:0}", 19, ratio > 1.25 ? Ui.Red : ratio < 0.8 ? Ui.Green : Ui.Ink).SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            if (ratio > 1.25) row.Glyph("up", 13f);
+            else if (ratio < 0.8) row.Glyph("down", 13f);
+            row.Text($"Buy {quote.Buy:0}, sell {quote.Sell:0}", 18, ratio > 1.25 ? Ui.Red : ratio < 0.8 ? Ui.Green : Ui.Ink).SizeFlagsHorizontal = SizeFlags.ExpandFill;
             if (Ui.Scale > 1.2f)
             {
                 row = Row();

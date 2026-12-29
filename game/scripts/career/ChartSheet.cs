@@ -79,13 +79,13 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         });
         LinkHorizontal(zoomOut, zoomIn, zoomReset);
         var layerRow1 = Row(6);
-        var eventsBtn = CompactButton(layerRow1, $"{(filters.Events ? "●" : "○")} Events", () =>
+        var eventsBtn = ToggleChip(layerRow1, "Events", filters.Events, () =>
         {
             filters.Events = !filters.Events;
             view.QueueRedraw();
             Refresh();
         });
-        var romanceBtn = CompactButton(layerRow1, $"{(filters.Romance ? "●" : "○")} Romance", () =>
+        var romanceBtn = ToggleChip(layerRow1, "Romance", filters.Romance, () =>
         {
             filters.Romance = !filters.Romance;
             view.QueueRedraw();
@@ -93,13 +93,13 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         });
         LinkHorizontal(eventsBtn, romanceBtn);
         var layerRow2 = Row(6);
-        var soldiersBtn = CompactButton(layerRow2, $"{(filters.Soldiers ? "●" : "○")} Soldiers", () =>
+        var soldiersBtn = ToggleChip(layerRow2, "Soldiers", filters.Soldiers, () =>
         {
             filters.Soldiers = !filters.Soldiers;
             view.QueueRedraw();
             Refresh();
         });
-        var wealthBtn = CompactButton(layerRow2, $"{(filters.Wealth ? "●" : "○")} Wealth", () =>
+        var wealthBtn = ToggleChip(layerRow2, "Wealth", filters.Wealth, () =>
         {
             filters.Wealth = !filters.Wealth;
             view.QueueRedraw();
@@ -193,6 +193,15 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
     {
         var btn = row.Button(label, pressed, 14);
         btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (btn is InkButton ink) ink.SetCompact(58 * Ui.Scale);
+        return btn;
+    }
+
+    private static Button ToggleChip(HBoxContainer row, string label, bool active, Action pressed)
+    {
+        var btn = row.Button(label, pressed, 14);
+        btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        if (btn is InkButton ink) ink.SetTab(active);
         return btn;
     }
 
@@ -413,8 +422,7 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         var srcPos = (frame.Position - mapRect.Position) / mapRect.Size * texSize;
         var srcSize = frame.Size / mapRect.Size * texSize;
         DrawTextureRectRegion(drawn!, frame, new Rect2(srcPos, srcSize));
-        DrawRect(frame, new Color(Ui.Ink, 0.7f), false, 2);
-        DrawRect(frame.Grow(6), new Color(Ui.Ink, 0.4f), false, 1);
+        DrawAtlasFrame(frame);
 
         var world = Career.World;
         if (filters.Events && world.Weather?.Storm is { } storm && (storm.Position - Career.Player.Position).Length - storm.Radius < Career.LookoutRange && frame.HasPoint(On(storm.Position)))
@@ -814,8 +822,7 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
             surveyed = mark;
         }
         DrawTextureRect(detail!, frame, false);
-        DrawRect(frame, Ui.Ink, false, 2);
-        DrawRect(frame.Grow(6), new Color(Ui.Ink, .4f), false, 1);
+        DrawAtlasFrame(frame);
         var scale = frame.Size.X * zoom / (Chart.Map.East - Chart.Map.West);
         var chosen = frame.Position + (overview - origin) * zoom;
         Vector2 Local(Vec2 at) => chosen + new Vector2((float)(at.X - spot.X), (float)(at.Z - spot.Z)) * (float)scale;
@@ -909,6 +916,44 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
             Letter($"{name}  {(report.Approximate ? "≈" : "")}{report.Prices[good]}", cell, 16, faint: stale);
             index++;
         }
+    }
+
+    private void DrawAtlasFrame(Rect2 frame)
+    {
+        // 17th-century Willem Blaeu alternating latitude-longitude cartographic scale frame
+        const float band = 7f;
+        var outer = frame.Grow(band);
+        var dark = new Color(Ui.Ink, 0.78f);
+        var pale = new Color("f7ecd2", 0.88f);
+        var step = 34f;
+
+        // Top & bottom longitude graduation tracks
+        for (var x = frame.Position.X; x < frame.End.X; x += step)
+        {
+            var segW = Math.Min(step, frame.End.X - x);
+            var odd = ((int)Math.Floor((x - frame.Position.X) / step) & 1) == 0;
+            DrawRect(new Rect2(x, outer.Position.Y, segW, band), odd ? dark : pale);
+            DrawRect(new Rect2(x, frame.End.Y, segW, band), odd ? pale : dark);
+        }
+        // Left & right latitude graduation tracks
+        for (var y = frame.Position.Y; y < frame.End.Y; y += step)
+        {
+            var segH = Math.Min(step, frame.End.Y - y);
+            var odd = ((int)Math.Floor((y - frame.Position.Y) / step) & 1) == 0;
+            DrawRect(new Rect2(outer.Position.X, y, band, segH), odd ? dark : pale);
+            DrawRect(new Rect2(frame.End.X, y, band, segH), odd ? pale : dark);
+        }
+        // Gilded mitered corner plaques
+        foreach (var cx in new[] { outer.Position.X, frame.End.X })
+            foreach (var cy in new[] { outer.Position.Y, frame.End.Y })
+            {
+                DrawRect(new Rect2(cx, cy, band, band), Ui.Gold);
+                DrawRect(new Rect2(cx, cy, band, band), Ui.Ink, false, 1.1f);
+            }
+        // Crisp inner & outer double-inked border rules
+        DrawRect(frame, Ui.Ink, false, 1.8f);
+        DrawRect(outer, Ui.Ink, false, 1.5f);
+        DrawRect(outer.Grow(2.5f), new Color(Ui.Ink, 0.35f), false, 0.9f);
     }
 
     private void Star(Vector2 at, float size)
