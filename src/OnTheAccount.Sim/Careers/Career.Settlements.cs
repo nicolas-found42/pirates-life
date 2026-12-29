@@ -236,11 +236,9 @@ public sealed partial class Career
 
     public bool CanRequestSettlementCharity(Settlement s)
     {
-        if (Company.Cargo[Good.Provisions] >= 2) return false;
+        if (Day < s.CharityUntil || Company.Cargo[Good.Provisions] >= 2) return false;
         var quote = QuoteSettlement(s, Good.Provisions);
-        return quote.Refusal is not null
-            ? Purse < quote.Buy
-            : s.Kind == SettlementKind.Mission && (Room < 1 || s.Provisions < 1 || Purse < quote.Buy);
+        return Purse < quote.Buy && (quote.Refusal is not null || s.Kind == SettlementKind.Mission);
     }
 
     public Reply BuyAtSettlement(Good good, int tons = 1)
@@ -250,8 +248,9 @@ public sealed partial class Career
         var quote = QuoteSettlement(s, good);
         if (quote.Refusal is { } why)
         {
-            if (good == Good.Provisions && Purse < quote.Buy && Company.Cargo[Good.Provisions] < 2)
+            if (good == Good.Provisions && CanRequestSettlementCharity(s))
             {
+                s.CharityUntil = Day + 30;
                 Company.Cargo[Good.Provisions] += 2;
                 return Reply.Yes($"{s.Leader} quietly sends two tons of provisions down to the boat.");
             }
@@ -275,8 +274,9 @@ public sealed partial class Career
             paid += price;
         }
         if (bought > 0) return Reply.Yes($"Bought {bought} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} at {s.Name} for {paid:0} pesos.");
-        if (good == Good.Provisions && s.Kind == SettlementKind.Mission && Company.Cargo[Good.Provisions] < 2)
+        if (good == Good.Provisions && CanRequestSettlementCharity(s))
         {
+            s.CharityUntil = Day + 30;
             Company.Cargo[Good.Provisions] += 2;
             return Reply.Yes($"{s.Leader} grants two tons of charity provisions from the mission larder.");
         }
@@ -595,7 +595,8 @@ public sealed partial class Career
             if (!Rules.Chart.Marks.ContainsKey(s.Mark) || !Enum.IsDefined(s.Kind) || !Enum.IsDefined(s.Nation) || !Enum.IsDefined(s.Prosperity) || !Enum.IsDefined(s.Staple))
                 throw new InvalidDataException("A settlement record is invalid.");
             if (!double.IsFinite(s.Purse) || !double.IsFinite(s.Provisions) || !double.IsFinite(s.StapleStock) ||
-                s.Purse < 0 || s.Provisions < 0 || s.StapleStock < 0 || s.Recruits < 0 || s.IntercededUntil < 0)
+                !double.IsFinite(s.IntercededUntil) || !double.IsFinite(s.CharityUntil) ||
+                s.Purse < 0 || s.Provisions < 0 || s.StapleStock < 0 || s.Recruits < 0 || s.IntercededUntil < 0 || s.CharityUntil < 0)
                 throw new InvalidDataException("A settlement has negative stores.");
             if (s.Job is { } job && (!Enum.IsDefined(job.Kind) || !IsPort(job.TargetPort) || job.Pay < 0 || job.Tons < 0 ||
                 job.Cargo is { } cargo && !Enum.IsDefined(cargo)))

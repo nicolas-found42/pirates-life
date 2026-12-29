@@ -37,6 +37,7 @@ public sealed class Settlement
     public bool Discovered { get; set; }
     public double LastVisitDay { get; set; } = -1;
     public double IntercededUntil { get; set; }
+    public double CharityUntil { get; set; }
     public double HealedOnDay { get; set; } = -1;
     public SettlementJob? Job { get; set; }
 }

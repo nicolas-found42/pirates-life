@@ -405,6 +405,23 @@ public sealed class SettlementTests
         var jettison = c.JettisonExcessCargo();
         Assert.True(jettison.Done, jettison.Text);
         Assert.Equal(2, c.Company.Cargo[Good.Provisions]); // cheap cargo dropped first, keeping charity provisions
+
+        // Selling donated food or being able to pay cannot repeatedly farm mission charity.
+        Assert.True(c.SellAtSettlement(Good.Provisions, 2).Done);
+        c.Company.Chest = 0;
+        Assert.False(c.CanRequestSettlementCharity(mission));
+        Assert.False(c.BuyAtSettlement(Good.Provisions, 1).Done);
+
+        // A captain who can afford food does not get charity simply because the hold is full.
+        var mission2 = c.Settlements.Last(s => s.Kind == SettlementKind.Mission);
+        Assert.True(c.LeaveSettlement().Done);
+        c.Company.Chest = 500;
+        c.Company.Cargo[Good.Provisions] = 0;
+        c.Company.Cargo[Good.Sugar] += Math.Floor(c.Room);
+        Assert.Equal(0, Math.Floor(c.Room));
+        SailToSettlement(c, mission2);
+        Assert.False(c.CanRequestSettlementCharity(mission2));
+        Assert.False(c.BuyAtSettlement(Good.Provisions, 1).Done);
         Assert.True(c.LeaveSettlement().Done);
         Assert.True(c.AtSea);
     }
