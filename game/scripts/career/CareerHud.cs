@@ -483,7 +483,7 @@ public partial class CareerHud(CareerStage stage) : Control
     private void ShowLesson()
     {
         var learnt = Options.Now.Learnt;
-        if (Mathf.Abs(Input.GetAxis("helm_port", "helm_starboard")) > 0.5f && !learnt.Contains("steer") && World.Tick > 240) stage.Learn("steer");
+        if (Mathf.Abs(Controls.Axis("helm_port", "helm_starboard")) > 0.5f && !learnt.Contains("steer") && World.Tick > 240) stage.Learn("steer");
         if (Player.Sail == Sail.Reduced && !learnt.Contains("sail")) stage.Learn("sail");
         var text = !Options.Now.Teaching ? ""
             : Career.Bombarding is not null ? "Round shot breaks the battery. The dashed edge marks its reach. Keep clear of the shoals."

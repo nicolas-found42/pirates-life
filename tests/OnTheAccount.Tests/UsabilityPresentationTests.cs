@@ -59,6 +59,12 @@ public class UsabilityPresentationTests
         Assert.False(KeyBindingFormat.SameBinding("S", "Shift+S"));
         Assert.False(KeyBindingFormat.SameBinding("L", "Shift+L"));
         Assert.True(KeyBindingFormat.SameBinding("shift+s", "Shift+S"));
+
+        // Exact modifier matching isolates Shift+A from unshifted A (e.g. Shift+A Fire vs A port helm).
+        Assert.True(KeyBindingFormat.Matches("Shift+A", "A", pressedShift: true));
+        Assert.False(KeyBindingFormat.Matches("Shift+A", "A", pressedShift: false));
+        Assert.True(KeyBindingFormat.Matches("A", "A", pressedShift: false));
+        Assert.False(KeyBindingFormat.Matches("A", "A", pressedShift: true));
     }
 
     [Fact]

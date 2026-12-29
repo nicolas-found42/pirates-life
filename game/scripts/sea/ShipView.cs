@@ -334,18 +334,22 @@ public partial class ShipView : Node3D
             Wrecks = [.. Enumerable.Range(0, 3).Select(i => (Node3D)root.FindChild($"Wreck_{i}", owned: false))],
         };
         Fly(dressed, livery.Flag);
-        PaintSails(dressed, livery.CustomSail);
+        if (livery.CustomSail is not null) PaintSails(dressed, livery.CustomSail);
         return dressed;
     }
 
     private static void PaintSails(Dressed dressed, Texture2D? sailArt)
     {
         foreach (var canvas in dressed.Sails)
-            Art.Repaint(canvas.Whole, "sail", m =>
-            {
-                if (sailArt is not null) (m.AlbedoTexture, m.AlbedoColor) = (sailArt, Colors.White);
-                else if (m.AlbedoTexture is not null) (m.AlbedoTexture, m.AlbedoColor) = (null, new Color("f4ead6"));
-            });
+        {
+            if (sailArt is not null)
+                Art.Repaint(canvas.Whole, "sail", m => (m.AlbedoTexture, m.AlbedoColor) = (sailArt, Colors.White));
+            else
+                foreach (var mesh in Art.Meshes(canvas.Whole))
+                    for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                        if (mesh.Mesh.SurfaceGetMaterial(i) is BaseMaterial3D found && found.ResourceName == "sail")
+                            mesh.SetSurfaceOverrideMaterial(i, null);
+        }
     }
 
     private static void Fly(Dressed dressed, Texture2D flag) => Art.Repaint(dressed.Flag, "flag", m =>

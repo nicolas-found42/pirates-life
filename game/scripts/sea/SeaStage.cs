@@ -203,7 +203,7 @@ public abstract partial class SeaStage : Node3D
     /// <summary>Goes back to the menu when asked. True when the scene is over.</summary>
     protected virtual bool Leaving()
     {
-        if (Playtest.Running || !Input.IsActionJustPressed("back")) return false;
+        if (Playtest.Running || !Controls.JustPressed("back")) return false;
         GetTree().ChangeSceneToFile("res://main.tscn");
         return true;
     }
@@ -222,11 +222,11 @@ public abstract partial class SeaStage : Node3D
 
     protected virtual void ReadInput(float delta)
     {
-        var helm = Mathf.Clamp(Input.GetAxis("helm_port", "helm_starboard") + ExtraHelm, -1f, 1f);
+        var helm = Mathf.Clamp(Controls.Axis("helm_port", "helm_starboard") + ExtraHelm, -1f, 1f);
         Send(new Command.SetHelm(Player.Id, helm));
         if (Controls.Pad && Dials is { Visible: true }) return;
-        if (Input.IsActionJustPressed("sail_full")) Send(new Command.SetSail(Player.Id, Sail.Full));
-        if (Input.IsActionJustPressed("sail_reduced")) Send(new Command.SetSail(Player.Id, Sail.Reduced));
+        if (Controls.JustPressed("sail_full")) Send(new Command.SetSail(Player.Id, Sail.Full));
+        if (Controls.JustPressed("sail_reduced")) Send(new Command.SetSail(Player.Id, Sail.Reduced));
     }
 
     private void ShowWater(float delta)

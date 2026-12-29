@@ -309,6 +309,12 @@ public static class KeyBindingFormat
         var pb = Parse(b);
         return pa.Shift == pb.Shift && string.Equals(pa.Key, pb.Key, StringComparison.OrdinalIgnoreCase);
     }
+
+    public static bool Matches(string bindingSpec, string pressedKey, bool pressedShift)
+    {
+        var (key, shift) = Parse(bindingSpec);
+        return shift == pressedShift && string.Equals(key, pressedKey, StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 /// <summary>Locates a direct career save file passed on the command line (UI-04).</summary>

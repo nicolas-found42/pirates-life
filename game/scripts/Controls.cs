@@ -235,6 +235,13 @@ public static class Controls
         });
     }
 
+    /// <summary>True on the frame an action is pressed with exact modifier match so Shift+Key bindings never trigger unshifted actions (UI-10).</summary>
+    public static bool JustPressed(string action) => Input.IsActionJustPressed(action, exactMatch: true);
+
+    /// <summary>Continuous [-1, 1] axis using exact modifier matching so Shift+Key bindings never leak into helm or camera axes (UI-10).</summary>
+    public static float Axis(string negative, string positive) =>
+        Input.GetActionStrength(positive, exactMatch: true) - Input.GetActionStrength(negative, exactMatch: true);
+
     /// <summary>Puts the present key or button in place of each [action], and names controller buttons.</summary>
     public static string Fill(string hint)
     {

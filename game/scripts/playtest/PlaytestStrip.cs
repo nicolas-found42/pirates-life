@@ -54,7 +54,7 @@ public partial class PlaytestStrip : CanvasLayer
     public override void _Process(double delta)
     {
         var (log, part) = (Playtest.Log!, Playtest.Now);
-        if (Input.IsActionJustPressed("back")) Pause(!menu.Visible);
+        if (Controls.JustPressed("back")) Pause(!menu.Visible);
         if (!menu.Visible) log.Of(part).Seconds += delta;
 
         var enough = log.Enough(part);

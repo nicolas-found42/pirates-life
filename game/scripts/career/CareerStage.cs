@@ -223,36 +223,36 @@ public partial class CareerStage(Career career) : SeaStage
     protected override void ReadInput(float delta)
     {
         if (Sheets.TakesInput) return;
-        // Handle Shift-modified quick-save/quick-load first so Shift+S / Shift+L never leak into sail_reduced or fleet (UI-03, UI-10).
-        if (Input.IsActionJustPressed("quick_save", exactMatch: true))
+        // Exact modifier matching via Controls.JustPressed / Controls.Axis keeps Shift+Key shortcuts isolated from unshifted actions (UI-03, UI-10).
+        if (Controls.JustPressed("quick_save"))
         {
             QuickSave();
             return;
         }
-        if (Input.IsActionJustPressed("quick_load", exactMatch: true))
+        if (Controls.JustPressed("quick_load"))
         {
             QuickLoad();
             return;
         }
-        if (Input.IsActionJustPressed("back")) Sheets.Open(new PauseSheet(this));
-        else if (Input.IsActionJustPressed("quest_log")) Sheets.Open(new QuestLogSheet(this));
-        else if (Input.IsActionJustPressed("chase_camera")) ToggleChaseCamera();
-        else if (Input.IsActionJustPressed("chart")) Sheets.Open(new ChartSheet(this));
-        else if (Input.IsActionJustPressed("fort") && OpenFortSheet()) pilot = null;
-        else if (Input.IsActionJustPressed("rivals")) Sheets.Open(new RivalsSheet(this, TargetRival));
-        else if (Input.IsActionJustPressed("fleet") || Controls.Pad && Input.IsActionJustPressed("papers") && (HasBattleCaptains || DistressInSight is not null))
+        if (Controls.JustPressed("back")) Sheets.Open(new PauseSheet(this));
+        else if (Controls.JustPressed("quest_log")) Sheets.Open(new QuestLogSheet(this));
+        else if (Controls.JustPressed("chase_camera")) ToggleChaseCamera();
+        else if (Controls.JustPressed("chart")) Sheets.Open(new ChartSheet(this));
+        else if (Controls.JustPressed("fort") && OpenFortSheet()) pilot = null;
+        else if (Controls.JustPressed("rivals")) Sheets.Open(new RivalsSheet(this, TargetRival));
+        else if (Controls.JustPressed("fleet") || Controls.Pad && Controls.JustPressed("papers") && (HasBattleCaptains || DistressInSight is not null))
             Sheets.Open(new FleetSheet(this, DistressInSight is not null && World.Engagement is null ? 2 : 0));
-        else if (Input.IsActionJustPressed("papers")) Sheets.Open(new PapersSheet(this));
-        else if (Input.IsActionJustPressed("colours")) Sheets.Open(new ColoursSheet(this));
-        if (Input.IsActionJustPressed("detail"))
+        else if (Controls.JustPressed("papers")) Sheets.Open(new PapersSheet(this));
+        else if (Controls.JustPressed("colours")) Sheets.Open(new ColoursSheet(this));
+        if (Controls.JustPressed("detail"))
         {
             Options.Change(o => o.Figures = !o.Figures);
             hud!.Tell(Options.Now.Figures ? "Figures shown" : "Figures hidden", 1);
         }
 
-        if (Input.IsActionJustPressed("halt")) Halted = !Halted;
+        if (Controls.JustPressed("halt")) Halted = !Halted;
         if (Sheets.Any || wait > 0) return;
-        if (Input.IsActionJustPressed("passage") && World.Engagement is null)
+        if (Controls.JustPressed("passage") && World.Engagement is null)
         {
             if (pilot is not null) pilot = null;
             else if (Course is { } destination)
@@ -267,18 +267,18 @@ public partial class CareerStage(Career career) : SeaStage
             }
             else hud!.Tell("Choose a harbour on the chart first", 2);
         }
-        if (Math.Abs(Input.GetAxis("helm_port", "helm_starboard")) > .1f || Math.Abs(ExtraHelm) > .1f ||
-            Input.IsActionJustPressed("sail_reduced") || Input.IsActionJustPressed("sail_full") ||
-            Input.IsActionJustPressed("attack") || Input.IsActionJustPressed("fire") || Input.IsActionJustPressed("port"))
+        if (Math.Abs(Controls.Axis("helm_port", "helm_starboard")) > .1f || Math.Abs(ExtraHelm) > .1f ||
+            Controls.JustPressed("sail_reduced") || Controls.JustPressed("sail_full") ||
+            Controls.JustPressed("attack") || Controls.JustPressed("fire") || Controls.JustPressed("port"))
             pilot = null;
         base.ReadInput(delta);
-        if (Input.IsActionJustPressed("sail_full") && Player.Sail != Sail.Full) Sound.Play("sail_set", 0.8f);
-        if (Input.IsActionJustPressed("sail_reduced") && Player.Sail != Sail.Reduced) Sound.Play("sail_reef", 0.8f);
+        if (Controls.JustPressed("sail_full") && Player.Sail != Sail.Full) Sound.Play("sail_set", 0.8f);
+        if (Controls.JustPressed("sail_reduced") && Player.Sail != Sail.Reduced) Sound.Play("sail_reef", 0.8f);
 
         // On a controller the shot buttons have other work until there is a fight.
         if (World.Engagement is not null || !Controls.Pad)
             foreach (var shot in Enum.GetValues<Shot>())
-                if (Input.IsActionJustPressed($"shot_{shot.ToString().ToLowerInvariant()}") && Player.Shot != shot)
+                if (Controls.JustPressed($"shot_{shot.ToString().ToLowerInvariant()}") && Player.Shot != shot)
                 {
                     if (career.MissingShotFitting(shot) is { } missing)
                     {
@@ -290,10 +290,10 @@ public partial class CareerStage(Career career) : SeaStage
                     Sound.Play("page", 0.5f);
                 }
 
-        if (Input.IsActionJustPressed("target")) NextTarget();
-        if (Input.IsActionJustPressed("attack") && World.Engagement is null) Attack();
-        if (Input.IsActionJustPressed("fire")) Fire();
-        if (Input.IsActionJustPressed("port")) PutIn();
+        if (Controls.JustPressed("target")) NextTarget();
+        if (Controls.JustPressed("attack") && World.Engagement is null) Attack();
+        if (Controls.JustPressed("fire")) Fire();
+        if (Controls.JustPressed("port")) PutIn();
     }
 
     public void QuickSave()

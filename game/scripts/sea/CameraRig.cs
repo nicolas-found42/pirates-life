@@ -84,9 +84,9 @@ public partial class CameraRig : Node3D
         }
         else
         {
-            Yaw += (Input.GetAxis("camera_left", "camera_right")) * 90 * delta;
+            Yaw += Controls.Axis("camera_left", "camera_right") * 90 * delta;
         }
-        Zoom(1 + Input.GetAxis("camera_in", "camera_out") * delta * 1.4f);
+        Zoom(1 + Controls.Axis("camera_in", "camera_out") * delta * 1.4f);
         // A calm camera still has to move, but slowly enough that nothing sweeps past.
         var ease = 1 - Mathf.Exp(-delta * 3 / (Options.Now.CalmCamera ? 2.5f : EaseSeconds));
         shake = Mathf.Max(0, shake - delta * 2.2f);
