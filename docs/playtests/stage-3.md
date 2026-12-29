@@ -41,7 +41,7 @@ A ★ marks work: on a door in port, on a ship, and on the chart. A ▲ marks a 
 | **Supply** | Bring a short town what it lacks |
 | **Envoy** | Carry a messenger under a white flag, even into a closed port |
 | **Hunt** | Take or sink one named ship |
-| **Intercept** | Stop a ship before she arrives |
+| **Intercept** | Stop a ship before she arrives. If you let her go, she keeps her orders and the job stays open. |
 | **Blockade** | Keep station off an enemy port for 20 days |
 | **Rescue** | Take castaways off a beach |
 

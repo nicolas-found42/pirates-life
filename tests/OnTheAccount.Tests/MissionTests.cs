@@ -145,6 +145,91 @@ public class MissionTests
         Assert.Equal(Progress.Failed, mission.State);
     }
 
+    [Theory, InlineData(false), InlineData(true)]
+    public void An_interception_offer_expires_when_the_ship_puts_in(bool shelter)
+    {
+        var (career, offer) = Find(Errand.Intercept);
+        var ship = career.ShipOf(offer)!;
+        var word = career.State.Renown.Word;
+        if (shelter)
+        {
+            ship.Dispatch = new Dispatch(offer.To, Consignment.Governor, null);
+            ship.To = offer.From;
+            Assert.False(career.Accept(offer).Done);
+        }
+        ship.Way = [GameData.Chart.Places[ship.To]];
+        career.Pass(.5);
+        Assert.True(ship.Lying);
+        Assert.DoesNotContain(offer, career.Offers);
+        Assert.DoesNotContain(offer, career.State.Missions);
+        Assert.False(career.Accept(offer).Done);
+        Assert.Equal(word, career.State.Renown.Word);
+
+        // The same courier can sail for the same port again.
+        if (shelter)
+        {
+            career.Pass(3);
+            Assert.False(ship.Lying);
+            Assert.Equal(offer.To, ship.To);
+            Assert.False(career.Accept(offer).Done);
+        }
+        var loaded = Career.Load(GameData.Rules, career.Save(), "In port");
+        Assert.DoesNotContain(loaded.Offers, m => m.Id == offer.Id);
+        Assert.Empty(loaded.Orders);
+    }
+
+    [Fact]
+    public void Nobody_offers_an_interception_after_the_ship_is_lost()
+    {
+        var (career, offer) = Find(Errand.Intercept);
+        career.Lose(career.ShipOf(offer)!);
+        Assert.DoesNotContain(offer, career.Offers);
+        Assert.DoesNotContain(offer, career.State.Missions);
+        Assert.False(career.Accept(offer).Done);
+    }
+
+    [Theory, InlineData(Errand.Hunt), InlineData(Errand.Intercept)]
+    public void Surrender_finishes_a_hunt_but_an_interception_needs_the_ship_stopped(Errand kind)
+    {
+        var (career, mission) = Take(kind, m => m.For != Nation.Pirates);
+        var ship = career.ShipOf(mission)!;
+        NationTests.Take(career, ship, PrizeFate.LetGo);
+        if (kind == Errand.Intercept)
+        {
+            Assert.Equal(Progress.Taken, mission.State);
+            NationTests.Take(career, ship, PrizeFate.Sink);
+        }
+        Assert.Equal(Progress.Done, mission.State);
+        Paid(career, mission, () => Assert.True(NationTests.Call(career, mission.From).Done));
+    }
+
+    [Theory, InlineData(Consignment.Governor), InlineData(Consignment.Peace)]
+    public void A_courier_you_let_go_can_still_deliver_and_cost_you_the_interception(Consignment purpose)
+    {
+        var (career, mission) = Take(Errand.Intercept, m => m.For != Nation.Pirates);
+        var ship = career.ShipOf(mission)!;
+        career.State.Vessels.RemoveAll(v => v != ship);
+        var port = career.State.Ports[mission.To];
+        var governor = port.Governor;
+        var peace = new Decree(Nation.England, Nation.France, War: false);
+        ship.Dispatch = new Dispatch(mission.To, purpose, null, purpose == Consignment.Peace ? peace : null);
+        Assert.True(career.AtWar(peace.By, peace.With));
+        career.LeavePort();
+        TrafficTests.Lay(career, ship, new Vec2(-900, 0), new Vec2(120, 0), mission.To);
+        var hull = career.World.Find(ship.Ship)!;
+        career.Take(hull);
+        Assert.True(career.DecidePrize(PrizeFate.LetGo).Done);
+        Assert.Equal(Progress.Taken, mission.State);
+        Assert.Equal(purpose, ship.Dispatch!.Purpose);
+
+        hull.MoveTo(GameData.Chart.Places[mission.To], 90, 0);
+        Assert.True(NationTests.Call(career, mission.From).Done);
+        if (purpose == Consignment.Governor) Assert.NotEqual(governor, port.Governor);
+        else Assert.False(career.AtWar(peace.By, peace.With));
+        Assert.Equal(Progress.Failed, mission.State);
+        Assert.Equal(0, career.State.Deeds.Missions);
+    }
+
     [Fact]
     public void A_blockade_shuts_a_port_and_takes_time()
     {

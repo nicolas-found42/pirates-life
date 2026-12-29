@@ -125,6 +125,7 @@ public sealed partial class Career
     internal void Lose(Vessel vessel, bool byPlayer = false)
     {
         if (!State.Vessels.Remove(vessel)) return;
+        ExpireInterceptionOffer(vessel);
         Missed(vessel);
         Accounted(vessel, byPlayer);
         if (vessel.Ship >= 0) near.Remove(vessel.Ship);
@@ -181,6 +182,7 @@ public sealed partial class Career
 
     private void Arrive(Vessel vessel)
     {
+        ExpireInterceptionOffer(vessel);
         if (vessel.Ship >= 0)
         {
             var ship = World.Find(vessel.Ship)!;

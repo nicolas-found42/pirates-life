@@ -340,7 +340,8 @@ public sealed partial class Career
 
             vessel.Spared = true;
             vessel.Doubt = double.MaxValue;
-            if (Concerning(vessel) is { Kind: Errand.Intercept or Errand.Hunt } wanted) Finish(wanted, $"The {vessel.Name} struck to you, and carries nothing worth having");
+            // Surrender satisfies a hunt. A released ship can still deliver her cargo and orders.
+            if (Concerning(vessel) is { Kind: Errand.Hunt } wanted) Finish(wanted, $"The {vessel.Name} struck to you, and carries nothing worth having");
             World.Captains.First(c => c.Ship == ship).Avoid(20);
             return Reply.Yes("She makes sail.");
         }

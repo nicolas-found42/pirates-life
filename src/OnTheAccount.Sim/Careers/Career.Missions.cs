@@ -6,7 +6,8 @@ public sealed partial class Career
     private MissionTuning Work => Rules.Data.Missions;
 
     /// <summary>What is being offered in this port, and what you have taken on.</summary>
-    public IEnumerable<Mission> Offers => State.InPort is { } here ? State.Missions.Where(m => m.State == Progress.Offered && m.From == here) : [];
+    public IEnumerable<Mission> Offers => State.InPort is { } here ? State.Missions.Where(m => m.State == Progress.Offered && m.From == here
+        && (m.Kind != Errand.Intercept || ShipOf(m) is { Lying: false } ship && ship.To == m.To)) : [];
     public IEnumerable<Mission> Orders => State.Missions.Where(m => m.State is Progress.Taken or Progress.Done);
 
     public Vessel? ShipOf(Mission mission) => mission.Vessel is { } id ? State.Vessels.Find(v => v.Id == id) : null;
@@ -274,7 +275,7 @@ public sealed partial class Career
     // Taking them on
 
     /// <summary>Why you can't take a mission on. Null when you can.</summary>
-    public string? CannotTake(Mission mission) => mission.State != Progress.Offered || mission.From != State.InPort ? "It is no longer on offer."
+    public string? CannotTake(Mission mission) => !Offers.Contains(mission) ? "It is no longer on offer."
         : State.Missions.Count(m => m.State == Progress.Taken) >= Work.Most ? $"You have {Work.Most} promises to keep already."
         : mission.Kind == Errand.Freight && Room < mission.Tons ? $"You need room for {mission.Tons:0} tons, and have {Room:0}."
         : mission is { Kind: Errand.Freight, Cargo: { } good } && HerePort.Stores[good] < mission.Tons ? "The merchant hasn't that much left to send."
@@ -457,6 +458,10 @@ public sealed partial class Career
 
     /// <summary>A white flag opens the port an envoy is sent to.</summary>
     private bool UnderTruce(string port) => State.Missions.Any(m => m is { Kind: Errand.Envoy, State: Progress.Taken } && m.To == port);
+
+    /// <summary>The offer was for this voyage. The same ship may sail again.</summary>
+    private void ExpireInterceptionOffer(Vessel vessel) =>
+        State.Missions.RemoveAll(m => m is { Kind: Errand.Intercept, State: Progress.Offered } && m.Vessel == vessel.Id);
 
     /// <summary>A ship has got where she was going.</summary>
     private void GotIn(Vessel vessel)
