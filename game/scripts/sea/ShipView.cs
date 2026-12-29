@@ -4,9 +4,9 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <param name="Stripe">Colour painted along the hull.</param>
-public sealed record Livery(Color Stripe, Texture2D Flag)
+public sealed record Livery(Color Stripe, Texture2D Flag, Texture2D? CustomSail = null)
 {
-    public static readonly Livery Yours = new(new Color("a8472c"), Flags.Yours);
+    public static Livery Yours => new(new Color("a8472c"), Flags.Yours, Flags.CustomSail);
     public static Livery Of(Nation nation) => new(Flags.Stripe(nation), Flags.Of(nation));
 }
 
@@ -76,6 +76,7 @@ public partial class ShipView : Node3D
             {
                 Art.Repaint(dressed.Root, "band", m => m.AlbedoColor = value.Stripe);
                 Fly(dressed, value.Flag);
+                PaintSails(dressed, value.CustomSail);
             }
         }
     }
@@ -134,7 +135,8 @@ public partial class ShipView : Node3D
         heel = Mathf.Lerp(heel, lean, 1 - Mathf.Exp(-delta * 2.5f));
         body.Rotation = new Vector3((bow - here) / ((float)ship.Class.Length * 0.4f), 0, Mathf.DegToRad(heel));
 
-        var dressed = distance > 480 ? far : near;
+        var lodLimit = Options.Now.SlowMachine ? 220f : Options.Now.ObjectDetail switch { 0 => 240f, 1 => 380f, _ => 480f };
+        var dressed = distance > lodLimit ? far : near;
         (near.Root.Visible, far.Root.Visible) = (dressed == near, dressed == far);
 
         ShowRig(dressed, beam, clock, delta);
@@ -174,9 +176,10 @@ public partial class ShipView : Node3D
         if (dismasted != ship.Dismasted)
         {
             dismasted = ship.Dismasted;
-            // A distant ship seen again after the damage already has her rig overboard.
+            // Full falling-mast animation plays at High object detail (ART-09).
+            var animateFall = Options.Now.ObjectDetail >= 2 && !Options.Now.SlowMachine;
             var onScreen = clock - lastShown <= delta + 0.002f;
-            fallUntil = dismasted && onScreen ? clock + MastFallSeconds : clock;
+            fallUntil = dismasted && onScreen && animateFall ? clock + MastFallSeconds : clock;
             fallSide = beam < 0 ? -1 : 1;
         }
         lastShown = clock;
@@ -331,7 +334,22 @@ public partial class ShipView : Node3D
             Wrecks = [.. Enumerable.Range(0, 3).Select(i => (Node3D)root.FindChild($"Wreck_{i}", owned: false))],
         };
         Fly(dressed, livery.Flag);
+        if (livery.CustomSail is not null) PaintSails(dressed, livery.CustomSail);
         return dressed;
+    }
+
+    private static void PaintSails(Dressed dressed, Texture2D? sailArt)
+    {
+        foreach (var canvas in dressed.Sails)
+        {
+            if (sailArt is not null)
+                Art.Repaint(canvas.Whole, "sail", m => (m.AlbedoTexture, m.AlbedoColor) = (sailArt, Colors.White));
+            else
+                foreach (var mesh in Art.Meshes(canvas.Whole))
+                    for (var i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                        if (mesh.Mesh.SurfaceGetMaterial(i) is BaseMaterial3D found && found.ResourceName == "sail")
+                            mesh.SetSurfaceOverrideMaterial(i, null);
+        }
     }
 
     private static void Fly(Dressed dressed, Texture2D flag) => Art.Repaint(dressed.Flag, "flag", m =>

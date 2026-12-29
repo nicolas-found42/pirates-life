@@ -57,7 +57,7 @@ public partial class PaceSwitch : SeaStage
     {
         base.ReadInput(delta);
         var target = Nearest();
-        if (Input.IsActionJustPressed("fire")) TryEngage(target, withGunfire: true);
+        if (Controls.JustPressed("fire")) TryEngage(target, withGunfire: true);
         if (Input.IsActionJustPressed("chase")) TryEngage(target, withGunfire: false);
         if (Input.IsActionJustPressed("switch_view") && !Frozen)
         {

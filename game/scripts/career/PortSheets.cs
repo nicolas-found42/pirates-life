@@ -131,6 +131,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Choice("Contacts and leads\nStory, treasure and hideout", () => Pile.Open(new ContactsSheet(Stage)));
         Choice("Captain’s record\nFame and difficulty", () => Pile.Open(new LegacySheet(Stage)));
         Choice("Caribbean chronicle\nNews and relief", () => Pile.Open(new HistorySheet(Stage)));
+        Choice("Pirate-o-pedia\nEncyclopedia of ports, ships, goods and seamanship", () => Pile.Open(new EncyclopediaSheet()));
         if (Career.Player.Hull < 0.5) Write("She is badly hurt. Think of the shipwright before you go.", 17, Ui.Red);
         if (Career.MonthsOfFood < 1.5) Write($"There is food for only {Career.MonthsOfFood * 30.4:0} days.", 17, Ui.Red);
 
@@ -143,7 +144,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
                 return;
             }
 
-            Sound.Play("sail_set");
+            Sound.PlayDepartureCue(Career.State.Prizes.Count > 0);
             Pile.Close(this);
         }, 26);
         sail.CustomMinimumSize = new Vector2(0, 72);
@@ -435,11 +436,15 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
             Choice($"{(Career.With(nation).Rank == 0 ? "Take a letter of marque" : $"Be made {next.Title}")}{(price > 0 ? $" for {price:N0} pesos" : "")}{grantText}\n{next.Benefit}", () =>
             {
                 var reply = Career.AcceptHonour();
+                var newRank = Career.With(nation).Rank;
+                if (reply.Done)
+                {
+                    Sound.PlayPortReaction(newRank <= 2 ? PortReaction.GovernorPromotionLow : newRank <= 4 ? PortReaction.GovernorPromotionMid : PortReaction.GovernorPromotionHigh, newRank);
+                }
                 if (reply.Done && Career.LatestCeremony is { Kind: CeremonyKind.Promotion } promo)
                 {
                     Career.AcknowledgeCeremony();
                     Stage.SaveNow();
-                    Sound.Play("sting_victory");
                     Refresh();
                     Pile.Open(new PromotionCeremonySheet(Stage, promo));
                     return;

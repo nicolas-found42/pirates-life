@@ -6,6 +6,7 @@ namespace OnTheAccount.Game;
 /// <summary>The chart: coasts, shallows, towns, where you are and what you can see. Choosing a place sets a course for it.</summary>
 public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, string? destination = null, BarmaidLead? sighting = null) : CareerSheet(stage)
 {
+    private readonly ChartFilterState filters = new();
     private ChartView view = null!;
 
     private bool landmarks;
@@ -26,7 +27,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
 
     protected override void Decorate()
     {
-        view = new ChartView(Stage) { AnchorRight = 0.7f, AnchorBottom = 1 };
+        view = new ChartView(Stage, filters) { AnchorRight = 0.7f, AnchorBottom = 1 };
         AddChild(view);
         Stage.Learn("chart");
     }
@@ -56,6 +57,56 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
             Foot.Say("I  ports     Enter  course     [ ]  page", "{R3}  ports    {A}  course    {L1} {R1}  page");
             return;
         }
+        Section($"View & overlays · {filters.Zoom:0.0}×");
+        var zoomRow = Row(6);
+        var zoomOut = CompactButton(zoomRow, "Zoom −", () =>
+        {
+            filters.ZoomBy(0.75);
+            view.QueueRedraw();
+            Refresh();
+        });
+        var zoomIn = CompactButton(zoomRow, "Zoom +", () =>
+        {
+            filters.ZoomBy(1.35);
+            view.QueueRedraw();
+            Refresh();
+        });
+        var zoomReset = CompactButton(zoomRow, "Reset", () =>
+        {
+            filters.ResetView();
+            view.QueueRedraw();
+            Refresh();
+        });
+        LinkHorizontal(zoomOut, zoomIn, zoomReset);
+        var layerRow1 = Row(6);
+        var eventsBtn = CompactButton(layerRow1, $"{(filters.Events ? "●" : "○")} Events", () =>
+        {
+            filters.Events = !filters.Events;
+            view.QueueRedraw();
+            Refresh();
+        });
+        var romanceBtn = CompactButton(layerRow1, $"{(filters.Romance ? "●" : "○")} Romance", () =>
+        {
+            filters.Romance = !filters.Romance;
+            view.QueueRedraw();
+            Refresh();
+        });
+        LinkHorizontal(eventsBtn, romanceBtn);
+        var layerRow2 = Row(6);
+        var soldiersBtn = CompactButton(layerRow2, $"{(filters.Soldiers ? "●" : "○")} Soldiers", () =>
+        {
+            filters.Soldiers = !filters.Soldiers;
+            view.QueueRedraw();
+            Refresh();
+        });
+        var wealthBtn = CompactButton(layerRow2, $"{(filters.Wealth ? "●" : "○")} Wealth", () =>
+        {
+            filters.Wealth = !filters.Wealth;
+            view.QueueRedraw();
+            Refresh();
+        });
+        LinkHorizontal(soldiersBtn, wealthBtn);
+        Rule();
         if (destination is not null && chart.Map.Harbours.TryGetValue(destination, out var requested))
             openingChoice = AddHarbour(destination, requested.Name);
         if (destination is not null && chart.Marks.ContainsKey(destination))
@@ -138,6 +189,22 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         Foot.Say("I  landmarks     Enter  course     [ ]  page", "{R3}  landmarks   {A}  course   {L1} {R1}  page");
     }
 
+    private static Button CompactButton(HBoxContainer row, string label, Action pressed)
+    {
+        var btn = row.Button(label, pressed, 14);
+        btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        return btn;
+    }
+
+    private static void LinkHorizontal(params Button[] row)
+    {
+        for (var i = 0; i < row.Length; i++)
+        {
+            if (i > 0) row[i].FocusNeighborLeft = row[i].GetPathTo(row[i - 1]);
+            if (i + 1 < row.Length) row[i].FocusNeighborRight = row[i].GetPathTo(row[i + 1]);
+        }
+    }
+
     private Button AddPassage(string key)
     {
         var entry = Choice($"{(Stage.Course == key ? "◆ " : "")}{Career.PlaceName(key)}\nSea passage · {TravelTime(Career, key)}", () => Steer(key));
@@ -170,7 +237,9 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
         return button;
     }
 
-    protected override Control First(List<Control> all) => openingChoice is { Disabled: false } ? openingChoice : base.First(all);
+    protected override Control First(List<Control> all) =>
+        openingChoice is { Disabled: false } ? openingChoice
+        : ports.FirstOrDefault(b => !b.Disabled) ?? base.First(all);
 
     private readonly List<Button> ports = [];
 
@@ -198,7 +267,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
     }
 }
 
-public partial class ChartView(CareerStage stage) : Control
+public partial class ChartView(CareerStage stage, ChartFilterState filters) : Control
 {
     private static ImageTexture? drawn;
     private ImageTexture? detail;
@@ -208,6 +277,9 @@ public partial class ChartView(CareerStage stage) : Control
     private Cruise? vessel;
     private RivalChartReport? report;
     private PursuitLead? pursuit;
+    private bool dragging;
+    private Vector2 lastDrag;
+    private Rect2 lastFrame;
 
     internal void Point(PursuitLead lead)
     {
@@ -236,8 +308,41 @@ public partial class ChartView(CareerStage stage) : Control
     public override void _Ready()
     {
         drawn ??= Survey(Chart);
-        MouseFilter = MouseFilterEnum.Ignore;
+        MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
+    }
+
+    public override void _GuiInput(InputEvent input)
+    {
+        if (focus is not null) return;
+        if (input is InputEventMouseButton mb)
+        {
+            if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp)
+            {
+                filters.ZoomBy(1.25);
+                QueueRedraw();
+                AcceptEvent();
+            }
+            else if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown)
+            {
+                filters.ZoomBy(0.8);
+                QueueRedraw();
+                AcceptEvent();
+            }
+            else if (mb.ButtonIndex == MouseButton.Left)
+            {
+                dragging = mb.Pressed;
+                lastDrag = mb.Position;
+            }
+        }
+        else if (input is InputEventMouseMotion mm && dragging && filters.Zoom > 1.01 && lastFrame.Size.X > 1 && lastFrame.Size.Y > 1)
+        {
+            var delta = mm.Position - lastDrag;
+            lastDrag = mm.Position;
+            filters.PanBy(-delta.X / lastFrame.Size.X, -delta.Y / lastFrame.Size.Y);
+            QueueRedraw();
+            AcceptEvent();
+        }
     }
 
     public void Point(string key)
@@ -288,21 +393,31 @@ public partial class ChartView(CareerStage stage) : Control
         var map = Chart.Map;
         DrawTextureRect(Art.Picture("scenes/chart_paper.jpg"), new Rect2(Vector2.Zero, Size), false);
         var (across, down) = ((float)(map.East - map.West), (float)(map.South - map.North));
-        var scale = Mathf.Min((Size.X - 90) / across, (Size.Y - 254) / down);
-        var corner = (Size - new Vector2(across, down) * scale) / 2 + new Vector2(0, 12);
-        Vector2 On(Vec2 at) => corner + new Vector2((float)(at.X - map.West), (float)(at.Z - map.North)) * scale;
-        var frame = new Rect2(corner, new Vector2(across, down) * scale);
+        var baseScale = Mathf.Min((Size.X - 90) / across, (Size.Y - 254) / down);
+        var baseCorner = (Size - new Vector2(across, down) * baseScale) / 2 + new Vector2(0, 12);
+        var frame = new Rect2(baseCorner, new Vector2(across, down) * baseScale);
+        lastFrame = frame;
         if (focus is { } mark)
         {
-            LocalChart(mark, pointed!, frame, On(mark.Spot()));
+            Vector2 OverviewOn(Vec2 at) => baseCorner + new Vector2((float)(at.X - map.West), (float)(at.Z - map.North)) * baseScale;
+            LocalChart(mark, pointed!, frame, OverviewOn(mark.Spot()));
             return;
         }
-        DrawTextureRect(drawn!, frame, false);
+        var zoom = (float)filters.Zoom;
+        var scale = baseScale * zoom;
+        var panPx = new Vector2((float)filters.PanX * frame.Size.X * zoom, (float)filters.PanY * frame.Size.Y * zoom);
+        var mapCorner = frame.GetCenter() - frame.Size * zoom * 0.5f - panPx;
+        var mapRect = new Rect2(mapCorner, frame.Size * zoom);
+        Vector2 On(Vec2 at) => mapCorner + new Vector2((float)(at.X - map.West), (float)(at.Z - map.North)) * scale;
+        var texSize = drawn!.GetSize();
+        var srcPos = (frame.Position - mapRect.Position) / mapRect.Size * texSize;
+        var srcSize = frame.Size / mapRect.Size * texSize;
+        DrawTextureRectRegion(drawn!, frame, new Rect2(srcPos, srcSize));
         DrawRect(frame, new Color(Ui.Ink, 0.7f), false, 2);
         DrawRect(frame.Grow(6), new Color(Ui.Ink, 0.4f), false, 1);
 
         var world = Career.World;
-        if (world.Weather?.Storm is { } storm && (storm.Position - Career.Player.Position).Length - storm.Radius < Career.LookoutRange)
+        if (filters.Events && world.Weather?.Storm is { } storm && (storm.Position - Career.Player.Position).Length - storm.Radius < Career.LookoutRange && frame.HasPoint(On(storm.Position)))
         {
             DrawCircle(On(storm.Position), (float)storm.Radius * scale, new Color(0.2f, 0.27f, 0.32f, 0.3f));
             DrawArc(On(storm.Position), (float)storm.Radius * scale, 0, Mathf.Tau, 48, new Color("47545c"), 2, true);
@@ -314,6 +429,7 @@ public partial class ChartView(CareerStage stage) : Control
             for (var z = -5550; z < 5500; z += 1310)
             {
                 var at = new Vec2(x, z);
+                if (!frame.HasPoint(On(at))) continue;
                 if (Chart.StillToSail("havana", at) >= 1e6) continue;
                 var current = Passage.Current(Chart, at);
                 if (current.Length < 1.4) continue;
@@ -324,15 +440,31 @@ public partial class ChartView(CareerStage stage) : Control
                 DrawPolyline([tip - dir.Rotated(.48f) * 8, tip, tip - dir.Rotated(-.48f) * 8], ink, 1.7f, true);
             }
 
-        Letter("G U L F   O F   M E X I C O", On(new Vec2(-8070, -3670)), 15, true, true);
-        Letter("C A R I B B E A N    S E A", On(new Vec2(300, 2260)), 16, true, true);
-        Letter("A T L A N T I C", On(new Vec2(5800, -4030)), 15, true, true);
-        Letter("Panama countercurrent", On(new Vec2(-1960, 3970)), 14, true, true);
+        void SeaTitle(string text, Vec2 where, int size)
+        {
+            var pos = On(where);
+            var halfW = Ui.Heading.GetStringSize(text, HorizontalAlignment.Left, -1, Ui.Points(size)).X * 0.5f;
+            if (pos.X - halfW < frame.Position.X + 4 || pos.X + halfW > frame.End.X - 4 ||
+                pos.Y < frame.Position.Y + 18 || pos.Y > frame.End.Y - 8) return;
+            Letter(text, pos, size, true, true);
+        }
+
+        SeaTitle("G U L F   O F   M E X I C O", new Vec2(-8070, -3670), 15);
+        SeaTitle("C A R I B B E A N    S E A", new Vec2(300, 2260), 16);
+        SeaTitle("A T L A N T I C", new Vec2(5800, -4030), 15);
+        SeaTitle("Panama countercurrent", new Vec2(-1960, 3970), 14);
+
+        void DrawClippedDashed(Vector2 a, Vector2 b, Color colour, float width, float dash)
+        {
+            if (ChartFilterState.ClipSegment(a.X, a.Y, b.X, b.Y, frame.Position.X, frame.Position.Y, frame.End.X, frame.End.Y) is { } clipped)
+                DrawDashedLine(new Vector2((float)clipped.X0, (float)clipped.Y0), new Vector2((float)clipped.X1, (float)clipped.Y1), colour, width, dash);
+        }
 
         if ((pointed ?? stage.Course) is { } going && going != Career.State.InPort)
         {
             Vec2[] way = [Career.Player.Position, .. Career.Plot(going).Way];
-            for (var i = 1; i < way.Length; i++) DrawDashedLine(On(way[i - 1]), On(way[i]), Ui.Red, 2.5f, 9);
+            for (var i = 1; i < way.Length; i++)
+                DrawClippedDashed(On(way[i - 1]), On(way[i]), Ui.Red, 2.5f, 9);
         }
 
         var selected = pointed ?? stage.Course ?? Career.State.InPort;
@@ -343,18 +475,47 @@ public partial class ChartView(CareerStage stage) : Control
         foreach (var (key, harbour) in map.Harbours)
         {
             var at = On(harbour.Town());
-            if (harbour.Inland is { } market)
+            if (!frame.HasPoint(at)) continue;
+            if (harbour.Inland is { } market && frame.HasPoint(On(market)))
             {
                 DrawDashedLine(at, On(market), Ui.Ink, 1.8f, 3);
                 DrawRect(new Rect2(On(market) - Vector2.One * 3, Vector2.One * 6), Ui.Ink);
             }
             var nation = Career.RulerOf(key);
             var dot = Flags.Stripe(nation);
+            if (Career.State.Ports.TryGetValue(key, out var pState))
+            {
+                if (filters.Wealth && pState.Wealth >= 5000)
+                    DrawArc(at, 9, 0, Mathf.Tau, 24, new Color("c9961f", 0.85f), 2.2f, true);
+                if (filters.Soldiers && pState.Garrison >= 150)
+                    DrawRect(new Rect2(at - Vector2.One * 7, Vector2.One * 14), new Color("355070", 0.75f), false, 1.8f);
+                if (filters.Events && (pState.MalariaUntil > Career.Day || pState.TidingsUntil > Career.Day || pState.TreatyUntil > Career.Day))
+                    DrawArc(at, 12, 0, Mathf.Tau, 24, pState.MalariaUntil > Career.Day ? Ui.Red : new Color("216979"), 2.0f, true);
+            }
             DrawCircle(at, 5, Ui.Ink);
             DrawCircle(at, 4, Ui.Paper);
             DrawCircle(at, 3, dot);
             if (Career.Refusal(key) is not null) DrawLine(at + new Vector2(-5, 5), at + new Vector2(5, -5), Ui.Red, 2);
             reserved.Add(new Rect2(at - Vector2.One * 6, Vector2.One * 12));
+        }
+
+        if (filters.Romance)
+        {
+            var romanceInk = new Color("b83b6b");
+            foreach (var profile in Career.KnownPartners)
+            {
+                if (!map.Harbours.TryGetValue(profile.Port, out var pHarbour)) continue;
+                var pat = On(pHarbour.Town());
+                if (!frame.HasPoint(pat)) continue;
+                DrawArc(pat, 11, 0, Mathf.Tau, 24, romanceInk, 2.4f, true);
+                DrawCircle(pat + new Vector2(8, -8), 3.5f, romanceInk);
+            }
+            if (Career.ActiveKidnapping is { LeadGiven: true } kidnap &&
+                map.Harbours.TryGetValue(kidnap.FromPort, out var kFrom) &&
+                map.Harbours.TryGetValue(kidnap.ToPort, out var kTo))
+            {
+                DrawClippedDashed(On(kFrom.Town()), On(kTo.Town()), romanceInk, 2.6f, 6);
+            }
         }
         foreach (var cruise in Career.State.Cruises)
             reserved.Add(new Rect2(On(Career.CruisePosition(cruise)) - Vector2.One * 11, Vector2.One * 22));
@@ -363,12 +524,15 @@ public partial class ChartView(CareerStage stage) : Control
         {
             var way = Chart.Route(expected.From, expected.To);
             for (var i = 1; i < way.Count; i++)
-                DrawDashedLine(On(way[i - 1]), On(way[i]), pursuitInk, 2, 5);
+                DrawClippedDashed(On(way[i - 1]), On(way[i]), pursuitInk, 2, 5);
             if (expected.Sighting is { } seen)
             {
                 var spot = On(seen.Position);
-                DrawCircle(spot, 7, pursuitInk, false, 2);
-                DrawCircle(spot, 2, pursuitInk);
+                if (frame.HasPoint(spot))
+                {
+                    DrawCircle(spot, 7, pursuitInk, false, 2);
+                    DrawCircle(spot, 2, pursuitInk);
+                }
             }
         }
 
@@ -386,11 +550,13 @@ public partial class ChartView(CareerStage stage) : Control
             return marker;
         }
 
-        foreach (var key in Career.TreasureCourses.Select(h => h.Mark)
-            .Concat(Career.LostCityCourses.Select(c => c.Mark))
+        foreach (var key in (filters.Wealth
+                ? Career.TreasureCourses.Select(h => h.Mark).Concat(Career.LostCityCourses.Select(c => c.Mark))
+                : Enumerable.Empty<string>())
             .Append(Career.HomeCove?.Mark).OfType<string>().Distinct())
         {
             var at = On(Chart.Aim(key));
+            if (!frame.HasPoint(at)) continue;
             var marker = FreeMarker(at);
             DrawLine(at, marker, Ui.Ink, 1.5f);
             DrawCircle(marker, 9, Ui.Paper);
@@ -426,6 +592,7 @@ public partial class ChartView(CareerStage stage) : Control
         // carries the full name, even if every position on a crowded chart is taken.
         void LabelAt(Vector2 at, string name, int size)
         {
+            if (!frame.HasPoint(at)) return;
             var text = Ui.Heading.GetStringSize(name, HorizontalAlignment.Left, -1, Ui.Points(size));
             var bounds = text + new Vector2(8, 2);
             if (bounds.X > frame.Size.X - 4) return;
@@ -452,6 +619,7 @@ public partial class ChartView(CareerStage stage) : Control
         foreach (var mission in Career.Orders)
         {
             var at = On(Career.Mark(mission));
+            if (!frame.HasPoint(at)) continue;
             Star(at, 12);
             var name = mission is { State: Progress.Taken, Ship: not "" } ? mission.Ship : Career.PlaceName(Career.Destination(mission));
             LabelAt(at, name, 16);
@@ -461,13 +629,18 @@ public partial class ChartView(CareerStage stage) : Control
             if (Career.VesselOf(ship) is { } vessel)
             {
                 var at = On(ship.Position);
+                if (!frame.HasPoint(at)) continue;
                 if (visiblePursuits.Any(s => s.Vessel == vessel)) continue;
+                var isMilitary = stage.Hunting(ship) || vessel.Trade == Trade.Warship;
+                if (isMilitary && !filters.Soldiers) continue;
+                if (!isMilitary && !filters.Wealth) continue;
                 if (stage.Hunting(ship)) DrawColoredPolygon([at + new Vector2(0, -9), at + new Vector2(8, 6), at + new Vector2(-8, 6)], Ui.Red);
                 else DrawRect(new Rect2(at - new Vector2(4, 4), new Vector2(8, 8)), Flags.Colour(vessel.Nation));
             }
 
         foreach (var (vessel, title, spot, marker) in visiblePursuits)
         {
+            if (!frame.HasPoint(marker)) continue;
             var ink = ReferenceEquals(vessel, Career.AccountHunter) ? Ui.Red : pursuitInk;
             if (marker != spot) DrawLine(spot, marker, ink, 1.5f, true);
             DrawRect(new Rect2(marker - Vector2.One * 9, Vector2.One * 18), Ui.Paper);
@@ -479,6 +652,7 @@ public partial class ChartView(CareerStage stage) : Control
         foreach (var sighting in Career.State.ScoutSightings.Where(s => Career.Day - s.Day <= 90))
         {
             var at = On(sighting.Position);
+            if (!frame.HasPoint(at)) continue;
             var ink = new Color(Flags.Stripe(sighting.Nation), .6f);
             DrawRect(new Rect2(at - new Vector2(3, 3), new Vector2(6, 6)), ink, false, 1.5f);
         }
@@ -486,6 +660,7 @@ public partial class ChartView(CareerStage stage) : Control
         foreach (var cruise in Career.State.Cruises)
         {
             var at = On(Career.CruisePosition(cruise));
+            if (!frame.HasPoint(at)) continue;
             var distress = cruise.Phase == CruisePhase.Distress;
             var ink = distress ? Ui.Red : Ui.Green;
             var selectedShip = cruise == vessel;
@@ -499,7 +674,7 @@ public partial class ChartView(CareerStage stage) : Control
                     left -= (way[i] - way[i - 1]).Length;
                     if (left >= 0) continue;
                     var next = On(way[i]);
-                    DrawDashedLine(start, next, ink, 2, 7);
+                    DrawClippedDashed(start, next, ink, 2, 7);
                     start = next;
                 }
             }
@@ -513,6 +688,7 @@ public partial class ChartView(CareerStage stage) : Control
 
         foreach (var (lead, spot, marker) in reportMarkers)
         {
+            if (!frame.HasPoint(marker)) continue;
             var chosen = report?.Captain == lead.Captain;
             var ink = chosen ? Ui.Red : Ui.Ink;
             var half = chosen ? 11 : 7;
@@ -526,24 +702,39 @@ public partial class ChartView(CareerStage stage) : Control
                 if (lead.Destination is { } dest && Chart.Places.TryGetValue(dest, out var destPos))
                 {
                     var destOn = On(destPos);
-                    DrawDashedLine(marker, destOn, Ui.Red, 2, 7);
-                    DrawArc(destOn, 9, 0, Mathf.Tau, 24, Ui.Red, 2.5f, true);
-                    LabelAt(destOn, $"→ {Career.PlaceName(dest)}", 15);
+                    DrawClippedDashed(marker, destOn, Ui.Red, 2, 7);
+                    if (frame.HasPoint(destOn))
+                    {
+                        DrawArc(destOn, 9, 0, Mathf.Tau, 24, Ui.Red, 2.5f, true);
+                        LabelAt(destOn, $"→ {Career.PlaceName(dest)}", 15);
+                    }
                 }
             }
         }
 
         var me = On(Career.Player.Position);
-        Vector2 Point(double bearing, float distance) => me + Vector2.Up.Rotated(Mathf.DegToRad((float)(Career.Player.Heading + bearing))) * distance;
-        DrawColoredPolygon([Point(0, 17), Point(140, 11), Point(180, 5), Point(-140, 11)], Ui.Red);
-        DrawPolyline([Point(0, 17), Point(140, 11), Point(180, 5), Point(-140, 11), Point(0, 17)], Ui.Ink, 1.5f, true);
-        DrawArc(me, 23, 0, Mathf.Tau, 32, Ui.Red, 2, true);
+        if (frame.HasPoint(me))
+        {
+            Vector2 Point(double bearing, float distance) => me + Vector2.Up.Rotated(Mathf.DegToRad((float)(Career.Player.Heading + bearing))) * distance;
+            DrawColoredPolygon([Point(0, 17), Point(140, 11), Point(180, 5), Point(-140, 11)], Ui.Red);
+            DrawPolyline([Point(0, 17), Point(140, 11), Point(180, 5), Point(-140, 11), Point(0, 17)], Ui.Ink, 1.5f, true);
+            DrawArc(me, 23, 0, Mathf.Tau, 32, Ui.Red, 2, true);
+        }
+
+        if (filters.Zoom > 1.01 || !filters.Events || !filters.Romance || !filters.Soldiers || !filters.Wealth)
+        {
+            var badge = $"Zoom {filters.Zoom:0.0}×  ·  Drag/wheel to pan & zoom";
+            Letter(badge, frame.Position + new Vector2(12, frame.Size.Y - 12), 14, faint: true);
+        }
 
         if (selected is { } port)
         {
             var at = On(map.Harbours.TryGetValue(port, out var harbour) ? harbour.Town() : Chart.Aim(port));
-            DrawArc(at, 10, 0, Mathf.Tau, 32, Ui.Red, 3, true);
-            DrawCircle(at, 5, Ui.Red);
+            if (frame.HasPoint(at))
+            {
+                DrawArc(at, 10, 0, Mathf.Tau, 32, Ui.Red, 3, true);
+                DrawCircle(at, 5, Ui.Red);
+            }
             if (report is { } sighting)
             {
                 var title = new Vector2(frame.Position.X, frame.Position.Y / 2 - 19);

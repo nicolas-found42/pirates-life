@@ -155,6 +155,9 @@ public partial class EpilogueSheet(CareerStage stage) : CareerSheet(stage)
         });
 
         Choice("View final fame breakdown", () => Pile.Open(new LegacySheet(Stage)));
+        var recaps = Career.AchievementRecaps();
+        if (recaps.Count > 0)
+            Choice($"Review individual achievements · {recaps.Count} recorded", () => Pile.Open(new AchievementsIndexSheet(recaps, Career.State.Captain, Stage)));
         if (Career.Ceremonies.Count > 0)
             Choice($"Replay career ceremonies · {Career.Ceremonies.Count} recorded", () => Pile.Open(new CeremonyReplaySheet(Stage)));
         if (page + 1 == Pages)

@@ -109,8 +109,8 @@ public partial class ShipDuel : SeaStage
 
         base.ReadInput(delta);
         foreach (var shot in Enum.GetValues<Shot>())
-            if (Input.IsActionJustPressed($"shot_{shot.ToString().ToLowerInvariant()}")) Send(new Command.LoadShot(0, shot));
-        if (Input.IsActionJustPressed("fire") && duel.Report is null) Fire();
+            if (Controls.JustPressed($"shot_{shot.ToString().ToLowerInvariant()}")) Send(new Command.LoadShot(0, shot));
+        if (Controls.JustPressed("fire") && duel.Report is null) Fire();
         if (Playtest.Running) return; // ten fights, each to its end, against whoever turns up
         if (Input.IsActionJustPressed("again")) Begin();
         if (!Input.IsActionJustPressed("next_captain")) return;

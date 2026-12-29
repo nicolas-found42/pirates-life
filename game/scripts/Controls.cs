@@ -1,4 +1,5 @@
 using Godot;
+using OnTheAccount.Sim;
 
 namespace OnTheAccount.Game;
 
@@ -35,54 +36,58 @@ public static class Controls
         ("{L1}", "L1", "LB"), ("{L3}", "L3", "left stick press"), ("{R3}", "R3", "right stick press"), ("{R1}", "R1", "RB"), ("{R2}", "R2", "RT"), ("{L2}", "L2", "LT"), ("{Menu}", "Options", "Menu"), ("{View}", "Create", "View"),
     ];
 
-    private sealed record Act(string Action, Key[] Keys, JoyButton[] Buttons, (JoyAxis Axis, float Way)[] Axes);
+    private sealed record Act(string Action, string[] Keys, JoyButton[] Buttons, (JoyAxis Axis, float Way)[] Axes);
 
     private static readonly Act[] Map =
     [
-        new("helm_port", [Key.A, Key.Left], [], [(JoyAxis.LeftX, -1)]),
-        new("helm_starboard", [Key.D, Key.Right], [], [(JoyAxis.LeftX, 1)]),
-        new("sail_full", [Key.W, Key.Up], [JoyButton.DpadUp], []),
-        new("sail_reduced", [Key.S, Key.Down], [JoyButton.DpadDown], []),
-        new("camera_left", [Key.Q], [], [(JoyAxis.RightX, -1)]),
-        new("camera_right", [Key.E], [], [(JoyAxis.RightX, 1)]),
-        new("camera_in", [Key.Z], [], [(JoyAxis.RightY, -1)]),
-        new("camera_out", [Key.X], [], [(JoyAxis.RightY, 1)]),
-        new("next_ship", [Key.Tab], [JoyButton.Y], []),
-        new("next_captain", [Key.Tab], [JoyButton.LeftShoulder], []),
-        new("pace", [Key.P], [JoyButton.X], []),
-        new("fire", [Key.Space], [JoyButton.A, JoyButton.RightShoulder], [(JoyAxis.TriggerRight, 1)]),
-        new("shot_round", [Key.Key1, Key.R], [JoyButton.X], []),
-        new("shot_chain", [Key.Key2, Key.C], [JoyButton.Y], []),
-        new("shot_grape", [Key.Key3, Key.G], [JoyButton.B], []),
-        new("choice_1", [Key.Key1], [], []),
-        new("choice_2", [Key.Key2], [], []),
-        new("choice_3", [Key.Key3], [], []),
-        new("choice_4", [Key.Key4], [], []),
-        new("figures", [Key.I], [JoyButton.X], []),
-        new("again", [Key.Enter], [JoyButton.RightStick], []),
-        new("chase", [Key.C], [JoyButton.LeftShoulder], []),
-        new("switch_view", [Key.V], [JoyButton.B], []),
-        new("tuning", [Key.T], [JoyButton.Back], []),
-        new("tuning_swap", [Key.Backspace], [JoyButton.LeftStick], []),
+        new("helm_port", ["A", "Left"], [], [(JoyAxis.LeftX, -1)]),
+        new("helm_starboard", ["D", "Right"], [], [(JoyAxis.LeftX, 1)]),
+        new("sail_full", ["W", "Up"], [JoyButton.DpadUp], []),
+        new("sail_reduced", ["S", "Down"], [JoyButton.DpadDown], []),
+        new("camera_left", ["Q"], [], [(JoyAxis.RightX, -1)]),
+        new("camera_right", ["E"], [], [(JoyAxis.RightX, 1)]),
+        new("camera_in", ["Z"], [], [(JoyAxis.RightY, -1)]),
+        new("camera_out", ["X"], [], [(JoyAxis.RightY, 1)]),
+        new("chase_camera", ["V"], [JoyButton.RightStick], []),
+        new("next_ship", ["Tab"], [JoyButton.Y], []),
+        new("next_captain", ["Tab"], [JoyButton.LeftShoulder], []),
+        new("pace", ["P"], [JoyButton.X], []),
+        new("fire", ["Space"], [JoyButton.A, JoyButton.RightShoulder], [(JoyAxis.TriggerRight, 1)]),
+        new("shot_round", ["Key1", "R"], [JoyButton.X], []),
+        new("shot_chain", ["Key2", "C"], [JoyButton.Y], []),
+        new("shot_grape", ["Key3", "G"], [JoyButton.B], []),
+        new("choice_1", ["Key1"], [], []),
+        new("choice_2", ["Key2"], [], []),
+        new("choice_3", ["Key3"], [], []),
+        new("choice_4", ["Key4"], [], []),
+        new("figures", ["I"], [JoyButton.X], []),
+        new("again", ["Enter"], [JoyButton.RightStick], []),
+        new("chase", ["C"], [JoyButton.LeftShoulder], []),
+        new("switch_view", ["V"], [JoyButton.B], []),
+        new("tuning", ["T"], [JoyButton.Back], []),
+        new("tuning_swap", ["Backspace"], [JoyButton.LeftStick], []),
         new("row_up", [], [JoyButton.DpadUp], []),
         new("row_down", [], [JoyButton.DpadDown], []),
         new("value_down", [], [JoyButton.DpadLeft], []),
         new("value_up", [], [JoyButton.DpadRight], []),
-        new("target", [Key.Tab], [JoyButton.DpadRight], []),
-        new("attack", [Key.F], [JoyButton.X], []),
-        new("port", [Key.Enter], [JoyButton.LeftShoulder], []),
-        new("chart", [Key.M], [JoyButton.Back], []),
-        new("passage", [Key.H], [JoyButton.Y], []),
-        new("papers", [Key.J], [JoyButton.DpadLeft], []),
-        new("fleet", [Key.L], [], []),
-        new("rivals", [Key.N], [], []),
-        new("fort", [Key.U], [JoyButton.B], []),
-        new("colours", [Key.K], [], [(JoyAxis.TriggerLeft, 1)]),
-        new("detail", [Key.I], [JoyButton.RightStick], []),
-        new("halt", [Key.P], [JoyButton.LeftStick], []),
-        new("tab_left", [Key.Bracketleft], [JoyButton.LeftShoulder], []),
-        new("tab_right", [Key.Bracketright], [JoyButton.RightShoulder], []),
-        new("back", [Key.Escape], [JoyButton.Start], []),
+        new("target", ["Tab"], [JoyButton.DpadRight], []),
+        new("attack", ["F"], [JoyButton.X], []),
+        new("port", ["Enter"], [JoyButton.LeftShoulder], []),
+        new("chart", ["M"], [JoyButton.Back], []),
+        new("passage", ["H"], [JoyButton.Y], []),
+        new("papers", ["J"], [JoyButton.DpadLeft], []),
+        new("quest_log", ["F11"], [], []),
+        new("quick_save", ["Shift+S"], [], []),
+        new("quick_load", ["Shift+L"], [], []),
+        new("fleet", ["L"], [], []),
+        new("rivals", ["N"], [], []),
+        new("fort", ["U"], [JoyButton.B], []),
+        new("colours", ["K"], [], [(JoyAxis.TriggerLeft, 1)]),
+        new("detail", ["I"], [JoyButton.RightStick], []),
+        new("halt", ["P"], [JoyButton.LeftStick], []),
+        new("tab_left", ["Bracketleft"], [JoyButton.LeftShoulder], []),
+        new("tab_right", ["Bracketright"], [JoyButton.RightShoulder], []),
+        new("back", ["Escape"], [JoyButton.Start], []),
     ];
 
     /// <summary>What can be changed in the options, with a name for each and when it is used.</summary>
@@ -93,9 +98,11 @@ public static class Controls
         ("fire", "Fire", "sailing and fighting"), ("shot_round", "Load round shot", "fighting"), ("shot_chain", "Load chain shot", "fighting"), ("shot_grape", "Load grape shot", "fighting"),
         ("target", "Next ship", "sailing and fighting"), ("attack", "Go after her", "sailing"), ("port", "Put into port", "sailing and fighting"),
         ("passage", "Follow chart course", "sailing"),
-        ("chart", "Chart", "sailing and fighting"), ("papers", "Ship's papers", "sailing and fighting"), ("fleet", "Fleet", "sailing and fighting"),
-        ("rivals", "Rival captains", "sailing and fighting"), ("fort", "Harbour defences", "sailing"),
-        ("colours", "Colours", "sailing and fighting"), ("detail", "Show the figures", "everywhere"), ("halt", "Pause", "sailing and fighting"),
+        ("chart", "Chart", "sailing and fighting"), ("papers", "Ship's papers", "sailing and fighting"), ("quest_log", "Quest log", "sailing"),
+        ("quick_save", "Quick-save", "sailing"), ("quick_load", "Quick-load", "sailing"),
+        ("fleet", "Fleet", "sailing and fighting"), ("rivals", "Rival captains", "sailing and fighting"), ("fort", "Harbour defences", "sailing"),
+        ("colours", "Colours", "sailing and fighting"), ("chase_camera", "Chase camera", "sailing and fighting"),
+        ("detail", "Show the figures", "everywhere"), ("halt", "Pause", "sailing and fighting"),
         ("camera_left", "Turn camera left", "sailing and fighting"), ("camera_right", "Turn camera right", "sailing and fighting"), ("camera_in", "Zoom in", "sailing and fighting"), ("camera_out", "Zoom out", "sailing and fighting"),
         ("back", "Menu", "everywhere"),
     ];
@@ -142,8 +149,11 @@ public static class Controls
         if (!InputMap.HasAction(act.Action)) InputMap.AddAction(act.Action, 0.2f);
         InputMap.ActionEraseEvents(act.Action);
         var chosen = Options.Now.Controls.GetValueOrDefault(act.Action);
-        if (chosen?.Key is { } key && Enum.TryParse<Key>(key, out var code)) InputMap.ActionAddEvent(act.Action, new InputEventKey { PhysicalKeycode = code });
-        else foreach (var usual in act.Keys) InputMap.ActionAddEvent(act.Action, new InputEventKey { PhysicalKeycode = usual });
+        if (chosen?.Key is { } keySpec && ParseKeyEvent(keySpec) is { } customKey)
+            InputMap.ActionAddEvent(act.Action, customKey);
+        else
+            foreach (var usual in act.Keys)
+                if (ParseKeyEvent(usual) is { } keyEvent) InputMap.ActionAddEvent(act.Action, keyEvent);
 
         if (chosen?.Pad is { } pad && FromPad(pad) is { } press)
         {
@@ -155,18 +165,34 @@ public static class Controls
         foreach (var (axis, way) in act.Axes) InputMap.ActionAddEvent(act.Action, new InputEventJoypadMotion { Axis = axis, AxisValue = way, Device = -1 });
     }
 
+    private static InputEventKey? ParseKeyEvent(string spec)
+    {
+        var (keyName, shift) = KeyBindingFormat.Parse(spec);
+        return Enum.TryParse<Key>(keyName, ignoreCase: true, out var code)
+            ? new InputEventKey { PhysicalKeycode = code, ShiftPressed = shift }
+            : null;
+    }
+
     private static InputEvent? FromPad(string name) =>
         name[^1] is '+' or '-' ? Enum.TryParse<JoyAxis>(name[..^1], out var axis) ? new InputEventJoypadMotion { Axis = axis, AxisValue = name[^1] == '-' ? -1 : 1, Device = -1 } : null
             : Enum.TryParse<JoyButton>(name, out var button) ? new InputEventJoypadButton { ButtonIndex = button, Device = -1 } : null;
 
-    /// <summary>How a press is written down in the options. Null when it is neither key nor button.</summary>
-    public static (string? Key, string? Pad) Written(InputEvent input) => input switch
+    /// <summary>How a press is written down in the options (preserving Shift modifier for UI-10). Null when it is neither key nor button.</summary>
+    public static (string? Key, string? Pad) Written(InputEvent input)
     {
-        InputEventKey { Pressed: true, Echo: false } key => ((key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode).ToString(), null),
-        InputEventJoypadButton { Pressed: true } button => (null, button.ButtonIndex.ToString()),
-        InputEventJoypadMotion motion when Mathf.Abs(motion.AxisValue) > 0.7f => (null, $"{motion.Axis}{(motion.AxisValue < 0 ? '-' : '+')}"),
-        _ => (null, null),
-    };
+        if (input is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            var code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode;
+            if (code is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta) return (null, null);
+            return (KeyBindingFormat.Format(code.ToString(), key.ShiftPressed), null);
+        }
+        return input switch
+        {
+            InputEventJoypadButton { Pressed: true } button => (null, button.ButtonIndex.ToString()),
+            InputEventJoypadMotion motion when Mathf.Abs(motion.AxisValue) > 0.7f => (null, $"{motion.Axis}{(motion.AxisValue < 0 ? '-' : '+')}"),
+            _ => (null, null),
+        };
+    }
 
     /// <summary>Actions used at the same time as this one that share its key or button.</summary>
     public static IEnumerable<string> Clashes(string action, bool pad)
@@ -177,13 +203,16 @@ public static class Controls
             && (pad ? PadName(c.Action) : KeyName(c.Action)) == name).Select(c => c.Title);
     }
 
-    public static string KeyName(string action) => InputMap.ActionGetEvents(action).OfType<InputEventKey>().FirstOrDefault() is not { } key ? "none"
-        : key.PhysicalKeycode switch
+    public static string KeyName(string action)
+    {
+        if (InputMap.ActionGetEvents(action).OfType<InputEventKey>().FirstOrDefault() is not { } key) return "none";
+        var baseName = key.PhysicalKeycode switch
         {
             Key.Bracketleft => "[", Key.Bracketright => "]", Key.Escape => "Esc", Key.Key1 => "1", Key.Key2 => "2", Key.Key3 => "3", Key.Key4 => "4",
-            // Letters move about between keyboard layouts, so name what is printed on this one.
             var code => OS.GetKeycodeString(DisplayServer.GetName() == "headless" ? code : DisplayServer.KeyboardGetKeycodeFromPhysical(code)),
         };
+        return KeyBindingFormat.Format(baseName, key.ShiftPressed);
+    }
 
     public static string PadName(string action)
     {
@@ -205,6 +234,13 @@ public static class Controls
             _ => "none",
         });
     }
+
+    /// <summary>True on the frame an action is pressed with exact modifier match so Shift+Key bindings never trigger unshifted actions (UI-10).</summary>
+    public static bool JustPressed(string action) => Input.IsActionJustPressed(action, exactMatch: true);
+
+    /// <summary>Continuous [-1, 1] axis using exact modifier matching so Shift+Key bindings never leak into helm or camera axes (UI-10).</summary>
+    public static float Axis(string negative, string positive) =>
+        Input.GetActionStrength(positive, exactMatch: true) - Input.GetActionStrength(negative, exactMatch: true);
 
     /// <summary>Puts the present key or button in place of each [action], and names controller buttons.</summary>
     public static string Fill(string hint)

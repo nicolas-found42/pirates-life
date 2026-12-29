@@ -9,8 +9,24 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Subtitle => "Word from the quays and the shipyards";
     protected override (float Left, float Right) Place => (.34f, .96f);
 
+    public override void _Ready()
+    {
+        base._Ready();
+        var topRank = Career.State.Service.Values.Select(s => s.Rank).DefaultIfEmpty(0).Max();
+        Sound.PlayPortReaction(PortReaction.BartenderGreeting, topRank);
+    }
+
     protected override void Fill()
     {
+        var topRank = Career.State.Service.Values.Select(s => s.Rank).DefaultIfEmpty(0).Max();
+        Write(topRank switch
+        {
+            >= 5 => "“My word, Your Excellency! Pull up a stool — finest rum on the house.”",
+            >= 3 => "“Good evening, Captain! A respected name like yours opens every door on this quay.”",
+            >= 1 => "“Evening, Captain. Care for word from the harbour?”",
+            _ => "“Keep your voice low and your purse ready, friend. Here’s what’s moving.”",
+        }, 18, Ui.Soft);
+        Rule();
         Advice("Local business", Career.BartenderService());
         Advice("Introductions", Career.BartenderCourtship());
         Advice("Wanted ashore", Career.BartenderWanted());
@@ -49,6 +65,12 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
         BarmaidLeadKind.Cargo => "Rich cargo",
         _ => "Pirate sighting",
     };
+
+    public override void _Ready()
+    {
+        base._Ready();
+        Sound.PlayPortReaction(PortReaction.BarmaidWhisper);
+    }
 
     protected override void Fill()
     {

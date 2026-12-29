@@ -55,8 +55,21 @@ public partial class RetiredCaptainSheet(CareerRollEntry career) : Sheet
         Write(career.Title, 24);
         if (!string.IsNullOrWhiteSpace(career.Occupation)) Write(career.Occupation, 19, Ui.Faded);
         Write($"{career.Score:0.#} fame   ·   {career.Fortune:N0} pesos   ·   {career.Voyages} {(career.Voyages == 1 ? "voyage" : "voyages")}", 19);
+        if (!string.IsNullOrWhiteSpace(career.Residence))
+            Write($"Residence: {career.Residence}{(career.Companions is { Length: > 0 } comp ? $"  ·  Companions: {string.Join(", ", comp)}" : "")}", 17, Ui.Ink);
+        if (career.LandAcres > 0 || career.ProtectedSavings > 0)
+            Write($"Protected savings: {career.ProtectedSavings:N0} pesos  ·  Owned land: {career.LandAcres:N0} acres", 17, Ui.Green);
         Rule();
         foreach (var line in career.Fame) LegacySheet.AddSource(Body, line);
+        if (career.Achievements is { Length: > 0 } achievements)
+        {
+            Section($"Individual achievements ({achievements.Length})");
+            foreach (var recap in achievements)
+            {
+                var dated = recap.Date is { } d ? $"  ·  {d:d MMM yyyy}" : "";
+                Choice($"{recap.Category} · {recap.Title}{dated}", () => Pile.Open(new AchievementRecapSheet(recap)));
+            }
+        }
         Choice("Back to the roll", Back);
         Foot.Say("Esc  back", "{B}  back");
     }

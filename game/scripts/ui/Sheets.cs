@@ -12,6 +12,7 @@ public partial class Sheets : CanvasLayer
     public Sheets() => Layer = 5;
 
     public bool Any => pile.Count > 0;
+    public Sheet? Top => pile.TryPeek(out var top) ? top : null;
     internal bool ReadingHistory => pile.TryPeek(out var top) && top is HistorySheet;
 
     // The input that dismissed the last sheet must not fire, change shot or put straight back into port.
@@ -52,10 +53,10 @@ public partial class Sheets : CanvasLayer
     {
         // The press that opened a sheet must not also close it.
         if (!pile.TryPeek(out var top) || Engine.GetProcessFrames() <= opened + 1) return;
-        if (Input.IsActionJustPressed("ui_cancel") || Input.IsActionJustPressed("back")) top.Back();
-        else if (Input.IsActionJustPressed("tab_left")) top.Turn(-1);
-        else if (Input.IsActionJustPressed("tab_right")) top.Turn(1);
-        else if (Input.IsActionJustPressed("detail") && !top.Typing)
+        if (Input.IsActionJustPressed("ui_cancel") || Controls.JustPressed("back")) top.Back();
+        else if (Controls.JustPressed("tab_left")) top.Turn(-1);
+        else if (Controls.JustPressed("tab_right")) top.Turn(1);
+        else if (Controls.JustPressed("detail") && !top.Typing)
             top.Detail();
     }
 }

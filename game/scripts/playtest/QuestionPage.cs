@@ -64,7 +64,7 @@ public partial class QuestionPage : Control
 
     public override void _Process(double delta)
     {
-        scroll.ScrollVertical += (int)(Input.GetAxis("camera_in", "camera_out") * 1500 * delta);
+        scroll.ScrollVertical += (int)(Controls.Axis("camera_in", "camera_out") * 1500 * delta);
     }
 
     private static VBoxContainer Section(Node page)

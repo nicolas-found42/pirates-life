@@ -159,6 +159,93 @@ public sealed partial class Career
             && ending.Score == total && ending.Age == Age && ending.Date == Date);
     }
 
+    /// <summary>Individual clickable achievement recaps for retirement and career roll replay (END-08).</summary>
+    public IReadOnlyList<AchievementRecap> AchievementRecaps()
+    {
+        var items = new List<AchievementRecap>();
+
+        // 1. Crown ranks & land grants
+        foreach (var (nation, service) in State.Service.Where(s => s.Value.Rank > 0 || s.Value.LandAcres > 0))
+        {
+            var title = RankOf(nation)?.Title ?? "Officer";
+            var promo = State.Ceremonies.LastOrDefault(c => c.Kind == CeremonyKind.Promotion && c.Nation == nation);
+            var landText = service.LandAcres > 0 ? $" · {service.LandAcres:N0} acres granted" : "";
+            items.Add(new AchievementRecap(
+                "Rank & Estate",
+                $"{title} of {The(nation)}",
+                $"Rose to {title} of {The(nation)}{landText}.",
+                promo is not null ? ReportDay(promo.Day) : null,
+                promo?.Id));
+        }
+
+        // 2. Defeated / settled historical rivals
+        foreach (var id in State.Fame.SettledCaptains.OrderBy(k => k, StringComparer.Ordinal))
+        {
+            if (!RivalRules.Cast.TryGetValue(id, out var profile)) continue;
+            var live = State.Rivals.FirstOrDefault(r => (r.ProfileKey ?? r.Id) == id);
+            var how = live?.Encounters.Killed == true ? "defeated at the rail"
+                : live?.Encounters.Captive == true ? "taken prisoner"
+                : live?.Status == RivalStatus.Recruited ? "recruited into your company"
+                : live?.Encounters.Allied == true ? "brought to an alliance"
+                : "settled at sea";
+            items.Add(new AchievementRecap(
+                "Rivals",
+                $"{profile.Name} ({profile.Ship})",
+                $"Historical rival {profile.Name} was {how}."));
+        }
+
+        // 3. Discovered Lost Cities
+        foreach (var city in State.LostCities.Where(c => c.Discovered))
+        {
+            var ceremony = State.Ceremonies.LastOrDefault(c => c.Kind == CeremonyKind.LostCity && c.Title.Contains(city.Name));
+            items.Add(new AchievementRecap(
+                "Lost Cities",
+                city.Name,
+                $"Assembled all four local-informant map pieces and uncovered {city.Name} at {PlaceName(city.Mark)} for {city.Reward:N0} pesos.",
+                ReportDay(city.DiscoveredDay),
+                ceremony?.Id));
+        }
+
+        // 4. Recovered treasures, rival caches & solved sea legends
+        foreach (var hunt in State.Treasures.Where(h => h.Solved))
+            items.Add(new AchievementRecap("Treasures", hunt.Title, $"Recovered {TreasureValue(hunt):N0} pesos at {PlaceName(hunt.Mark)}."));
+        foreach (var cache in State.RivalCaches.Where(c => c.Hunt.Solved))
+            items.Add(new AchievementRecap("Rival Caches", cache.Hunt.Title, $"Unearthed {TreasureValue(cache.Hunt):N0} pesos at {PlaceName(cache.Hunt.Mark)}."));
+        foreach (var legend in State.LegendsSolved.Order())
+            items.Add(new AchievementRecap("Sea Legends", SeaLegends.All[legend].Title, SeaLegends.All[legend].Resolution));
+
+        // 5. Marriage & Mendoza hostage rescue
+        foreach (var rescuedId in State.RescuedPartners)
+        {
+            if (Rules.Data.Partners.FirstOrDefault(p => p.Id == rescuedId) is not { } p) continue;
+            var ceremony = State.Ceremonies.LastOrDefault(c => c.Kind == CeremonyKind.Rescue && c.PartnerId == rescuedId);
+            items.Add(new AchievementRecap(
+                "Romance",
+                $"Rescued {p.Name} from {MendozaName}",
+                $"Intercepted {MendozaName} aboard {MendozaShipName} and brought {p.Name} home to {PlaceName(p.Port)}.",
+                ceremony is not null ? ReportDay(ceremony.Day) : null,
+                ceremony?.Id));
+        }
+        if (State.MarriedOnce is { } spouseId && Rules.Data.Partners.FirstOrDefault(p => p.Id == spouseId) is { } spouse)
+        {
+            var wedding = State.Ceremonies.LastOrDefault(c => c.Kind == CeremonyKind.Wedding && c.PartnerId == spouseId);
+            items.Add(new AchievementRecap(
+                "Romance",
+                $"Married {spouse.Name}",
+                wedding is not null ? $"Married at {wedding.Place}, officiated by {wedding.Officiant}." : $"Married {spouse.Name} of {PlaceName(spouse.Port)}.",
+                wedding is not null ? ReportDay(wedding.Day) : null,
+                wedding?.Id));
+        }
+
+        // 6. Main story & hideout
+        if (Book.Ending != AccountEnding.Unfinished)
+            items.Add(new AchievementRecap("Main Story", $"The Good Intent ({Book.Ending})", AccountEpilogue));
+        if (HomeCove is { } cove)
+            items.Add(new AchievementRecap("Hideout", cove.Name, $"Established a pirate base at {cove.Name} (Dock {State.Hideout.Dock}, Battery {State.Hideout.Battery})."));
+
+        return items;
+    }
+
     public string? CannotRetire()
     {
         if (Retired) return "You have already retired.";

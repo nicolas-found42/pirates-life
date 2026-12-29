@@ -155,7 +155,7 @@ public partial class BoardingScene : Control
 
     public override void _Process(double delta)
     {
-        if (!Playtest.Running && Input.IsActionJustPressed("back"))
+        if (!Playtest.Running && Controls.JustPressed("back"))
         {
             GetTree().ChangeSceneToFile("res://main.tscn");
             return;
