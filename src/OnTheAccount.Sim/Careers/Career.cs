@@ -118,8 +118,10 @@ public sealed partial class Career
         if (FinishIfDue() || !AtSea) return;
         EquipFleet();
         World.StormEdgeAllowance = 0.05 * Tier(Gear.Barometer);
+        var fight = World.Engagement;
         World.Step(commands);
         if (World.Clock == ClockSpeed.Paused) return;
+        if (fight is { Flotsam.Count: > 0 }) Recover(fight);
         FollowUp();
         KeepCalendar();
         if (FinishIfDue()) return;
@@ -532,6 +534,7 @@ public sealed partial class Career
             }
         ValidateOfficers();
         ValidateTavernRecords();
+        ValidateCannonStock();
         ValidateCruises();
         ValidateFittings();
         ValidateFleetOrders();

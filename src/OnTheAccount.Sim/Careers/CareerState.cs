@@ -87,6 +87,8 @@ public sealed class Port
     public int Deliveries { get; set; }
     public Dictionary<string, Report> Post { get; init; } = [];
     public required Dictionary<Good, double> Stores { get; init; }
+    public int? CannonStock { get; set; }
+    public int CannonStockDay { get; set; }
     public required double Purse { get; set; }
     public required double Men { get; set; }
 

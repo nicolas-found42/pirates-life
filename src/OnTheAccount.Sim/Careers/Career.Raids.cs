@@ -35,7 +35,7 @@ public sealed partial class Career
         if (!State.Prizes.Contains(prize)) return "She must be sailing with you.";
         if (Skipper(prize) is null) return "Put an officer in command in port first.";
         if (PrizeCrew(prize) < Rules.Ships[prize.Kind].MinCrew) return "She needs enough hands to sail.";
-        if (Laden > Hold - Rules.Ships[prize.Kind].Hold + .01)
+        if (Laden > Hold - PrizeHold(prize) + .01)
             return "Unload some cargo before detaching her from your fleet.";
         return null;
     }
@@ -116,7 +116,7 @@ public sealed partial class Career
     {
         var skill = Skipper(prize)?.Skill ?? 0;
         var ship = World.Find(prize.Ship);
-        return (.55 * (ship?.Crew ?? PrizeCrew(prize)) + 1.8 * (ship?.Guns ?? prize.Guns) * Effect(prize.Fittings, Fitting.FinePowder))
+        return (.55 * PrizeFightingCrew(prize) + 1.8 * (ship?.Guns ?? prize.Guns) * Effect(prize.Fittings, Fitting.FinePowder))
             * (ship?.Hull ?? prize.Hull) * (1 + .15 * skill);
     }
 
@@ -124,7 +124,7 @@ public sealed partial class Career
         ? 8 + 3 * cove.Shelter + 24 * CoveDefences.Battery + HideoutGuards.Sum(StationedMight)
         : 0;
 
-    private double HereDefence => HideoutDefence + (.55 * Player.Crew + 1.8 * Player.Guns) * Player.Hull
+    private double HereDefence => HideoutDefence + (.55 * Player.FightingCrew + 1.8 * Player.Guns) * Player.Hull
         + State.Prizes.Where(p => Skipper(p) is not null).Sum(StationedMight);
 
     public IReadOnlyList<string> HideoutLookout()

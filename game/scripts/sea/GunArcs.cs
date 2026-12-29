@@ -29,10 +29,10 @@ public partial class GunArcs : MeshInstance3D
         if (view.Ship.Fate != Fate.Afloat || view.Ship.Guns == 0) return;
         fan.SurfaceBegin(Mesh.PrimitiveType.Triangles);
         var ship = view.Ship;
-        var reach = (float)tuning.Shots[ship.Shot].Range;
+        var reach = (float)ship.ShotRange(tuning, ship.Shot);
         var colour = onTarget ? new Color("e0622f", ship.Ready ? 0.34f : 0.2f) : ship.Ready ? new Color("f3e7c9", 0.24f) : new Color(Ui.Ink, 0.10f);
         // A fan with no width could not be seen.
-        var arc = Math.Max(2, tuning.AimHelp + tuning.Spread * 0.5);
+        var arc = ship.AimArc(tuning);
         foreach (var side in Enum.GetValues<Side>())
         {
             Fan(view, side, arc, reach * (float)(ship.Loaded / ship.Guns), colour);

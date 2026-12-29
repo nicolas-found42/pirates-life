@@ -201,7 +201,7 @@ public sealed partial class Career
         var yields = Defiant(other) ? 0 : Math.Min(1, Flying.Caught + Flying.CaughtWord * State.Renown.Word / 100);
         if (luck.NextDouble() < yields * (1 - Rules.Tuning.Gunnery.YieldWhenOutnumbered / Math.Max(0.01, odds)))
         {
-            Note(LogKind.Battle, $"The {vessel.Name} gives up as you come alongside: {other.Crew:0} men against your {Player.Crew:0}.");
+            Note(LogKind.Battle, $"The {vessel.Name} gives up as you come alongside: {other.FightingCrew:0} men on deck against your {Player.FightingCrew:0}.");
             Take(other);
             return;
         }
@@ -219,7 +219,8 @@ public sealed partial class Career
         Scene = new Boarding(new BoardingSituation
         {
             Name = $"Alongside the {vessel.Name}",
-            Story = $"The hulls grind together{(fooled ? " before they have understood" : hidden ? " in the dark" : "")}. You have {Player.Crew:0} men, and {other.Crew:0} wait at her rail."
+            Story = $"The hulls grind together{(fooled ? " before they have understood" : hidden ? " in the dark" : "")}. You have {Player.FightingCrew:0} men on deck, and {other.FightingCrew:0} wait at her rail."
+                + (ReserveCrew > 0 ? $" {ReserveCrew:0} of your hands stay below." : "")
                 + (other.Hull < 0.5 ? " Her side is beaten in, and she will be hard to defend." : "")
                 + (WoundDays > 0 ? $" You are wounded. {BoardingLeader?.Name ?? "A senior hand"} leads in your place." : ""),
             Yours = yours, Theirs = theirs, Hidden = hidden, Suspicion = fooled ? Repute.LastLook : hidden ? 0.45 : 1,
@@ -230,7 +231,7 @@ public sealed partial class Career
     private BoardingSide Aboard(Ship ship) => new()
     {
         // A good crew of 4 counts in full, and a merchant's 1 fights a good deal worse.
-        Crew = Math.Clamp((int)ship.Crew, 1, 500), Morale = 0.5 + ship.Morale / 8, Officers = ship == Player ? BoardingStrength : 1 + DifficultyPressure * 2,
+        Crew = Math.Clamp((int)ship.FightingCrew, 1, 500), Morale = 0.5 + ship.Morale / 8, Officers = ship == Player ? BoardingStrength : 1 + DifficultyPressure * 2,
         Condition = 0.7 + 0.3 * ship.Hull, Guns = Math.Min(60, ship.Broadside),
     };
 
@@ -445,8 +446,10 @@ public sealed partial class Career
         {
             // The best of your prizes picks you up, with those who could swim.
             var next = State.Prizes.MaxBy(p => Rules.Ships[p.Kind].Crew)!;
-            var saved = Math.Min(Capacity(next.Kind, next.Fittings), PrizeCrew(next) + Math.Floor(Player.Crew * 0.4));
-            Mourn(Player.Crew * 0.6);
+            var prizeHands = PrizeCrew(next);
+            var rescued = Math.Min(CarryingCrewLimit(next.Kind, next.Fittings) - prizeHands, Math.Floor(Player.Crew * 0.4));
+            var saved = prizeHands + rescued;
+            Mourn(Player.Crew - rescued);
             var at = Player.Position;
             ClearTheSea();
             State.Prizes.Remove(next);

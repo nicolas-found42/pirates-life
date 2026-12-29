@@ -184,11 +184,9 @@ public partial class ShipDuel : SeaStage
     {
         switch (happened)
         {
-            case WorldEvent.BroadsideFired fired:
-                var view = ViewOf(fired.By);
-                var out_ = Vec2.FromBearing(fired.By.Heading + (fired.Side == Side.Port ? -90 : 90)).ToScene();
-                var along = Vec2.FromBearing(fired.By.Heading).ToScene();
-                for (var i = -1; i <= 1; i++) smoke.Burst(view.Position + Vector3.Up * 4 + out_ * 6 + along * i * 7, out_, 3);
+            case WorldEvent.CannonDischarged gun:
+                var discharge = Vec2.FromBearing(gun.By.Heading + (gun.Side == Side.Port ? -90 : 90)).ToScene();
+                smoke.Burst(gun.Position.ToScene(4) + discharge * 6, discharge, 1);
                 break;
             case WorldEvent.BallHit hit:
                 smoke.Burst(hit.Ball.Position.ToScene(5), -hit.Ball.Velocity.ToScene().Normalized(), 2, Rakes(hit) ? "e08a3c" : "8a6140", 0.55f);

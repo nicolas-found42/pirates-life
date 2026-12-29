@@ -27,15 +27,26 @@ public class GunneryTests
         var world = Face(100);
         var me = world.Ships[0];
         world.Step(new Command.Fire());
+        Assert.Equal(1, me.Tally.Balls);
+        Assert.True(world.Firing(me));
+        Assert.InRange(me.Loaded, 0, 0.01);
+        var sinceOpening = World.TickSeconds;
+        for (var tick = 0; tick < World.TicksPerSecond && world.Firing(me); tick++)
+        {
+            world.Step();
+            sinceOpening += World.TickSeconds;
+        }
         Assert.Equal(me.Class.Guns / 2, me.Tally.Balls);
-        Assert.True(me.Loaded < 1, "firing one side should empty both");
+        Assert.False(world.Firing(me));
 
-        // Three quarters of the way through, 9/16 of the guns are ready, and half of those go.
+        // Reloading began at the opening cannon. At three quarters, 9/16 of the guns are ready.
         var full = Guns.SecondsToLoad / me.Hands(Guns);
-        Wait(world, full * 0.75);
+        Assert.Equal(me.Guns * Math.Pow(sinceOpening / full, 2), me.Loaded, 10);
+        Wait(world, full * 0.75 - sinceOpening);
         Assert.InRange(me.Loaded, me.Guns * 0.54, me.Guns * 0.58);
         var before = me.Tally.Balls;
         world.Step(new Command.Fire());
+        for (var tick = 0; tick < World.TicksPerSecond && me.Tally.Balls < before + 3; tick++) world.Step();
         Assert.Equal(3, me.Tally.Balls - before);
 
         Wait(world, full - 0.1);
@@ -59,7 +70,69 @@ public class GunneryTests
         var world = Face(70);
         var me = world.Ships[0];
         world.Step(new Command.LoadShot(0, Shot.Grape), new Command.Fire());
+        Assert.Equal(1, me.Tally.Fired[Shot.Grape]);
+        Wait(world, 0.5);
         Assert.Equal(me.Class.Guns / 2, me.Tally.Fired[Shot.Grape]);
+    }
+
+    [Fact]
+    public void A_broadside_rolls_along_its_original_side_with_the_opening_shot_type()
+    {
+        var world = Face(120);
+        var me = world.Player;
+        var her = world.Ships[1];
+        world.Step(new Command.Fire());
+        var opening = Assert.Single(world.Events.OfType<WorldEvent.CannonDischarged>());
+        Assert.Equal(Side.Starboard, opening.Side);
+        var discharges = new List<(long Tick, WorldEvent.CannonDischarged Gun)> { (world.Tick, opening) };
+
+        // The target crosses to port. The next shot selection is chain, but these guns are already loaded.
+        me.MoveTo(new Vec2(0, 30), 0, 0);
+        her.MoveTo(new Vec2(-120, 30), 0, 0);
+        for (var tick = 0; tick < World.TicksPerSecond; tick++)
+        {
+            world.Step(new Command.LoadShot(0, Shot.Chain), new Command.Fire());
+            discharges.AddRange(world.Events.OfType<WorldEvent.CannonDischarged>().Select(gun => (world.Tick, gun)));
+        }
+
+        Assert.Equal(me.Class.Guns / 2, discharges.Count);
+        Assert.Equal(discharges.Count, discharges.Select(gun => gun.Tick).Distinct().Count());
+        Assert.All(discharges.Skip(1), gun =>
+        {
+            Assert.Equal(Side.Starboard, gun.Gun.Side);
+            Assert.Equal(Shot.Round, gun.Gun.Shot);
+            Assert.InRange(gun.Gun.Position.Z, 20, 45);
+        });
+        Assert.All(world.Balls, ball => Assert.True(ball.Velocity.X > 0));
+        Assert.Equal(1, me.Tally.Broadsides);
+        Assert.Equal(discharges.Count, me.Tally.Fired[Shot.Round]);
+        Assert.Equal(0, me.Tally.Fired[Shot.Chain]);
+        Assert.Equal(Shot.Chain, me.Shot);
+    }
+
+    [Theory]
+    [InlineData("struck")]
+    [InlineData("guns")]
+    [InlineData("removed")]
+    [InlineData("engagement")]
+    public void Cancelling_a_broadside_does_not_count_or_fire_the_remaining_guns(string outcome)
+    {
+        var world = Face(120);
+        var me = world.Player;
+        var her = world.Ships[1];
+        world.Step(new Command.Fire());
+        Assert.Equal(1, me.Tally.Balls);
+        switch (outcome)
+        {
+            case "struck": me.Fate = Fate.Struck; break;
+            case "guns": me.Fit(guns: 2); break;
+            case "removed": world.Remove(her); break;
+            case "engagement": world.EndEngagement(); break;
+        }
+
+        Wait(world, 1);
+        Assert.Equal(1, me.Tally.Balls);
+        Assert.Equal(1, me.Tally.Broadsides);
     }
 
     [Fact]
@@ -73,6 +146,25 @@ public class GunneryTests
         Assert.Equal(0, me.Loaded);
         Wait(world, 2);
         Assert.True(me.Loaded > 0);
+    }
+
+    [Fact]
+    public void A_gun_can_train_on_the_stern_when_the_centre_is_beyond_traverse()
+    {
+        var world = Face(100);
+        var me = world.Player;
+        var her = world.Ships[1];
+        her.MoveTo(new Vec2(100, -25), 0, 0);
+        var steadyGuns = Guns with { Spread = 0, UnaimedSpread = 0 };
+        world.Step(new Command.SetTuning(GameData.Tuning with { Gunnery = steadyGuns }));
+
+        Assert.True(world.Bears(me, her));
+        Assert.True(world.Fire(me, her));
+        var first = Assert.Single(world.Balls);
+        Assert.True(Angles.Between((her.Position - first.Position).Bearing, 90) > steadyGuns.AimHelp);
+        var stern = Gunnery.Lead(first.Position, her, -0.4, steadyGuns.Shots[Shot.Round].Speed);
+        Assert.Equal((stern - first.Position).Bearing, first.Velocity.Bearing, 6);
+        Assert.InRange(Angles.Between(first.Velocity.Bearing, 90), 1, steadyGuns.AimHelp);
     }
 
     [Fact]

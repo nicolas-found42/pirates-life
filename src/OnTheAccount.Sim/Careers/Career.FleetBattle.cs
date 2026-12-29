@@ -71,9 +71,13 @@ public sealed partial class Career
         if (prize.Order == FleetOrder.Withdraw && captain?.HesitatesToWithdraw == true)
             return "Withdraw ordered · captain hesitating";
         if (prize.Order == FleetOrder.Board && captain?.Fleet is { Target: { } target } plan)
-            return MayStorm(target, captain.Ship, plan.Skill, plan.Boarding)
-                ? $"Board · closing with the {NameOf(target)}"
-                : $"Board · weakening the {NameOf(target)}";
+        {
+            if (MayStorm(target, captain.Ship, plan.Skill, plan.Boarding))
+                return $"Board · closing with the {NameOf(target)}";
+            return captain.Ship.CanLoad(Shot.Chain) || captain.Ship.CanLoad(Shot.Grape)
+                ? $"Board · weakening the {NameOf(target)}"
+                : $"Board · waiting for the {NameOf(target)} to weaken (no chain or grape shot)";
+        }
         if (prize.Order == FleetOrder.Attack && captain?.Fleet is { Target: { } attacked })
             return $"Attack the {NameOf(attacked)}";
         if (prize.Order is FleetOrder.Attack or FleetOrder.Board && prize.Target is int id && World.Find(id) is { } chosen)
@@ -195,7 +199,7 @@ public sealed partial class Career
     // Boarding an afloat target needs both a damaged ship and an advantage in men. A struck ship can be secured.
     internal static bool MayStorm(Ship target, Ship by, int skill, double boarding) => !target.IsBattery && (target.Fate == Fate.Struck
         || target.Fate == Fate.Afloat && (target.Sails <= 0.55 || target.Hull <= 0.55 || target.CrewShare <= 0.5)
-        && by.Crew * boarding * (1 + (skill - 1) * 0.15) >= target.Crew * 1.2);
+        && by.FightingCrew * boarding * (1 + (skill - 1) * 0.15) >= target.FightingCrew * 1.2);
 
     private bool FleetContact(Ship one, Ship other) => StormFrom(one, other) || StormFrom(other, one);
 
@@ -211,9 +215,10 @@ public sealed partial class Career
 
         if (target.Fate != Fate.Struck)
         {
-            var dead = Math.Min(Math.Max(0, by.Crew - 1), Math.Ceiling(target.Crew * (0.29 - orders.Skill * 0.04)));
+            var dead = Math.Min(Math.Max(0, by.FightingCrew - 1), Math.Ceiling(target.FightingCrew * (0.29 - orders.Skill * 0.04)));
+            var defending = Math.Ceiling((by.FightingCrew - dead) * 0.17);
             by.Fit(crew: by.Crew - dead);
-            target.Fit(crew: Math.Max(1, target.Crew - Math.Ceiling(by.Crew * 0.17)));
+            target.Fit(crew: Math.Max(1, target.Crew - defending));
             Mourn(dead);
             if (dead > 0) Note(LogKind.Battle, $"The {prize.Name} lost {dead:0} men going aboard.");
         }

@@ -110,7 +110,8 @@ public sealed record SailingTuning
 
 /// <summary>Modifiers derived from a ship's fittings and the officers serving aboard her.</summary>
 internal readonly record struct ShipEffects(double Sailing, double SailWork, double HullGuard,
-    double Reloading, double Powder, double CasualtyShare, int Berths, double Aiming = 1)
+    double Reloading, double Powder, double CasualtyShare, int Berths, double Aiming = 1,
+    double Turning = 1, double Range = 1, bool ChainShot = true, bool GrapeShot = true)
 {
     public static ShipEffects Ordinary { get; } = new(1, 1, 1, 1, 1, 1, 0);
 }
@@ -158,12 +159,14 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     /// <summary>True while the bow is too close to the wind for the sails to fill.</summary>
     public bool InIrons { get; private set; }
 
-    internal void Move(SailingTuning tuning, GunneryTuning gunnery, SeaData sea, double windFrom, double windStrength, double speedScale, double agility, double seconds, Vec2 current = default)
+    internal readonly record struct RockImpact(LandmarkData Landmark, double HullLost);
+
+    internal RockImpact? Move(SailingTuning tuning, GunneryTuning gunnery, SeaData sea, double windFrom, double windStrength, double speedScale, double agility, double seconds, Vec2 current = default)
     {
         if (Fate == Fate.Sunk)
         {
             Speed = TurnSpeed = 0;
-            return;
+            return null;
         }
 
         var quick = seconds * agility;
@@ -182,7 +185,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
         var target = Fate == Fate.Struck ? 0 : Class.Speed * share * (1 + (tuning.ReducedSailSpeed - 1) * reduced);
         var turning = Speed < 0
             ? tuning.FallOff * (Angles.Wrap180(Heading - windFrom) < 0 ? -1 : 1)
-            : Helm * Class.Turning * (Speed + tuning.Steerage) / (Class.Speed + tuning.Steerage)
+            : Helm * Class.Turning * Effects.Turning * (Speed + tuning.Steerage) / (Class.Speed + tuning.Steerage)
                 * (1 + (Class.ReducedTurning - 1) * reduced * Sails);
 
         if (InShoals)
@@ -203,10 +206,22 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
         Speed += (target - Speed) * speedEase;
         TurnSpeed += (turning - TurnSpeed) * helmEase;
         Heading = Angles.Wrap360(Heading + TurnSpeed * quick * (InIrons && Helm != 0 ? tuning.TurningInIrons : 1));
+        var from = Position;
         Position += current * (speedScale * seconds);
         Position += Vec2.FromBearing(Speed < 0 ? windFrom + 180 : Heading, Math.Abs(Speed) * speedScale * seconds);
+        RockImpact? struck = null;
+        if (sea.Chart?.StrikeRock(from, Position, Class.Length * 0.5) is { } contact)
+        {
+            Position = contact.Position;
+            var impact = Math.Min(contact.InwardMetres / (speedScale * seconds * Class.Speed), 1);
+            var hull = Hull;
+            Batter(0, .14 * impact * impact);
+            Speed = 0;
+            if (Hull < hull) struck = new RockImpact(contact.Landmark, hull - Hull);
+        }
         StayAfloat(sea);
         if (InShoals && Class.Draught == Draught.Deep) Batter(0, tuning.DeepShoalHarm * Math.Abs(Speed) / Class.Speed * quick);
+        return struck;
     }
 
     /// <summary>Damage from the sea instead of an enemy. It can cripple a ship but never sink her.</summary>
@@ -230,7 +245,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     {
         var goal = Sail == Sail.Full ? 1.0 : 0;
         var work = (goal > SailSet ? tuning.SetSailWork : tuning.ReduceSailWork) * Class.MinCrew;
-        var step = work <= 0 ? 1 : seconds * (Crew + 1) / work * Effects.SailWork;
+        var step = work <= 0 ? 1 : seconds * (FightingCrew + 1) / work * Effects.SailWork;
         SailSet = goal > SailSet ? Math.Min(goal, SailSet + step) : Math.Max(goal, SailSet - step);
     }
 

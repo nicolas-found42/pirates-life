@@ -88,10 +88,6 @@ public sealed partial class Career
     /// <summary>The opening fleet includes laden ships due in from Europe. Replacements also sail in from abroad.</summary>
     private void Launch(Nation nation, Trade trade, bool first)
     {
-        var names = Rules.Data.ShipNames[nation];
-        var taken = State.Vessels.Select(v => v.Name).Concat(State.Prizes.Select(p => p.Name))
-            .Concat(State.Cruises.Select(c => c.Prize.Name)).ToHashSet();
-        var free = names.Where(n => !taken.Contains(n)).ToArray();
         var kind = PickKind(trade, nation);
         var tempers = Rules.Temperaments.Where(t => t.Value.Trades.Contains(trade)).Select(t => t.Key).ToArray();
         var temper = Pick(tempers);
@@ -102,13 +98,34 @@ public sealed partial class Career
             ? home : Pick([.. Rules.Chart.Map.Passages.Keys]);
         var vessel = new Vessel
         {
-            Id = State.NextVessel++, Name = free.Length > 0 ? Pick(free) : $"{Pick(names)} {State.NextVessel}", Kind = kind, Nation = nation, Trade = trade, Temper = temper,
+            Id = State.NextVessel++, Name = NewShipName(nation, trade), Kind = kind, Nation = nation, Trade = trade, Temper = temper,
             Wits = Resolve(), From = from, To = from, Way = [], Along = 0, Position = Rules.Chart.Places[from], Cargo = [], Gold = Gold(trade, kind),
             Crew = Math.Max(shipClass.MinCrew, Math.Round(Aboard(FullCrew(trade, shipClass)))), Guns = (int)Math.Ceiling(Aboard(shipClass.Guns) / 2) * 2, Hull = 1, Sails = 1,
             SailsOn = Day + (first ? luck.Range(0, 20) : 0), Lying = true, Ship = -1,
         };
         State.Vessels.Add(vessel);
         if (!first && trade == Trade.Pirate) FillRivalBerths(opening: false);
+    }
+
+    private string NewShipName(Nation nation, Trade trade)
+    {
+        var names = Rules.Data.ShipNames[nation][trade];
+        var taken = State.Vessels.Select(v => v.Name)
+            .Concat(State.Prizes.Select(p => p.Name))
+            .Concat(State.Cruises.Select(c => c.Prize.Name))
+            .Concat(State.Hideout.Berths.Select(p => p.Name))
+            .Concat(HideoutGuards.Select(p => p.Name))
+            .Concat(Rules.Data.Rivals.Cast.Values.Select(r => r.Ship))
+            .Concat(Rules.Data.Fugitives.Values.Select(f => f.Ship))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        taken.Add(State.Flagship);
+        var free = names.Where(n => !taken.Contains(n)).ToArray();
+        // Keep one draw per launch at the same point in the career's random stream.
+        if (free.Length > 0) return Pick(free);
+        var root = Pick(names);
+        var suffix = State.NextVessel;
+        while (taken.Contains($"{root} {suffix}")) suffix++;
+        return $"{root} {suffix}";
     }
 
     /// <summary>How much it takes before a crew is sure that something is wrong.</summary>

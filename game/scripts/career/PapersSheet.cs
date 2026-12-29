@@ -58,11 +58,13 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         Choice("Caribbean chronicle · News and relief", () => Pile.Open(new HistorySheet(Stage)));
         Rule();
         Write($"The {Career.State.Flagship}, your flagship", 24);
-        Write($"{kind.Name}. {kind.Draught switch { Draught.Shallow => "She draws little water and can cross the shallows", Draught.Medium => "The shallows slow her", _ => "The shallows slow her badly and hurt her" }}. Holds {kind.Hold:0} tons and {Career.BerthLimit} men, and needs {kind.MinCrew} to sail.", 17);
+        Write($"{kind.Name}. {kind.Draught switch { Draught.Shallow => "She draws little water and can cross the shallows", Draught.Medium => "The shallows slow her", _ => "The shallows slow her badly and hurt her" }}. Carries {kind.Hold:0} tons before making room for reserves, and needs {kind.MinCrew} hands to sail.", 17);
         Gauge("Hull", me.Hull, $"{me.Hull:P0}", me.Hull > 0.4 ? Ui.Green : Ui.Red);
         Gauge("Sails", me.Sails, $"{me.Sails:P0}", me.Sails > 0.4 ? Ui.Green : Ui.Red);
         Gauge("Guns", (double)me.Guns / kind.Guns, $"{me.Guns} of {kind.Guns}", Ui.Green);
-        Gauge("Crew", me.Crew / Career.BerthLimit, $"{me.Crew:0} of {Career.BerthLimit}", Ui.Green);
+        Gauge("Crew on deck", me.CrewShare, $"{me.FightingCrew:0} of {Career.BerthLimit} can fight", Ui.Green);
+        if (Career.ReserveCrew > 0)
+            Write($"{me.Crew:0} hands aboard, including {Career.ReserveCrew:0} reserves below. They take {Career.ReserveCrew * OnTheAccount.Sim.Career.TonsPerReserve:0.#} tons of cargo space.", 17);
         Write("Hold:  " + (Career.Laden < 0.5 ? "empty" : string.Join(",  ", Career.Goods.Where(g => Career.Company.Cargo[g] >= 0.5).Select(g => $"{Career.Company.Cargo[g]:0} t {Career.Rules.Data.Goods[g].Name.ToLowerInvariant()}"))) + ".", 17);
         Rule();
         if (Career.State.Prizes.Count == 0) Write("You have no prizes with you.", 17, Ui.Faded);

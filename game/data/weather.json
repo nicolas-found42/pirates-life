@@ -14,5 +14,9 @@
   "coreWind": 2,
   "sailsPerSecond": 0.035,
   "hullPerSecond": 0.012,
+  "fairClearSeconds": 85,
+  "fairSeconds": 75,
+  "fairRadius": 240,
+  "fairWind": 1.32,
   "reducedSailHarm": 0.25
 }

@@ -16,6 +16,14 @@ public sealed record Livery(Color Stripe, Texture2D Flag)
 public partial class ShipView : Node3D
 {
     private const int WakePoints = 60;
+    private const float MastFallSeconds = 1.65f;
+    private static readonly CylinderMesh SpareStaff = new()
+    {
+        TopRadius = 0.075f, BottomRadius = 0.11f, Height = 1, RadialSegments = 6, Rings = 0,
+        Material = new StandardMaterial3D { AlbedoColor = new Color("75533c"), Roughness = 0.88f },
+    };
+
+    private enum RigState { Standing, Falling, Down }
 
     private sealed record Canvas(Node3D Yard, Node3D Whole, Node3D Torn, string Kind);
 
@@ -36,12 +44,15 @@ public partial class ShipView : Node3D
     private double headingBefore, headingAfter;
     private float swing, fill = 1, heel, sunk, set = 1;
     private bool surrendered;
+    private bool dismasted;
+    private float fallUntil, fallSide = 1, lastShown = float.NegativeInfinity;
 
     public ShipView(Ship ship, string kind, Livery livery)
     {
         this.ship = ship;
         this.kind = kind;
         this.livery = livery;
+        dismasted = ship.Dismasted;
         Remember();
         Remember();
     }
@@ -126,7 +137,9 @@ public partial class ShipView : Node3D
         var dressed = distance > 480 ? far : near;
         (near.Root.Visible, far.Root.Visible) = (dressed == near, dressed == far);
 
-        // Sails tear and then go as the rigging is cut up, always leaving a scrap to steer by.
+        ShowRig(dressed, beam, clock, delta);
+
+        // The damaged rig sheds most of its canvas before it goes over the side.
         var canvas = dressed.Sails;
         for (var i = 0; i < canvas.Length; i++)
         {
@@ -151,7 +164,48 @@ public partial class ShipView : Node3D
 
         Trim(canvas, side, share, clock, delta);
         dressed.Flag.Rotation = new Vector3(0, Mathf.DegToRad(180 - side) + Mathf.Sin(clock * 9) * 0.12f, 0);
+        if (dressed.RigCondition == RigState.Falling)
+            dressed.Flag.Basis = dressed.Rig.Basis * dressed.Flag.Basis;
         DrawWake();
+    }
+
+    private void ShowRig(Dressed dressed, float beam, float clock, float delta)
+    {
+        if (dismasted != ship.Dismasted)
+        {
+            dismasted = ship.Dismasted;
+            // A distant ship seen again after the damage already has her rig overboard.
+            var onScreen = clock - lastShown <= delta + 0.002f;
+            fallUntil = dismasted && onScreen ? clock + MastFallSeconds : clock;
+            fallSide = beam < 0 ? -1 : 1;
+        }
+        lastShown = clock;
+
+        var condition = !dismasted ? RigState.Standing : clock < fallUntil ? RigState.Falling : RigState.Down;
+        if (dressed.RigCondition != condition)
+        {
+            dressed.RigCondition = condition;
+            dressed.Rig.Visible = condition != RigState.Down;
+            dressed.Staff.Visible = condition == RigState.Down;
+            dressed.Flag.Scale = condition == RigState.Down ? Vector3.One * 0.64f : Vector3.One;
+            if (condition == RigState.Standing)
+            {
+                dressed.Rig.Position = dressed.RigRest;
+                dressed.Rig.Rotation = Vector3.Zero;
+                dressed.Flag.Position = dressed.FlagRest;
+            }
+            else if (condition == RigState.Down)
+                dressed.Flag.Position = dressed.Staff.Position + Vector3.Up * (dressed.Staff.Scale.Y * 0.5f);
+        }
+        if (condition != RigState.Falling) return;
+
+        var progress = Mathf.Clamp(1 - (fallUntil - clock) / MastFallSeconds, 0, 1);
+        var settle = Mathf.Max(0, (progress - 0.58f) / 0.42f);
+        var length = (float)ship.Class.Length;
+        // The stays pull the yards with the masts as the connected rig tips, breaks free and sinks.
+        dressed.Rig.Rotation = new Vector3(-0.16f, 0, fallSide * 1.85f) * progress * progress;
+        dressed.Rig.Position = dressed.RigRest + new Vector3(-fallSide * length * 0.19f, -length * 0.56f, 0) * settle * settle;
+        dressed.Flag.Position = dressed.Rig.Transform * (dressed.FlagRest - dressed.RigRest);
     }
 
     private void Trim(Canvas[] canvas, float side, float share, float clock, float delta)
@@ -229,6 +283,11 @@ public partial class ShipView : Node3D
     {
         public required Node3D Root { get; init; }
         public required Canvas[] Sails { get; init; }
+        public required Node3D Rig { get; init; }
+        public required Vector3 RigRest { get; init; }
+        public required MeshInstance3D Staff { get; init; }
+        public required Vector3 FlagRest { get; init; }
+        public RigState RigCondition { get; set; }
         public required Node3D Flag { get; init; }
         public required Node3D[] Wrecks { get; init; }
     }
@@ -245,9 +304,31 @@ public partial class ShipView : Node3D
             found.Add(new Canvas(yard, yard.GetNode<Node3D>($"Sail_{i}"), yard.GetNode<Node3D>($"Torn_{i}"), kind));
         }
 
+        var flag = (Node3D)root.FindChild("Flag", owned: false);
+        if (flag.GetParent() != root) flag.Reparent(root);
+        var length = (float)ship.Class.Length;
+        var rig = new Node3D { Position = new Vector3(0, length * 0.12f, flag.Position.Z) };
+        root.AddChild(rig);
+        root.FindChild("Rigging", owned: false).Reparent(rig);
+        foreach (var canvas in found)
+        {
+            // A jib's stay gives its hinge the right angle. Keep both parts together.
+            var support = canvas.Kind == "jib" ? canvas.Yard.GetParent<Node3D>() : canvas.Yard;
+            support.Reparent(rig);
+        }
+        var staff = new MeshInstance3D
+        {
+            Mesh = SpareStaff,
+            Position = new Vector3(0, length * 0.16f, flag.Position.Z),
+            Scale = new Vector3(1, length * 0.22f, 1),
+            Visible = false,
+        };
+        root.AddChild(staff);
         var dressed = new Dressed
         {
-            Root = root, Sails = [.. found], Flag = (Node3D)root.FindChild("Flag", owned: false), Wrecks = [.. Enumerable.Range(0, 3).Select(i => (Node3D)root.FindChild($"Wreck_{i}", owned: false))],
+            Root = root, Sails = [.. found], Flag = flag, FlagRest = flag.Position,
+            Rig = rig, RigRest = rig.Position, Staff = staff,
+            Wrecks = [.. Enumerable.Range(0, 3).Select(i => (Node3D)root.FindChild($"Wreck_{i}", owned: false))],
         };
         Fly(dressed, livery.Flag);
         return dressed;

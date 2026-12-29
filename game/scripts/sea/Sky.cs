@@ -1,4 +1,5 @@
 using Godot;
+using OnTheAccount.Sim;
 
 namespace OnTheAccount.Game;
 
@@ -15,6 +16,7 @@ public partial class Sky : Node3D
     };
     private readonly DirectionalLight3D sun = new() { ShadowEnabled = true, DirectionalShadowMaxDistance = 1100, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits };
     private GpuParticles3D rain = null!;
+    private MeshInstance3D paleCloud = null!, darkCloud = null!;
     private float darkness, fury, clearness = 1, flash, untilFlash = 4;
 
     /// <summary>Raised when lightning strikes, with seconds until its thunder.</summary>
@@ -50,7 +52,83 @@ public partial class Sky : Node3D
             },
         };
         AddChild(rain);
+        var cloud = CloudTexture();
+        paleCloud = AddCloud(cloud);
+        darkCloud = AddCloud(cloud);
         Show(0.3f, 0, 0, 1, Vector3.Zero, 10);
+    }
+
+    private MeshInstance3D AddCloud(Texture2D texture)
+    {
+        var cloud = new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(2, 1) },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoTexture = texture,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+                BillboardKeepScale = true,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        AddChild(cloud);
+        return cloud;
+    }
+
+    /// <summary>Shows each cloud over the patch of sea its winds affect.</summary>
+    public void ShowClouds(Weather? weather)
+    {
+        SetCloud(paleCloud, weather?.FairSquall, new Color("eff9fa"), .42f);
+        SetCloud(darkCloud, weather?.Storm, new Color("596778"), .52f);
+    }
+
+    private void SetCloud(MeshInstance3D view, Storm? cloud, Color colour, float altitude)
+    {
+        view.Visible = cloud is { Power: > 0 };
+        if (cloud is null || !view.Visible) return;
+        var radius = (float)cloud.Radius;
+        view.Position = cloud.Position.ToScene(radius * altitude + 22);
+        view.Scale = new Vector3(radius, radius * .65f, radius);
+        var light = colour.Lerp(new Color("516683"), darkness * .64f);
+        ((StandardMaterial3D)view.MaterialOverride).AlbedoColor = new Color(light, (float)cloud.Power * .95f);
+    }
+
+    private static readonly (float X, float Y, float Width, float Height)[] Billows =
+    [
+        (-.72f, .05f, .24f, .19f), (-.54f, .13f, .33f, .28f),
+        (-.25f, .02f, .32f, .39f), (-.02f, -.02f, .39f, .49f),
+        (.25f, -.16f, .38f, .51f), (.52f, .04f, .34f, .35f),
+        (.72f, .08f, .23f, .24f), (.89f, .14f, .10f, .14f),
+    ];
+
+    private static Texture2D CloudTexture()
+    {
+        const int width = 256, height = 128;
+        var pixels = new byte[width * height * 4];
+        var noise = new FastNoiseLite { Seed = 43171, Frequency = .047f, FractalOctaves = 4 };
+        for (var row = 0; row < height; row++)
+        for (var col = 0; col < width; col++)
+        {
+            var x = 2f * col / (width - 1) - 1;
+            var y = 2f * row / (height - 1) - 1;
+            var billow = 0f;
+            foreach (var (cx, cy, dx, dy) in Billows)
+            {
+                var u = (x - cx) / dx;
+                var v = (y - cy) / dy;
+                billow = Mathf.Max(billow, 1 - Mathf.Sqrt(u * u + v * v));
+            }
+            var grain = noise.GetNoise2D(col, row);
+            var edge = Mathf.SmoothStep(.0f, .23f, billow + grain * .24f - .04f);
+            var shade = Mathf.Clamp(.84f - y * .29f + .16f * grain + .1f * billow, .58f, 1);
+            var pixel = (row * width + col) * 4;
+            pixels[pixel] = pixels[pixel + 1] = pixels[pixel + 2] = (byte)(shade * 255);
+            pixels[pixel + 3] = (byte)(edge * 255);
+        }
+        return ImageTexture.CreateFromImage(Image.CreateFromData(width, height, false, Image.Format.Rgba8, pixels));
     }
 
     /// <param name="hour">0 to 1 from one sunrise to the next.</param>

@@ -14,6 +14,8 @@ public partial class FittingsSheet(CareerStage stage, Prize? prize = null) : Car
     protected override void Fill()
     {
         var installed = prize?.Fittings ?? Career.State.Fittings;
+        var ammunition = Enum.GetValues<Shot>().Where(shot => Career.MissingShotFitting(shot, prize) is null);
+        Write($"Ammunition aboard · {string.Join(" · ", ammunition)}", 18);
         if (installed.Count > 0)
         {
             Write("Aboard", 22);
@@ -28,7 +30,10 @@ public partial class FittingsSheet(CareerStage stage, Prize? prize = null) : Car
             Write("At this yard", 22);
             Write($"Fittings come from your own {Career.Company.Fortune:N0} pesos.", 17, Ui.Faded);
             foreach (var item in offers)
-                Choice($"{Career.FittingName(item)} · {Career.FittingCost(item, prize):N0} pesos\n{Career.FittingEffect(item, prize)}. {Career.FittingDays(item)} days.", () => Say(Career.FitShip(item, prize), "stamp"), Career.CannotFit(item, prize));
+            {
+                var days = Career.FittingDays(item);
+                Choice($"{Career.FittingName(item)} · {Career.FittingCost(item, prize):N0} pesos\n{Career.FittingEffect(item, prize)}. {days} {(days == 1 ? "day" : "days")}.", () => Say(Career.FitShip(item, prize), "stamp"), Career.CannotFit(item, prize));
+            }
         }
         else
         {

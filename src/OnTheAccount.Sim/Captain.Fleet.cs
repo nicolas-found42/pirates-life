@@ -41,7 +41,7 @@ public sealed partial class Captain
             var threat = enemy.Position - world.Player.Position;
             var distance = Math.Min(160 + 18 * orders.Station, threat.Length * (0.36 + 0.07 * orders.Station));
             var station = world.Player.Position + Vec2.FromBearing(threat.Bearing, distance);
-            if ((station - Ship.Position).Length < 38) TryFleetFire(world, enemy, enemy.IsBattery ? Shot.Round : Shot.Chain);
+            if ((station - Ship.Position).Length < 38) TryFleetFire(world, enemy, enemy.IsBattery || !Ship.CanLoad(Shot.Chain) ? Shot.Round : Shot.Chain);
             KeepFleetStation(world, station, seconds);
             return;
         }
@@ -65,8 +65,9 @@ public sealed partial class Captain
             Disposition.Reckless => 70,
             _ => 105,
         };
+        if (!Ship.CanLoad(shot)) shot = Ship.CanLoad(Shot.Grape) ? Shot.Grape : Ship.CanLoad(Shot.Chain) ? Shot.Chain : Shot.Round;
         if (board && shot == Shot.Grape) preferred = Math.Min(preferred, 70);
-        var reach = tuning.Shots[shot].Range;
+        var reach = Ship.ShotRange(tuning, shot);
         Ship.Shot = gap <= reach ? shot : Shot.Round;
         untilThought -= seconds;
         if (untilThought <= 0)
@@ -79,7 +80,7 @@ public sealed partial class Captain
         Ship.Helm = Math.Clamp(Angles.Wrap180(fleetHeading - Ship.Heading) / 20, -1, 1);
         Ship.Sail = gap < preferred && Ship.Class.ReducedTurning > 1.2 ? Sail.Reduced : Sail.Full;
 
-        if (board && gap > reach) return; // A boarding order preserves the hull.
+        if (board && (shot == Shot.Round || gap > reach)) return; // A boarding order preserves the hull.
         TryFleetFire(world, enemy, Ship.Shot);
     }
 
@@ -98,7 +99,7 @@ public sealed partial class Captain
 
     private bool TryFleetFire(World world, Ship enemy, Shot shot)
     {
-        if (enemy.Fate != Fate.Afloat || !Ship.Ready || (enemy.Position - Ship.Position).Length > world.Tuning.Gunnery.Shots[shot].Range)
+        if (!Ship.CanLoad(shot) || enemy.Fate != Fate.Afloat || !Ship.Ready || (enemy.Position - Ship.Position).Length > Ship.ShotRange(world.Tuning.Gunnery, shot))
             return false;
         Ship.Shot = shot;
         return world.Bears(Ship, enemy) && world.Fire(Ship, enemy);

@@ -18,6 +18,6 @@ public sealed partial class Career
     {
         World.EnemyAccuracy = 1 + DifficultyPressure * 2;
         World.EnemyReloading = 1 + DifficultyPressure * 2;
-        EquipFleet();
+        EquipFleet(refreshAll: true);
     }
 }

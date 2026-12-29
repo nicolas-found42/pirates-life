@@ -207,6 +207,7 @@ public partial class CareerHud(CareerStage stage) : Control
         food.AddThemeColorOverride("font_color", months < 1.5 ? Ui.Red : Ui.Ink);
         var heading = Career.MoraleTarget - company.Morale;
         crew.Text = $"{Career.Men:0} men, {Career.Mood.ToString().ToLowerInvariant()}{(heading > 4 ? " ▲" : heading < -4 ? " ▼" : "")}{(Options.Now.Figures ? $" ({company.Morale:0} → {Career.MoraleTarget:0})" : "")}";
+        if (Career.ReserveCrew > 0) crew.Text += $"\n{Player.FightingCrew:0} on deck, {Career.ReserveCrew:0} in reserve";
         crew.AddThemeColorOverride("font_color", Career.Mood <= Mood.Unhappy ? Ui.Red : Ui.Ink);
         share.Text = $"Share {Career.EachHas:N0}   Expected {Career.EachExpects:N0}";
 
@@ -306,6 +307,7 @@ public partial class CareerHud(CareerStage stage) : Control
         sailing.Text = $"{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}\n"
             + $"{(Player.InIrons ? "In irons! Bear away" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely moving", < 0.55 => "Slow", < 0.85 => "Good speed", _ => "Flying" })}\n"
             + $"{(wind < 0.7 ? "Light airs" : wind < 1.2 ? "Fair breeze" : wind < 1.6 ? "Strong wind" : "Gale")} from the {CareerStage.Compass(World.Wind.From)}"
+            + (World.Weather?.FairSquall is { } cloud && cloud.Power * cloud.DepthAt(Player.Position) > 0.02 ? "\nWhite squall · extra speed" : "")
             + (flow.Length > .4 ? $"\nCurrent {CareerStage.Compass(flow.Bearing)} {flow.Length:0.#} m/s" : "")
             + (stage.Course is { } to ? $"\nTo {Career.PlaceName(to)}:\n{ChartSheet.TravelTime(Career, to)}" : "")
             + (Options.Now.Figures ? $"\n{Player.Speed:0.0} of {Player.Class.Speed:0.0} m/s\nWind ×{wind:0.0#}" : "");
@@ -324,19 +326,37 @@ public partial class CareerHud(CareerStage stage) : Control
     private void ShowGuns()
     {
         var fight = World.Engagement;
-        guns.Visible = fight is not null || stage.Target is { } near && stage.Gap(near) < 260;
+        guns.Visible = fight is not null || stage.Target is { } near && stage.Gap(near) < Math.Max(260, Player.ShotRange(World.Tuning.Gunnery, Player.Shot));
         if (!guns.Visible) return;
         foreach (var shot in Enum.GetValues<Shot>())
         {
             shotNames[(int)shot].AddThemeColorOverride("font_color", Player.Shot == shot ? Ui.Red : Ui.Faded);
             var name = $"{(Player.Shot == shot ? "▶ " : "")}[shot_{shot.ToString().ToLowerInvariant()}] {shot}";
+            if (!Player.CanLoad(shot)) name = $"{shot} · unfitted";
             shotNames[(int)shot].Say(name, name);
         }
 
-        var reach = World.Tuning.Gunnery.Shots[Player.Shot].Range;
+        var reach = Player.ShotRange(World.Tuning.Gunnery, Player.Shot);
         var gap = stage.Target is { } her ? stage.Gap(her) : 0;
-        loaded.Text = $"{(int)Player.Loaded} of {Player.Guns} loaded" + (Player.ChangingSail && !Player.Ready ? ", waiting for the sails"
+        loaded.Text = World.Firing(Player) ? "Firing broadside…" : $"{(int)Player.Loaded} of {Player.Guns} loaded" + (Player.ChangingSail && !Player.Ready ? ", waiting for the sails"
             : gap > reach ? $".  {gap:0} m off, range {reach:0} m" : Player.Ready ? ".  Ready" : "");
+        if (fight is not null)
+        {
+            var distance = fight.EscapeDistance(World.Tuning.Engagement, World.Clearness);
+            foreach (var enemy in fight.Opponents)
+                if (enemy.Battery is { } fort) distance = Math.Max(distance, fort.Range + 45);
+            if (fight.Flotsam.MinBy(item => (item.Position - Player.Position).Length) is { } nearest)
+            {
+                var offset = nearest.Position - Player.Position;
+                var task = nearest.Kind == FlotsamKind.Barrel ? $"Barrel · {Flotsam.Gold} pesos"
+                    : Career.Berths > 0 ? "Rescue a sailor" : "Sailor · no room aboard";
+                loaded.Text += $"\n{task} · {offset.Length:0} m {CareerStage.Compass(offset.Bearing)}";
+            }
+            else if (fight.ApartFor > 0)
+                loaded.Text += $"\nBreaking away · {Math.Ceiling(World.Tuning.Engagement.EscapeSeconds - fight.ApartFor)} s";
+            else if (gap > reach)
+                loaded.Text += $"\nBreak away beyond {distance:0} m · hold fire";
+        }
         load.Value = Player.Guns == 0 ? 0 : Player.Loaded / Player.Guns;
     }
 
@@ -415,7 +435,7 @@ public partial class CareerHud(CareerStage stage) : Control
         if (Player.Sail == Sail.Reduced && !learnt.Contains("sail")) stage.Learn("sail");
         var text = !Options.Now.Teaching ? ""
             : Career.Bombarding is not null ? "Round shot breaks the battery. The dashed edge marks its reach. Keep clear of the shoals."
-            : World.Engagement is not null ? learnt.Contains("fight") ? "" : "[fire] fires a broadside. Chain hits sails, grape hits crew. Touch hulls to board."
+            : World.Engagement is not null ? learnt.Contains("fight") ? "" : "[fire] fires a broadside. Fit chain for sails or grape for crew. Sail over swimmers and gold. Touch hulls to board."
             : !learnt.Contains("steer") ? "[helm_port] and [helm_starboard] steer. The green lobe on the dial shows which headings are fast in this wind"
             : !learnt.Contains("chart") ? "[chart] opens the chart. Choose somewhere to go, and the gold mark on the dial points the way"
             : !learnt.Contains("sail") && World.Tick > 60 * 30 ? "[sail_reduced] takes in sail, for storms and tight corners. [sail_full] sets it again"

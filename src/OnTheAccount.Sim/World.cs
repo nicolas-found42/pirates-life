@@ -14,7 +14,7 @@ public abstract record Command
     public sealed record ReleaseWind : Command;
 
     /// <summary>Puts a storm somewhere at once, or sets the time of day. For trying things out.</summary>
-    public sealed record Brew(Vec2 At, double Radius, double Seconds) : Command;
+    public sealed record Brew(Vec2 At, double Radius, double Seconds, bool Fair = false) : Command;
     public sealed record SetHour(double Hour) : Command;
 
     /// <summary>The player starts an engagement with a ship in reach, by chasing it or by firing.</summary>
@@ -81,7 +81,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
 
     public Wind Wind { get; } = new(tuning.Wind);
     /// <summary>Storms and the time of day. Null where there is only fair weather and daylight.</summary>
-    public Weather? Weather { get; } = weather is null ? null : new Weather(weather);
+    public Weather? Weather { get; } = weather is null ? null : new Weather(weather, seed);
     public Engagement? Engagement { get; private set; }
 
     /// <summary>The player's ship is the first.</summary>
@@ -119,6 +119,8 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         ships.Add(ship);
         return ship;
     }
+
+    public bool Firing(Ship ship) => gunnery.IsFiring(ship);
 
     public Ship? Find(int id)
     {
@@ -188,8 +190,9 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
         foreach (var ship in ships)
         {
             if (ship.IsBattery) continue;
-            ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), speedScale, agility, TickSeconds,
+            var rock = ship.Move(Tuning.Sailing, Tuning.Gunnery, Sea, Wind.From, WindAt(ship.Position), speedScale, agility, TickSeconds,
                 startYear.HasValue && Sea.Chart is { } chart ? Passage.Current(chart, ship.Position) : default);
+            if (rock is { HullLost: >= .005 } hit) events.Add(new WorldEvent.RockStruck(ship, hit.Landmark, hit.HullLost));
             if (Weather is null) continue;
             var allowance = ship == Player ? StormEdgeAllowance : 0;
             var harm = Weather.HarmAt(ship.Position, allowance);
@@ -200,8 +203,9 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
 
         if (battlePace > 0.5) Battle();
 
-        if (Engagement is null || !Engagement.Step(ships[0], Tuning.Engagement, Clearness, TickSeconds)) return;
-        EndEngagement();
+        if (Engagement is null) return;
+        Engagement.Observe(events, Wind.From, TickSeconds);
+        if (Engagement.Step(Player, Tuning.Engagement, Clearness, TickSeconds)) EndEngagement();
     }
 
     internal void EndEngagement()
@@ -239,7 +243,7 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     {
         if (!CanStartBatteryEngagement || !fort.IsBattery || !ships.Contains(fort))
             throw new InvalidOperationException("Cannot start the harbour battle.");
-        Engagement = new Engagement(Player, withGunfire: true);
+        Engagement = new Engagement(Player, withGunfire: true, random.State);
         Engagement.Join(fort);
         Clock = ClockSpeed.Engagement;
         return Engagement;
@@ -324,14 +328,14 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
 
     private void Engage(Ship by, Ship opponent, bool withGunfire)
     {
-        var reach = withGunfire ? Tuning.Engagement.FireRange : Tuning.Engagement.CommitRange * Clearness;
+        var reach = withGunfire ? by.OpeningRange(Tuning.Engagement) : Tuning.Engagement.CommitRange * Clearness;
         if ((opponent.Position - ships[0].Position).Length > reach || opponent == Player || opponent.IsBattery
             || captains.Any(c => c.Ship == opponent && (c.Behaviour == Behaviour.Follower || c.SafeConduct))
             || Engagement?.Allies.Contains(opponent) == true) return;
         if (Engagement is null)
         {
             if (rest > 0) return;
-            Engagement = new Engagement(by, withGunfire);
+            Engagement = new Engagement(by, withGunfire, random.State);
             Clock = ClockSpeed.Engagement;
             events.Add(new WorldEvent.EngagementStarted(Engagement));
         }
@@ -390,11 +394,11 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
             case Command.SetSail c: Find(c.Ship)!.Sail = c.Sail; break;
             case Command.HoldWind c: Wind.Hold(c.From, c.Strength); break;
             case Command.ReleaseWind: Wind.Release(); break;
-            case Command.Brew c: Weather?.Brew(c.At, c.Radius, c.Seconds); break;
+            case Command.Brew c: Weather?.Brew(c.At, c.Radius, c.Seconds, c.Fair); break;
             case Command.SetHour c: Weather?.SetHour(c.Hour); break;
             case Command.Engage c: if (Find(c.Target) is { } prey) Engage(ships[0], prey, c.WithGunfire); break;
-            case Command.LoadShot c: Find(c.Ship)!.Shot = c.Shot; break;
-            case Command.PrepareGuns c: Find(c.Ship)!.Prepare(c.Shot); break;
+            case Command.LoadShot c when Find(c.Ship) is { } loader && loader.CanLoad(c.Shot): loader.Shot = c.Shot; break;
+            case Command.PrepareGuns c when Find(c.Ship) is { } gunner && gunner.CanLoad(c.Shot): gunner.Prepare(c.Shot); break;
             case Command.Fire c:
                 var target = c.Target is int id ? Engagement?.Opponents.FirstOrDefault(s => s.Id == id && s.Fate != Fate.Sunk) : NearestOpponent();
                 if (target is not null) Fire(Player, target);

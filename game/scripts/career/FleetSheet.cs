@@ -61,7 +61,7 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
     private void Ships()
     {
         Write(Career.State.Flagship, 23);
-        Write($"{Career.Flagship.Name} · flagship · {Career.Player.Crew:0} of {Career.BerthLimit} men", 17);
+        Write($"{Career.Flagship.Name} · flagship · {Career.Player.Crew:0} men, {Career.Player.FightingCrew:0} can fight", 17);
         Fittings(Career.State.Fittings);
         if (Career.State.Prizes.Count == 0)
         {
@@ -77,7 +77,7 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
             var skipper = Career.Skipper(prize);
             Write(prize.Name, 23);
             Write($"{kind.Name} · {(skipper is null ? "prize crew" : $"Captain {skipper.Name}")}", 17);
-            Write($"Hull {ship?.Hull ?? prize.Hull:P0} · sails {ship?.Sails ?? prize.Sails:P0} · {ship?.Guns ?? prize.Guns} guns · {Career.PrizeCrew(prize):0} men", 16);
+            Write($"Hull {ship?.Hull ?? prize.Hull:P0} · sails {ship?.Sails ?? prize.Sails:P0} · {ship?.Guns ?? prize.Guns} guns · {Career.PrizeCrew(prize):0} men, {Career.PrizeFightingCrew(prize):0} can fight", 16);
             Fittings(prize.Fittings);
             if (Career.State.InPort is not null)
             {
@@ -269,20 +269,15 @@ public partial class FleetPrizeSheet(CareerStage stage, Prize prize) : CareerShe
 
     private void Crew()
     {
-        var kind = Career.Rules.Ships[prize.Kind];
         var current = (int)Career.PrizeCrew(prize);
-        var room = Career.Capacity(prize.Kind, prize.Fittings);
-        var free = Math.Max(0, (int)Career.Player.Crew - Career.Flagship.MinCrew);
-        var berths = Career.Berths;
-
-        Write($"Crew · {current} of {room} men", 19);
-        var take = Math.Min(10, Math.Min(free, room - current));
-        var give = Math.Min(10, Math.Min(berths, current - kind.MinCrew));
-        var fill = Math.Min(free, room - current);
+        Write($"Crew · {current} aboard, {Career.PrizeFightingCrew(prize):0} can fight", 19);
+        var fill = Career.TransferableHands(prize, toPrize: true);
+        var take = Math.Min(10, fill);
+        var give = Math.Min(10, Career.TransferableHands(prize, toPrize: false));
         Choice($"Transfer {Math.Max(0, take)} men to her", () => Say(Career.SetPrizeCrew(prize, current + take), "stamp"),
-            take > 0 ? null : room <= current ? "Her berths are full." : "The flagship needs her remaining crew.");
+            take > 0 ? null : "There is no room or the flagship needs her crew.");
         Choice($"Bring {Math.Max(0, give)} men back to the flagship", () => Say(Career.SetPrizeCrew(prize, current - give), "stamp"),
-            give > 0 ? null : berths < 1 ? "The flagship's berths are full." : "She needs the rest of her men to sail.");
+            give > 0 ? null : "There is no room or she needs her crew.");
         if (fill > take)
             Choice($"Transfer all {fill} she can take", () => Say(Career.SetPrizeCrew(prize, current + fill), "stamp"));
     }

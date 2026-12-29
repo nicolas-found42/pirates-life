@@ -122,6 +122,11 @@ public class FightTests
         // Rake the target from astern, well inside the range of round shot.
         ship.MoveTo(career.Player.Position + new Vec2(0, 90), 180, 0);
         ship.Fit(hull: 0.001);
+        // Make a hit lethal so this case measures sinking bookkeeping, independent of damage selection.
+        var tuning = career.Rules.Tuning;
+        var guns = tuning.Gunnery;
+        var hullShot = guns.Shots[Shot.Round] with { Nothing = 0, Sails = 0, Guns = 0, Crew = 0 };
+        career.Step(new Command.SetTuning(tuning with { Gunnery = guns with { Shots = new(guns.Shots) { [Shot.Round] = hullShot } } }));
         career.Step(new Command.CutClock(true), new Command.Engage(ship.Id, false));
         var standing = career.State.Standing[Nation.Spain];
         var pride = career.Company.Pride;
@@ -211,6 +216,18 @@ public class FightTests
 
         Assert.True(Odds(38, 1) < Odds(20, 1));
         Assert.True(Odds(38, 1) < Odds(38, 0.2));
+    }
+
+    [Fact]
+    public void Reserves_stay_below_and_do_not_change_the_odds_at_the_rail()
+    {
+        var rating = GameData.Ships["sloop"].Crew;
+        var ordinary = Alongside(rating, rating);
+        var surplus = Alongside(rating + 8, rating + 12);
+        var expected = ordinary.Scene!.Now!;
+        var observed = surplus.Scene!.Now!;
+        Assert.Contains("8 of your hands stay below", observed.Story);
+        Assert.Equal(expected.Choices.Select(c => c.Chance), observed.Choices.Select(c => c.Chance));
     }
 
     [Fact]

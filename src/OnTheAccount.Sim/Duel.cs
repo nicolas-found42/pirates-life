@@ -131,7 +131,7 @@ public sealed class Duel
 
     private void Touch()
     {
-        var odds = Mine.Crew * Mine.Morale / (Hers.Crew * Hers.Morale);
+        var odds = Mine.FightingCrew * Mine.Morale / (Hers.FightingCrew * Hers.Morale);
         if (new SimRandom(seed * 104729 + 3).Range(0, 1) < 1 - World.Tuning.Gunnery.YieldWhenOutnumbered / odds)
         {
             yielded = true;

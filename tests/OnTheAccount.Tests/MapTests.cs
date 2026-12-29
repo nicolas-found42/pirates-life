@@ -120,7 +120,8 @@ public class MapTests
         (double Hull, double Speed) Cross(string kind)
         {
             var world = new World(GameData.Tuning with { Wind = GameData.Tuning.Wind with { Gusts = 0 } }, Sea, 5);
-            world.AddShip(GameData.Ships[kind], new Vec2(bank.X + bank.Radius, bank.Z), 270);
+            // Cross the shoal north of the exposed reef at the bank's centre.
+            world.AddShip(GameData.Ships[kind], new Vec2(bank.X + bank.Radius, bank.Z - 42), 270);
             world.Step(new Command.HoldWind(90, 1), new Command.CutClock(true), new Command.SetClock(ClockSpeed.Engagement));
             var slowest = double.MaxValue;
             for (var i = 0; i < 15 * World.TicksPerSecond; i++)

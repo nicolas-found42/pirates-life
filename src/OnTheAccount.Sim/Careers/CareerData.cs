@@ -29,8 +29,8 @@ public sealed partial record CareerData
     public required MissionTuning Missions { get; init; }
     public required Dictionary<string, TownData> Towns { get; init; }
 
-    /// <summary>What ships of each nation are called.</summary>
-    public required Dictionary<Nation, string[]> ShipNames { get; init; }
+    /// <summary>Names a ship can take when she enters a nation's merchant, naval or pirate fleet.</summary>
+    public required Dictionary<Nation, Dictionary<Trade, string[]>> ShipNames { get; init; }
 }
 
 public sealed record StartData
@@ -283,6 +283,14 @@ public sealed class CareerRules(CareerData data, Tuning tuning, WeatherTuning we
         data.ValidateSubscribers();
         data.ValidatePartnerProfiles();
         FugitiveCase.Validate(data);
+        foreach (var (trade, fleets) in data.Traffic.Fleets)
+            foreach (var nation in fleets.Keys)
+                if (!data.ShipNames.TryGetValue(nation, out var pools) || !pools.TryGetValue(trade, out var names) || names.Length == 0)
+                    throw new DataFileException("career.json", "shipNames", $"needs names for {nation}'s {trade} ships");
+        var allNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in data.ShipNames.Values.SelectMany(pools => pools.Values).SelectMany(names => names))
+            if (string.IsNullOrWhiteSpace(name) || !allNames.Add(name.Trim()))
+                throw new DataFileException("career.json", "shipNames", "each name must be nonempty and appear in only one pool");
         return data;
     }
     public WeatherTuning Weather { get; } = weather;
