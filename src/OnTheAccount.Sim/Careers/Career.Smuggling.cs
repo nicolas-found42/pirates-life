@@ -32,6 +32,7 @@ public sealed partial class Career
         var port = State.Ports[lot.Harbour];
         port.Inspection += lot.Tons;
         Company.Cargo[good] -= lot.Tons;
+        Gone(good, lot.Tons);
         port.Stores[good] += lot.Tons;
         var what = $"{lot.Tons:0.#} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()}";
         // Each round trip takes six hours. Resolve the quoted price and seizure

@@ -402,4 +402,36 @@ public class MissionTests
         for (var i = 0; i < 2 * 150; i++) career.Step();
         Assert.DoesNotContain(career.State.Vessels, v => v.Nation == enemy && v.Hunting);
     }
+
+    [Fact]
+    public void Selling_a_towns_own_goods_elsewhere_clears_the_way_for_an_honest_cargo()
+    {
+        var (career, mission) = Take(Errand.Supply, m => m.To == m.From && m.Tons < 20 && m.Cargo != Good.Provisions);
+        var good = mission.Cargo!.Value;
+        career.Company.Chest = 100_000;
+        Assert.True(career.Buy(good, 4).Done);
+        var bought = mission.Drawn;
+        Assert.True(bought > 0);
+        var other = GameData.Rules.Data.Towns.Keys.First(t => t != mission.To && NationTests.Call(career, t).Done);
+        career.State.Ports[other].Purse = 100_000;
+        Assert.True(career.Sell(good, bought).Done);
+        Assert.Equal(0, mission.Drawn);
+        career.Company.Cargo[good] = mission.Tons;
+        Assert.True(NationTests.Call(career, mission.To).Done);
+        Assert.True(career.Land(mission).Done);
+    }
+
+    [Fact]
+    public void Freight_that_you_have_bought_up_cannot_be_sent()
+    {
+        var (career, mission) = Find(Errand.Freight);
+        var (good, port) = (mission.Cargo!.Value, career.State.Ports[mission.From]);
+        var stock = port.Stores[good];
+        port.Stores[good] = mission.Tons - 1;
+        Assert.Contains("hasn't that much", career.CannotTake(mission));
+        Assert.False(career.Accept(mission).Done);
+        Assert.Equal(mission.Tons - 1, port.Stores[good]);
+        port.Stores[good] = stock;
+        Assert.True(career.Accept(mission).Done);
+    }
 }

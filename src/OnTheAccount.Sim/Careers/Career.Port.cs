@@ -128,7 +128,7 @@ public sealed partial class Career
         if (bought > 0)
         {
             port.Drawn[good] = Day;
-            foreach (var mission in Asked(key, good)) mission.Drawn += bought;
+            foreach (var mission in Asked(good).Where(m => m.To == key)) mission.Drawn += bought;
         }
 
         if (bought > 0) return Reply.Yes($"{bought:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {paid:0} pesos.");
@@ -142,9 +142,15 @@ public sealed partial class Career
         return Reply.No(Room < 1 ? "Your hold is full." : port.Stores[good] < 1 ? "There is none left." : "You can't pay for it.");
     }
 
-    /// <summary>Work that asks for this good to be brought here.</summary>
-    private IEnumerable<Mission> Asked(string port, Good good) =>
-        State.Missions.Where(m => m is { Kind: Errand.Supply, State: Progress.Offered or Progress.Taken } && m.To == port && m.Cargo == good);
+    /// <summary>Work that asks for this good to be brought somewhere.</summary>
+    private IEnumerable<Mission> Asked(Good good) =>
+        State.Missions.Where(m => m is { Kind: Errand.Supply, State: Progress.Offered or Progress.Taken } && m.Cargo == good);
+
+    /// <summary>Cargo has left the hold for good. What came from the town that wants it counts as the first to go.</summary>
+    private void Gone(Good good, double tons)
+    {
+        foreach (var mission in Asked(good)) mission.Drawn = Math.Max(0, Math.Min(mission.Drawn - tons, Company.Cargo[good]));
+    }
 
     // Bid at stock after landing, the exact inverse of removing the same ton.
     // Even the narrower treaty spread must leave buying back unprofitable.
@@ -173,7 +179,7 @@ public sealed partial class Career
             (sold, got) = (sold + part, got + price);
         }
 
-        foreach (var mission in Asked(key, good)) mission.Drawn = Math.Max(0, mission.Drawn - sold);
+        Gone(good, sold);
         if (sold > 0) return Reply.Yes($"{sold:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {got:0} pesos.");
         return Reply.No(Company.Cargo[good] < 0.05 ? "You have none." : $"The merchant has only {port.Purse:0} pesos left. The purse fills slowly.");
     }

@@ -277,6 +277,7 @@ public sealed partial class Career
     public string? CannotTake(Mission mission) => mission.State != Progress.Offered || mission.From != State.InPort ? "It is no longer on offer."
         : State.Missions.Count(m => m.State == Progress.Taken) >= Work.Most ? $"You have {Work.Most} promises to keep already."
         : mission.Kind == Errand.Freight && Room < mission.Tons ? $"You need room for {mission.Tons:0} tons, and have {Room:0}."
+        : mission is { Kind: Errand.Freight, Cargo: { } good } && HerePort.Stores[good] < mission.Tons ? "The merchant hasn't that much left to send."
         : mission.Vessel is not null && (ShipOf(mission) is not { } ship || mission.Kind == Errand.Escort && !ship.Lying) ? "She is gone." : null;
 
     public Reply Accept(Mission mission)
@@ -507,6 +508,8 @@ public sealed partial class Career
 
     private void TendMissions()
     {
+        // Cargo lost in a storm, a wreck or a prize's hold can't be held against you later.
+        foreach (var good in Goods) Gone(good, 0);
         foreach (var mission in State.Missions.Where(m => m.State == Progress.Taken).ToArray())
         {
             if (Day > mission.Until)
