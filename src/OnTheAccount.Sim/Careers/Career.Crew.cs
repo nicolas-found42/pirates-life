@@ -121,27 +121,39 @@ public sealed partial class Career
     {
         if (men <= 0) return;
         Player.Fit(crew: Math.Max(1, Player.Crew - men));
-        crewBefore -= men;
         Mourn(men);
         Note(LogKind.Crew, $"You lost {men:0} men {how}. {Player.Crew:0} are left.");
     }
 
-    private double crewBefore = double.NaN;
+    // Headcounts also change when men board, volunteer or take over a prize mid-fight.
+    // Only hits belong here. Settle once per ship so loyalty doesn't depend on the number of balls.
+    private double flagshipGunDeaths;
+    private readonly Dictionary<Prize, double> prizeGunDeaths = [];
+
+    private void RecordGunfire(WorldEvent.BallHit hit)
+    {
+        if (hit.Ship == Player) flagshipGunDeaths += hit.Killed;
+        else if ((PrizeOf(hit.Ship) ?? AwayPrize(hit.Ship)) is { } prize)
+            prizeGunDeaths[prize] = prizeGunDeaths.GetValueOrDefault(prize) + hit.Killed;
+    }
+
+    private void MournGunfire(Prize prize, double dead)
+    {
+        Mourn(dead);
+        Note(LogKind.Crew, $"The {prize.Name} lost {dead:0} {(dead == 1 ? "man" : "men")} to gunfire.");
+    }
 
     /// <summary>Counts men lost to gunfire during a fight, once it is over.</summary>
-    private void CountTheDead(bool begins)
+    private void CountTheDead()
     {
-        if (begins) crewBefore = Player.Crew;
-        else if (!double.IsNaN(crewBefore))
+        if (flagshipGunDeaths > 0)
         {
-            if (crewBefore - Player.Crew is >= 1 and var dead)
-            {
-                Mourn(dead);
-                Note(LogKind.Crew, $"Her guns cost you {dead:0} men. {Player.Crew:0} are left.");
-            }
-
-            crewBefore = double.NaN;
+            Mourn(flagshipGunDeaths);
+            Note(LogKind.Crew, $"Her guns cost you {flagshipGunDeaths:0} {(flagshipGunDeaths == 1 ? "man" : "men")}. {Player.Crew:0} are left.");
+            flagshipGunDeaths = 0;
         }
+        foreach (var (prize, dead) in prizeGunDeaths) MournGunfire(prize, dead);
+        prizeGunDeaths.Clear();
     }
 
     private void CountShares() => Company.Shares = Math.Max(Company.Shares, AllHands);

@@ -25,6 +25,7 @@ public sealed class CareerBot(Career career, bool raids)
     /// <summary>The flag it goes hunting under.</summary>
     public Ensign Flag { get; init; } = new(Colours.Own);
     public List<Mission> Took { get; } = [];
+    public List<Nation> Captures { get; } = [];
     private bool Works => Serves is not null;
 
     /// <summary>Divides the plunder after this many months.</summary>
@@ -64,6 +65,7 @@ public sealed class CareerBot(Career career, bool raids)
 
     private void Plunder(Spoils spoils)
     {
+        Captures.Add(spoils.Nation);
         career.TakeMen(spoils.Volunteers);
         if (career.DecidePrize(PrizeFate.Keep).Done) return;
         foreach (var good in Career.Goods.Reverse()) career.TakeCargo(good, 1000);

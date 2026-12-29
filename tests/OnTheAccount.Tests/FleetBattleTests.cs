@@ -67,6 +67,73 @@ public sealed class FleetBattleTests
         Assert.True(follower.Tally.Broadsides > 0);
     }
 
+    [Fact]
+    public void Manning_a_capture_mid_fight_does_not_add_to_the_flagships_gunfire_losses()
+    {
+        var career = Battle();
+        career.Player.Fit(crew: career.BerthLimit);
+        career.Company.Shares = career.Men;
+        var enemy = PutEnemy(career, new Vec2(160, 0));
+        var captured = PutEnemy(career, new Vec2(-180, 0));
+        career.Step(new Command.Engage(enemy.Id, true), new Command.Engage(captured.Id, true),
+            new Command.CutClock(true), new Command.HoldWind(0, 0));
+        FireGrape(career, enemy, career.Player);
+        var shot = career.Company.Shares - career.Player.Crew;
+        Assert.True(shot > 0);
+        career.Take(captured);
+        Assert.True(career.DecidePrize(PrizeFate.Keep).Done);
+        Assert.NotNull(career.World.Engagement);
+        Assert.Equal(shot, career.Company.Shares - career.Men);
+        enemy.Fit(hull: 0);
+        career.Step();
+        Assert.Null(career.World.Engagement);
+        Assert.Equal(career.Rules.Data.Crew.LostCrew * shot / career.Company.Shares, career.Company.Grief, 6);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Gunfire_on_a_prize_costs_the_company_each_life_once_even_if_either_ship_sinks(bool losePrize, bool loseFlagship)
+    {
+        var career = Battle();
+        var prize = BringPrize(career, 0);
+        var follower = Find(career, prize);
+        var officer = new Officer { Id = "mate", Name = "Mate", Job = Job.Navigator, Temperament = Disposition.Steady };
+        career.State.Officers.Add(officer);
+        var enemy = PutEnemy(career, new Vec2(180, 0));
+        career.Step(new Command.Engage(enemy.Id, true), new Command.CutClock(true), new Command.HoldWind(0, 0));
+        Assert.Contains(follower, career.World.Engagement!.Allies);
+        var hands = follower.Crew;
+        var flagshipHands = career.Player.Crew;
+        var morale = career.Company.Morale;
+        var loyalty = officer.Loyalty;
+
+        // Send a real broadside through the prize, with the flagship well clear.
+        follower.MoveTo(At + new Vec2(130, 0), 0, 0);
+        FireGrape(career, enemy, follower);
+        var shot = hands - follower.Crew;
+        Assert.True(shot > 0);
+        Assert.Equal(shot, enemy.Tally.Crew);
+        Assert.Equal(flagshipHands, career.Player.Crew);
+
+        if (losePrize) follower.Fit(hull: 0);
+        if (loseFlagship) career.Player.Fit(hull: 0);
+        else enemy.Fit(hull: 0);
+        career.Step();
+        Assert.Null(career.World.Engagement);
+        var deaths = losePrize ? hands : shot + (loseFlagship ? flagshipHands * 0.6 : 0);
+        var hurt = career.Rules.Data.Crew.LostCrew * deaths / career.Company.Shares;
+        Assert.Equal(Math.Min(career.Rules.Data.Crew.MostLoss, hurt), career.Company.Grief, 6);
+        Assert.Equal(morale - hurt * 0.25, career.Company.Morale, 6);
+        Assert.Single(career.Log, l => l.Kind == LogKind.Crew && l.Text.Contains(prize.Name) && l.Text.Contains("gunfire"));
+        if (!losePrize && !loseFlagship)
+        {
+            Assert.Equal(follower.Crew, prize.Crew);
+            Assert.Equal(loyalty - career.Rules.Data.Officers.Danger * shot / (shot + flagshipHands), officer.Loyalty, 6);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -104,6 +171,7 @@ public sealed class FleetBattleTests
         Assert.True(career.DecidePrize(PrizeFate.LetGo).Done);
         Assert.Null(career.Spoils);
         Assert.Equal(crew - follower.Crew, career.State.Company.Shares - career.Men, 6);
+        Assert.Equal(career.Rules.Data.Crew.LostCrew * (crew - follower.Crew) / career.Company.Shares, career.Company.Grief, 6);
     }
 
     [Fact]
@@ -182,6 +250,15 @@ public sealed class FleetBattleTests
         Assert.DoesNotContain(ship, career.World.Engagement.Allies);
         Assert.Equal(3, career.World.Engagement.Allies.Count);
         Assert.Contains(Find(career, prizes[3]), career.World.Engagement.Allies);
+    }
+
+    private static void FireGrape(Career career, Ship enemy, Ship target)
+    {
+        enemy.MoveTo(target.Position + new Vec2(50, 0), 0, 0);
+        enemy.Fit(guns: 24);
+        enemy.Prepare(Shot.Grape);
+        Assert.True(career.World.Fire(enemy, target));
+        for (var i = 0; i < 2 * World.TicksPerSecond; i++) career.Step();
     }
 
     private static Career Battle()

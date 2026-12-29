@@ -38,7 +38,10 @@ public sealed partial class Career
         // a sunken prize or a detached command back to life when it clears the sea.
         var events = World.Events.ToArray();
         foreach (var happened in events)
-            if (happened is WorldEvent.ShipSunk e && e.Ship != Player) Sunk(e.Ship, e.WasOpponent);
+        {
+            if (happened is WorldEvent.BallHit { Killed: > 0 } hit) RecordGunfire(hit);
+            else if (happened is WorldEvent.ShipSunk e && e.Ship != Player) Sunk(e.Ship, e.WasOpponent);
+        }
         if (Player.Fate == Fate.Sunk)
         {
             Defeated(foe, sunk: true);
@@ -71,7 +74,6 @@ public sealed partial class Career
 
     private void Begun(Engagement fight)
     {
-        CountTheDead(begins: true);
         ShowYourself(fight);
         JoinFleet(fight);
         foreach (var ship in fight.Opponents)
@@ -118,6 +120,9 @@ public sealed partial class Career
     private void Sunk(Ship ship, bool wasOpponent)
     {
         State.Wrecks.Add(new Wreck(ship.Id, World.Tick));
+        // The sinking itself only accounts for those still aboard after the volley.
+        if ((PrizeOf(ship) ?? AwayPrize(ship)) is { } lost && prizeGunDeaths.Remove(lost, out var dead))
+            MournGunfire(lost, dead);
         if (PrizeOf(ship) is { } prize)
         {
             World.Engagement?.Leave(ship);
@@ -147,7 +152,7 @@ public sealed partial class Career
     private void Ended(Engagement fight)
     {
         EndFleetBattle(fight);
-        CountTheDead(begins: false);
+        CountTheDead();
         foreach (var ship in fight.Opponents)
         {
             if (VesselOf(ship) is not { } vessel || ship.Fate == Fate.Sunk) continue;

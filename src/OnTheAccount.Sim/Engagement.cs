@@ -82,7 +82,7 @@ public abstract record WorldEvent
     /// <summary>A single shot across the water that starts a fight.</summary>
     public sealed record ShotFired(Ship By, Ship At) : WorldEvent;
     public sealed record BroadsideFired(Ship By, Side Side, Shot Shot) : WorldEvent;
-    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking) : WorldEvent;
+    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking, double Killed) : WorldEvent;
     public sealed record BallSplashed(Ball Ball) : WorldEvent;
     public sealed record GoalChanged(Captain Captain, Goal Goal) : WorldEvent;
     public sealed record ShipsTouched(Ship One, Ship Other) : WorldEvent;

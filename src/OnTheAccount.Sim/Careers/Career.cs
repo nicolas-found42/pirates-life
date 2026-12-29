@@ -291,7 +291,7 @@ public sealed partial class Career
     private void ClearTheSea()
     {
         World.EndEngagement();
-        CountTheDead(begins: false);
+        CountTheDead();
         StowCruises();
         foreach (var vessel in near.Values.ToArray()) Vanish(vessel);
         foreach (var prize in State.Prizes) Stow(prize);

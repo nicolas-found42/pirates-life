@@ -210,7 +210,12 @@ internal sealed class Gunnery
 
             balls.RemoveAt(i);
             if (struck is null) events.Add(new WorldEvent.BallSplashed(ball));
-            else events.Add(new WorldEvent.BallHit(ball, struck, struck.Take(ball, tuning, random)));
+            else
+            {
+                var before = struck.Crew;
+                var raking = struck.Take(ball, tuning, random);
+                events.Add(new WorldEvent.BallHit(ball, struck, raking, before - struck.Crew));
+            }
         }
     }
 }
