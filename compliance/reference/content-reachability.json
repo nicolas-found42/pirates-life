@@ -1,0 +1,45 @@
+{
+  "source": "86862d1 audit evidence, retained offline English GOG 1.0.2.0 profiling notes, and follow-up reads of the supplied mapped listing and image. Investigation notes only. Input discovery and observed retail reachability take separate evidence.",
+  "records": [
+    {
+      "id": "WLD-050",
+      "status": "unresolved",
+      "edition": "Supplied mapped PC listing and image",
+      "observed": "The journal and report formatters handle event 0x41 and both use its city index. Searching literal calls to the normal 0043a970 writer found no direct 0x41 entry. Positive control: the tavern conversation has a direct 0x40 treasure-fleet writer at listing line 406548. A computed writer, imported record or other producer remains possible.",
+      "references": ["0043b8e0 at listing lines 5158–5164", "0043aa10 at listing lines 412688–412692", "0043a970 at listing lines 326268–326310", "listing line 406548"],
+      "nextTest": "Trace calculated and imported event types into the writer and formatter. In an isolated profile test a timed tavern visit with a known 0x40 convoy as the positive control. Record a trace of any 0x41 write and its city field before interpreting the report as a target."
+    },
+    {
+      "id": "SYT-027",
+      "status": "unresolved",
+      "edition": "Offline English GOG 1.0.2.0 (30927)",
+      "observed": "Five bonus headings occupy the pre-category English asset. The prior fresh English Apprentice F8 route after casting off from St. Kitts and the route through Check Status after a zero-Fame San Jose retirement opened the regular book. Those index scans did not expose the bonus headings. The installed records and their art do not establish an unlock.",
+      "references": ["English help records 7, 11, 15, 19 and 23", "004cb470 article renderer", "docs/research/equipment-audit.md lines 101–113"],
+      "nextTest": "Find the parser input and index predicate for the pre-category records. Test any supported link or unlock with a normal article as a positive control. Existing scans cover ordinary opening and the one tested retirement outcome."
+    },
+    {
+      "id": "SYT-030",
+      "status": "conditional-code-path",
+      "edition": "Supplied mapped PC listing and image",
+      "observed": "The 004ce3d0 text routine exits early unless byte 008cac15 is set. Otherwise it searches and replaces words. For eligible longer strings it may insert one of four interjections based on a rolling text accumulator. The 004ce5c0 handler sets that same flag when its mode field lies in 6 through 11 and GetLocalTime reports September 19. The text accumulator is local to the presentation routine. No conclusion about stored journal content or whether stock navigation invokes the handler has been established.",
+      "references": ["image 004ce3d0–004ce5bf", "GetLocalTime branch in 004ce5c0 at listing lines 262669–262688", "handler pointer at image 0070db8c", "flag read during scene setup at listing line 410085"],
+      "nextTest": "In an isolated matching retail profile, use September 18 and 19 and capture the same conversation, journal entry and menu label from the same save. Keep operating system and localization fixed and verify the relevant callback runs."
+    },
+    {
+      "id": "SYT-031",
+      "status": "unresolved",
+      "edition": "Supplied mapped PC listing and image",
+      "observed": "The 004f0560 device-prompt function is called from 004f0320 at 004f0391. The Player 2 section needs a nonzero second device slot at 008cabac. The listing and direct-address scan did not establish a populated second slot from stock Windows menus. This does not rule out indirect writes or a separate platform build.",
+      "references": ["004f0320 at listing lines 431608–431635", "image call at 004f0391", "004f0560 at listing lines 108505–108657", "normal update call at listing lines 178499–178512"],
+      "nextTest": "Trace direct and indirect writes to the second slot during controller enumeration on an isolated retail profile. Establish both controllers independently on the first slot as a positive control. Then test the evidenced join route if a second slot can be populated."
+    },
+    {
+      "id": "SYT-048",
+      "status": "unresolved",
+      "edition": "Supplied mapped PC listing and image",
+      "observed": "Both gold-discovery formatters use event 0x0c and its city index. Searching literal 0x0c or 12 arguments to the ordinary 0043a970 journal writer found no direct creation call. These paths format an existing record, so they establish no change to town cash, stock or prosperity.",
+      "references": ["journal formatter at listing lines 4747–4752", "0043aa10 dispatch at listing lines 412401 and 412472–412475", "0043a970 at listing lines 326268–326310"],
+      "nextTest": "Trace calculated event type callers and any alternate notices storage. Compare town wealth and the active market during a known settlement event, then repeat only after finding the gold-specific producer."
+    }
+  ]
+}

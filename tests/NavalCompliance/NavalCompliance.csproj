@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <!-- The existing test friend assembly can observe simulation states without shipping instrumentation. -->
+    <AssemblyName>OnTheAccount.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OnTheAccount.Sim/OnTheAccount.Sim.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "id",
+    "primary",
+    "issue",
+    "criteria",
+    "topic",
+    "classification",
+    "intent",
+    "review",
+    "confidence",
+    "impact",
+    "original",
+    "audited",
+    "consequence",
+    "evidence",
+    "pcSource",
+    "gameSource",
+    "prior"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Z]{3}-[0-9]{3}$"
+    },
+    "primary": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Z]{3}-[0-9]{3}$"
+    },
+    "issue": {
+      "type": "integer",
+      "minimum": 158,
+      "maximum": 257
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classification": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "Defect",
+        "Different",
+        "Extra",
+        "Missing",
+        "Partial",
+        "Unverified"
+      ]
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "Deliberate",
+        "Unintended",
+        "Unspecified"
+      ]
+    },
+    "review": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "Check evidence",
+        "Check reachability",
+        "Supported",
+        "Supporting"
+      ]
+    },
+    "confidence": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "High",
+        "Low",
+        "Medium"
+      ]
+    },
+    "impact": {
+      "type": "string",
+      "minLength": 1,
+      "enum": [
+        "High",
+        "Low",
+        "Medium"
+      ]
+    },
+    "original": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audited": {
+      "type": "string",
+      "minLength": 1
+    },
+    "consequence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pcSource": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gameSource": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prior": {
+      "type": "string",
+      "minLength": 0
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,10 @@
+{
+  "source": "86862d1 audit art-sound-inventory. Port score counts and time ranges describe archived reference file groups, including variants and repeats. They are not an observation of each cue playing.",
+  "records": [
+    {"room": "port", "referenceCount": 15, "referenceDuration": [52.01, 85.33]},
+    {"room": "tavern", "referenceCount": 13, "referenceDuration": [52.01, 78.0]},
+    {"room": "governor", "referenceCount": 13, "referenceDuration": [52.01, 78.0]},
+    {"room": "merchant", "referenceCount": 13, "referenceDuration": [52.01, 78.0]},
+    {"room": "shipwright", "referenceCount": 13, "referenceDuration": [52.01, 78.0]}
+  ]
+}

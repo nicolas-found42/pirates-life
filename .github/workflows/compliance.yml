@@ -1,0 +1,112 @@
+name: Behavioral compliance
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 7 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  behavior:
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Check inventory, comparison gates and Git snapshot semantics
+        run: |
+          tools/compliance validate
+          python3 -m unittest discover -s tools/compliance_lib
+      - name: Check each introduced commit and the resulting tree
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: tools/compliance revisions "$BEFORE" "$GITHUB_SHA" --output TestResults/commits
+      - name: Extended careers and deterministic comparisons
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: tools/compliance check --nightly
+      - name: Test regression detection with isolated mutations
+        if: github.event_name != 'push'
+        run: tools/compliance mutate
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: behavior-${{ github.sha }}
+          path: TestResults/
+          retention-days: 30
+
+  rendered:
+    if: github.event.deleted != true && github.event_name != 'push'
+    # Hosted Macs time out on Metal readback with the paravirtual GPU.
+    # Run the same UI assertions on an isolated display with Mesa software GL.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install Xvfb, Mesa and the verified Godot 4.8 .NET editor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1 libgl1-mesa-dri libxrandr2 libxinerama1 libxcursor1 libxi6
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --output godot.zip \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_mono_linux_x86_64.zip
+          echo "f470bda737ca82c46049b8a94886f56242652b3d65e3dae40606a34a53d60324  godot.zip" | sha256sum -c -
+          unzip -q godot.zip
+          editor="$RUNNER_TEMP/Godot_v4.8-stable_mono_linux_x86_64/Godot_v4.8-stable_mono_linux.x86_64"
+          test -x "$editor"
+          echo "GODOT=$editor" >> "$GITHUB_ENV"
+      - name: Import, exercise real menus and capture frames
+        env:
+          COMPLIANCE_REVISION: ${{ github.sha }}
+        run: |
+          tools/godot --headless --audio-driver Dummy --import
+          tools/compliance check --rendered
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rendered-${{ github.sha }}
+          path: TestResults/compliance/
+          retention-days: 14
+
+  original:
+    if: github.event_name == 'schedule' && vars.OTA_PRIVATE_REFERENCE == 'enabled'
+    runs-on: [self-hosted, ota-reference]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify private PC material on a trusted host
+        env:
+          STOCK: ${{ vars.OTA_STOCK_REPLAY }}
+        run: |
+          test -d "$OTA_REFERENCE_ROOT"
+          ln -s "$OTA_REFERENCE_ROOT" resources
+          trap 'unlink resources' EXIT
+          tools/compliance revalidate
+          if [ "$STOCK" = enabled ]; then
+            tools/compliance stock
+          fi

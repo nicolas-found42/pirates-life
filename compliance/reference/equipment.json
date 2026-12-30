@@ -1,0 +1,281 @@
+{
+  "source": "Audit 86862d1 equipment matrix. PC offer baseline from COM-100 with town rating 50 and difficulty 0.",
+  "pcPrices": [
+    1000,
+    3000
+  ],
+  "pairs": [
+    {
+      "gear": "Sword",
+      "auditId": "QST-040",
+      "pcNames": [
+        "Set of Balanced Swords",
+        "Set of Perfectly Balanced Swords"
+      ],
+      "names": [
+        "Deck cutlass",
+        "Guarded hanger"
+      ],
+      "prices": [
+        230,
+        690
+      ]
+    },
+    {
+      "gear": "Pistol",
+      "auditId": "QST-041",
+      "pcNames": [
+        "One-shot Pistol",
+        "Brace of Pistols"
+      ],
+      "names": [
+        "Pocket flintlock",
+        "Officer’s pistol"
+      ],
+      "prices": [
+        250,
+        750
+      ]
+    },
+    {
+      "gear": "Armor",
+      "auditId": "QST-042",
+      "pcNames": [
+        "Leather Vest",
+        "Metal Cuiraiss"
+      ],
+      "names": [
+        "Leather jack",
+        "Lined brigandine"
+      ],
+      "prices": [
+        240,
+        720
+      ]
+    },
+    {
+      "gear": "Jacket",
+      "auditId": "QST-043",
+      "pcNames": [
+        "Fencing Shirt (puffy)",
+        "Silk Fencing Shirt"
+      ],
+      "names": [
+        "Deck coat",
+        "Short sailing jacket"
+      ],
+      "prices": [
+        180,
+        540
+      ]
+    },
+    {
+      "gear": "Spyglass",
+      "auditId": "QST-047",
+      "pcNames": [
+        "Quality Spyglass",
+        "Fine Telescope"
+      ],
+      "names": [
+        "Quality spyglass",
+        "Fine telescope"
+      ],
+      "prices": [
+        240,
+        720
+      ]
+    },
+    {
+      "gear": "Rutter",
+      "auditId": "QST-048",
+      "pcNames": [
+        "Dutch Rutter",
+        "Spanish Rutter"
+      ],
+      "names": [
+        "Dutch rutter",
+        "Spanish rutter"
+      ],
+      "prices": [
+        180,
+        540
+      ]
+    },
+    {
+      "gear": "Barometer",
+      "auditId": "QST-049",
+      "pcNames": [
+        "Weather Glass",
+        "Precision Barometer"
+      ],
+      "names": [
+        "Weather glass",
+        "Precision barometer"
+      ],
+      "prices": [
+        210,
+        630
+      ]
+    },
+    {
+      "gear": "Instrument",
+      "auditId": "QST-050",
+      "pcNames": [
+        "3-stringed Fiddle",
+        "Concertina"
+      ],
+      "names": [
+        "Three-stringed fiddle",
+        "Concertina"
+      ],
+      "prices": [
+        190,
+        570
+      ]
+    },
+    {
+      "gear": "Disguise",
+      "auditId": "QST-051",
+      "pcNames": [
+        "False Mustache",
+        "Theatrical Disguise"
+      ],
+      "names": [
+        "False moustache",
+        "Theatrical disguise"
+      ],
+      "prices": [
+        150,
+        450
+      ]
+    },
+    {
+      "gear": "Medicine",
+      "auditId": "QST-052",
+      "pcNames": [
+        "Medicinal Herbs",
+        "Incan Mystic Salve"
+      ],
+      "names": [
+        "Medicinal herbs",
+        "Healing salve"
+      ],
+      "prices": [
+        200,
+        600
+      ]
+    },
+    {
+      "gear": "Artifact",
+      "auditId": "QST-053",
+      "pcNames": [
+        "Shrunken Head",
+        "Carved Shaman Stick"
+      ],
+      "names": [
+        "Carved pendant",
+        "Ceremonial staff"
+      ],
+      "prices": [
+        160,
+        480
+      ]
+    },
+    {
+      "gear": "Relic",
+      "auditId": "QST-054",
+      "pcNames": [
+        "Golden Cross",
+        "Sacred Relic"
+      ],
+      "names": [
+        "Gold cross",
+        "Silver reliquary"
+      ],
+      "prices": [
+        180,
+        540
+      ]
+    },
+    {
+      "gear": "Jewelry",
+      "auditId": "QST-046",
+      "pcNames": [
+        "Ruby Ring",
+        "Diamond Necklace"
+      ],
+      "names": [
+        "Ruby ring",
+        "Diamond necklace"
+      ],
+      "prices": [
+        280,
+        840
+      ]
+    },
+    {
+      "gear": "Shoes",
+      "auditId": "QST-044",
+      "pcNames": [
+        "Calfskin Boots",
+        "Dancing Slippers"
+      ],
+      "names": [
+        "Town shoes",
+        "Polished shoes"
+      ],
+      "prices": [
+        140,
+        420
+      ]
+    },
+    {
+      "gear": "Hat",
+      "auditId": "QST-045",
+      "pcNames": [
+        "French Chapeau",
+        "Ostrich Feather Hat"
+      ],
+      "names": [
+        "Cockaded hat",
+        "Dress hat"
+      ],
+      "prices": [
+        150,
+        450
+      ]
+    },
+    {
+      "gear": "Lockpicks",
+      "auditId": "QST-055",
+      "pcNames": [
+        "Lockpicking Kit",
+        "Skeleton Key"
+      ],
+      "names": [
+        "Lockpicking kit",
+        "Skeleton key"
+      ],
+      "prices": [
+        170,
+        510
+      ]
+    },
+    {
+      "gear": "Signal",
+      "auditId": "QST-056",
+      "pcNames": [
+        "Signaling Mirror",
+        "Signal Flare"
+      ],
+      "names": [
+        "Signalling mirror",
+        "Signal flare"
+      ],
+      "prices": [
+        140,
+        420
+      ]
+    }
+  ]
+}

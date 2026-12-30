@@ -1,0 +1,2496 @@
+{
+  "source": "English Pirateopedia help asset as inventoried in the 86862d1 audit. These are article headings and topic cross-references. Inclusion does not imply access from the PC index.",
+  "records": [
+    {
+      "line": 7,
+      "category": "Bonus and diagrams",
+      "title": "Dread Pirate Chris",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 11,
+      "category": "Bonus and diagrams",
+      "title": "Frank the Green Monkey",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 15,
+      "category": "Bonus and diagrams",
+      "title": "Dead Money",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 19,
+      "category": "Bonus and diagrams",
+      "title": "The Sprinkler",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 23,
+      "category": "Bonus and diagrams",
+      "title": "There Are No Easter Eggs",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 32,
+      "category": "Bonus and diagrams",
+      "title": "Points of Sailing",
+      "relation": "Direct topic",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 39,
+      "category": "Ports",
+      "title": "Antigua",
+      "relation": "Direct topic",
+      "ids": [
+        "port:antigua"
+      ]
+    },
+    {
+      "line": 48,
+      "category": "Ports",
+      "title": "Map to Antigua",
+      "relation": "Related coverage",
+      "ids": [
+        "port:antigua"
+      ]
+    },
+    {
+      "line": 52,
+      "category": "Ports",
+      "title": "Barbados",
+      "relation": "Direct topic",
+      "ids": [
+        "port:barbados"
+      ]
+    },
+    {
+      "line": 61,
+      "category": "Ports",
+      "title": "Map to Barbados",
+      "relation": "Related coverage",
+      "ids": [
+        "port:barbados"
+      ]
+    },
+    {
+      "line": 64,
+      "category": "Ports",
+      "title": "Campeche",
+      "relation": "Direct topic",
+      "ids": [
+        "port:campeche"
+      ]
+    },
+    {
+      "line": 73,
+      "category": "Ports",
+      "title": "Map to Campeche",
+      "relation": "Related coverage",
+      "ids": [
+        "port:campeche"
+      ]
+    },
+    {
+      "line": 76,
+      "category": "Ports",
+      "title": "Caracas",
+      "relation": "Direct topic",
+      "ids": [
+        "port:caracas"
+      ]
+    },
+    {
+      "line": 85,
+      "category": "Ports",
+      "title": "Map to Caracas",
+      "relation": "Related coverage",
+      "ids": [
+        "port:caracas"
+      ]
+    },
+    {
+      "line": 88,
+      "category": "Ports",
+      "title": "Cartagena",
+      "relation": "Direct topic",
+      "ids": [
+        "port:cartagena"
+      ]
+    },
+    {
+      "line": 97,
+      "category": "Ports",
+      "title": "Map to Cartagena",
+      "relation": "Related coverage",
+      "ids": [
+        "port:cartagena"
+      ]
+    },
+    {
+      "line": 100,
+      "category": "Ports",
+      "title": "Coro",
+      "relation": "Direct topic",
+      "ids": [
+        "port:coro"
+      ]
+    },
+    {
+      "line": 109,
+      "category": "Ports",
+      "title": "Map to Coro",
+      "relation": "Related coverage",
+      "ids": [
+        "port:coro"
+      ]
+    },
+    {
+      "line": 112,
+      "category": "Ports",
+      "title": "Cumana",
+      "relation": "Direct topic",
+      "ids": [
+        "port:cumana"
+      ]
+    },
+    {
+      "line": 121,
+      "category": "Ports",
+      "title": "Map to Cumana",
+      "relation": "Related coverage",
+      "ids": [
+        "port:cumana"
+      ]
+    },
+    {
+      "line": 124,
+      "category": "Ports",
+      "title": "Curacao",
+      "relation": "Direct topic",
+      "ids": [
+        "port:curacao"
+      ]
+    },
+    {
+      "line": 133,
+      "category": "Ports",
+      "title": "Map to Curacao",
+      "relation": "Related coverage",
+      "ids": [
+        "port:curacao"
+      ]
+    },
+    {
+      "line": 136,
+      "category": "Ports",
+      "title": "Eleuthera",
+      "relation": "Direct topic",
+      "ids": [
+        "port:eleuthera"
+      ]
+    },
+    {
+      "line": 145,
+      "category": "Ports",
+      "title": "Map to Eleuthera",
+      "relation": "Related coverage",
+      "ids": [
+        "port:eleuthera"
+      ]
+    },
+    {
+      "line": 148,
+      "category": "Ports",
+      "title": "Florida Keys",
+      "relation": "Direct topic",
+      "ids": [
+        "port:keys"
+      ]
+    },
+    {
+      "line": 157,
+      "category": "Ports",
+      "title": "Map to Florida Keys",
+      "relation": "Related coverage",
+      "ids": [
+        "port:keys"
+      ]
+    },
+    {
+      "line": 160,
+      "category": "Ports",
+      "title": "Gibraltar",
+      "relation": "Direct topic",
+      "ids": [
+        "port:gibraltar"
+      ]
+    },
+    {
+      "line": 169,
+      "category": "Ports",
+      "title": "Map to Gibraltar",
+      "relation": "Related coverage",
+      "ids": [
+        "port:gibraltar"
+      ]
+    },
+    {
+      "line": 172,
+      "category": "Ports",
+      "title": "Gran Granada",
+      "relation": "Direct topic",
+      "ids": [
+        "port:granada"
+      ]
+    },
+    {
+      "line": 181,
+      "category": "Ports",
+      "title": "Map to Gran Granada",
+      "relation": "Related coverage",
+      "ids": [
+        "port:granada"
+      ]
+    },
+    {
+      "line": 184,
+      "category": "Ports",
+      "title": "Grand Bahama",
+      "relation": "Direct topic",
+      "ids": [
+        "port:bahama"
+      ]
+    },
+    {
+      "line": 193,
+      "category": "Ports",
+      "title": "Map to Grand Bahama",
+      "relation": "Related coverage",
+      "ids": [
+        "port:bahama"
+      ]
+    },
+    {
+      "line": 196,
+      "category": "Ports",
+      "title": "Guadeloupe",
+      "relation": "Direct topic",
+      "ids": [
+        "port:guadeloupe"
+      ]
+    },
+    {
+      "line": 205,
+      "category": "Ports",
+      "title": "Map to Guadeloupe",
+      "relation": "Related coverage",
+      "ids": [
+        "port:guadeloupe"
+      ]
+    },
+    {
+      "line": 208,
+      "category": "Ports",
+      "title": "Havana",
+      "relation": "Direct topic",
+      "ids": [
+        "port:havana"
+      ]
+    },
+    {
+      "line": 217,
+      "category": "Ports",
+      "title": "Map to Havana",
+      "relation": "Related coverage",
+      "ids": [
+        "port:havana"
+      ]
+    },
+    {
+      "line": 220,
+      "category": "Ports",
+      "title": "Leogane",
+      "relation": "Direct topic",
+      "ids": [
+        "port:leogane"
+      ]
+    },
+    {
+      "line": 229,
+      "category": "Ports",
+      "title": "Map to Leogane",
+      "relation": "Related coverage",
+      "ids": [
+        "port:leogane"
+      ]
+    },
+    {
+      "line": 232,
+      "category": "Ports",
+      "title": "Maracaibo",
+      "relation": "Direct topic",
+      "ids": [
+        "port:maracaibo"
+      ]
+    },
+    {
+      "line": 241,
+      "category": "Ports",
+      "title": "Map to Maracaibo",
+      "relation": "Related coverage",
+      "ids": [
+        "port:maracaibo"
+      ]
+    },
+    {
+      "line": 244,
+      "category": "Ports",
+      "title": "Margarita",
+      "relation": "Direct topic",
+      "ids": [
+        "port:margarita"
+      ]
+    },
+    {
+      "line": 253,
+      "category": "Ports",
+      "title": "Map to Margarita",
+      "relation": "Related coverage",
+      "ids": [
+        "port:margarita"
+      ]
+    },
+    {
+      "line": 256,
+      "category": "Ports",
+      "title": "Martinique",
+      "relation": "Direct topic",
+      "ids": [
+        "port:martinique"
+      ]
+    },
+    {
+      "line": 265,
+      "category": "Ports",
+      "title": "Map to Martinique",
+      "relation": "Related coverage",
+      "ids": [
+        "port:martinique"
+      ]
+    },
+    {
+      "line": 268,
+      "category": "Ports",
+      "title": "Montserrat",
+      "relation": "Direct topic",
+      "ids": [
+        "port:montserrat"
+      ]
+    },
+    {
+      "line": 277,
+      "category": "Ports",
+      "title": "Map to Montserrat",
+      "relation": "Related coverage",
+      "ids": [
+        "port:montserrat"
+      ]
+    },
+    {
+      "line": 280,
+      "category": "Ports",
+      "title": "Nassau",
+      "relation": "Direct topic",
+      "ids": [
+        "port:nassau"
+      ]
+    },
+    {
+      "line": 289,
+      "category": "Ports",
+      "title": "Map to Nassau",
+      "relation": "Related coverage",
+      "ids": [
+        "port:nassau"
+      ]
+    },
+    {
+      "line": 292,
+      "category": "Ports",
+      "title": "Nevis",
+      "relation": "Direct topic",
+      "ids": [
+        "port:nevis"
+      ]
+    },
+    {
+      "line": 301,
+      "category": "Ports",
+      "title": "Map to Nevis",
+      "relation": "Related coverage",
+      "ids": [
+        "port:nevis"
+      ]
+    },
+    {
+      "line": 304,
+      "category": "Ports",
+      "title": "Nombre de Dios",
+      "relation": "Direct topic",
+      "ids": [
+        "port:nombre"
+      ]
+    },
+    {
+      "line": 313,
+      "category": "Ports",
+      "title": "Map to Nombre de Dios",
+      "relation": "Related coverage",
+      "ids": [
+        "port:nombre"
+      ]
+    },
+    {
+      "line": 316,
+      "category": "Ports",
+      "title": "Panama",
+      "relation": "Direct topic",
+      "ids": [
+        "port:panama"
+      ]
+    },
+    {
+      "line": 325,
+      "category": "Ports",
+      "title": "Map to Panama",
+      "relation": "Related coverage",
+      "ids": [
+        "port:panama"
+      ]
+    },
+    {
+      "line": 328,
+      "category": "Ports",
+      "title": "Petit-Goave",
+      "relation": "Direct topic",
+      "ids": [
+        "port:petitGoave"
+      ]
+    },
+    {
+      "line": 337,
+      "category": "Ports",
+      "title": "Map to Petit-Goave",
+      "relation": "Related coverage",
+      "ids": [
+        "port:petitGoave"
+      ]
+    },
+    {
+      "line": 340,
+      "category": "Ports",
+      "title": "Port-de-Paix",
+      "relation": "Direct topic",
+      "ids": [
+        "port:portDePaix"
+      ]
+    },
+    {
+      "line": 349,
+      "category": "Ports",
+      "title": "Map to Port-de-Paix",
+      "relation": "Related coverage",
+      "ids": [
+        "port:portDePaix"
+      ]
+    },
+    {
+      "line": 352,
+      "category": "Ports",
+      "title": "Port Royale",
+      "relation": "Direct topic",
+      "ids": [
+        "port:portRoyal"
+      ]
+    },
+    {
+      "line": 361,
+      "category": "Ports",
+      "title": "Map to Port Royale",
+      "relation": "Related coverage",
+      "ids": [
+        "port:portRoyal"
+      ]
+    },
+    {
+      "line": 364,
+      "category": "Ports",
+      "title": "Puerto Cabello",
+      "relation": "Direct topic",
+      "ids": [
+        "port:cabello"
+      ]
+    },
+    {
+      "line": 373,
+      "category": "Ports",
+      "title": "Map to Puerto Cabello",
+      "relation": "Related coverage",
+      "ids": [
+        "port:cabello"
+      ]
+    },
+    {
+      "line": 376,
+      "category": "Ports",
+      "title": "Puerto Principe",
+      "relation": "Direct topic",
+      "ids": [
+        "port:principe"
+      ]
+    },
+    {
+      "line": 385,
+      "category": "Ports",
+      "title": "Map to Puerto Principe",
+      "relation": "Related coverage",
+      "ids": [
+        "port:principe"
+      ]
+    },
+    {
+      "line": 388,
+      "category": "Ports",
+      "title": "Puerto Bello",
+      "relation": "Direct topic",
+      "ids": [
+        "port:portobelo"
+      ]
+    },
+    {
+      "line": 397,
+      "category": "Ports",
+      "title": "Map to Puerto Bello",
+      "relation": "Related coverage",
+      "ids": [
+        "port:portobelo"
+      ]
+    },
+    {
+      "line": 400,
+      "category": "Ports",
+      "title": "Rio de la Hacha",
+      "relation": "Direct topic",
+      "ids": [
+        "port:hacha"
+      ]
+    },
+    {
+      "line": 409,
+      "category": "Ports",
+      "title": "Map to Rio de la Hacha",
+      "relation": "Related coverage",
+      "ids": [
+        "port:hacha"
+      ]
+    },
+    {
+      "line": 412,
+      "category": "Ports",
+      "title": "San Juan",
+      "relation": "Direct topic",
+      "ids": [
+        "port:sanJuan"
+      ]
+    },
+    {
+      "line": 421,
+      "category": "Ports",
+      "title": "Map to San Juan",
+      "relation": "Related coverage",
+      "ids": [
+        "port:sanJuan"
+      ]
+    },
+    {
+      "line": 424,
+      "category": "Ports",
+      "title": "Santa Catalina",
+      "relation": "Direct topic",
+      "ids": [
+        "port:catalina"
+      ]
+    },
+    {
+      "line": 433,
+      "category": "Ports",
+      "title": "Map to Santa Catalina",
+      "relation": "Related coverage",
+      "ids": [
+        "port:catalina"
+      ]
+    },
+    {
+      "line": 436,
+      "category": "Ports",
+      "title": "Santo Domingo",
+      "relation": "Direct topic",
+      "ids": [
+        "port:santoDomingo"
+      ]
+    },
+    {
+      "line": 445,
+      "category": "Ports",
+      "title": "Map to Santo Domingo",
+      "relation": "Related coverage",
+      "ids": [
+        "port:santoDomingo"
+      ]
+    },
+    {
+      "line": 448,
+      "category": "Ports",
+      "title": "Santa Marta",
+      "relation": "Direct topic",
+      "ids": [
+        "port:santaMarta"
+      ]
+    },
+    {
+      "line": 457,
+      "category": "Ports",
+      "title": "Map to Santa Marta",
+      "relation": "Related coverage",
+      "ids": [
+        "port:santaMarta"
+      ]
+    },
+    {
+      "line": 460,
+      "category": "Ports",
+      "title": "Santiago",
+      "relation": "Direct topic",
+      "ids": [
+        "port:santiago"
+      ]
+    },
+    {
+      "line": 469,
+      "category": "Ports",
+      "title": "Map to Santiago",
+      "relation": "Related coverage",
+      "ids": [
+        "port:santiago"
+      ]
+    },
+    {
+      "line": 472,
+      "category": "Ports",
+      "title": "St. Augustine",
+      "relation": "Direct topic",
+      "ids": [
+        "port:augustine"
+      ]
+    },
+    {
+      "line": 481,
+      "category": "Ports",
+      "title": "Map to St. Augustine",
+      "relation": "Related coverage",
+      "ids": [
+        "port:augustine"
+      ]
+    },
+    {
+      "line": 484,
+      "category": "Ports",
+      "title": "St. Eustatius",
+      "relation": "Direct topic",
+      "ids": [
+        "port:eustatius"
+      ]
+    },
+    {
+      "line": 493,
+      "category": "Ports",
+      "title": "Map to St. Eustatius",
+      "relation": "Related coverage",
+      "ids": [
+        "port:eustatius"
+      ]
+    },
+    {
+      "line": 496,
+      "category": "Ports",
+      "title": "St. Kitts",
+      "relation": "Direct topic",
+      "ids": [
+        "port:kitts"
+      ]
+    },
+    {
+      "line": 505,
+      "category": "Ports",
+      "title": "Map to St. Kitts",
+      "relation": "Related coverage",
+      "ids": [
+        "port:kitts"
+      ]
+    },
+    {
+      "line": 508,
+      "category": "Ports",
+      "title": "St. Martin",
+      "relation": "Direct topic",
+      "ids": [
+        "port:martin"
+      ]
+    },
+    {
+      "line": 517,
+      "category": "Ports",
+      "title": "Map to St. Martin",
+      "relation": "Related coverage",
+      "ids": [
+        "port:martin"
+      ]
+    },
+    {
+      "line": 520,
+      "category": "Ports",
+      "title": "Tortuga",
+      "relation": "Direct topic",
+      "ids": [
+        "port:tortuga"
+      ]
+    },
+    {
+      "line": 529,
+      "category": "Ports",
+      "title": "Map to Tortuga",
+      "relation": "Related coverage",
+      "ids": [
+        "port:tortuga"
+      ]
+    },
+    {
+      "line": 532,
+      "category": "Ports",
+      "title": "Trinidad",
+      "relation": "Direct topic",
+      "ids": [
+        "port:puertoEspana"
+      ]
+    },
+    {
+      "line": 541,
+      "category": "Ports",
+      "title": "Map to Trinidad",
+      "relation": "Related coverage",
+      "ids": [
+        "port:puertoEspana"
+      ]
+    },
+    {
+      "line": 544,
+      "category": "Ports",
+      "title": "Vera Cruz",
+      "relation": "Direct topic",
+      "ids": [
+        "port:veracruz"
+      ]
+    },
+    {
+      "line": 553,
+      "category": "Ports",
+      "title": "Map to Vera Cruz",
+      "relation": "Related coverage",
+      "ids": [
+        "port:veracruz"
+      ]
+    },
+    {
+      "line": 556,
+      "category": "Ports",
+      "title": "Villa Hermosa",
+      "relation": "Direct topic",
+      "ids": [
+        "port:villahermosa"
+      ]
+    },
+    {
+      "line": 565,
+      "category": "Ports",
+      "title": "Map to Villa Hermosa",
+      "relation": "Related coverage",
+      "ids": [
+        "port:villahermosa"
+      ]
+    },
+    {
+      "line": 574,
+      "category": "Ship Upgrades",
+      "title": "Ship Enhancements",
+      "relation": "Related coverage",
+      "ids": [
+        "fitting:cleanhull",
+        "fitting:lightsails",
+        "fitting:strongframes"
+      ]
+    },
+    {
+      "line": 591,
+      "category": "Ship Upgrades",
+      "title": "Copper Plating",
+      "relation": "Direct topic",
+      "ids": [
+        "fitting:copperplating"
+      ]
+    },
+    {
+      "line": 595,
+      "category": "Ship Upgrades",
+      "title": "Cotton Sails",
+      "relation": "Direct topic",
+      "ids": [
+        "fitting:cottonsails"
+      ]
+    },
+    {
+      "line": 599,
+      "category": "Ship Upgrades",
+      "title": "Triple Hammocks",
+      "relation": "Direct topic",
+      "ids": [
+        "fitting:hammocks"
+      ]
+    },
+    {
+      "line": 603,
+      "category": "Ship Upgrades",
+      "title": "Iron Scantlings",
+      "relation": "Direct topic",
+      "ids": [
+        "fitting:strongframes"
+      ]
+    },
+    {
+      "line": 607,
+      "category": "Ship Upgrades",
+      "title": "Chain Shot",
+      "relation": "Direct topic",
+      "ids": [
+        "fitting:chainshot"
+      ]
+    },
+    {
+      "line": 611,
+      "category": "Ship Upgrades",
+      "title": "Grape Shot",
+      "relation": "Direct topic",
+      "ids": [
+        "fitting:grapeshot"
+      ]
+    },
+    {
+      "line": 615,
+      "category": "Ship Upgrades",
+      "title": "Round Shot",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:shot"
+      ]
+    },
+    {
+      "line": 619,
+      "category": "Ship Upgrades",
+      "title": "Fine-Grain Powder",
+      "relation": "Direct topic",
+      "ids": [
+        "fitting:finepowder"
+      ]
+    },
+    {
+      "line": 623,
+      "category": "Ship Upgrades",
+      "title": "Bronze Cannon",
+      "relation": "Direct topic",
+      "ids": [
+        "fitting:bronzecannon"
+      ]
+    },
+    {
+      "line": 634,
+      "category": "Specialists",
+      "title": "Specialists",
+      "relation": "Related coverage",
+      "ids": [
+        "officer:carpenter",
+        "officer:mastergunner",
+        "officer:navigator"
+      ]
+    },
+    {
+      "line": 651,
+      "category": "Specialists",
+      "title": "Carpenter",
+      "relation": "Direct topic",
+      "ids": [
+        "officer:carpenter"
+      ]
+    },
+    {
+      "line": 655,
+      "category": "Specialists",
+      "title": "Sailmaker",
+      "relation": "Direct topic",
+      "ids": [
+        "officer:sailmaker"
+      ]
+    },
+    {
+      "line": 659,
+      "category": "Specialists",
+      "title": "Cooper",
+      "relation": "Direct topic",
+      "ids": [
+        "officer:cooper"
+      ]
+    },
+    {
+      "line": 663,
+      "category": "Specialists",
+      "title": "Gunner",
+      "relation": "Direct topic",
+      "ids": [
+        "officer:mastergunner"
+      ]
+    },
+    {
+      "line": 667,
+      "category": "Specialists",
+      "title": "Surgeon",
+      "relation": "Direct topic",
+      "ids": [
+        "officer:surgeon"
+      ]
+    },
+    {
+      "line": 671,
+      "category": "Specialists",
+      "title": "Navigator",
+      "relation": "Direct topic",
+      "ids": [
+        "officer:navigator"
+      ]
+    },
+    {
+      "line": 675,
+      "category": "Specialists",
+      "title": "Quartermaster",
+      "relation": "Direct topic",
+      "ids": [
+        "officer:quartermaster"
+      ]
+    },
+    {
+      "line": 679,
+      "category": "Specialists",
+      "title": "Cook",
+      "relation": "Direct topic",
+      "ids": [
+        "officer:cook"
+      ]
+    },
+    {
+      "line": 691,
+      "category": "Ships",
+      "title": "War Canoe",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:war_canoe"
+      ]
+    },
+    {
+      "line": 707,
+      "category": "Ships",
+      "title": "Pinnace",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:pinnace"
+      ]
+    },
+    {
+      "line": 725,
+      "category": "Ships",
+      "title": "Mail Runner",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:mail_runner"
+      ]
+    },
+    {
+      "line": 743,
+      "category": "Ships",
+      "title": "Sloop",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:sloop"
+      ]
+    },
+    {
+      "line": 762,
+      "category": "Ships",
+      "title": "Sloop of War",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:sloop_of_war"
+      ]
+    },
+    {
+      "line": 781,
+      "category": "Ships",
+      "title": "Royal Sloop",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:royal_sloop"
+      ]
+    },
+    {
+      "line": 798,
+      "category": "Ships",
+      "title": "Brigantine",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:brigantine"
+      ]
+    },
+    {
+      "line": 818,
+      "category": "Ships",
+      "title": "Brig",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:brig"
+      ]
+    },
+    {
+      "line": 840,
+      "category": "Ships",
+      "title": "Brig of War",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:brig_of_war"
+      ]
+    },
+    {
+      "line": 862,
+      "category": "Ships",
+      "title": "Coastal Barque",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:coastal_barque"
+      ]
+    },
+    {
+      "line": 881,
+      "category": "Ships",
+      "title": "Barque",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:barque"
+      ]
+    },
+    {
+      "line": 900,
+      "category": "Ships",
+      "title": "Ocean Barque",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:ocean_barque"
+      ]
+    },
+    {
+      "line": 919,
+      "category": "Ships",
+      "title": "Fluyt",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:fluyt"
+      ]
+    },
+    {
+      "line": 940,
+      "category": "Ships",
+      "title": "Large Fluyt",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:large_fluyt"
+      ]
+    },
+    {
+      "line": 959,
+      "category": "Ships",
+      "title": "West Indiaman",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:west_indiaman"
+      ]
+    },
+    {
+      "line": 976,
+      "category": "Ships",
+      "title": "Merchantman",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:merchantman"
+      ]
+    },
+    {
+      "line": 996,
+      "category": "Ships",
+      "title": "Large Merchantman",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:large_merchantman"
+      ]
+    },
+    {
+      "line": 1016,
+      "category": "Ships",
+      "title": "East Indiaman",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:east_indiaman"
+      ]
+    },
+    {
+      "line": 1036,
+      "category": "Ships",
+      "title": "Frigate",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:frigate"
+      ]
+    },
+    {
+      "line": 1054,
+      "category": "Ships",
+      "title": "Large Frigate",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:large_frigate"
+      ]
+    },
+    {
+      "line": 1074,
+      "category": "Ships",
+      "title": "Ship of the Line",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:ship_of_the_line"
+      ]
+    },
+    {
+      "line": 1094,
+      "category": "Ships",
+      "title": "Fast Galleon",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:fast_galleon"
+      ]
+    },
+    {
+      "line": 1113,
+      "category": "Ships",
+      "title": "War Galleon",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:war_galleon"
+      ]
+    },
+    {
+      "line": 1133,
+      "category": "Ships",
+      "title": "Flag Galleon",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:flag_galleon"
+      ]
+    },
+    {
+      "line": 1153,
+      "category": "Ships",
+      "title": "Trade Galleon",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:trade_galleon"
+      ]
+    },
+    {
+      "line": 1171,
+      "category": "Ships",
+      "title": "Royal Galleon",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:royal_galleon"
+      ]
+    },
+    {
+      "line": 1189,
+      "category": "Ships",
+      "title": "Treasure Galleon",
+      "relation": "Direct topic",
+      "ids": [
+        "ship:treasure_galleon"
+      ]
+    },
+    {
+      "line": 1214,
+      "category": "Personal Items",
+      "title": "Special Items",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:guide"
+      ]
+    },
+    {
+      "line": 1292,
+      "category": "Personal Items",
+      "title": "Balanced Swords",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:sword:1"
+      ]
+    },
+    {
+      "line": 1298,
+      "category": "Personal Items",
+      "title": "One-Shot Pistol",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:pistol:1"
+      ]
+    },
+    {
+      "line": 1304,
+      "category": "Personal Items",
+      "title": "Leather Vest",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:armor:1"
+      ]
+    },
+    {
+      "line": 1310,
+      "category": "Personal Items",
+      "title": "Fencing Shirt (puffy)",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:jacket:1"
+      ]
+    },
+    {
+      "line": 1316,
+      "category": "Personal Items",
+      "title": "Quality Spyglass",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:spyglass:1"
+      ]
+    },
+    {
+      "line": 1322,
+      "category": "Personal Items",
+      "title": "Dutch Rutter",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:rutter:1"
+      ]
+    },
+    {
+      "line": 1328,
+      "category": "Personal Items",
+      "title": "Weather Glass",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:barometer:1"
+      ]
+    },
+    {
+      "line": 1334,
+      "category": "Personal Items",
+      "title": "Three-Stringed Fiddle",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:instrument:1"
+      ]
+    },
+    {
+      "line": 1340,
+      "category": "Personal Items",
+      "title": "False Mustache",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:disguise:1"
+      ]
+    },
+    {
+      "line": 1346,
+      "category": "Personal Items",
+      "title": "Medicinal Herbs",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:medicine:1"
+      ]
+    },
+    {
+      "line": 1352,
+      "category": "Personal Items",
+      "title": "Shrunken Head",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:artifact:1"
+      ]
+    },
+    {
+      "line": 1358,
+      "category": "Personal Items",
+      "title": "Golden Cross",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:relic:1"
+      ]
+    },
+    {
+      "line": 1364,
+      "category": "Personal Items",
+      "title": "Ruby Ring",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:jewelry:1"
+      ]
+    },
+    {
+      "line": 1370,
+      "category": "Personal Items",
+      "title": "Calfskin Boots",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:shoes:1"
+      ]
+    },
+    {
+      "line": 1376,
+      "category": "Personal Items",
+      "title": "French Chapeau",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:hat:1"
+      ]
+    },
+    {
+      "line": 1382,
+      "category": "Personal Items",
+      "title": "Lockpicking Kit",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:lockpicks:1"
+      ]
+    },
+    {
+      "line": 1388,
+      "category": "Personal Items",
+      "title": "Signaling Mirror",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:signal:1"
+      ]
+    },
+    {
+      "line": 1394,
+      "category": "Personal Items",
+      "title": "Perfectly Balanced Swords",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:sword:2"
+      ]
+    },
+    {
+      "line": 1400,
+      "category": "Personal Items",
+      "title": "Brace of Pistols",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:pistol:2"
+      ]
+    },
+    {
+      "line": 1406,
+      "category": "Personal Items",
+      "title": "Metal Cuirass",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:armor:2"
+      ]
+    },
+    {
+      "line": 1412,
+      "category": "Personal Items",
+      "title": "Silk Fencing Shirt",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:jacket:2"
+      ]
+    },
+    {
+      "line": 1418,
+      "category": "Personal Items",
+      "title": "Fine Telescope",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:spyglass:2"
+      ]
+    },
+    {
+      "line": 1424,
+      "category": "Personal Items",
+      "title": "Spanish Rutter",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:rutter:2"
+      ]
+    },
+    {
+      "line": 1430,
+      "category": "Personal Items",
+      "title": "Precision Barometer",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:barometer:2"
+      ]
+    },
+    {
+      "line": 1436,
+      "category": "Personal Items",
+      "title": "Concertina",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:instrument:2"
+      ]
+    },
+    {
+      "line": 1442,
+      "category": "Personal Items",
+      "title": "Theatrical Disguise",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:disguise:2"
+      ]
+    },
+    {
+      "line": 1448,
+      "category": "Personal Items",
+      "title": "Incan Mystic Salve",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:medicine:2"
+      ]
+    },
+    {
+      "line": 1454,
+      "category": "Personal Items",
+      "title": "Carved Shaman Stick",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:artifact:2"
+      ]
+    },
+    {
+      "line": 1460,
+      "category": "Personal Items",
+      "title": "Sacred Relic",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:relic:2"
+      ]
+    },
+    {
+      "line": 1466,
+      "category": "Personal Items",
+      "title": "Diamond Necklace",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:jewelry:2"
+      ]
+    },
+    {
+      "line": 1472,
+      "category": "Personal Items",
+      "title": "Dancing Slippers",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:shoes:2"
+      ]
+    },
+    {
+      "line": 1478,
+      "category": "Personal Items",
+      "title": "Ostrich Feather Hat",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:hat:2"
+      ]
+    },
+    {
+      "line": 1484,
+      "category": "Personal Items",
+      "title": "Skeleton Key",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:lockpicks:2"
+      ]
+    },
+    {
+      "line": 1490,
+      "category": "Personal Items",
+      "title": "Signal Flare",
+      "relation": "Direct topic",
+      "ids": [
+        "gear:signal:2"
+      ]
+    },
+    {
+      "line": 1504,
+      "category": "Famous Pirates",
+      "title": "Blackbeard",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:teach"
+      ]
+    },
+    {
+      "line": 1521,
+      "category": "Famous Pirates",
+      "title": "William Kidd",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:kidd"
+      ]
+    },
+    {
+      "line": 1541,
+      "category": "Famous Pirates",
+      "title": "Jean Lafitte",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:lafitte"
+      ]
+    },
+    {
+      "line": 1555,
+      "category": "Famous Pirates",
+      "title": "Stede Bonnet",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:bonnet"
+      ]
+    },
+    {
+      "line": 1571,
+      "category": "Famous Pirates",
+      "title": "L'Olonnais",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:lolonnais"
+      ]
+    },
+    {
+      "line": 1587,
+      "category": "Famous Pirates",
+      "title": "Henry Morgan",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:morgan"
+      ]
+    },
+    {
+      "line": 1609,
+      "category": "Famous Pirates",
+      "title": "Roc Brasiliano",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:brasiliano"
+      ]
+    },
+    {
+      "line": 1623,
+      "category": "Famous Pirates",
+      "title": "Jack Rackham",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:rackham"
+      ]
+    },
+    {
+      "line": 1638,
+      "category": "Famous Pirates",
+      "title": "Bartholomew Roberts",
+      "relation": "Direct topic",
+      "ids": [
+        "figure:roberts"
+      ]
+    },
+    {
+      "line": 1663,
+      "category": "Nations",
+      "title": "Spain",
+      "relation": "Direct topic",
+      "ids": [
+        "nation:spain"
+      ]
+    },
+    {
+      "line": 1673,
+      "category": "Nations",
+      "title": "England",
+      "relation": "Direct topic",
+      "ids": [
+        "nation:england"
+      ]
+    },
+    {
+      "line": 1683,
+      "category": "Nations",
+      "title": "France",
+      "relation": "Direct topic",
+      "ids": [
+        "nation:france"
+      ]
+    },
+    {
+      "line": 1693,
+      "category": "Nations",
+      "title": "Netherlands",
+      "relation": "Direct topic",
+      "ids": [
+        "nation:netherlands"
+      ]
+    },
+    {
+      "line": 1703,
+      "category": "Nations",
+      "title": "Jesuits",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 1710,
+      "category": "Nations",
+      "title": "Natives",
+      "relation": "Related coverage",
+      "ids": [
+        "nation:kalinago",
+        "nation:miskitu",
+        "rank:services"
+      ]
+    },
+    {
+      "line": 1716,
+      "category": "Nations",
+      "title": "Dutch",
+      "relation": "Direct topic",
+      "ids": [
+        "nation:netherlands"
+      ]
+    },
+    {
+      "line": 1719,
+      "category": "Nations",
+      "title": "Holland",
+      "relation": "Direct topic",
+      "ids": [
+        "nation:netherlands"
+      ]
+    },
+    {
+      "line": 1728,
+      "category": "Rankings",
+      "title": "Promotions",
+      "relation": "Direct topic",
+      "ids": [
+        "term:ranks-and-land"
+      ]
+    },
+    {
+      "line": 1741,
+      "category": "Rankings",
+      "title": "Captain",
+      "relation": "Direct topic",
+      "ids": [
+        "rank:2"
+      ]
+    },
+    {
+      "line": 1749,
+      "category": "Rankings",
+      "title": "Major",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1755,
+      "category": "Rankings",
+      "title": "Colonel",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1761,
+      "category": "Rankings",
+      "title": "Admiral",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1767,
+      "category": "Rankings",
+      "title": "Baron",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1773,
+      "category": "Rankings",
+      "title": "Count",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1779,
+      "category": "Rankings",
+      "title": "Marquis",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1785,
+      "category": "Rankings",
+      "title": "Duke",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1797,
+      "category": "Trade Items",
+      "title": "Gold",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1803,
+      "category": "Trade Items",
+      "title": "Food",
+      "relation": "Direct topic",
+      "ids": [
+        "good:provisions"
+      ]
+    },
+    {
+      "line": 1809,
+      "category": "Trade Items",
+      "title": "Luxuries",
+      "relation": "Direct topic",
+      "ids": [
+        "good:luxuries"
+      ]
+    },
+    {
+      "line": 1813,
+      "category": "Trade Items",
+      "title": "Goods",
+      "relation": "Direct topic",
+      "ids": [
+        "good:cloth"
+      ]
+    },
+    {
+      "line": 1819,
+      "category": "Trade Items",
+      "title": "Spice",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1823,
+      "category": "Trade Items",
+      "title": "Sugar",
+      "relation": "Direct topic",
+      "ids": [
+        "good:sugar"
+      ]
+    },
+    {
+      "line": 1835,
+      "category": "Trade Items",
+      "title": "Cannon",
+      "relation": "Direct topic",
+      "ids": [
+        "sea:shot"
+      ]
+    },
+    {
+      "line": 1854,
+      "category": "Ship Statistics",
+      "title": "Hull",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:ship-damage"
+      ]
+    },
+    {
+      "line": 1859,
+      "category": "Ship Statistics",
+      "title": "Sail",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:ship-damage",
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1864,
+      "category": "Ship Statistics",
+      "title": "Rigging",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:ship-damage"
+      ]
+    },
+    {
+      "line": 1867,
+      "category": "Ship Statistics",
+      "title": "Crew",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:ship-damage"
+      ]
+    },
+    {
+      "line": 1877,
+      "category": "Ship Statistics",
+      "title": "Raise Sail",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1880,
+      "category": "Ship Statistics",
+      "title": "Lower Sail",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1883,
+      "category": "Ship Statistics",
+      "title": "Reefed Sails",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1888,
+      "category": "Ship Statistics",
+      "title": "Full Sails",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1893,
+      "category": "Ship Statistics",
+      "title": "Anchor",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1903,
+      "category": "Nautical Terms",
+      "title": "Fore",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1906,
+      "category": "Nautical Terms",
+      "title": "Aft",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1909,
+      "category": "Nautical Terms",
+      "title": "Abaft",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1912,
+      "category": "Nautical Terms",
+      "title": "Bow",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1915,
+      "category": "Nautical Terms",
+      "title": "Stern",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 1918,
+      "category": "Nautical Terms",
+      "title": "Port",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1921,
+      "category": "Nautical Terms",
+      "title": "Starboard",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1924,
+      "category": "Nautical Terms",
+      "title": "Windward",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1927,
+      "category": "Nautical Terms",
+      "title": "Leeward",
+      "relation": "Related coverage",
+      "ids": [
+        "sea:points"
+      ]
+    },
+    {
+      "line": 1935,
+      "category": "Townsfolk",
+      "title": "Governor",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 1943,
+      "category": "Townsfolk",
+      "title": "Daughter (Governor's)",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:courtship",
+        "term:hostage-rescue"
+      ]
+    },
+    {
+      "line": 1955,
+      "category": "Townsfolk",
+      "title": "Shipwright",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 1961,
+      "category": "Townsfolk",
+      "title": "Merchant",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 1967,
+      "category": "Townsfolk",
+      "title": "Bartender",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 1973,
+      "category": "Townsfolk",
+      "title": "Barmaid",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 1978,
+      "category": "Townsfolk",
+      "title": "Mysterious Traveler",
+      "relation": "Related coverage",
+      "ids": [
+        "gear:guide"
+      ]
+    },
+    {
+      "line": 1982,
+      "category": "Townsfolk",
+      "title": "Unemployed Sailors",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 1997,
+      "category": "Pirate Terminology",
+      "title": "Pirate",
+      "relation": "Related coverage",
+      "ids": [
+        "nation:pirates"
+      ]
+    },
+    {
+      "line": 2018,
+      "category": "Pirate Terminology",
+      "title": "Letters of Marque",
+      "relation": "Direct topic",
+      "ids": [
+        "term:letter-of-marque"
+      ]
+    },
+    {
+      "line": 2026,
+      "category": "Pirate Terminology",
+      "title": "Privateer",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:1",
+        "term:letter-of-marque"
+      ]
+    },
+    {
+      "line": 2029,
+      "category": "Pirate Terminology",
+      "title": "Buried Treasure",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:shore"
+      ]
+    },
+    {
+      "line": 2037,
+      "category": "Pirate Terminology",
+      "title": "Davy Jones' Locker",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2040,
+      "category": "Pirate Terminology",
+      "title": "Walk the Plank",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2043,
+      "category": "Pirate Terminology",
+      "title": "Lubber",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2048,
+      "category": "Pirate Terminology",
+      "title": "Arg",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2051,
+      "category": "Pirate Terminology",
+      "title": "Scurvy",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2060,
+      "category": "Indian Nationalities",
+      "title": "Inca",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2063,
+      "category": "Indian Nationalities",
+      "title": "Aztec",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2066,
+      "category": "Indian Nationalities",
+      "title": "Maya",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2069,
+      "category": "Indian Nationalities",
+      "title": "Olmec",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2077,
+      "category": "Habitats",
+      "title": "City",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 2109,
+      "category": "Habitats",
+      "title": "Pirate Haven",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services",
+        "term:hideout"
+      ]
+    },
+    {
+      "line": 2137,
+      "category": "Habitats",
+      "title": "Mission",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 2153,
+      "category": "Habitats",
+      "title": "Settlement",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 2181,
+      "category": "Habitats",
+      "title": "Indian Village",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services",
+        "nation:kalinago",
+        "nation:miskitu"
+      ]
+    },
+    {
+      "line": 2197,
+      "category": "Habitats",
+      "title": "Lost City",
+      "relation": "Related coverage",
+      "ids": [
+        "term:lost-cities"
+      ]
+    },
+    {
+      "line": 2206,
+      "category": "Land Terrains",
+      "title": "Trees",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2210,
+      "category": "Land Terrains",
+      "title": "Open Terrain",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2214,
+      "category": "Land Terrains",
+      "title": "Hills",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2218,
+      "category": "Land Terrains",
+      "title": "Rocks",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2227,
+      "category": "Ocean Terrains",
+      "title": "White Clouds",
+      "relation": "Related coverage",
+      "ids": [
+        "weather:trade-winds"
+      ]
+    },
+    {
+      "line": 2233,
+      "category": "Ocean Terrains",
+      "title": "Black Clouds",
+      "relation": "Related coverage",
+      "ids": [
+        "weather:hurricanes"
+      ]
+    },
+    {
+      "line": 2239,
+      "category": "Ocean Terrains",
+      "title": "Shoreline",
+      "relation": "Related coverage",
+      "ids": [
+        "weather:shoals"
+      ]
+    },
+    {
+      "line": 2243,
+      "category": "Ocean Terrains",
+      "title": "Landmarks",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:shore"
+      ]
+    },
+    {
+      "line": 2249,
+      "category": "Ocean Terrains",
+      "title": "Passages",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:shore",
+        "weather:shoals"
+      ]
+    },
+    {
+      "line": 2253,
+      "category": "Ocean Terrains",
+      "title": "Reefs",
+      "relation": "Related coverage",
+      "ids": [
+        "weather:shoals"
+      ]
+    },
+    {
+      "line": 2262,
+      "category": "Game Terminology",
+      "title": "Duel",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:boarding"
+      ]
+    },
+    {
+      "line": 2268,
+      "category": "Game Terminology",
+      "title": "Sneaking",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:cover"
+      ]
+    },
+    {
+      "line": 2276,
+      "category": "Game Terminology",
+      "title": "Landing Party",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:shore",
+        "guide:assault"
+      ]
+    },
+    {
+      "line": 2282,
+      "category": "Game Terminology",
+      "title": "Land Battles",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:assault"
+      ]
+    },
+    {
+      "line": 2299,
+      "category": "Game Terminology",
+      "title": "Dancing",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:courtship"
+      ]
+    },
+    {
+      "line": 2307,
+      "category": "Game Terminology",
+      "title": "Ship Combat",
+      "relation": "Related coverage",
+      "ids": [
+        "guide:boarding",
+        "sea:shot",
+        "sea:ship-damage"
+      ]
+    },
+    {
+      "line": 2315,
+      "category": "Game Terminology",
+      "title": "Recruiting",
+      "relation": "Related coverage",
+      "ids": [
+        "rank:services"
+      ]
+    },
+    {
+      "line": 2321,
+      "category": "Game Terminology",
+      "title": "Divide the Plunder",
+      "relation": "Direct topic",
+      "ids": [
+        "term:divide-the-plunder"
+      ]
+    },
+    {
+      "line": 2331,
+      "category": "Game Terminology",
+      "title": "Prison",
+      "relation": "Related coverage",
+      "ids": [
+        "term:prison-marooning"
+      ]
+    },
+    {
+      "line": 2337,
+      "category": "Game Terminology",
+      "title": "Marooned",
+      "relation": "Related coverage",
+      "ids": [
+        "term:prison-marooning"
+      ]
+    },
+    {
+      "line": 2349,
+      "category": "Land Combat Units",
+      "title": "Pirate Units",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2353,
+      "category": "Land Combat Units",
+      "title": "Buccaneer Units",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2357,
+      "category": "Land Combat Units",
+      "title": "Officer Units",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2361,
+      "category": "Land Combat Units",
+      "title": "Infantry Units",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2365,
+      "category": "Land Combat Units",
+      "title": "Guard Units",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2369,
+      "category": "Land Combat Units",
+      "title": "Cavalry Units",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2373,
+      "category": "Land Combat Units",
+      "title": "Axemen Units",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2377,
+      "category": "Land Combat Units",
+      "title": "Bowmen Units",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2386,
+      "category": "Land Combat Terminology",
+      "title": "Ranged Combat",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2389,
+      "category": "Land Combat Terminology",
+      "title": "Close Combat",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2392,
+      "category": "Land Combat Terminology",
+      "title": "Rout",
+      "relation": "No article established",
+      "ids": []
+    },
+    {
+      "line": 2395,
+      "category": "Land Combat Terminology",
+      "title": "Charge",
+      "relation": "No article established",
+      "ids": []
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json;
 
 namespace OnTheAccount.Game;
 
@@ -24,32 +25,105 @@ public static class DevCapture
     // Movie Maker encodes faster or slower than real time. Time the controls and
     // stills against the recorded frames so they agree on a fast and a slow Mac.
     private static readonly int MovieFps = Argument("movie-fps")?.ToInt() ?? 0;
-    private static readonly bool Headless = DisplayServer.GetName() == "headless";
+    // Software capture advances every simulation tick but draws only the requested stills.
+    private static readonly bool StillsOnly = Argument("render-stills") == "1" && Argument("observe-ui") is not null;
+    private static readonly bool ProcessClock = StillsOnly || DisplayServer.GetName() == "headless";
     private static double Now => MovieFps > 0
-        ? (Headless ? Engine.GetProcessFrames() : Engine.GetFramesDrawn()) * 1000.0 / MovieFps
+        ? (ProcessClock ? Engine.GetProcessFrames() : Engine.GetFramesDrawn()) * 1000.0 / MovieFps
         : Time.GetTicksMsec();
 
     public static async void AttachIfRequested(SceneTree tree)
     {
         if (Argument("capture") is not { } path) return;
+        if (StillsOnly) RenderingServer.RenderLoopEnabled = false;
         foreach (var press in (Argument("keys") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Press(tree, press);
 
         if (Argument("speed") is { } speed) Engine.TimeScale = speed.ToFloat();
 
         var shots = (Argument("shots") ?? "2").Split(',').Select(s => (double)s.ToFloat()).ToArray();
+        var observationPath = Argument("observe-ui");
+        var observations = new List<object>();
         var began = Now;
         var started = Time.GetTicksMsec();
         var frames = Engine.GetFramesDrawn();
         for (var i = 0; i < shots.Length; i++)
         {
             await Until(tree, began + shots[i] * 1000);
+            if (StillsOnly) RenderingServer.RenderLoopEnabled = true;
             await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            tree.Root.GetTexture().GetImage().SavePng($"{path}-{i + 1}.png");
+            if (StillsOnly) RenderingServer.RenderLoopEnabled = false;
+            var imagePath = $"{path}-{i + 1}.png";
+            using var image = tree.Root.GetTexture().GetImage();
+            if (observationPath is not null && !HasVisibleDetail(image))
+            {
+                GD.PushError($"Empty or solid-color UI frame at {imagePath}.");
+                Sound.Finish(tree, 1);
+                return;
+            }
+            var error = image.SavePng(imagePath);
+            if (observationPath is not null)
+            {
+                if (error != Error.Ok)
+                {
+                    GD.PushError($"Could not save {imagePath}: {error}.");
+                    Sound.Finish(tree, 1);
+                    return;
+                }
+                observations.Add(ObserveUi(tree));
+            }
         }
+        if (observationPath is not null)
+            System.IO.File.WriteAllText(observationPath, JsonSerializer.Serialize(observations));
 
         var seconds = (Time.GetTicksMsec() - started) / 1000.0;
-        GD.Print($"captured {shots.Length}, {(Engine.GetFramesDrawn() - frames) / seconds:0} frames per second");
+        if (StillsOnly)
+            GD.Print($"captured {shots.Length} on {RenderingServer.GetCurrentRenderingDriverName()} using {RenderingServer.GetVideoAdapterName()}");
+        else
+            GD.Print($"captured {shots.Length}, {(Engine.GetFramesDrawn() - frames) / seconds:0} frames per second");
         Sound.Finish(tree);
+    }
+
+    // A failed GPU readback can return a valid black PNG with a populated UI tree.
+    private static bool HasVisibleDetail(Image image)
+    {
+        if (image.IsEmpty()) return false;
+        var first = image.GetPixel(0, 0);
+        for (var y = 0; y < image.GetHeight(); y += 16)
+            for (var x = 0; x < image.GetWidth(); x += 16)
+                if (image.GetPixel(x, y) != first) return true;
+        return false;
+    }
+
+    private static object ObserveUi(SceneTree tree)
+    {
+        var controls = tree.Root.FindChildren("*", "Control", true, false).OfType<Control>()
+            .Where(control => control.IsVisibleInTree()).ToArray();
+        var career = (tree.CurrentScene as CareerStage)?.Career;
+        return new
+        {
+            buttons = controls.OfType<Button>().Select(button => new
+            {
+                text = button.Text, enabled = !button.Disabled, inView = InView(button),
+            }).ToArray(),
+            labels = controls.OfType<Label>().Select(label => new { text = label.Text, inView = InView(label) }).ToArray(),
+            controller = Controls.Pad,
+            purse = career?.Purse,
+            dispatches = career?.State.Vessels.Where(vessel => vessel.Dispatch is not null).Select(vessel => new
+            {
+                purpose = vessel.Dispatch!.Purpose.ToString(),
+                recipient = vessel.Dispatch.Recipient?.ToString(),
+                destination = vessel.To,
+            }).ToArray(),
+        };
+    }
+
+    private static bool InView(Control control)
+    {
+        var area = control.GetGlobalRect().Intersection(control.GetViewportRect());
+        for (var parent = control.GetParentControl(); parent is not null; parent = parent.GetParentControl())
+            if (parent.ClipContents)
+                area = area.Intersection(parent.GetGlobalRect());
+        return area.HasArea();
     }
 
     private static async void Press(SceneTree tree, string press)

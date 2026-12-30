@@ -1,0 +1,1332 @@
+{
+  "source": "Mapped PC image with base 0x400000. The 86862d1 audit inventories formatter text, relation and audit ID. Length and substitution fields were re-read from the image. These records do not establish event producers.",
+  "records": [
+    {
+      "address": "0x700048",
+      "relation": "partial",
+      "auditId": "SYT-034",
+      "length": 36,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700070",
+      "relation": "partial",
+      "auditId": "SYT-035",
+      "length": 52,
+      "fields": [
+        "@CITYNAME",
+        "@NATIONALITY"
+      ]
+    },
+    {
+      "address": "0x7000a8",
+      "relation": "missing",
+      "auditId": "SYT-036",
+      "length": 37,
+      "fields": []
+    },
+    {
+      "address": "0x7000d0",
+      "relation": "partial",
+      "auditId": "SYT-037",
+      "length": 34,
+      "fields": []
+    },
+    {
+      "address": "0x7000f4",
+      "relation": "missing",
+      "auditId": "SYT-036",
+      "length": 33,
+      "fields": []
+    },
+    {
+      "address": "0x700118",
+      "relation": "partial",
+      "auditId": "SYT-034",
+      "length": 38,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700140",
+      "relation": "partial",
+      "auditId": "SYT-038",
+      "length": 25,
+      "fields": [
+        "@TOP10",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70015c",
+      "relation": "partial",
+      "auditId": "SYT-038",
+      "length": 31,
+      "fields": [
+        "@NPCNAME",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70017c",
+      "relation": "partial",
+      "auditId": "SYT-038",
+      "length": 38,
+      "fields": [
+        "@CHAR",
+        "@NPCNAME",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7001a4",
+      "relation": "partial",
+      "auditId": "SYT-037",
+      "length": 28,
+      "fields": [
+        "@EVILNAME",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7001c4",
+      "relation": "partial",
+      "auditId": "SYT-039",
+      "length": 30,
+      "fields": []
+    },
+    {
+      "address": "0x7001e4",
+      "relation": "match",
+      "auditId": "",
+      "length": 36,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70020c",
+      "relation": "match",
+      "auditId": "",
+      "length": 30,
+      "fields": []
+    },
+    {
+      "address": "0x70022c",
+      "relation": "missing",
+      "auditId": "SYT-036",
+      "length": 33,
+      "fields": []
+    },
+    {
+      "address": "0x700250",
+      "relation": "match",
+      "auditId": "",
+      "length": 33,
+      "fields": [
+        "@TOP10"
+      ]
+    },
+    {
+      "address": "0x700274",
+      "relation": "match",
+      "auditId": "",
+      "length": 46,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7002a4",
+      "relation": "match",
+      "auditId": "",
+      "length": 29,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7002c4",
+      "relation": "match",
+      "auditId": "",
+      "length": 26,
+      "fields": []
+    },
+    {
+      "address": "0x7002e0",
+      "relation": "match",
+      "auditId": "",
+      "length": 21,
+      "fields": [
+        "@RELATIVE"
+      ]
+    },
+    {
+      "address": "0x7002f8",
+      "relation": "match",
+      "auditId": "",
+      "length": 40,
+      "fields": [
+        "@TOP10",
+        "@NUM"
+      ]
+    },
+    {
+      "address": "0x700324",
+      "relation": "match",
+      "auditId": "",
+      "length": 30,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700344",
+      "relation": "match",
+      "auditId": "",
+      "length": 36,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70036c",
+      "relation": "match",
+      "auditId": "",
+      "length": 33,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700390",
+      "relation": "match",
+      "auditId": "",
+      "length": 33,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7003b4",
+      "relation": "match",
+      "auditId": "",
+      "length": 31,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7003d4",
+      "relation": "partial",
+      "auditId": "SYT-040",
+      "length": 49,
+      "fields": [
+        "@CITYNAME",
+        "@BEAUTY"
+      ]
+    },
+    {
+      "address": "0x700408",
+      "relation": "partial",
+      "auditId": "SYT-037",
+      "length": 49,
+      "fields": [
+        "@CITYNAME",
+        "@BEAUTY"
+      ]
+    },
+    {
+      "address": "0x70043c",
+      "relation": "partial",
+      "auditId": "SYT-040",
+      "length": 46,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70046c",
+      "relation": "partial",
+      "auditId": "SYT-040",
+      "length": 45,
+      "fields": [
+        "@CITYNAME",
+        "@BEAUTY"
+      ]
+    },
+    {
+      "address": "0x70049c",
+      "relation": "match",
+      "auditId": "",
+      "length": 26,
+      "fields": [
+        "@SPEC"
+      ]
+    },
+    {
+      "address": "0x7004b8",
+      "relation": "match",
+      "auditId": "",
+      "length": 17,
+      "fields": [
+        "@APROP2"
+      ]
+    },
+    {
+      "address": "0x7004cc",
+      "relation": "match",
+      "auditId": "",
+      "length": 17,
+      "fields": [
+        "@APROP1"
+      ]
+    },
+    {
+      "address": "0x7004e0",
+      "relation": "partial",
+      "auditId": "SYT-041",
+      "length": 50,
+      "fields": [
+        "@NATIONALITY"
+      ]
+    },
+    {
+      "address": "0x700518",
+      "relation": "partial",
+      "auditId": "SYT-041",
+      "length": 67,
+      "fields": [
+        "@NATIONALITY",
+        "@NATIONALITY"
+      ]
+    },
+    {
+      "address": "0x700560",
+      "relation": "partial",
+      "auditId": "SYT-041",
+      "length": 81,
+      "fields": [
+        "@NATIONALITY",
+        "@NATIONALITY",
+        "@NATIONALITY"
+      ]
+    },
+    {
+      "address": "0x7005b4",
+      "relation": "match",
+      "auditId": "",
+      "length": 39,
+      "fields": [
+        "@NATIONALITY"
+      ]
+    },
+    {
+      "address": "0x7005dc",
+      "relation": "match",
+      "auditId": "",
+      "length": 31,
+      "fields": [
+        "@NATIONALITY",
+        "@RANK"
+      ]
+    },
+    {
+      "address": "0x7005fc",
+      "relation": "match",
+      "auditId": "",
+      "length": 44,
+      "fields": [
+        "@ANATIONALITY",
+        "@SHIPTYPE",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70062c",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 50,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700660",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 48,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700694",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 50,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7006c8",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 40,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7006f4",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 35,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700718",
+      "relation": "match",
+      "auditId": "",
+      "length": 48,
+      "fields": [
+        "@ANATIONALITY",
+        "@SHIPTYPE",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70074c",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 54,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700784",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 52,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7007bc",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 54,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7007f4",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 44,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700824",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 39,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70084c",
+      "relation": "match",
+      "auditId": "",
+      "length": 41,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x700878",
+      "relation": "match",
+      "auditId": "",
+      "length": 47,
+      "fields": [
+        "@ANATIONALITY",
+        "@SHIPTYPE",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7008a8",
+      "relation": "match",
+      "auditId": "",
+      "length": 39,
+      "fields": [
+        "@NATION",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7008d0",
+      "relation": "match",
+      "auditId": "",
+      "length": 41,
+      "fields": [
+        "@NATION",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7008fc",
+      "relation": "partial",
+      "auditId": "SYT-043",
+      "length": 30,
+      "fields": [
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x70091c",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 40,
+      "fields": [
+        "@NATION",
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x700948",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 38,
+      "fields": [
+        "@NATION",
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x700970",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 38,
+      "fields": [
+        "@NATION",
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x700998",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 28,
+      "fields": [
+        "@NATION",
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x7009b8",
+      "relation": "partial",
+      "auditId": "SYT-038",
+      "length": 45,
+      "fields": [
+        "@TOP10",
+        "@CITYNAME",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7009e8",
+      "relation": "partial",
+      "auditId": "SYT-045",
+      "length": 43,
+      "fields": [
+        "@NATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700a14",
+      "relation": "partial",
+      "auditId": "SYT-046",
+      "length": 26,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700a30",
+      "relation": "partial",
+      "auditId": "SYT-046",
+      "length": 36,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700a58",
+      "relation": "match",
+      "auditId": "",
+      "length": 35,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700a7c",
+      "relation": "partial",
+      "auditId": "SYT-047",
+      "length": 32,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700aa0",
+      "relation": "missing",
+      "auditId": "SYT-048",
+      "length": 29,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700ac0",
+      "relation": "match",
+      "auditId": "",
+      "length": 25,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700adc",
+      "relation": "partial",
+      "auditId": "SYT-049",
+      "length": 32,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700b00",
+      "relation": "partial",
+      "auditId": "SYT-050",
+      "length": 26,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700b1c",
+      "relation": "partial",
+      "auditId": "SYT-050",
+      "length": 38,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700b44",
+      "relation": "match",
+      "auditId": "",
+      "length": 26,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700b60",
+      "relation": "partial",
+      "auditId": "SYT-051",
+      "length": 35,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700b84",
+      "relation": "partial",
+      "auditId": "SYT-051",
+      "length": 37,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700bac",
+      "relation": "match",
+      "auditId": "",
+      "length": 25,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700bd8",
+      "relation": "partial",
+      "auditId": "SYT-034",
+      "length": 40,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700c04",
+      "relation": "partial",
+      "auditId": "SYT-035",
+      "length": 51,
+      "fields": [
+        "@CITYNAME",
+        "@NATIONALITY"
+      ]
+    },
+    {
+      "address": "0x700c38",
+      "relation": "missing",
+      "auditId": "SYT-036",
+      "length": 40,
+      "fields": []
+    },
+    {
+      "address": "0x700c64",
+      "relation": "partial",
+      "auditId": "SYT-037",
+      "length": 37,
+      "fields": []
+    },
+    {
+      "address": "0x700c8c",
+      "relation": "missing",
+      "auditId": "SYT-036",
+      "length": 36,
+      "fields": []
+    },
+    {
+      "address": "0x700cb4",
+      "relation": "partial",
+      "auditId": "SYT-034",
+      "length": 43,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700ce0",
+      "relation": "partial",
+      "auditId": "SYT-038",
+      "length": 28,
+      "fields": [
+        "@TOP10",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700d00",
+      "relation": "partial",
+      "auditId": "SYT-038",
+      "length": 34,
+      "fields": [
+        "@NPCNAME",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700d24",
+      "relation": "partial",
+      "auditId": "SYT-038",
+      "length": 41,
+      "fields": [
+        "@CHAR",
+        "@NPCNAME",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700d50",
+      "relation": "partial",
+      "auditId": "SYT-037",
+      "length": 31,
+      "fields": [
+        "@EVILNAME",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700d70",
+      "relation": "partial",
+      "auditId": "SYT-039",
+      "length": 28,
+      "fields": []
+    },
+    {
+      "address": "0x700d90",
+      "relation": "match",
+      "auditId": "",
+      "length": 32,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700db4",
+      "relation": "match",
+      "auditId": "",
+      "length": 30,
+      "fields": []
+    },
+    {
+      "address": "0x700dd4",
+      "relation": "missing",
+      "auditId": "SYT-036",
+      "length": 36,
+      "fields": []
+    },
+    {
+      "address": "0x700dfc",
+      "relation": "match",
+      "auditId": "",
+      "length": 40,
+      "fields": [
+        "@TOP10"
+      ]
+    },
+    {
+      "address": "0x700e28",
+      "relation": "match",
+      "auditId": "",
+      "length": 49,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700e5c",
+      "relation": "match",
+      "auditId": "",
+      "length": 32,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700e80",
+      "relation": "match",
+      "auditId": "",
+      "length": 32,
+      "fields": []
+    },
+    {
+      "address": "0x700ea4",
+      "relation": "match",
+      "auditId": "",
+      "length": 26,
+      "fields": [
+        "@RELATIVE"
+      ]
+    },
+    {
+      "address": "0x700ec0",
+      "relation": "match",
+      "auditId": "",
+      "length": 44,
+      "fields": [
+        "@TOP10",
+        "@NUM"
+      ]
+    },
+    {
+      "address": "0x700ef0",
+      "relation": "match",
+      "auditId": "",
+      "length": 33,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700f14",
+      "relation": "match",
+      "auditId": "",
+      "length": 39,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700f3c",
+      "relation": "match",
+      "auditId": "",
+      "length": 36,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700f64",
+      "relation": "match",
+      "auditId": "",
+      "length": 36,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700f8c",
+      "relation": "match",
+      "auditId": "",
+      "length": 34,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x700fb0",
+      "relation": "partial",
+      "auditId": "SYT-040",
+      "length": 56,
+      "fields": [
+        "@CITYNAME",
+        "@BEAUTY"
+      ]
+    },
+    {
+      "address": "0x700fec",
+      "relation": "partial",
+      "auditId": "SYT-037",
+      "length": 48,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701020",
+      "relation": "partial",
+      "auditId": "SYT-040",
+      "length": 40,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70104c",
+      "relation": "partial",
+      "auditId": "SYT-040",
+      "length": 44,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70107c",
+      "relation": "match",
+      "auditId": "",
+      "length": 29,
+      "fields": [
+        "@SPEC"
+      ]
+    },
+    {
+      "address": "0x70109c",
+      "relation": "match",
+      "auditId": "",
+      "length": 20,
+      "fields": [
+        "@APROP2"
+      ]
+    },
+    {
+      "address": "0x7010b4",
+      "relation": "match",
+      "auditId": "",
+      "length": 20,
+      "fields": [
+        "@APROP1"
+      ]
+    },
+    {
+      "address": "0x7010cc",
+      "relation": "match",
+      "auditId": "",
+      "length": 43,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x7010f8",
+      "relation": "match",
+      "auditId": "",
+      "length": 39,
+      "fields": [
+        "@NATIONALITY",
+        "@RANK"
+      ]
+    },
+    {
+      "address": "0x701120",
+      "relation": "match",
+      "auditId": "",
+      "length": 32,
+      "fields": [
+        "@ANATIONALITY",
+        "@SHIPTYPE"
+      ]
+    },
+    {
+      "address": "0x701144",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 38,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x70116c",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 36,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x701194",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 38,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x7011bc",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 35,
+      "fields": []
+    },
+    {
+      "address": "0x7011e0",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 35,
+      "fields": []
+    },
+    {
+      "address": "0x701204",
+      "relation": "match",
+      "auditId": "",
+      "length": 36,
+      "fields": [
+        "@ANATIONALITY",
+        "@SHIPTYPE"
+      ]
+    },
+    {
+      "address": "0x70122c",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 42,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x701258",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 40,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x701284",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 42,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x7012b0",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 32,
+      "fields": []
+    },
+    {
+      "address": "0x7012d4",
+      "relation": "partial",
+      "auditId": "SYT-042",
+      "length": 37,
+      "fields": []
+    },
+    {
+      "address": "0x7012fc",
+      "relation": "match",
+      "auditId": "",
+      "length": 44,
+      "fields": [
+        "@ANATIONALITY"
+      ]
+    },
+    {
+      "address": "0x70132c",
+      "relation": "match",
+      "auditId": "",
+      "length": 36,
+      "fields": [
+        "@ANATIONALITY",
+        "@SHIPTYPE"
+      ]
+    },
+    {
+      "address": "0x701354",
+      "relation": "match",
+      "auditId": "",
+      "length": 42,
+      "fields": [
+        "@NATION",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701380",
+      "relation": "match",
+      "auditId": "",
+      "length": 48,
+      "fields": [
+        "@NATION",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7013b4",
+      "relation": "partial",
+      "auditId": "SYT-043",
+      "length": 34,
+      "fields": [
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x7013d8",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 52,
+      "fields": [
+        "@NATION",
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x701410",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 46,
+      "fields": [
+        "@NATION",
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x701440",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 48,
+      "fields": [
+        "@NATIONALITY"
+      ]
+    },
+    {
+      "address": "0x701474",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 40,
+      "fields": [
+        "@NATION",
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x7014a0",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 30,
+      "fields": [
+        "@NATION",
+        "@NATION"
+      ]
+    },
+    {
+      "address": "0x7014c0",
+      "relation": "partial",
+      "auditId": "SYT-044",
+      "length": 46,
+      "fields": [
+        "@NATIONALITY"
+      ]
+    },
+    {
+      "address": "0x7014f0",
+      "relation": "partial",
+      "auditId": "SYT-038",
+      "length": 44,
+      "fields": [
+        "@TOP10",
+        "@CITYNAME",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701520",
+      "relation": "partial",
+      "auditId": "SYT-045",
+      "length": 46,
+      "fields": [
+        "@ANATIONALITY",
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701550",
+      "relation": "partial",
+      "auditId": "SYT-046",
+      "length": 32,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701574",
+      "relation": "partial",
+      "auditId": "SYT-046",
+      "length": 50,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7015a8",
+      "relation": "match",
+      "auditId": "",
+      "length": 36,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7015d0",
+      "relation": "partial",
+      "auditId": "SYT-047",
+      "length": 41,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7015fc",
+      "relation": "missing",
+      "auditId": "SYT-048",
+      "length": 35,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701620",
+      "relation": "match",
+      "auditId": "",
+      "length": 26,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70163c",
+      "relation": "partial",
+      "auditId": "SYT-049",
+      "length": 41,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701668",
+      "relation": "partial",
+      "auditId": "SYT-050",
+      "length": 35,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x70168c",
+      "relation": "partial",
+      "auditId": "SYT-050",
+      "length": 45,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7016bc",
+      "relation": "match",
+      "auditId": "",
+      "length": 29,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x7016dc",
+      "relation": "partial",
+      "auditId": "SYT-051",
+      "length": 34,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701700",
+      "relation": "partial",
+      "auditId": "SYT-051",
+      "length": 36,
+      "fields": [
+        "@CITYNAME"
+      ]
+    },
+    {
+      "address": "0x701728",
+      "relation": "match",
+      "auditId": "",
+      "length": 26,
+      "fields": [
+        "@CITYNAME"
+      ]
+    }
+  ]
+}

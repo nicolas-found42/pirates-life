@@ -228,6 +228,71 @@ public sealed class AutonomousWorldTests
     }
 
     [Fact]
+    public void WLD_101_The_offering_is_never_charged_for_a_rejected_or_duplicate_voyage()
+    {
+        var c = NewAtSea(7);
+        c.Company.Chest = 219;
+        c.Company.Fortune = 0;
+        c.State.Standing[Nation.Spain] = 0;
+        c.State.Ports["santiago"].Heat = 25;
+        var mission = c.Settlements.First(s => s.Kind == SettlementKind.Mission);
+        SailToSettlement(c, mission);
+        Assert.False(c.DispatchAmnestyPriest(Nation.Spain).Done);
+        Assert.Equal(219d, c.Purse);
+        Assert.DoesNotContain(c.State.Vessels, v => v.Dispatch?.Purpose == Consignment.Amnesty);
+
+        c.Company.Chest = 1000;
+        Assert.True(c.DispatchAmnestyPriest(Nation.Spain).Done);
+        Assert.True(c.LeaveSettlement().Done);
+        var restored = Career.Load(GameData.Rules, c.Save(), "amnesty-in-flight");
+        SailToSettlement(restored, restored.Settlements.Single(s => s.Mark == mission.Mark));
+        Assert.False(restored.DispatchAmnestyPriest(Nation.Spain).Done);
+        Assert.Equal(780d, restored.Purse);
+        Assert.Single(restored.State.Vessels, v => v.Dispatch?.Purpose == Consignment.Amnesty);
+    }
+
+    [Theory]
+    [InlineData(0, 25, 0, true, true)]
+    [InlineData(0, 0, 25, false, true)]
+    [InlineData(0, 0, 0, false, false)]
+    [InlineData(-1, 0, 0, true, true)]
+    public void WLD_101_The_local_letter_and_crown_amnesty_use_different_heat(int standing, int nearestHeat,
+        int fartherHeat, bool letter, bool voyage)
+    {
+        var c = NewAtSea(7);
+        c.Company.Chest = 1000;
+        c.Company.Fortune = 0;
+        c.State.Standing[Nation.Spain] = standing;
+        var mission = c.Settlements.First(s => s.Kind == SettlementKind.Mission);
+        Assert.Equal("veracruz", c.NearestCrownHarbourTo(mission.Mark, Nation.Spain));
+        foreach (var port in c.ActivePorts.Where(port => c.RulerOf(port) == Nation.Spain))
+            c.State.Ports[port].Heat = 0;
+        c.State.Ports["veracruz"].Heat = nearestHeat;
+        c.State.Ports["santiago"].Heat = fartherHeat;
+
+        SailToSettlement(c, mission);
+        Assert.Equal(letter, c.CannotAbbotIntercede(Nation.Spain) is null);
+        Assert.Equal(voyage, c.NeedsChurchAmnesty(Nation.Spain));
+        Assert.Equal(voyage, c.CannotDispatchAmnestyPriest(Nation.Spain) is null);
+        Assert.Equal(voyage, c.DispatchAmnestyPriest(Nation.Spain).Done);
+        Assert.Equal(voyage ? 780d : 1000d, c.Purse);
+        Assert.Equal(standing, c.State.Standing[Nation.Spain]);
+        Assert.Equal(fartherHeat, c.State.Ports["santiago"].Heat);
+        var dispatched = c.State.Vessels.Where(v => v.Dispatch is { Purpose: Consignment.Amnesty, Recipient: Nation.Spain });
+        if (voyage)
+        {
+            var ship = Assert.Single(dispatched);
+            Assert.Equal("veracruz", ship.To);
+            Assert.True(c.LeaveSettlement().Done);
+            AwaitDeparture(c, ship);
+            ForceArrival(c, ship);
+            Assert.Equal(0, c.State.Ports["santiago"].Heat);
+            Assert.True(c.State.Standing[Nation.Spain] >= 0);
+        }
+        else Assert.Empty(dispatched);
+    }
+
+    [Fact]
     public void WORLD_05_Holy_relic_transport_updates_source_and_destination_flags_on_delivery_and_loss()
     {
         var c = NewAtSea(7);

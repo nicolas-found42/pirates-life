@@ -1,0 +1,11 @@
+{
+  "assertions": "ce63086fa60e5f9051da3af1991fed68b58dee45971c62a8e2929b909c83e641",
+  "differences": {},
+  "ids": [
+    "CAR-013.career.nightly-reload",
+    "CAR-013.career.nightly-seal",
+    "CAR-018.career.nightly-voyages",
+    "CAR-022.career.nightly-fame",
+    "WLD-014.career.nightly-world"
+  ]
+}
