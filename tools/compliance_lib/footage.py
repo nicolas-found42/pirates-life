@@ -12,6 +12,7 @@ SCENES = {
     "content-services": "PRS-006 PRS-007 PRS-015",
     "content-trade": "PRS-009 PRS-010",
     "content-book": "SYT-018 SYT-019 SYT-021",
+    "content-sailing-guide": "SYT-027.ui",
     "content-options": "PRS-028 SYT-011 SYT-014 SYT-016",
     "content-log": "SYT-028.content",
     "presentation/signup": "PRS-001",

@@ -1,0 +1,6 @@
+{
+  "issue": 160,
+  "files": ["content.json", "fixtures.json", "rendered.json"],
+  "reason": "Separate A–Z visibility from access through links for SYT-027. The five index comparisons now have a PC expectation. The only new differences are five optional linked anecdotes absent from the current book. Protect the five source ports and ordinary sailing guide independently. No previous exception changes.",
+  "evidence": "See docs/research/book-links.md. The five illustrated articles and Barque control opened in all three English GOG 30927 trials. The current index and links omit the extras. Removing the Barque guide, Campeche nation and St. Eustatius plunder links separately now causes three corresponding failures. The live title book opened the guide, Sloop and the guide again on Escape."
+}
