@@ -10,12 +10,24 @@ internal static partial class Probe
             Require(c.OpenAccount());
             Require(c.Pursue(Subscriber.Insurer, "witness"));
             Require(Call(c, "portRoyal"));
+            var beforeFailureClosed = !c.Pursue(Subscriber.Insurer, "whereabouts").Done;
             Require(c.Pursue(Subscriber.Insurer, "receipt"));
             Require(c.Pursue(Subscriber.Insurer, "confront"));
             var fight = c.Scene as FaceOff ?? throw new InvalidOperationException("The insurer's face-off did not open.");
             while (fight.Won < 2 && fight.Lost < 2) c.Choose("bluff");
             if (fight.Won == 2) continue;
             c = Reload(c);
+            var freeBranch = Reload(c);
+            var freePurse = freeBranch.Purse;
+            var freeStops = new HashSet<string> { freeBranch.AccountDestination(Subscriber.Insurer)! };
+            for (var move = 0; move < 2; move++)
+            {
+                freeBranch.Pass(15);
+                var nextStop = freeBranch.AccountDestination(Subscriber.Insurer)!;
+                if (!freeBranch.AccountLead(Subscriber.Insurer).Contains(freeBranch.PlaceName(nextStop)))
+                    throw new InvalidOperationException("Free dossier lead did not track the 15-day refuge move.");
+                freeStops.Add(nextStop);
+            }
             var purse = c.Purse;
             var where = c.AccountDestination(Subscriber.Insurer)!;
             var purchased = c.Pursue(Subscriber.Insurer, "whereabouts");
@@ -33,6 +45,26 @@ internal static partial class Probe
             }
             Invariant("QST-003.trade.rotating_refuges", stops.Count, 3,
                 "Live refuge route after a missed confrontation, at zero, fifteen and thirty additional days.");
+            var reloadedPaid = Reload(c);
+            Invariant("COM-102.trade.paid_itinerary_vs_free_lead", new
+            {
+                beforeFailureClosed,
+                freeStops = freeStops.Count,
+                freePurseUnchanged = Math.Abs(freeBranch.Purse - freePurse) < 1e-8,
+                paidCost = purse - c.Purse,
+                logged = reloadedPaid.Log.Any(entry => entry.Text == purchased.Text),
+                itineraryInDossier = reloadedPaid.AccountLead(Subscriber.Insurer).Contains("15 days", StringComparison.Ordinal),
+                repeatClosedAfterReload = !reloadedPaid.Pursue(Subscriber.Insurer, "whereabouts").Done
+            }, new
+            {
+                beforeFailureClosed = true,
+                freeStops = 3,
+                freePurseUnchanged = true,
+                paidCost = 120d,
+                logged = true,
+                itineraryInDossier = true,
+                repeatClosedAfterReload = true
+            }, "Compare the Good Intent dossier before and after Pellow's first escape: no paid lead before escape, free 15-day refuge rotation without spending, and a once-only 120-peso written itinerary persisted across reload.");
             return;
         }
         throw new InvalidOperationException("No fixture seed produced a lost first confrontation.");

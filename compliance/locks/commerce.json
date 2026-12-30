@@ -1,5 +1,5 @@
 {
-  "assertions": "70db51ded6c7a9259ea6a5cc0ebdd14b290525b039759092b6e6c0379073c136",
+  "assertions": "8ad2036cc43a714d59f8dd3115e98311f6d04c882621af972e32684667592827",
   "differences": {
     "COM-003.trade.damaged_prize_staffing": [
       16,
@@ -147,6 +147,7 @@
     "COM-098.trade.rotation",
     "COM-100.trade.major_price_tiers",
     "COM-100.trade.minor_price_tiers",
+    "COM-102.trade.paid_itinerary_vs_free_lead",
     "COM-104.trade.immediate_settlement",
     "COM-108.trade.arrival_roll_call",
     "QST-001.trade.open_account",
@@ -209,6 +210,7 @@
     "QST-055.trade.purchase",
     "QST-056.trade.effect",
     "QST-056.trade.purchase",
+    "QST-058.trade.sea_chest_access_and_presentation",
     "QST-059.trade.courting_eligibility",
     "QST-062.trade.catalog"
   ]

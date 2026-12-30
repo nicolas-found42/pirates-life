@@ -49,7 +49,8 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
         {
             var date = Career.FugitiveWarrantExpires(f);
             var hiding = Career.FugitiveHidingPort(f);
-            Write($"Latest sighting · {Career.PlaceName(hiding)}. {Career.FugitiveBounty(f)} pesos on delivery. Warrant expires {date:d MMM yyyy}.", 17);
+            var daysLeft = Math.Max(0, Math.Ceiling(f.Opened + OnTheAccount.Sim.Career.FugitiveWarrantDays - Career.Day));
+            Write($"Issued at {Career.PlaceName(Career.FugitivePort(f))} · Latest sighting at {Career.PlaceName(hiding)}. {Career.FugitiveBounty(f)} pesos on delivery. Expires {date:d MMM yyyy} ({daysLeft:0} days left).", 17);
             if (!Career.CanInvestigate(f))
                 Choice($"Plot course to {Career.PlaceName(hiding)}", () => Pile.Open(new ChartSheet(Stage, destination: hiding)));
             else Write("Hear all three witnesses. Keep four hands free to cover two distinct exits.", 16, Ui.Faded);
@@ -111,7 +112,8 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
         else
         {
             Write($"Watch the {Career.ExitName(one).ToLowerInvariant()} and the {Career.ExitName(two).ToLowerInvariant()}.", 17);
-            Choice("Set both watches and search", () => Say(Career.SearchForFugitive(f, witness, one, two), "stamp"));
+            Choice("Set both watches and search", () => Say(Career.SearchForFugitive(f, witness, one, two), "stamp"),
+                Career.Player.Crew < Career.Flagship.MinCrew + 4 ? "You need four hands beyond your sailing crew to watch both exits." : null);
         }
         Choice("Change the plan", () => Open(f));
     }

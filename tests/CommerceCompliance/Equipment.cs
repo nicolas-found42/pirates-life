@@ -74,6 +74,53 @@ internal static partial class Probe
             unique = months.SelectMany(month => month).Distinct().Count()
         }, new { slots = new[] { 4, 4, 4, 4, 4 }, unique = 17 },
             "Five consecutive months at a major port without purchases, actual offers.");
+
+        var chest = Start();
+        var cleanEmpty = chest.State.Equipment.Count == 0;
+        chest.Company.Fortune = 20_000;
+        var firstOffer = chest.GearOffers().First();
+        var majorBefore = chest.Purse;
+        Require(chest.BuyGear(firstOffer));
+        var majorDebitMatched = Math.Abs(majorBefore - chest.Purse - firstOffer.Price) < 1e-8;
+        chest = Reload(chest);
+        var tierOnePersisted = chest.Tier(firstOffer.Kind) == 1;
+        var upgradeOffer = chest.GearOffers().Single(o => o.Kind == firstOffer.Kind);
+        var upgradeBefore = chest.Purse;
+        Require(chest.BuyGear(upgradeOffer));
+        var upgradeDebitMatched = Math.Abs(upgradeBefore - chest.Purse - upgradeOffer.Price) < 1e-8;
+        chest = Reload(chest);
+        var tierTwoPersisted = chest.Tier(firstOffer.Kind) == 2;
+        var upgradedSlotEmpty = chest.GearOffers().All(o => o.Kind != firstOffer.Kind);
+        var book = EncyclopediaBook.Build(chest.Rules);
+        var guideExists = book.Find("gear:guide") is not null;
+        var resolvedArticles = Enum.GetValues<Gear>().SelectMany(kind => new[] { 1, 2 }.Select(tier =>
+        {
+            var article = book.Find($"gear:{kind.ToString().ToLowerInvariant()}:{tier}");
+            var effect = Career.GearEffect(kind, tier);
+            return article is not null && article.Title == Career.GearName(kind, tier)
+                && !string.IsNullOrWhiteSpace(effect) && article.Paragraphs.Contains(effect);
+        })).Count(ok => ok);
+        Invariant("QST-058.trade.sea_chest_access_and_presentation", new
+        {
+            cleanEmpty,
+            majorDebitMatched,
+            tierOnePersisted,
+            upgradeDebitMatched,
+            tierTwoPersisted,
+            upgradedSlotEmpty,
+            guideExists,
+            resolvedArticles
+        }, new
+        {
+            cleanEmpty = true,
+            majorDebitMatched = true,
+            tierOnePersisted = true,
+            upgradeDebitMatched = true,
+            tierTwoPersisted = true,
+            upgradedSlotEmpty = true,
+            guideExists = true,
+            resolvedArticles = 34
+        }, "Compare a clean empty Sea chest against a progressed saved chest across tier 1 and tier 2 trading purchases, concrete rule effects and working gear encyclopedia links for all 17 kinds × 2 tiers.");
     }
 
     private static void FindGear(Career career, Gear kind)

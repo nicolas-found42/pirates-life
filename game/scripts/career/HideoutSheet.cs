@@ -52,8 +52,11 @@ public partial class HideoutSheet(CareerStage stage) : CareerSheet(stage)
         Write(Standing(), 16, Ui.Faded);
         if (Career.HomeCove is { } home) Write(Profile(home), 17);
         Write(Exposure(), 17, Career.Raid is null ? Ui.Faded : Ui.Red);
+        Write($"Cove defence · {Career.HideoutDefence:0.#} (with fleet here · {Career.HereDefence:0.#})", 16, Ui.Faded);
         if (Career.Raid is { } raid)
-            Choice($"{raid.Attacker} · {DaysLeft(raid.Due)}\nReview the defences", () => Show(HideoutBuilding.Battery));
+            Choice($"{raid.Attacker} · {DaysLeft(raid.Due)} · attack strength {raid.Strength:0.#}\nReview the defences", () => Show(HideoutBuilding.Battery));
+        else if (Career.State.Hideout.LastRaidOutcome is { } lastRaid)
+            Write($"Last raid · {lastRaid}", 17, lastRaid.Contains("drove off", StringComparison.OrdinalIgnoreCase) ? Ui.Green : Ui.Red);
         Rule();
 
         foreach (var service in Enum.GetValues<HideoutBuilding>())
@@ -101,8 +104,11 @@ public partial class HideoutSheet(CareerStage stage) : CareerSheet(stage)
         {
             Write($"Your base · {home.Name}", 22);
             Write(Exposure(), 17, Career.Raid is null ? Ui.Faded : Ui.Red);
+            Write($"Cove defence · {Career.HideoutDefence:0.#}", 16, Ui.Faded);
             if (Career.Raid is { } raid)
-                Write($"{raid.Attacker} threaten the cove. {DaysLeft(raid.Due)}.", 18, Ui.Red);
+                Write($"{raid.Attacker} threaten the cove (strength {raid.Strength:0.#}). {DaysLeft(raid.Due)}.", 18, Ui.Red);
+            else if (Career.State.Hideout.LastRaidOutcome is { } lastRaid)
+                Write($"Last raid · {lastRaid}", 17, lastRaid.Contains("drove off", StringComparison.OrdinalIgnoreCase) ? Ui.Green : Ui.Red);
             Rule();
         }
 
@@ -157,7 +163,7 @@ public partial class HideoutSheet(CareerStage stage) : CareerSheet(stage)
         var moving = Career.HomeCove is not null;
         if (moving)
             Write("Empty the old storehouse and berths before leaving. Buildings at the old cove are left behind.", 19);
-        Write($"Founding takes seven days and costs {Career.HideoutFoundingCost:N0} pesos from your own fortune. You have {Career.Company.Fortune:N0}.", 17, Ui.Faded);
+        Write($"Founding takes seven days and costs {Career.HideoutFoundingCost:N0} pesos from your own spendable fortune. You have {Career.SpendableFortune:N0} spendable.", 17, Ui.Faded);
         Choice("Keep looking", Back);
         Choice(moving ? $"Found a new hideout at {cove.Name}" : $"Claim {cove.Name}", () =>
         {
@@ -199,7 +205,7 @@ public partial class HideoutSheet(CareerStage stage) : CareerSheet(stage)
                 Rule();
                 var level = Career.HideoutLevel(service);
                 var verb = level == 0 ? $"Build the {service.ToString().ToLowerInvariant()}" : $"Upgrade to level {level + 1}";
-                Choice($"{verb} · {Career.HideoutUpgradeCost(service):N0} pesos\n{(level + 1) * 3} days · Your fortune {Career.Company.Fortune:N0} pesos",
+                Choice($"{verb} · {Career.HideoutUpgradeCost(service):N0} pesos\n{(level + 1) * 3} days · Spendable fortune {Career.SpendableFortune:N0} pesos",
                     () => Say(Career.UpgradeHideout(service), "stamp"), Career.CannotUpgradeHideout(service));
             }
         }
@@ -298,8 +304,10 @@ public partial class HideoutSheet(CareerStage stage) : CareerSheet(stage)
     private void Battery()
     {
         Write(Exposure(), 17, Career.Raid is null ? Ui.Faded : Ui.Red);
-        if (Figures) Write($"Defence · {Career.HideoutDefence:0.#}", 17);
+        Write($"Cove defence · {Career.HideoutDefence:0.#} (with fleet here · {Career.HereDefence:0.#})", 17);
         if (Career.Raid is { } raid) Raid(raid);
+        else if (Career.State.Hideout.LastRaidOutcome is { } lastRaid)
+            Write($"Last raid · {lastRaid}", 17, lastRaid.Contains("drove off", StringComparison.OrdinalIgnoreCase) ? Ui.Green : Ui.Red);
         if (defending is not null) return;
 
         Write("Fleet guards", 22);
@@ -319,7 +327,7 @@ public partial class HideoutSheet(CareerStage stage) : CareerSheet(stage)
     private void Raid(HideoutRaid raid)
     {
         Write($"{raid.Attacker} · {DaysLeft(raid.Due)}", 20, Ui.Red);
-        if (Figures) Write($"Reported attack strength · {raid.Strength:0.#}", 17);
+        Write($"Reported attack strength · {raid.Strength:0.#} · Cove defence {Career.HideoutDefence:0.#} (with fleet {Career.HereDefence:0.#})", 17);
         var choices = Career.HideoutRaidChoices();
 
         if (defending is { } order && choices.FirstOrDefault(c => c.Key == order) is { } picked)

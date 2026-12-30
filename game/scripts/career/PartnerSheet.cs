@@ -57,7 +57,7 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             else if (abduction.LeadGiven)
             {
                 Write($"Governor’s sailing lead: {Career.PlaceName(abduction.FromPort)} → {Career.PlaceName(abduction.ToPort)}. Intercept the {abduction.VesselName} at sea to bring {contact.Name} home.", 18);
-                Choice("Chart Colonel Mendoza’s reported route", () => Pile.Open(new ChartSheet(Stage)));
+                Choice("Chart Colonel Mendoza’s reported route", () => Pile.Open(new ChartSheet(Stage, destination: abduction.ToPort)));
             }
             else
             {
@@ -89,7 +89,14 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             }
             if (status == Relationship.Confidant)
             {
-                if (!state.Favour) Write(contact.Favour, 18);
+                Write(state.Memory == contact.Preference
+                    ? "Confidence · Aligned with their terms."
+                    : "Confidence · Unresolved — reconcile before courtship.", 16, state.Memory == contact.Preference ? Ui.Green : Ui.Red);
+                if (!state.Favour)
+                {
+                    Write(contact.Favour, 18);
+                    Write($"Cargo favour · {contact.FavourTons} t {Career.Rules.Data.Goods[contact.FavourGood].Name.ToLowerInvariant()} to {Career.PlaceName(contact.Correspondent)}.", 16, Ui.Faded);
+                }
                 if (!state.Gift)
                 {
                     Write(Career.PartnerGiftHint(contact), 17);
@@ -107,17 +114,23 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
                 {
                     var days = Math.Max(0, Math.Ceiling(state.LetterDue - Career.Day));
                     Write(days == 0 ? $"A reply is waiting in {Career.PlaceName(state.LetterPort)}."
-                        : $"The reply is expected in {days:0} days at {Career.PlaceName(state.LetterPort)}.", 18);
+                        : $"The reply is expected in {days:0} days ({Career.ReportDay(state.LetterDue):d MMM yyyy}) at {Career.PlaceName(state.LetterPort)}.", 18);
                 }
                 else
                 {
                     Write(state.Helped ? contact.Answer : contact.Letter, 18);
+                    if (status == Relationship.Courtship && Career.Day < state.CrisisStarts)
+                    {
+                        var until = Math.Max(0, Math.Ceiling(state.CrisisStarts - Career.Day));
+                        Write($"The matter comes to a head in {until:0} days ({Career.ReportDay(state.CrisisStarts):d MMM yyyy}) at {Career.PlaceName(contact.Port)}.", 17, Ui.Faded);
+                    }
                     if (status == Relationship.Crisis && !state.Helped)
                     {
                         Write(contact.Crisis, 18);
-                        var days = Math.Max(0, Math.Ceiling(state.CrisisStarts + OnTheAccount.Sim.Career.PartnerCrisisDays - Career.Day));
+                        var deadline = state.CrisisStarts + OnTheAccount.Sim.Career.PartnerCrisisDays;
+                        var days = Math.Max(0, Math.Ceiling(deadline - Career.Day));
                         Write(days == 0 ? "They have already made their own arrangements."
-                            : $"Speak to them in {Career.PlaceName(contact.Port)} within {days:0} days.", 17, Ui.Red);
+                            : $"Speak to them in {Career.PlaceName(contact.Port)} within {days:0} days (by {Career.ReportDay(deadline):d MMM yyyy}).", 17, Ui.Red);
                     }
                 }
             }
@@ -155,7 +168,7 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
         if (Career.CanRehearseWith(contact))
             Choice("Practise an introduction together\nAn optional conversation rehearsal. Finishing it takes six hours.",
                 () => Pile.Open(new SocialPracticeSheet(Stage, contact)));
-        if (status == Relationship.Married && Career.WeddingCeremony is { } wedding)
+        if (status == Relationship.Married && Career.WeddingCeremony is { } wedding && wedding.PartnerId == contact.Id)
             Choice("Replay wedding ceremony\nRevisit your vows and officiant’s blessing",
                 () => Pile.Open(new WeddingCeremonySheet(Stage, wedding, replay: true)));
         if (Career.Ceremonies.LastOrDefault(c => c.Kind == CeremonyKind.Rescue && c.PartnerId == contact.Id) is { } rescueCeremony)

@@ -2,7 +2,7 @@ namespace OnTheAccount.Sim;
 
 public sealed partial class Career
 {
-    private const int FugitiveWarrantDays = 45;
+    public const int FugitiveWarrantDays = 45;
     private static readonly string[] FugitiveHideouts = ["the cooper’s shed", "the ropewalk loft", "the disused kiln"];
     private Dictionary<string, FugitiveCase> FugitiveRecords => Rules.Data.Fugitives;
 
@@ -125,6 +125,15 @@ public sealed partial class Career
             return Reply.Yes(news);
         }
 
+        var getaway = LaunchFugitiveGetaway(f);
+        var miss = trust == f.PaidWitness ? "The hiding place was empty." : $"Nobody was watching the {ExitName(f.EscapeExit).ToLowerInvariant()}.";
+        var escape = $"{miss} {FugitiveName(f)} sailed for {PlaceName(getaway.To)} aboard the {getaway.Name}.";
+        Note(LogKind.Name, escape);
+        return Reply.Yes(escape);
+    }
+
+    private Vessel LaunchFugitiveGetaway(Fugitive f)
+    {
         var dossier = FugitiveRecords[f.Id];
         var hiding = FugitiveHidingPort(f);
         var at = Rules.Chart.Map.Harbours[hiding].Anchorage();
@@ -140,10 +149,7 @@ public sealed partial class Career
         State.Vessels.Add(getaway);
         f.Status = FugitiveStatus.Fled;
         f.Vessel = getaway.Id;
-        var miss = trust == f.PaidWitness ? "The hiding place was empty." : $"Nobody was watching the {ExitName(f.EscapeExit).ToLowerInvariant()}.";
-        var escape = $"{miss} {FugitiveName(f)} sailed for {PlaceName(dossier.Refuge)} aboard the {getaway.Name}.";
-        Note(LogKind.Name, escape);
-        return Reply.Yes(escape);
+        return getaway;
     }
 
     private bool ArrivedFugitive(Vessel vessel) => EndFugitiveVoyage(vessel, FugitiveStatus.Escaped);
@@ -175,8 +181,8 @@ public sealed partial class Career
     {
         foreach (var f in State.Fugitives.Values.Where(f => f.Status == FugitiveStatus.Investigating && Day - f.Opened >= FugitiveWarrantDays))
         {
-            f.Status = FugitiveStatus.Escaped;
-            Note(LogKind.Name, $"The warrant expired and {FugitiveName(f)} left town.");
+            var getaway = LaunchFugitiveGetaway(f);
+            Note(LogKind.Name, $"The warrant expired at {PlaceName(FugitiveHidingPort(f))}. {FugitiveName(f)} sailed for {PlaceName(getaway.To)} aboard the {getaway.Name}.");
         }
     }
 
@@ -257,7 +263,8 @@ public sealed partial class Career
                 !Enum.IsDefined(f.EscapeExit) || !Enum.IsDefined(f.Status) ||
                 f.PaidWitness is { } paid && !Enum.IsDefined(paid) ||
                 !double.IsFinite(f.Opened) || f.Opened < 0 || f.Opened > Day || f.Heard.Any(w => !Enum.IsDefined(w)) ||
-                f.Status is (FugitiveStatus.Fled or FugitiveStatus.Caught or FugitiveStatus.HandedIn or FugitiveStatus.Released or FugitiveStatus.Recruited) && f.Heard.Count != 3 ||
+                f.Status is (FugitiveStatus.Fled or FugitiveStatus.Caught or FugitiveStatus.HandedIn or FugitiveStatus.Released or FugitiveStatus.Recruited)
+                    && f.Heard.Count != 3 && Day - f.Opened < FugitiveWarrantDays ||
                 f.FavourUsed && f.Status != FugitiveStatus.Released || (f.Status == FugitiveStatus.Fled) != f.Vessel.HasValue ||
                 f.Vessel is { } vessel && (!ships.Add(vessel) || State.Vessels.Find(v => v.Id == vessel) is not
                     { Lying: false, Nation: Nation.Pirates, Trade: Trade.Merchant, Kind: "sloop" } boat ||

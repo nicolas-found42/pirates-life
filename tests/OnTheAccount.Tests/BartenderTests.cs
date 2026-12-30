@@ -96,6 +96,12 @@ public sealed class BartenderTests
         Assert.Contains("witnesses", active.Text);
 
         career.Pass(46);
+        var fled = Assert.IsType<TavernAdvice>(career.BartenderWanted());
+        Assert.Contains(lead.Name, fled.Text);
+        Assert.DoesNotContain("witnesses", fled.Text);
+        Assert.Contains("fled aboard", fled.Text);
+
+        while (career.FugitivePursuit is not null) career.Pass(1);
         Assert.DoesNotContain(lead.Name, career.BartenderWanted()?.Text ?? "");
     }
 

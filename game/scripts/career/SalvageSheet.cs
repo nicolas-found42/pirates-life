@@ -53,7 +53,7 @@ public partial class SalvageSheet(CareerStage stage, TreasureHunt hunt) : Career
                 if (station.Fathoms is null)
                     Choice("Cast the lead · 6 hours", () => Say(Career.SoundWreck(hunt, site), "page"), Career.CannotSoundWreck(hunt, site));
                 else
-                    Choice("Send four divers · 12 hours", () => Say(Career.DiveWreck(hunt, site)), Career.CannotDiveWreck(hunt, site));
+                    Choice("Send four divers · 12 hours\nFour spare hands man the boat while the sailing crew holds station.", () => Say(Career.DiveWreck(hunt, site)), Career.CannotDiveWreck(hunt, site));
                 Choice("All stations", Back);
             }
             else if (stations.Length == 0)

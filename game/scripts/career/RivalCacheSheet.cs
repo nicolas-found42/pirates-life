@@ -87,7 +87,11 @@ public partial class RivalCacheSheet(CareerStage stage, RivalCache cache) : Care
             }
 
             var blocked = Career.CannotReadCacheFragment(cache, piece.Index);
-            Choice($"{label} · {piece.Price:N0} pesos\nSeller at {Career.PlaceName(piece.Source)}",
+            var atHideout = piece.Index == 3 && Career.VisitingHideout && Career.HideoutLevel(HideoutBuilding.Tavern) > 0;
+            var sourceLine = atHideout
+                ? $"Seller at {Career.PlaceName(piece.Source)} · available here at your hideout tavern"
+                : $"Seller at {Career.PlaceName(piece.Source)}";
+            Choice($"{label} · {piece.Price:N0} pesos\n{sourceLine}",
                 () => KeepFragment(Career.ReadCacheFragment(cache, piece.Index)), blocked);
         }
         if (!cache.Fragments.Contains(3) && !Hunt.Solved)
@@ -117,12 +121,18 @@ public partial class CacheLandmarkSheet(CareerStage stage, RivalCache cache, str
         foreach (var piece in Career.CachePieces(cache))
             if (piece.Clue is { } clue) Write(clue);
         Rule();
+        var chart = Career.Rules.Chart;
+        var point = chart.Marks[mark];
+        if (cache.Fragments.Contains(0) || cache.Fragments.Contains(2))
+            Write($"Nearest {Career.Nearest(point.Spot())} · Charted as {point.Kind.ToLowerInvariant()}", 17, Ui.Faded);
         if (cache.Fragments.Contains(1) || cache.Fragments.Contains(3))
         {
-            var chart = Career.Rules.Chart;
             var reference = cache.Hunt.Reference;
-            var offset = chart.Marks[mark].Spot() - chart.Marks[reference].Spot();
-            Write($"{offset.Length:N0} metres {CareerStage.Compass(offset.Bearing)} of {Career.CacheLandmarkName(cache, reference)}", 18, Ui.Faded);
+            var offset = point.Spot() - chart.Marks[reference].Spot();
+            var bearingText = cache.Fragments.Contains(3)
+                ? $"{CareerStage.Compass(offset.Bearing)} ({Angles.Wrap360(offset.Bearing):000}°)"
+                : CareerStage.Compass(offset.Bearing);
+            Write($"{offset.Length:N0} metres {bearingText} of {Career.CacheLandmarkName(cache, reference)}", 18, Ui.Faded);
         }
         Choice($"Plot a course · {ChartSheet.TravelTime(Career, mark)}",
             () => Pile.Open(new ChartSheet(Stage, destination: mark)));
