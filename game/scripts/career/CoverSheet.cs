@@ -56,9 +56,13 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         }
         if (Career.ClosedHarbour is not null)
         {
-            Choice("Merchant with false papers\nBuy up to three tons of provisions and reach tavern leads in The Good Intent account. The watch checks papers by day.", () => Pick(ShoreCover.Merchant));
-            Choice("Fisherman\nReach tavern leads in The Good Intent account and ask the harbour pilot for news.", () => Pick(ShoreCover.Fisherman));
-            Choice("Envoy\nHear the governor’s news and reach governor leads in The Good Intent account. If exposed, expect a longer jail sentence and heavier ransom.", () => Pick(ShoreCover.Envoy));
+            Write("Compare all three covers across daylight (6h) and night (12h) before committing. Night helps merchants and fishermen, but draws extra suspicion for an envoy.", 16, Ui.Faded);
+            Choice(GuiseSummary(ShoreCover.Merchant, "Merchant with false papers",
+                "Buy up to 3 t of supplies and reach tavern leads in The Good Intent account. Night cuts risk."), () => Pick(ShoreCover.Merchant));
+            Choice(GuiseSummary(ShoreCover.Fisherman, "Fisherman",
+                "Reach tavern leads in The Good Intent account and ask the harbour pilot for news. Night cuts risk."), () => Pick(ShoreCover.Fisherman));
+            Choice(GuiseSummary(ShoreCover.Envoy, "Envoy",
+                "Hear the governor’s news and reach governor leads. Night raises risk; arrest brings heavier ransom and longer jail."), () => Pick(ShoreCover.Envoy));
             Choice("Run cargo ashore by boat\nDeal with a buyer out of sight of the harbour watch.", () => Pile.Open(new SmugglingSheet(Stage)));
         }
         if (Stage.FortHere is { } port && port == harbour)
@@ -69,6 +73,14 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             Choice($"Survey the harbour defences\n{summary}", () => Pile.Open(new FortSheet(Stage, port)));
         }
         Choice("Stay at sea", Back);
+    }
+
+    private string GuiseSummary(ShoreCover option, string title, string summary)
+    {
+        var day = Career.PlanCover(option, ShoreWatch.Daylight, ShoreBribe.None);
+        var night = Career.PlanCover(option, ShoreWatch.Night, ShoreBribe.None);
+        if (day is null || night is null) return $"{title}\n{summary}";
+        return $"{title}\n{summary} Day {day.Exposure:P0} ({day.Delay * 24:0}h) · Night {night.Exposure:P0} ({night.Delay * 24:0}h).";
     }
 
     private void Pick(ShoreCover choice)
@@ -89,6 +101,21 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             ShoreCover.Fisherman => "Fisherman",
             _ => "Envoy",
         }, 24);
+        Write(Standing(), 16, Ui.Faded);
+
+        var dayPreview = Career.PlanCover(picked, ShoreWatch.Daylight, ShoreBribe.None, passage);
+        var nightPreview = Career.PlanCover(picked, ShoreWatch.Night, ShoreBribe.None, passage);
+        if (dayPreview is not null && nightPreview is not null)
+        {
+            Write($"Watch comparison ({(passage == ShorePassage.BackLane ? "back lane" : "quay")}, no bribe) · Daylight {dayPreview.Exposure:P1} ({dayPreview.Delay * 24:0}h) · Night {nightPreview.Exposure:P1} ({nightPreview.Delay * 24:0}h)", 17);
+            Write(picked switch
+            {
+                ShoreCover.Merchant => "Night lowers merchant exposure (−17 pts before caps) at double the base watch time (12h vs 6h).",
+                ShoreCover.Fisherman => "Night lowers fisherman exposure (−4 pts before caps) at double the base watch time (12h vs 6h).",
+                _ => "Night raises envoy exposure (+17 pts before caps) — official callers draw suspicion after dark.",
+            }, 16, picked == ShoreCover.Envoy ? Ui.Red : Ui.Faded);
+        }
+
         Choice($"Crossing at {(watch == ShoreWatch.Daylight ? "daylight" : "night")} · Change the time", () =>
         {
             watch = watch == ShoreWatch.Daylight ? ShoreWatch.Night : ShoreWatch.Daylight;
@@ -96,18 +123,22 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         });
 
         Choice(passage == ShorePassage.Quay
-            ? "Pass through the quay\nA fast route in view of the guard. Switch to the back lane."
-            : "Take the back lane\nLess exposure, especially at night. Costs another six hours. Switch to the quay.", () =>
+            ? "Pass through the quay\nA fast route in view of the guard. Switch to the back lane (−6 pts day / −11 pts night, +6h)."
+            : "Take the back lane\nLess exposure (−6 pts day / −11 pts night) for +6 hours. Switch to the quay.", () =>
         {
             passage = passage == ShorePassage.Quay ? ShorePassage.BackLane : ShorePassage.Quay;
             Refresh();
         });
 
+        var tier = Career.Tier(Gear.Disguise);
         if (picked == ShoreCover.Merchant)
         {
-            var tier = Career.Tier(Gear.Disguise);
-            Write(tier == 0 ? "No extra disguise. The limited supply counter charges a 25% premium."
-                : Career.GearEffect(Gear.Disguise, tier), 17);
+            Write(tier == 0 ? "No extra disguise. Supplies carry a +25% premium (no exposure discount)."
+                : Career.GearEffect(Gear.Disguise, tier), 17, tier > 0 ? Ui.Green : Ui.Ink);
+        }
+        else if (tier > 0)
+        {
+            Write("Your merchant disguise only lowers exposure and supply premiums under Merchant cover.", 16, Ui.Faded);
         }
         if (Career.State.Profile.Specialty == Specialty.Cunning)
             Write("Cunning trims 8 percentage points from your exposure before caps.", 16, Ui.Green);
@@ -115,8 +146,12 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         foreach (var bribe in Enum.GetValues<ShoreBribe>())
         {
             if (Career.PlanCover(picked, watch, bribe, passage) is not { } plan) break;
-            var label = bribe == ShoreBribe.None ? "Go ashore without a bribe" : $"Go ashore · Bribe the watch {(int)bribe} pesos";
-            var detail = $"Risk of being recognised {plan.Exposure:P1} · {plan.Delay * 24:0} hours";
+            var reduction = Career.CoverBribeReduction(bribe);
+            var label = bribe == ShoreBribe.None
+                ? "Go ashore without a bribe"
+                : $"Go ashore · Bribe the watch {(int)bribe} pesos (−{reduction * 100:0} pts)";
+            var chargeNote = bribe == ShoreBribe.None ? "" : " · Paid once up front";
+            var detail = $"Risk of being recognised {plan.Exposure:P1} · {plan.Delay * 24:0} hours{chargeNote}";
             Choice($"{label}\n{detail}", () => Enter(picked, bribe), plan.Blocked);
         }
         Choice("Choose another disguise", Back);
@@ -134,9 +169,17 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
     private void FillVisit()
     {
         Write($"Passed the {WatchName} at the {RouteName} under {CoverName(guise)} cover. No alarm was raised.", 17, Ui.Green);
+        Write(Standing(), 17);
         if (Career.QuoteCoverProvisions() is { } purchase)
-            Choice($"Buy one ton of provisions · {purchase.Cost:0} pesos\nUp to 3 t per cover visit · Supplies only",
+        {
+            var stock = Career.State.Ports[harbour].Stores[Good.Provisions];
+            var premium = Career.CoverProvisionsPremium;
+            var discountNote = Career.Tier(Gear.Disguise) > 0
+                ? $"+{premium * 100:0}% premium (disguise discount applied)"
+                : "+25% cover premium";
+            Choice($"Buy one ton of provisions · {purchase.Cost:0} pesos\n{Career.CoverProvisionsBought} of 3 t bought · {discountNote} · Hold free {Career.Room:0.#} t · Port stock {stock:0.#} t",
                 () => Say(Career.BuyCoverProvisions()), purchase.Blocked);
+        }
         if (Career.CanVisitUnderCover(Giver.Governor))
             Choice("See the governor", () => Say(Career.AskCoverNews(), "page"));
         if (Career.CanVisitUnderCover(Giver.Tavern))
@@ -154,9 +197,21 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
     {
         Write($"Alarm raised · The {WatchName} exposed your {CoverName(guise)} cover at the {RouteName} and called the guard.", 19, Ui.Red);
         Write(Standing(), 17);
-        Choice($"Run for the boat\n{arrest.ChanceToEscape:P0} chance to escape. If caught again, you are wounded.", () => Resolve(ArrestChoice.Run),
+        var quayChance = Career.EscapeChance(EscapePassage.Quay);
+        var reliefChance = Career.EscapeChance(EscapePassage.WaitForRelief);
+        Write("Harbour arrest — your ship and crew remain waiting offshore. Unlike confinement after losing your ship, you have one chance to slip back to the boat intact.", 17, Ui.Faded);
+        var penalties = new List<string>();
+        if (Career.CoverGuise == ShoreCover.Envoy) penalties.Add("Envoy cover (−20 pts; heavier ransom & sentence)");
+        if (arrest.Wounded)
+            penalties.Add(Career.WoundDays > 0 ? $"Wounded (−16 pts; {Career.WoundDays} d to heal)" : "Wounded at arrest (−16 pts)");
+        if (penalties.Count > 0)
+            Write($"Active penalties · {string.Join(" · ", penalties)}. Chances clamp between 5% and 95%.", 16, Ui.Red);
+        else
+            Write("Waiting 6 hours for relief adds +14 pts (clamped 5%–95%). A failed run wounds you and closes both escape routes.", 16, Ui.Faded);
+
+        Choice($"Run for the boat\n{quayChance:P0} chance to reunite with your crew immediately. If caught again, you are wounded and retries close.", () => Resolve(ArrestChoice.Run),
             arrest.TriedToRun ? "The guard bars the way." : null);
-        Choice($"Wait for relief and run down the back lane\nWait six hours. {Career.EscapeChance(EscapePassage.WaitForRelief):P0} chance to reach the boat.", () => Resolve(ArrestChoice.Run, EscapePassage.WaitForRelief),
+        Choice($"Wait for relief and run down the back lane\nWait six hours (+14 pts). {reliefChance:P0} chance to reach the boat and reunite with your crew.", () => Resolve(ArrestChoice.Run, EscapePassage.WaitForRelief),
             arrest.TriedToRun ? "The guard bars the way." : null);
         Choice($"Pay {arrest.Ransom} pesos in ransom", () => Resolve(ArrestChoice.Ransom), Career.Purse < arrest.Ransom ? "Too little money aboard." : null);
         if (Career.LockpickDays is { } days)

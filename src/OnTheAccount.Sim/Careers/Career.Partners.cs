@@ -325,7 +325,10 @@ public sealed partial class Career
                 Committed(record) && !record.Helped ||
                 record.Betrayed && (!record.Helped || record.Relationship != Relationship.Estranged) ||
                 !double.IsFinite(record.NextHelp) || !double.IsFinite(record.LetterDue) || !double.IsFinite(record.CrisisStarts) ||
-                record.NextHelp < 0 || record.LetterDue < 0 || record.CrisisStarts < 0)
+                record.NextHelp < 0 || record.LetterDue < 0 || record.CrisisStarts < 0 ||
+                record.LastRehearsal is { } rehearsal && (string.IsNullOrWhiteSpace(rehearsal.Mode) ||
+                    rehearsal.Score < 0 || rehearsal.MaxScore < 1 || !Enum.IsDefined(rehearsal.Grade) ||
+                    !double.IsFinite(rehearsal.Day) || rehearsal.Day < 0 || rehearsal.Day > Day))
                 throw new InvalidDataException("The records of your shore contacts are inconsistent.");
         }
         if (State.Partners.Count(Committed) > 1 ||

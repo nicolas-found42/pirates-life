@@ -722,20 +722,26 @@ public sealed partial class Career
             }
             var chance = EscapeChance();
             var last = days + tryDays >= tuning.MostDays;
+            var ransomLate = days + tuning.RansomDays >= tuning.MostDays;
             var ransomShortfall = ProtectedSavings >= 1
                 ? $"Your spendable fortune is only {SpendableFortune:0} pesos (protected savings cannot pay ransom)."
                 : $"Your spendable fortune is only {SpendableFortune:0} pesos.";
             var nominalWait = help is not null ? $" (from {tuning.MostDays - days:0} nominal days)" : "";
+            var workings = $"Base {tuning.EscapeChance:P0}"
+                + (tries > 0 ? $" · Prior tries +{tries * .25:P0}" : "")
+                + (gear > 0 ? $" · {(captor is null ? "Signal" : "Lockpicks")} +{gear * .13:P0}" : "")
+                + (DifficultyPressure != 0 ? $" · Difficulty {-DifficultyPressure:+0%;-0%;0%}" : "")
+                + $" · Cap 95% · {tryDays:0} nominal days/try (max {tuning.MostDays:0} d)";
             return captor is { } nation
                 ? new SceneStep($"In irons at {PlaceName(Homes(nation)[0])}", story,
                 [
-                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {Additional(tuning.RansomDays):0} more days. You have {SpendableFortune:0} spendable pesos.", Closed: red ? "You sailed under the red flag. They won't take your money." : SpendableFortune < ransom ? ransomShortfall : null),
-                    new("escape", escape, $"{Additional(tryDays):0} days · {chance:P0} chance. Each try teaches you more about the guards.", chance, "Difficulty, retained tools and previous tries affect your chance.", last ? "They have moved you to the deepest cell. It won't be long now." : null),
+                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {Additional(tuning.RansomDays):0} more days. You have {SpendableFortune:0} spendable pesos.", Closed: red ? "You sailed under the red flag. They won't take your money." : ransomLate ? "They will release you sooner than a ransom letter would arrive." : SpendableFortune < ransom ? ransomShortfall : null),
+                    new("escape", escape, $"{Additional(tryDays):0} days · {chance:P0} chance. Each try adds +25% up to 95%.", chance, workings, last ? "They have moved you to the deepest cell. It won't be long now." : null),
                     new("wait", "Wait it out", $"They tire of feeding you within {Additional(tuning.MostDays - days):0} days{nominalWait}."),
                 ])
                 : new SceneStep("Cast up on a beach", story,
                 [
-                    new("fire", signal, $"{Additional(tryDays):0} days · {chance:P0} chance a friendly ship notices.", chance, "Difficulty, retained signals and elapsed time affect your chance.", last ? "A ship is due to put in for water soon." : null),
+                    new("fire", signal, $"{Additional(tryDays):0} days · {chance:P0} chance a friendly ship notices.", chance, workings, last ? "A ship is due to put in for water soon." : null),
                     new("boat", "Build a boat", $"Sure to work, but it takes {Additional(tuning.TryDays * 2):0} days with these tools.", Closed: days + tuning.TryDays * 2 > tuning.MostDays ? "You are too weak for it now." : null),
                     new("wait", "Wait for a passing ship", $"Somebody has to put in for water within {Additional(tuning.MostDays - days):0} days{nominalWait}."),
                 ]);

@@ -81,6 +81,19 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
         {
             Write(contact.Goal, 18);
             Write($"Correspondent in {Career.PlaceName(contact.Correspondent)} · Works under {Career.State.Ports[contact.Port].Governor} at home.", 17, Ui.Faded);
+            if (state.LastRehearsal is { } last)
+            {
+                var tally = last.Mode == OnTheAccount.Sim.Career.ConversationRehearsalMode
+                    ? $"{last.Score} of {last.MaxScore} cues met"
+                    : $"{last.Score} points";
+                var rewardNote = last.AwardedReport
+                    ? $"Report on {Career.PlaceName(contact.Correspondent)} logged"
+                    : "Feedback only";
+                Write($"Last rehearsal ({last.Mode}) · {last.Grade} ({tally}) · {rewardNote}.", 16,
+                    last.Grade == RehearsalGrade.Perfect ? Ui.Green : Ui.Faded);
+            }
+            if (Career.Knows(contact.Correspondent) is { } report && report.Source == contact.Name)
+                Write($"Correspondent report in chart · {Career.PlaceName(contact.Correspondent)} ({Career.ReportDay(report.Day):d MMM yyyy}).", 16, Ui.Green);
             if (status == Relationship.Acquaintance) Write(contact.Confidence, 18);
             if (state.Memory is { } memory)
             {
@@ -172,8 +185,12 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
                 else Act(contact, source.Key);
             }, source.Closed);
         if (Career.CanRehearseWith(contact))
+        {
             Choice("Practise an introduction together\nOptional untimed in-career rehearsal with this contact · finishing takes six hours.",
                 () => Pile.Open(new SocialPracticeSheet(Stage, contact)));
+            Choice("Practise reception steps (timed)\nOptional 3/4 or 4/4 rhythm practice with visual cues and fair scoring. Six hours; never changes relationship.",
+                () => Pile.Open(new DancePracticeSheet(Stage, contact)));
+        }
         if (status == Relationship.Married && Career.WeddingCeremony is { } wedding && wedding.PartnerId == contact.Id)
             Choice("Replay wedding ceremony\nRevisit your vows and officiant’s blessing",
                 () => Pile.Open(new WeddingCeremonySheet(Stage, wedding, replay: true)));
