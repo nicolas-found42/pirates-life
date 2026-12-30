@@ -149,10 +149,10 @@ public sealed class NavalAudit200To206Tests
         Assert.Equal((1.08, 2), (types[Fitting.CleanHull].Factor, types[Fitting.CleanHull].Days));
         Assert.Equal((1.35, 3), (types[Fitting.LightSails].Factor, types[Fitting.LightSails].Days));
 
-        Assert.Contains("22%", career.FittingEffect(Fitting.CopperPlating));
-        Assert.Contains("13%", career.FittingEffect(Fitting.CottonSails));
-        Assert.Contains("8%", career.FittingEffect(Fitting.CleanHull));
-        Assert.Contains("35%", career.FittingEffect(Fitting.LightSails));
+        Assert.Contains($"{0.22:P0}", career.FittingEffect(Fitting.CopperPlating));
+        Assert.Contains($"{0.13:P0}", career.FittingEffect(Fitting.CottonSails));
+        Assert.Contains($"{0.08:P0}", career.FittingEffect(Fitting.CleanHull));
+        Assert.Contains($"{0.35:P0}", career.FittingEffect(Fitting.LightSails));
 
         // Measure matched settled speed with plain, clean hull, cotton, and both stacked.
         double Settled(double sailFactor)
