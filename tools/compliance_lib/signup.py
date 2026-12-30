@@ -63,12 +63,17 @@ def options(frame):
     return [s.partition("\n")[0] for s in choices(frame) if s != "Back"]
 
 
+def signup_summary(frame):
+    # A second visible kit can contradict the expected one even when the saved state is correct.
+    rows = [line for line in labels(frame) if re.search(r", \d{4} · ", line)]
+    return rows[0] if len(rows) == 1 else ""
+
+
 def first_visit(frames):
-    summary = [m.groups() for line in labels(frames["defaults"])
-               if (m := re.match(r"^Tortuga, (\d+) · (.+) · (.+)\n", line))]
+    summary = re.match(r"^Tortuga, (\d+) · (.+) · (.+)\n", signup_summary(frames["defaults"]))
     defaults = observation(
         "CAR-001.ui.first.defaults",
-        [int(summary[0][0]), *summary[0][1:]] if len(summary) == 1 and "A new career" in labels(frames["defaults"]) else [],
+        [int(summary[1]), summary[2], summary[3]] if summary and "A new career" in labels(frames["defaults"]) else [],
         [1690, "Gunnery", "Able Seaman"],
         "First visible signup summary before editing a name in an empty profile. PC year, skill and "
         "experience from English GOG 1.0.2.0 signup initialization at 0x471a40 and the recorded menu.",
@@ -135,7 +140,7 @@ def portraits(root, output, capture):
                  "Gunnery · Able Seaman\n" + kit, "Cunning · Able Seaman\n" + kit, "Cunning · Terror\n" + kit]
     for (setting, _), summary in zip(changes, summaries):
         frame = frames[setting]
-        result[setting] = frame["faces"] == WATCH_CAP and "Tortuga, 1660 · " + summary in labels(frame)
+        result[setting] = frame["faces"] == WATCH_CAP and signup_summary(frame) == "Tortuga, 1660 · " + summary
     yield observation(
         "CAR-005.ui.selection.portraits", result, dict.fromkeys(result, True),
         "Choose all three faces for each gender. Inspect the visible captain texture and check that the "
@@ -187,22 +192,27 @@ def routes(frames, port, level, cash):
     berth = "a free port" if port == "Tortuga" else "a yard under your home flag"
     bonus = " including 500 for Landsman" if level == "Landsman" else ""
     summary = f"{port}, 1660 · Charm · {level}\nBrigantine · 46 hands, 20 guns, {cash:,} pesos"
+    origins = [s for s in paper if s.startswith("You sign on at ")]
+    profiles = [s for s in paper if s.partition(" · ")[0] in ("Gunnery", "Navigation", "Medicine", "Charm", "Cunning")
+                or "Your last day at sea" in s]
     result = {
-        "papers": "Embarkation papers" in paper and f"Tom Blackwood · {port} · 1 March 1660" in paper,
+        "papers": "Embarkation papers" in paper and
+                  [s for s in paper if s.startswith("Tom Blackwood · ")] == [f"Tom Blackwood · {port} · 1 March 1660"],
         "allegiance": [s for s in paper if "standing at departure" in s] == ["England · +5 standing at departure."]
-                      and any(line.startswith(f"You sign on at {berth}.") for line in paper),
+                      and len(origins) == 1 and origins[0].startswith(f"You sign on at {berth}."),
         "manifest": [s for s in paper if "tons of provisions" in s] ==
                     ["Brigantine · 46 hands · 20 guns · 10 tons of provisions"],
         "purse": [s for s in paper if "pesos in your purse" in s] == [f"{cash:,} pesos in your purse{bonus}."],
-        "profile": any(line.startswith(f"Charm · {level} · ") for line in paper),
+        "profile": profiles == [f"Charm · {level} · Your last day at sea is 31 December 1692."],
         "confirm": "Confirm and begin the career" in choices(preview["confirm"]),
     }
     for route, shots in frames.items():
         action = "Read embarkation papers" if route == "preview" else "Set sail"
-        result[route + " summary"] = summary in labels(shots["ready"]) and action in choices(shots["ready"])
+        result[route + " summary"] = signup_summary(shots["ready"]) == summary and action in choices(shots["ready"])
         docked = labels(shots["port"])
         totals = [line for line in docked if "Your purse" in line]
-        result[route + " arrival"] = (f"{port}  ·  1 March 1660" in docked and len(totals) == 1
+        arrivals = [line for line in docked if re.search(r"  ·  \d+ \w+ \d{4}$", line)]
+        result[route + " arrival"] = (arrivals == [f"{port}  ·  1 March 1660"] and len(totals) == 1
                                       and f"Your purse {cash:,} pesos · 46 hands · 10/70 t" in totals[0])
     return result
 

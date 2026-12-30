@@ -41,11 +41,29 @@ class SignupTests(unittest.TestCase):
         paper = frame("Embarkation papers", "Tom Blackwood · Tortuga · 1 March 1660",
                       "England · +5 standing at departure.", "You sign on at a free port.",
                       "Brigantine · 46 hands · 20 guns · 10 tons of provisions",
-                      "1,500 pesos in your purse including 500 for Landsman.", "Charm · Landsman · Your last day")
+                      "1,500 pesos in your purse including 500 for Landsman.",
+                      "Charm · Landsman · Your last day at sea is 31 December 1692.")
         confirm = frame(buttons=["Confirm and begin the career"])
         frames = {"preview": dict(ready=ready, papers=paper, confirm=confirm, port=port),
                   "direct": dict(ready=ready, port=port)}
         self.assertTrue(all(signup.routes(frames, "Tortuga", "Landsman", 1500).values()))
+        for screen, text, failures in (
+            (paper, "Charm · Terror · Royal papers", {"profile"}),
+            (ready, "Bridgetown · Barbados, 1660 · Charm · Terror\nSloop · 30 hands, 10 guns, 900 pesos",
+             {"direct summary", "preview summary"}),
+            (paper, "You sign on at a yard under your home flag.", {"allegiance"}),
+            (port, "Bridgetown · Barbados  ·  1 March 1660", {"direct arrival", "preview arrival"}),
+        ):
+            with self.subTest(contradiction=text):
+                screen["labels"].append({"text": text, "inView": True})
+                results = signup.routes(frames, "Tortuga", "Landsman", 1500)
+                screen["labels"].pop()
+                self.assertEqual({key for key, ok in results.items() if not ok}, failures)
+        self.assertTrue(all(signup.routes(frames, "Tortuga", "Landsman", 1500).values()))
+        profile = paper["labels"][-1]
+        profile["text"] = profile["text"].replace("1692", "1693")
+        self.assertFalse(signup.routes(frames, "Tortuga", "Landsman", 1500)["profile"])
+        profile["text"] = profile["text"].replace("1693", "1692")
         paper["labels"].append({"text": "900 pesos in your purse.", "inView": True})
         ready["buttons"][1]["enabled"] = False
         results = signup.routes(frames, "Tortuga", "Landsman", 1500)
