@@ -9,13 +9,14 @@ public class ReadinessTests
     private static (Career Career, Vessel Ship) EnRoute(Consignment purpose)
     {
         var career = NationTests.Start(15);
-        var trade = purpose == Consignment.Supplies ? Trade.Merchant : Trade.Warship;
+        var trade = purpose is Consignment.Supplies or Consignment.Treasure ? Trade.Merchant : Trade.Warship;
         var ship = career.State.Vessels.First(v => v.Nation == Nation.Spain && v.Trade == trade);
         career.State.Vessels.RemoveAll(v => v != ship);
         (ship.From, ship.To, ship.Position) = ("santiago", Target, GameData.Chart.Places[Target]);
         (ship.Way, ship.Along, ship.Lying) = ([ship.Position], 0, false);
-        ship.Dispatch = new Dispatch(Target, purpose, null, Recipient: Nation.Spain, Payroll: purpose == Consignment.Payroll ? 500 : 0);
-        ship.Gold = 650;
+        var allotment = purpose switch { Consignment.Payroll => 500, Consignment.Treasure => 1500, _ => 0 };
+        ship.Dispatch = new Dispatch(Target, purpose, null, Recipient: Nation.Spain, Payroll: allotment);
+        ship.Gold = purpose == Consignment.Treasure ? 1650 : 650;
         ship.Cargo[Good.Munitions] = 8;
         return (career, ship);
     }
@@ -168,6 +169,48 @@ public class ReadinessTests
         Assert.Equal(Target, ship.From);
         Assert.Equal(robbed ? 0 : 1, defense.Deliveries);
         Assert.Equal(robbed ? Math.Min(.5, loss + .16) : loss - .16, defense.DefenceLoss, 8);
+    }
+
+    [Theory, InlineData(1650, 1500), InlineData(825, 825), InlineData(0, 0)]
+    public void Treasure_keeps_only_the_remaining_gold_through_shelter_and_delivers_it_once(int remaining, int delivered)
+    {
+        var (career, ship) = EnRoute(Consignment.Treasure);
+        ship.Gold = remaining;
+        ship.To = "santiago";
+        ship.Position = GameData.Chart.Places[ship.To];
+        ship.Way = [ship.Position];
+        career.Pass(.5);
+        Assert.True(ship.Lying);
+        Assert.Equal(Target, ship.Dispatch?.Destination);
+        Assert.Equal(0, career.State.Ports["santiago"].Deliveries);
+        Assert.Equal(remaining, ship.Gold);
+
+        career.Pass(2.5);
+        Assert.False(ship.Lying);
+        Assert.Equal(Target, ship.To);
+        Assert.Equal(remaining, ship.Gold);
+        ship.Position = GameData.Chart.Places[Target];
+        ship.Way = [ship.Position];
+        var port = career.State.Ports[Target];
+        var purse = port.Purse;
+        career.Pass(.5);
+        Assert.True(ship.Lying);
+        Assert.Null(ship.Dispatch);
+        Assert.Equal(purse + delivered * .25, port.Purse, 8);
+        Assert.Equal(delivered > 0 ? 1 : 0, port.Deliveries);
+    }
+
+    [Fact]
+    public void Releasing_a_treasure_ship_restores_the_gold_left_under_terms()
+    {
+        var (career, ship) = EnRoute(Consignment.Treasure);
+        Assert.True(career.LeavePort().Done);
+        TrafficTests.Lay(career, ship, new Vec2(-900, 0), new Vec2(120, 0), Target);
+        var chest = career.Company.Chest;
+        career.Take(career.World.Find(ship.Ship)!, share: .5);
+        Assert.True(career.DecidePrize(PrizeFate.LetGo).Done);
+        Assert.Equal(chest + 825, career.Company.Chest);
+        Assert.Equal(825, ship.Gold);
     }
 
     [Fact]
