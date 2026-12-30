@@ -1,5 +1,5 @@
 {
-  "assertions": "8549b4bb3d98346e6532d1fe4b0eadf4e641999750e3cc2c23065bb88d0b52a8",
+  "assertions": "6a38d01edeec07210ef4573801e644ba48422b97439fb721f24286485abfd992",
   "differences": {
     "CAR-003.career.default-year": 1690,
     "CAR-003.career.opening-years": [
@@ -107,6 +107,7 @@
     "CAR-042.career.strongest-crown-title",
     "CAR-043.career.refit-processes-crown-calendar",
     "CAR-044.career.final-assets-by-location",
+    "CAR-045.career.first-fame-milestone",
     "CAR-046.career.ending-remembers-named-rival",
     "CAR-047.career.account-verdict-and-witness",
     "PLT-001.career.crown-titles",

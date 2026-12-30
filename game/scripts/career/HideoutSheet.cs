@@ -61,8 +61,10 @@ public partial class HideoutSheet(CareerStage stage) : CareerSheet(stage)
         Rule();
 
         var share = Career.Forecast();
-        Choice("Divide the plunder", () => Pile.Open(new DivideSheet(Stage)),
-            share.Chest + share.Extra < 1 ? "There is nothing to divide." : null);
+        var division = Career.CannotDivide(share);
+        Choice("Divide the plunder · Pay the crew or retire", () => Pile.Open(new DivideSheet(Stage)));
+        if (division is not null) Write(division, 16, Ui.Faded);
+        if (division is not null && Career.CannotRetire() is { } noRetire) Write(noRetire, 16, Ui.Faded);
         Choice("Consult the cove chart", () =>
         {
             charting = true;

@@ -18,6 +18,24 @@ public sealed partial class Career
     public bool RefitReachesDeadline => Day + Rules.Data.Crew.DivideDays >= World.DayLimit;
     public DateOnly NextVoyageDate => ReportDay(Math.Min(World.DayLimit, Day + Rules.Data.Crew.DivideDays));
 
+    public string DeadlineSettlementRule =>
+        "Finishing ashore liquidates uncommanded prizes and trade cargo in the final split. Reaching the deadline at sea splits only undivided gold, leaving prizes and cargo unsold.";
+
+    public string ProtectedDivisionExplanation(double captainShare)
+    {
+        if (captainShare < 1) return "No captain’s cut is due from an empty split.";
+        var standard = Math.Floor(captainShare * ProtectedSavingsShare);
+        var locked = ProtectedDivisionGain(captainShare);
+        var spendableAfter = SpendableFortune + captainShare - locked;
+        var protectedAfter = ProtectedSavings + locked;
+        var totalAfter = Company.Fortune + captainShare;
+        var lockRule = locked < standard
+            ? $"Default 75% lock ({standard:N0} pesos) reduced to {locked:N0} pesos so you retain up to {ProtectedSavingsReserve:N0} spendable pesos."
+            : $"Default 75% of your cut ({locked:N0} pesos) locks into protected savings while keeping at least {ProtectedSavingsReserve:N0} spendable.";
+        var land = TotalLandAcres > 0 ? $" Land estate {TotalLandAcres:N0} acres ({LandEstateValue:N0} pesos)." : "";
+        return $"{lockRule} Personal fortune after split: {totalAfter:N0} pesos ({spendableAfter:N0} spendable + {protectedAfter:N0} protected).{land}";
+    }
+
     private double DivisionSaleValue()
     {
         var gross = State.Prizes.Where(prize => prize.Captain is null).Sum(Fetches)

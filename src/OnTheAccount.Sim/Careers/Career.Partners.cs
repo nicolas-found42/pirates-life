@@ -14,7 +14,13 @@ public sealed partial class Career
             ? Relationship.Crisis : record?.Relationship;
     }
 
-    private double PartnerGiftCost(PartnerProfile contact) => Math.Ceiling(contact.GiftPrice * SpecialtyBonus(Specialty.Charm, .8));
+    public double PartnerGiftCost(PartnerProfile contact) => Math.Ceiling(contact.GiftPrice * SpecialtyBonus(Specialty.Charm, .8));
+
+    public string PartnerGiftHint(PartnerProfile contact)
+    {
+        var cost = PartnerGiftCost(contact);
+        return $"A useful gift · {contact.Gift} ({cost:0} pesos){(cost < contact.GiftPrice ? " · Charm discount" : "")}";
+    }
 
     private static bool Committed(Partner record) => record.Relationship is Relationship.Partners or Relationship.Married;
 

@@ -18,13 +18,14 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
         var effects = Career.FlagshipModifiers;
         Write($"Flagship · Sailing ×{effects.Sailing:0.##} · Aim ×{effects.Aiming:0.##} · Reload ×{effects.Reloading:0.##}", 17, Ui.Faded);
         if (Career.Aboard(Job.Navigator) is { } navigator)
-            Write($"Navigator aboard · {navigator.Name} (skill {navigator.Skill})", 17, Ui.Faded);
+            Write($"Navigator aboard · {navigator.Name} (skill {navigator.Skill}) · Fine route survey active.", 17, Ui.Faded);
+        else if (Career.HasFineRouteSurvey)
+            Write("Route survey · Fine route survey active (Navigation specialty).", 17, Ui.Faded);
         Write($"Treatment · About {Career.SurgeonFactor:P0} of boarding casualties can be saved.", 17, Ui.Faded);
         Section("Health and years at sea");
         Write($"Career deadline · {OnTheAccount.Sim.Career.LastDayFor(Career.StartYear):d MMMM yyyy}", 17, Ui.Faded);
-        Write(Career.WoundDays > 0
-            ? $"Wounded · About {Career.WoundDays} days to recover at ×{Career.WoundRecoveryRate:0.##}. Your acting captain, {Career.BoardingCaptain}, leads boardings while you recover."
-            : "Fit for duty · You can lead boardings in person.", 18, Career.WoundDays > 0 ? Ui.Red : Ui.Green);
+        Write(Career.DeadlineSettlementRule, 16, Ui.Faded);
+        Write(Career.WoundStatusText, 18, Career.WoundDays > 0 ? Ui.Red : Ui.Green);
         Write($"Protected retirement savings: {Career.ProtectedSavings:N0} pesos (spendable {Career.SpendableFortune:N0})  ·  Landed estate: {Career.TotalLandAcres:N0} acres ({Career.LandEstateValue:N0} pesos value)", 17, Ui.Green);
         Choice($"Your sea chest   ·   {Career.State.Equipment.Count} of {Enum.GetValues<Gear>().Length} kinds", () => Pile.Open(new EquipmentSheet(Stage)));
         Choice($"Top Ten Pirates · Rank #{Career.PlayerPirateRank}  ·  Pirates Defeated {Career.PiratesDefeatedCount}/9", () => Pile.Open(new RivalsSheet(Stage)));
@@ -139,6 +140,7 @@ public partial class RetirementSheet(CareerStage stage) : CareerSheet(stage)
             var protectedGain = Career.ProtectedDivisionGain(share.Yours);
             Write($"Take {share.Yours:N0} pesos from the final split. {protectedGain:N0} of it goes to protected savings.", 22);
             Write($"Before and after · {Career.SpendableFortune:N0} → {Career.SpendableFortune + share.Yours - protectedGain:N0} spendable · {Career.ProtectedSavings:N0} → {Career.ProtectedSavings + protectedGain:N0} protected.", 17);
+            Write(Career.ProtectedDivisionExplanation(share.Yours), 16, Ui.Faded);
         }
         Write($"Finish today · {Career.Date:d MMMM yyyy}", 18, Ui.Green);
         Write("Retiring finishes this career and records your captain’s fate.", 19);

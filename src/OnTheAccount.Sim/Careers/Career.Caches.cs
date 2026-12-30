@@ -191,6 +191,7 @@ public sealed partial class Career
                 cache.Sources.Length != FragmentCount || cache.Sources.Distinct().Count() != FragmentCount ||
                 cache.Sources.Any(p => !Rules.Data.Towns.ContainsKey(p) || !Rules.Chart.Map.Harbours.ContainsKey(p)) ||
                 hunt.Bought || hunt.Corrected || hunt.SalvagedPesos is not null || (hunt.Solved && !hunt.Matched) ||
+                hunt.SolvedDay is { } solvedDay && (!hunt.Solved || !double.IsFinite(solvedDay) || solvedDay < 0 || solvedDay > Day) ||
                 cache.Fragments.Distinct().Count() != cache.Fragments.Count || cache.Fragments.Any(p => p is < 0 or >= FragmentCount) ||
                 (!cache.Fragments.Any() && (hunt.Matched || cache.Rejected.Count != 0)) ||
                 cache.Dug.Any(k => k == hunt.Mark || k == hunt.Reference || !marks.TryGetValue(k, out var dug) || dug.Offshore()) ||

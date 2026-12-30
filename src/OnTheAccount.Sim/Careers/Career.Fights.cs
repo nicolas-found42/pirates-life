@@ -469,7 +469,7 @@ public sealed partial class Career
             // The best of your prizes picks you up, with those who could swim.
             var next = State.Prizes.MaxBy(p => Rules.Ships[p.Kind].Crew)!;
             var prizeHands = PrizeCrew(next);
-            var rescued = Math.Min(CarryingCrewLimit(next.Kind, next.Fittings) - prizeHands, Math.Floor(Player.Crew * 0.4));
+            var rescued = Math.Min(Math.Max(0, CarryingCrewLimit(next.Kind, next.Fittings) - prizeHands), Math.Floor(Player.Crew * 0.4));
             var saved = prizeHands + rescued;
             var missing = Player.Crew - rescued;
             var cargoBefore = Company.Cargo.Values.Sum();
@@ -493,7 +493,7 @@ public sealed partial class Career
             List<string> gone = [$"{name}, your former flagship", $"{missing:0} hands from the {name}", $"{lost - Company.Chest:0} pesos of undivided plunder"];
             var lostCargo = cargoBefore - Company.Cargo.Values.Sum();
             if (lostCargo > .005) gone.Add($"{lostCargo:0.#} t of cargo and stores");
-            if (stripped.Length > 0) gone.Add($"Former flagship fittings — {string.Join(", ", stripped)}");
+            if (stripped.Length > 0) gone.Add($"Former flagship fittings — {string.Join(", ", stripped.Select(FittingName))}");
             Note(LogKind.Battle, $"{why} {nextVoyage}");
             Loss = new LossReport($"You have lost the {name}", why, gone, 0, nextVoyage);
             return;
@@ -529,9 +529,11 @@ public sealed partial class Career
                 how += $" {help.Name} found you and saved you {saved:0} days.";
             }
             var laden = Company.Cargo.Values.Sum();
+            var fittingsLost = State.Fittings.Select(FittingName).ToArray();
             List<string> gone = [$"The {ship}, her {Player.Guns} guns and {Player.Crew:0} hands",
                 $"{lost:0} pesos taken from the company chest"];
             if (laden >= 1) gone.Add($"{laden:0} tons of cargo");
+            if (fittingsLost.Length > 0) gone.Add($"Ship fittings — {string.Join(", ", fittingsLost)}");
             gone.AddRange(lostGear);
             var before = Day;
             StartAgain(captor, days, lost, help is not null);
@@ -541,8 +543,11 @@ public sealed partial class Career
                 ? $" At {PlaceName(stash.Port)}, choose Reunite with crew’s saved property to claim {stash.Gold:0} pesos, {stash.Cargo.Values.Sum():0.#} t of cargo, {stash.Fittings.Count} fittings"
                     + (stash.Prize is { } tender ? $" and the tender {tender.Name}." : ".")
                 : "";
+            var officersNote = State.Officers.Count > 0
+                ? $" Remaining officers — {string.Join(", ", State.Officers.Select(o => $"{o.Name} ({Duty(o.Job).ToLowerInvariant()})"))}."
+                : "";
             var next = $"{how} On {Date:d MMMM yyyy}, you are at {PlaceName(State.InPort!)} with the {State.Flagship}, "
-                + $"{Player.Crew:0} hands and {Company.Cargo[Good.Provisions]:0.#} t of provisions.{stashNote}";
+                + $"{Player.Crew:0} hands and {Company.Cargo[Good.Provisions]:0.#} t of provisions.{stashNote}{officersNote}";
             if (seaChest.Length != 0) next += $" {seaChest}";
             Note(LogKind.Sea, $"After {actualDays:0} days. {next}");
             Loss = new LossReport(captor is null ? "Marooned" : $"A prisoner of {Of(captor.Value)}", why, gone, actualDays, next);
@@ -553,21 +558,29 @@ public sealed partial class Career
             if (lostGear.Length > 0) story += $" Lost before this chance to escape: {string.Join(", ", lostGear)}.";
             if (gear > 0) story += $" You still have your {GearName(captor is null ? Gear.Signal : Gear.Lockpicks, gear).ToLowerInvariant()}.";
             if (help is not null) story += $" {help.Name} is looking for you. Their help cuts a third off the waiting time.";
-            if (tries > 0) story += $" {Elapsed(days):0} days have passed. {(captor is not null ? $"Your wounds need about {WoundDays} more days to heal. " : "")}Your next chance is now {EscapeChance():P0}.";
+            if (tries > 0)
+            {
+                var pendingDate = ReportDay(Math.Min(World.DayLimit, Day + Elapsed(days)));
+                story += $" {Elapsed(days):0} days have passed ({pendingDate:d MMMM yyyy}). {(captor is not null ? $"Your wounds need about {WoundDays} more {(WoundDays == 1 ? "day" : "days")} to heal. " : "")}Your next chance is now {EscapeChance():P0}.";
+            }
             var chance = EscapeChance();
             var last = days + tryDays >= tuning.MostDays;
+            var ransomShortfall = ProtectedSavings >= 1
+                ? $"Your spendable fortune is only {SpendableFortune:0} pesos (protected savings cannot pay ransom)."
+                : $"Your spendable fortune is only {SpendableFortune:0} pesos.";
+            var nominalWait = help is not null ? $" (from {tuning.MostDays - days:0} nominal days)" : "";
             return captor is { } nation
                 ? new SceneStep($"In irons at {PlaceName(Homes(nation)[0])}", story,
                 [
-                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {Additional(tuning.RansomDays):0} more days. You have {SpendableFortune:0} spendable pesos.", Closed: red ? "You sailed under the red flag. They won't take your money." : SpendableFortune < ransom ? $"Your spendable fortune is only {SpendableFortune:0} pesos." : null),
+                    new("ransom", $"Pay {ransom:0} pesos", $"They let you go after {Additional(tuning.RansomDays):0} more days. You have {SpendableFortune:0} spendable pesos.", Closed: red ? "You sailed under the red flag. They won't take your money." : SpendableFortune < ransom ? ransomShortfall : null),
                     new("escape", escape, $"{Additional(tryDays):0} days · {chance:P0} chance. Each try teaches you more about the guards.", chance, "Difficulty, retained tools and previous tries affect your chance.", last ? "They have moved you to the deepest cell. It won't be long now." : null),
-                    new("wait", "Wait it out", $"They tire of feeding you within {Additional(tuning.MostDays - days):0} days."),
+                    new("wait", "Wait it out", $"They tire of feeding you within {Additional(tuning.MostDays - days):0} days{nominalWait}."),
                 ])
                 : new SceneStep("Cast up on a beach", story,
                 [
                     new("fire", signal, $"{Additional(tryDays):0} days · {chance:P0} chance a friendly ship notices.", chance, "Difficulty, retained signals and elapsed time affect your chance.", last ? "A ship is due to put in for water soon." : null),
                     new("boat", "Build a boat", $"Sure to work, but it takes {Additional(tuning.TryDays * 2):0} days with these tools.", Closed: days + tuning.TryDays * 2 > tuning.MostDays ? "You are too weak for it now." : null),
-                    new("wait", "Wait for a passing ship", $"Somebody has to put in for water within {Additional(tuning.MostDays - days):0} days."),
+                    new("wait", "Wait for a passing ship", $"Somebody has to put in for water within {Additional(tuning.MostDays - days):0} days{nominalWait}."),
                 ]);
         }
 

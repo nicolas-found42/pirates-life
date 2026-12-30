@@ -22,8 +22,8 @@ public sealed partial class Career
 
     private (string Current, string Target) ExplainSource(string category) => category switch
     {
-        "Wealth" => ($"Current fortune {Company.Fortune:N0} pesos · Started with {StartingFortune:N0} · Current estate {TotalLandAcres:N0} acres at {PesosPerAcre:N0} pesos per acre.",
-            "The highest value reached above starting funds counts, capped at 30,000 pesos of combined cash and estate. Protected savings are already part of fortune."),
+        "Wealth" => ($"Current progress {Math.Max(0, Company.Fortune - StartingFortune + LandEstateValue):N0} of 30,000 pesos · Current fortune {Company.Fortune:N0} pesos · Started with {StartingFortune:N0} · Current estate {TotalLandAcres:N0} acres ({LandEstateValue:N0} pesos at {PesosPerAcre:N0} pesos per acre).",
+            "The highest value reached above starting funds counts, capped at 20 base points at 30,000 pesos of combined cash and estate. Protected savings are already part of fortune."),
         "Main story" => ($"Good Intent · {AccountPages} of {Signatories.Length} pages · {Book.Ending}.",
             "Each account page advances this category. Settling the account provides the last step."),
         "Rank" => (string.Join(" · ", State.Service.Select(entry => $"{Of(entry.Key)} rank {entry.Value.Rank}, {entry.Value.LandAcres:N0} acres")),
