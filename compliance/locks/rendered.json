@@ -1,12 +1,31 @@
 {
-  "assertions": "bd302ec100465dba06602d278216ebca8d0c772753f94e957c34de66041f88c6",
+  "assertions": "9504d62f118c53841450c35d90e26b0300d060a795263974ed255b86c9c1db64",
   "differences": {
+    "CAR-001.ui.first.defaults": [
+      1690,
+      "Gunnery",
+      "Able Seaman"
+    ],
     "SYT-028.content.rendered-log-count": 80
   },
   "ids": [
     "ACN-135.scene.rehearsal-start-and-repeat",
     "ACN-136.scene.rehearsal-outcome-bands",
     "ACN-137.scene.rehearsal-written-feedback",
+    "CAR-001.ui.first.access",
+    "CAR-001.ui.first.defaults",
+    "CAR-002.ui.able-barbados.routes",
+    "CAR-002.ui.able-tortuga.routes",
+    "CAR-002.ui.landsman-barbados.routes",
+    "CAR-002.ui.landsman-tortuga.routes",
+    "CAR-003.ui.era.options",
+    "CAR-004.ui.able-barbados.saves",
+    "CAR-004.ui.able-tortuga.saves",
+    "CAR-004.ui.landsman-barbados.saves",
+    "CAR-004.ui.landsman-tortuga.saves",
+    "CAR-005.ui.continuity.watch-cap",
+    "CAR-005.ui.selection.portraits",
+    "CAR-006.ui.presets.effects",
     "PRS-001.scene.signup-preview",
     "PRS-002.scene.underway-figures",
     "PRS-003.scene.target-and-ammunition",

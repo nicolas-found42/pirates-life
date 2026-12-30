@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import market_news
+import signup
 import speech
 
 REFERENCE = Path("compliance/reference")
@@ -569,6 +570,7 @@ def visual(root: Path, output: Path):
         simulation(root, output)
     yield from speech.visual(root, output, captures)
     yield from market_news.visual(root, output, captures)
+    yield from signup.visual(root, output, captures)
     log, _ = captures(
         root, output, "content-log", "2.2", "J@.65,focus.Log@1.3,Enter@1.75", (f"--open-file={saved}",)
     )
