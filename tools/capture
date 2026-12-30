@@ -65,7 +65,14 @@ def main(args):
                 "--rendering-driver", "opengl3", "--disable-vsync",
                 *options, *movie, "--", *game, f"--saves={saves}",
             ]
-            env = {**os.environ, "LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe"}
+            # Godot writes its user:// shader cache before the game handles --saves.
+            # Give parallel processes separate directories for both creation and reads.
+            env = {
+                **os.environ,
+                "LIBGL_ALWAYS_SOFTWARE": "1",
+                "GALLIUM_DRIVER": "llvmpipe",
+                "XDG_DATA_HOME": str(Path(saves).resolve() / "xdg-data"),
+            }
             return subprocess.run(command, stdin=subprocess.DEVNULL, env=env).returncode
         return embedded(godot, options, movie, game, saves)
 

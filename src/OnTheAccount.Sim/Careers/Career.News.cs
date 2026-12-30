@@ -4,6 +4,7 @@ public enum Consignment
 {
     None, Governor, Settlers, Soldiers, Treaty, Supplies, War, Peace, Envoy, Payroll,
     Seedlings, Medicine, Amnesty, Relic, PirateRaid, Invasion, ColonialExpedition, Reinforcement, VillageRaid,
+    Treasure, Smuggler,
 }
 
 /// <summary>A letter is written at departure. No reference into the living market may escape with it.</summary>
@@ -80,6 +81,8 @@ public sealed partial class Career
         Consignment.ColonialExpedition => "colonial expedition",
         Consignment.Reinforcement => $"reinforcement warship for {PlaceName(ship.To)}",
         Consignment.VillageRaid => "village war party",
+        Consignment.Treasure => "treasure ship",
+        Consignment.Smuggler => "smuggler",
         _ when IsSilverConvoyShip(ship) => ship.Trade == Trade.Warship ? "silver convoy escort"
             : ship.Gold >= SilverPerTransport ? "carrying silver bullion" : "silver convoy transport",
         _ => ship.Hunting ? "hunting" : ship.Trade == Trade.Pirate ? "raiding" : ship.Trade == Trade.Warship ? "patrol" : "merchant",
@@ -109,9 +112,61 @@ public sealed partial class Career
             if (Relief(Good.Provisions) || Relief(Good.Munitions)) purpose = Consignment.Supplies;
         }
         var payroll = purpose == Consignment.Payroll ? Math.Round(Math.Clamp(target.Purse * .12, 240, 1200)) : 0;
-        vessel.Gold += payroll;
+        var bullion = 0.0;
+        if (vessel.Trade == Trade.Merchant && purpose == Consignment.None && IsPort(vessel.From) && !IsSilverConvoyShip(vessel))
+        {
+            var routeRng = new SimRandom(State.RouteSeed ^ ((ulong)vessel.Id * 0x9E3779B97F4A7C15UL) ^ ((ulong)State.Calendar * 0x517CC1B727220A95UL) ^ 0x7BEA504EUL);
+            // Independent treasure sailings (WLD-049): two wealthy ports outside convoy status load extra bullion.
+            var originWealth = State.Ports[vessel.From].Wealth;
+            var destWealth = State.Ports[vessel.To].Wealth;
+            var product = originWealth * destWealth;
+            var weightedExisting = State.Vessels.Sum(v => v.Dispatch?.Purpose == Consignment.Treasure ? (v.From == vessel.From ? 2 : 1) : 0);
+            if (!AtWar(vessel.Nation, target.Nation) && product >= 8_000_000.0 * (weightedExisting + 2) && routeRng.Chance(0.45))
+            {
+                purpose = Consignment.Treasure;
+                bullion = Math.Round(Math.Clamp(Math.Sqrt(product) * 0.45, 1200, 3500) / 50.0) * 50.0;
+            }
+            // Wartime blockade runners / smugglers (WLD-051): merchants running contraband across enemy lines during war.
+            else if (IsCrown(vessel.Nation) && AtWar(vessel.Nation) &&
+                     Concerning(vessel) is null &&
+                     State.Vessels.Count(v => v.Dispatch?.Purpose == Consignment.Smuggler) < 6 &&
+                     routeRng.Chance(0.14))
+            {
+                var originPos = Rules.Chart.Places[vessel.From];
+                var candidates = ActivePorts
+                    .Where(k => k != vessel.From && IsCrown(RulerOf(k)) && !Town(k).Haven && !Blockaded(k) && AtWar(vessel.Nation, RulerOf(k)))
+                    .OrderBy(k => (Rules.Chart.Places[k] - originPos).Length)
+                    .Take(3)
+                    .ToArray();
+                if (candidates.Length > 0)
+                {
+                    var enemyPort = candidates[(int)(routeRng.NextULong() % (ulong)candidates.Length)];
+                    var originPort = State.Ports[vessel.From];
+                    var originTown = Rules.Data.Towns[vessel.From];
+                    foreach (var (good, tons) in vessel.Cargo)
+                        originPort.Stores[good] = Math.Min(originTown.Stores[good].Usual * 5.5, originPort.Stores[good] + tons);
+                    vessel.Cargo.Clear();
+
+                    vessel.To = enemyPort;
+                    target = Town(enemyPort);
+                    purpose = Consignment.Smuggler;
+                    var destPort = State.Ports[enemyPort];
+                    var contraband = Goods
+                        .Where(g => destPort.Stores[g] < target.Stores[g].Usual * 1.8)
+                        .OrderBy(g => destPort.Stores[g] / Math.Max(1.0, target.Stores[g].Usual))
+                        .FirstOrDefault(Good.Luxuries);
+                    var room = Math.Max(2, Math.Min(10, Math.Floor(Rules.Ships[vessel.Kind].Hold * 0.2)));
+                    var spare = Math.Max(0, originPort.Stores[contraband] - originTown.Stores[contraband].Usual * Rules.Data.Traffic.Reserve);
+                    var load = Math.Min(room, Math.Floor(spare));
+                    if (load >= 2) originPort.Stores[contraband] -= load;
+                    else load = Math.Max(2, Math.Min(6, room));
+                    vessel.Cargo[contraband] = load;
+                }
+            }
+        }
+        vessel.Gold += payroll + bullion;
         vessel.Dispatch = new Dispatch(vessel.To, purpose, IsPort(vessel.From) ? WriteReport(vessel.From, vessel.Name) : null,
-            Recipient: purpose == Consignment.None ? null : target.Nation, Payroll: payroll);
+            Recipient: purpose == Consignment.None ? null : target.Nation, Payroll: payroll + bullion);
     }
 
     /// <summary>Older orders were addressed to the port's original ruler.</summary>
@@ -132,6 +187,16 @@ public sealed partial class Career
         if (mail.Purpose is Consignment.PirateRaid or Consignment.Invasion or Consignment.ColonialExpedition or Consignment.Relic or Consignment.VillageRaid)
         {
             DeliverSpecialVoyage(vessel, port, mail);
+            return;
+        }
+        if (mail.Purpose == Consignment.Smuggler)
+        {
+            port.Wealth = Math.Min(town.Purse * 2, port.Wealth + Math.Max(40, vessel.Laden * 12));
+            port.Purse = Math.Min(town.Purse * 2, port.Purse + Math.Max(40, vessel.Laden * 10));
+            port.Deliveries++;
+            Record(port, $"A blockade-running smuggler ({vessel.Name}) slipped contraband ashore");
+            if (State.InPort == vessel.To)
+                Note(LogKind.Trade, $"A smuggler ({vessel.Name}) ran the wartime blockade into {PlaceName(vessel.To)}.");
             return;
         }
         if (DispatchRecipient(mail) is { } recipient && recipient != town.Nation)
@@ -181,6 +246,20 @@ public sealed partial class Career
                 port.Wealth = Math.Min(town.Purse * 2, port.Wealth + vessel.Laden);
                 RestoreDefence(port, DefenceWeight(mail.Purpose));
                 break;
+            case Consignment.Treasure:
+                var bullionDelivered = Math.Min(mail.Payroll, vessel.Gold);
+                if (bullionDelivered <= 0)
+                {
+                    Record(port, $"The {vessel.Name} arrived without its bullion");
+                    return;
+                }
+                port.Wealth = Math.Min(town.Purse * 2, port.Wealth + bullionDelivered * 0.12);
+                port.Purse += Math.Min(bullionDelivered * 0.25, Math.Max(0, town.Purse * 2 - port.Purse));
+                Record(port, $"{vessel.Name} delivered merchant bullion from {PlaceName(mail.Letter?.Origin ?? vessel.From)}");
+                port.Deliveries++;
+                if (State.InPort == vessel.To)
+                    Note(LogKind.Trade, $"The treasure ship {vessel.Name} landed bullion at {PlaceName(vessel.To)}.");
+                return;
             case Consignment.Payroll:
                 var paid = Math.Min(mail.Payroll, vessel.Gold);
                 var share = mail.Payroll > 0 ? paid / mail.Payroll : 0;
@@ -325,6 +404,12 @@ public sealed partial class Career
             }
             else if (late.LostKind is Consignment.PirateRaid or Consignment.VillageRaid)
                 Record(port, $"The raider {late.Ship} was intercepted before reaching {PlaceName(key)}");
+            else if (late.LostKind == Consignment.Invasion)
+                Record(port, $"The invasion force aboard {late.Ship} was intercepted before reaching {PlaceName(key)}");
+            else if (late.LostKind == Consignment.Treasure)
+                Record(port, $"The treasure ship {late.Ship} never arrived at {PlaceName(key)}");
+            else if (late.LostKind == Consignment.Smuggler)
+                Record(port, $"The blockade runner {late.Ship} failed to reach {PlaceName(key)}");
             else if (late.LostKind == Consignment.ColonialExpedition)
                 Record(port, $"The expedition aboard {late.Ship} never reached {(late.TargetMark is { } mark ? PlaceName(mark) : PlaceName(key))}");
             else if (late.LostKind == Consignment.Relic)

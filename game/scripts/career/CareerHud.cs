@@ -589,6 +589,7 @@ public partial class CareerHud(CareerStage stage) : Control
             text = stage.Gap(her) < reach ? $"[attack]  {(Career.Concerning(vessel) is { Kind: Errand.Escort } ? "Turn on" : "Go after")} the {vessel.Name}" : "";
         }
 
+        if (text == "" && Player.AtChartEdge) text = Career.ChartEdgeWarning() ?? "Edge of the chart · come about onto charted water";
         if (text == "" && Player.Ashore) text = "Hull against the shore · steer into open water";
         if (text == "" && Player.InShoals && Player.Class.Draught == Draught.Deep)
             text = "Shoals · hull taking damage";
@@ -602,6 +603,8 @@ public partial class CareerHud(CareerStage stage) : Control
         if (stage.Halted && text == "") text = "[halt]  Resume sailing";
         if (text == "" && stage.Course is not null && World.Engagement is null)
             text = stage.Following ? "[passage]  Take the helm" : "[passage]  Follow chart course";
+        if (text == "" && World.Engagement is null && Career.LandsmanOpenWaterPrompt(stage.Course) is { } guide)
+            text = $"[chart]  Open water · Nearest open harbour: {Career.PlaceName(guide.Harbour)} ({ChartSheet.TravelTime(Career, guide.Harbour)})";
         promptPanel.Visible = text != "";
         prompt.Say(text, text);
     }

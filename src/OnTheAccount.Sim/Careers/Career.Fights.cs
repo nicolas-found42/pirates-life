@@ -414,7 +414,7 @@ public sealed partial class Career
         if (spoils.Held > 0 && fate != PrizeFate.NoQuarter) GiveWord(Repute.TermsKept, $"You kept your terms with the {vessel.Name}");
         if (fate == PrizeFate.LetGo)
         {
-            if (vessel.Dispatch?.Purpose == Consignment.Payroll) vessel.Gold = spoils.Held;
+            if (vessel.Dispatch?.Purpose is Consignment.Payroll or Consignment.Treasure) vessel.Gold = spoils.Held;
             ship.Fate = Fate.Afloat;
             Note(LogKind.Sea, $"You let the {vessel.Name} go on her way.");
             // It is a good story once.

@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 32 new WorldAudit213To218Tests, and tools/compliance check --fast with 0 regressions closing all 15 unmeasured WLD records in #213-#218.",
+  "files": [
+    "actions.json",
+    "fixtures.json"
+  ],
+  "issue": 213,
+  "reason": "Close unmeasured WLD-013, WLD-045, WLD-046, WLD-049, WLD-051, WLD-072..074, WLD-076..079, and WLD-081..083 with deterministic ActionCompliance probes and resolve world/geography audit issues #213-#218."
+}

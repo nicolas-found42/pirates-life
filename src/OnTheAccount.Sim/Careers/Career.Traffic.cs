@@ -310,15 +310,18 @@ public sealed partial class Career
             GotIn(vessel);
             if (!specialHostile)
             {
+                var smuggler = vessel.Dispatch?.Purpose == Consignment.Smuggler;
+                var marketTown = Rules.Data.Towns[vessel.To];
                 List<string> landed = [];
                 foreach (var (good, tons) in vessel.Cargo)
                 {
                     if (reliefInTransit && good is Good.Provisions or Good.Munitions) continue;
-                    if (tons < 0.5) continue;
+                    var unload = smuggler ? Math.Min(tons, Math.Max(0, marketTown.Stores[good].Usual * 5 - port.Stores[good])) : tons;
+                    if (unload < 0.5) continue;
                     var before = seen ? PriceAt(vessel.To, good, port.Stores[good]) : 0;
-                    port.Stores[good] += tons;
-                    port.Landings[good] = new Landing(Day, vessel.Name, Math.Round(tons));
-                    if (seen) landed.Add($"{tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
+                    port.Stores[good] += unload;
+                    port.Landings[good] = new Landing(Day, vessel.Name, Math.Round(unload));
+                    if (seen) landed.Add($"{unload:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
                 }
 
                 if (seen && landed.Count > 0) Note(LogKind.Trade, $"The {vessel.Name} unloads at {PlaceName(vessel.To)}: {string.Join(", ", landed)}.");
@@ -345,8 +348,8 @@ public sealed partial class Career
             return;
         }
 
-        // Hostile raiders, repelled invaders, and foreign expeditions sail straight home rather than lying in an enemy harbour.
-        if (specialHostile && IsPort(vessel.To) &&
+        // Hostile raiders, repelled invaders, blockade-running smugglers, and foreign expeditions sail straight home rather than lying in an enemy harbour.
+        if ((specialHostile || vessel.Dispatch?.Purpose == Consignment.Smuggler) && IsPort(vessel.To) &&
             (vessel.Dispatch?.Purpose == Consignment.PirateRaid || !Welcome(vessel.Nation, vessel.To)))
         {
             vessel.Dispatch = null;
@@ -385,9 +388,9 @@ public sealed partial class Career
         (vessel.Hull, vessel.Sails) = (1, 1);
         vessel.Crew = Math.Max(vessel.Crew, Math.Round(FullCrew(vessel.Trade, kind) * Math.Max(0.5, Rules.Temperaments[vessel.Temper].Manned)));
         vessel.Guns = Math.Max(vessel.Guns, ServiceGuns(vessel.Trade, kind, Rules.Temperaments[vessel.Temper].Manned));
-        // Silver stays in the vault through the ports and is unloaded abroad.
+        // Shelter leaves undelivered pay and bullion aboard. Convoy silver unloads abroad.
         var deliveredSilver = vessel.To == FloridaChannel && State.SilverConvoy?.Leg == SilverConvoyLeg.Outbound;
-        if (vessel.Dispatch?.Purpose != Consignment.Payroll && (!IsSilverConvoyShip(vessel) || deliveredSilver))
+        if (vessel.Dispatch?.Purpose is not (Consignment.Payroll or Consignment.Treasure) && (!IsSilverConvoyShip(vessel) || deliveredSilver))
             vessel.Gold = Gold(vessel.Trade, vessel.Kind);
         vessel.SailsOn = Day + (IsPort(vessel.To) ? traffic.Layover : traffic.Abroad) * luck.Range(0.34, 1);
         // She ran in for shelter with orders still to carry out, or found nobody and wants news.

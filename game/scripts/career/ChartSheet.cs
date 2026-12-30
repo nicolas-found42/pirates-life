@@ -109,6 +109,7 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
             Refresh();
         });
         LinkHorizontal(soldiersBtn, wealthBtn);
+        Write(filters.LayerLegend, 13, Ui.Faded);
         Rule();
         if (destination is not null && Career.IsActivePort(destination) && chart.Map.Harbours.TryGetValue(destination, out var requested))
             openingChoice = AddHarbour(destination, requested.Name);
@@ -116,6 +117,19 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
             openingChoice = AddSite(destination, Career.PlaceName(destination));
         if (destination is not null && chart.Map.Passages.ContainsKey(destination))
             openingChoice = AddPassage(destination);
+        var returnGuides = destination is null && Career.State.Difficulty == Difficulty.Landsman && Career.IsFarAtSea
+            ? Career.OpenWaterReturnCourses(5) : [];
+        if (returnGuides.Count > 0)
+        {
+            Section("Open-water return courses");
+            Write("Nearest active harbours by sailing distance. Pick one or keep sailing freely.", 14, Ui.Faded);
+            foreach (var guide in returnGuides)
+            {
+                var btn = AddHarbour(guide.Harbour, chart.Map.Harbours[guide.Harbour].Name);
+                openingChoice ??= btn;
+            }
+            Rule();
+        }
         if (Career.HomeCove is { } home && home.Mark != destination)
             AddSite(home.Mark, Career.Raid is null ? home.Name : $"{home.Name} · Raid approaching");
         foreach (var hunt in Career.TreasureCourses.Where(h => h.Mark != destination))
@@ -201,9 +215,10 @@ public partial class ChartSheet(CareerStage stage, Rival? reportedRival = null, 
             ports.Add(order);
         }
 
+        var returnSet = returnGuides.Select(g => g.Harbour).ToHashSet();
         foreach (var (key, harbour) in chart.Map.Harbours.OrderBy(h => chart.StillToSail(h.Key, Career.Player.Position)))
         {
-            if (key != destination && Career.IsActivePort(key)) AddHarbour(key, harbour.Name);
+            if (key != destination && !returnSet.Contains(key) && Career.IsActivePort(key)) AddHarbour(key, harbour.Name);
         }
 
         if (Stage.Course is not null) Choice("No course", () => Steer(null));
@@ -494,6 +509,12 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         SeaTitle("C A R I B B E A N    S E A", new Vec2(300, 2260), 16);
         SeaTitle("A T L A N T I C", new Vec2(5800, -4030), 15);
         SeaTitle("Panama countercurrent", new Vec2(-1960, 3970), 14);
+        foreach (var waterway in Chart.Waterways)
+        {
+            if (filters.Zoom < 1.25f && waterway.Key is not ("mona_passage" or "windward_passage" or "yucatan_channel" or "straits_of_florida" or "jamaica_channel"))
+                continue;
+            SeaTitle(waterway.Name, waterway.Position, 12);
+        }
 
         void DrawClippedDashed(Vector2 a, Vector2 b, Color colour, float width, float dash)
         {
@@ -513,6 +534,7 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         var rivalReports = RivalsLedger.ChartReports(Career, report?.Captain).ToArray();
         var pursuitInk = new Color("21575f");
         var reserved = new List<Rect2> { new(On(Career.Player.Position) - Vector2.One * 23, Vector2.One * 46) };
+        var meanPop = Career.ActiveMeanPopulation;
         foreach (var (key, harbour) in map.Harbours)
         {
             if (!Career.IsActivePort(key)) continue;
@@ -525,20 +547,47 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
             }
             var nation = Career.RulerOf(key);
             var dot = Flags.Stripe(nation);
-            if (Career.State.Ports.TryGetValue(key, out var pState))
+            var known = Career.Knows(key);
+            var popTier = known is null ? 1 : ChartSymbols.PopulationTier(known.Population, meanPop);
+            var outer = 3.5f + popTier;
+            if (known is not null)
             {
-                if (filters.Wealth && pState.Wealth >= 5000)
-                    DrawArc(at, 9, 0, Mathf.Tau, 24, new Color("c9961f", 0.85f), 2.2f, true);
-                if (filters.Soldiers && pState.Garrison >= 150)
-                    DrawRect(new Rect2(at - Vector2.One * 7, Vector2.One * 14), new Color("355070", 0.75f), false, 1.8f);
-                if (filters.Events && (pState.MalariaUntil > Career.Day || pState.TidingsUntil > Career.Day || pState.TreatyUntil > Career.Day))
-                    DrawArc(at, 12, 0, Mathf.Tau, 24, pState.MalariaUntil > Career.Day ? Ui.Red : new Color("216979"), 2.0f, true);
+                if (filters.Wealth)
+                {
+                    var wTier = ChartSymbols.WealthTier(known.Wealth);
+                    if (wTier == 1)
+                        DrawArc(at, outer + 3.5f, 0, Mathf.Tau, 24, new Color("c9961f", 0.62f), 1.3f, true);
+                    else if (wTier == 2)
+                        DrawArc(at, outer + 4.5f, 0, Mathf.Tau, 24, new Color("c9961f", 0.90f), 2.1f, true);
+                    else if (wTier >= 3)
+                    {
+                        DrawArc(at, outer + 4.5f, 0, Mathf.Tau, 24, new Color("c9961f", 0.95f), 2.2f, true);
+                        DrawArc(at, outer + 7.5f, 0, Mathf.Tau, 24, new Color("a3720d", 0.85f), 1.3f, true);
+                    }
+                }
+                if (filters.Soldiers)
+                {
+                    var gTier = ChartSymbols.GarrisonTier(known.Garrison);
+                    if (gTier == 1)
+                        DrawRect(new Rect2(at - Vector2.One * (outer + 3.5f), Vector2.One * (outer + 3.5f) * 2), new Color("355070", 0.65f), false, 1.2f);
+                    else if (gTier == 2)
+                        DrawRect(new Rect2(at - Vector2.One * (outer + 4.5f), Vector2.One * (outer + 4.5f) * 2), new Color("355070", 0.85f), false, 2.0f);
+                    else if (gTier >= 3)
+                    {
+                        DrawRect(new Rect2(at - Vector2.One * (outer + 4.5f), Vector2.One * (outer + 4.5f) * 2), new Color("355070", 0.92f), false, 2.0f);
+                        DrawRect(new Rect2(at - Vector2.One * (outer + 7.5f), Vector2.One * (outer + 7.5f) * 2), new Color("1f3248", 0.82f), false, 1.2f);
+                    }
+                }
             }
-            DrawCircle(at, 5, Ui.Ink);
-            DrawCircle(at, 4, Ui.Paper);
-            DrawCircle(at, 3, dot);
-            if (Career.Refusal(key) is not null) DrawLine(at + new Vector2(-5, 5), at + new Vector2(5, -5), Ui.Red, 2);
-            reserved.Add(new Rect2(at - Vector2.One * 6, Vector2.One * 12));
+            if (Career.State.Ports.TryGetValue(key, out var pState) && filters.Events &&
+                (known is not null && !string.IsNullOrEmpty(known.Event) ||
+                 Career.State.InPort == key && (pState.MalariaUntil > Career.Day || pState.TidingsUntil > Career.Day || pState.TreatyUntil > Career.Day)))
+                DrawArc(at, outer + 7.5f, 0, Mathf.Tau, 24, pState.MalariaUntil > Career.Day ? Ui.Red : new Color("216979"), 2.0f, true);
+            DrawCircle(at, outer, Ui.Ink);
+            DrawCircle(at, outer - 1.1f, Ui.Paper);
+            DrawCircle(at, outer - 2.1f, dot);
+            if (Career.Refusal(key) is not null) DrawLine(at + new Vector2(-outer, outer), at + new Vector2(outer, -outer), Ui.Red, 2);
+            reserved.Add(new Rect2(at - Vector2.One * (outer + 2), Vector2.One * (outer + 2) * 2));
         }
 
         if (filters.Romance)
@@ -546,11 +595,21 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
             var romanceInk = new Color("b83b6b");
             foreach (var profile in Career.KnownPartners)
             {
-                if (!map.Harbours.TryGetValue(profile.Port, out var pHarbour)) continue;
+                var status = Career.PartnerStatus(profile);
+                var stageLevel = ChartSymbols.PartnerStage(status);
+                if (stageLevel == 0 || !map.Harbours.TryGetValue(profile.Port, out var pHarbour)) continue;
                 var pat = On(pHarbour.Town());
                 if (!frame.HasPoint(pat)) continue;
-                DrawArc(pat, 11, 0, Mathf.Tau, 24, romanceInk, 2.4f, true);
-                DrawCircle(pat + new Vector2(8, -8), 3.5f, romanceInk);
+                var ringColor = status == Relationship.Crisis ? Ui.Red : romanceInk;
+                DrawArc(pat, 11, 0, Mathf.Tau, 24, ringColor, stageLevel >= 4 ? 2.8f : 2.1f, true);
+                if (stageLevel >= 4)
+                    DrawArc(pat, 14, 0, Mathf.Tau, 24, Ui.Gold, 1.5f, true);
+                for (var pip = 0; pip < stageLevel; pip++)
+                {
+                    var angle = -Mathf.Pi * 0.45f + pip * 0.42f;
+                    var dotPos = pat + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 12.5f;
+                    DrawCircle(dotPos, 2.8f, ringColor);
+                }
             }
             if (Career.ActiveKidnapping is { LeadGiven: true } kidnap &&
                 map.Harbours.TryGetValue(kidnap.FromPort, out var kFrom) &&
@@ -676,8 +735,7 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
                 if (!frame.HasPoint(at)) continue;
                 if (visiblePursuits.Any(s => s.Vessel == vessel)) continue;
                 var isMilitary = stage.Hunting(ship) || vessel.Trade == Trade.Warship;
-                if (isMilitary && !filters.Soldiers) continue;
-                if (!isMilitary && !filters.Wealth) continue;
+                if (!filters.ShowsVessel(isMilitary)) continue;
                 if (stage.Hunting(ship)) DrawColoredPolygon([at + new Vector2(0, -9), at + new Vector2(8, 6), at + new Vector2(-8, 6)], Ui.Red);
                 else DrawRect(new Rect2(at - new Vector2(4, 4), new Vector2(8, 8)), Flags.Colour(vessel.Nation));
                 if (vessel.Dispatch?.Decree is { } terms && Career.Concerning(vessel) is null)
@@ -736,20 +794,22 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         {
             if (!frame.HasPoint(marker)) continue;
             var chosen = report?.Captain == lead.Captain;
-            var ink = chosen ? Ui.Red : Ui.Ink;
-            var half = chosen ? 11 : 7;
+            var homeOnly = lead.State == RivalChartState.HomeOnly;
+            var ink = chosen ? Ui.Red : homeOnly ? new Color(Ui.Ink, 0.55f) : Ui.Ink;
+            var half = chosen ? 11 : homeOnly ? 6 : 7;
             if (marker != spot) DrawLine(spot, marker, ink, 1.5f, true);
             Vector2[] diamond = [marker + Vector2.Up * half, marker + Vector2.Right * half, marker + Vector2.Down * half, marker + Vector2.Left * half];
-            DrawColoredPolygon(diamond, Ui.Paper);
-            DrawPolyline([.. diamond, diamond[0]], ink, 2.2f, true);
-            if (chosen)
+            DrawColoredPolygon(diamond, homeOnly ? new Color(Ui.Paper, 0.72f) : Ui.Paper);
+            DrawPolyline([.. diamond, diamond[0]], ink, homeOnly ? 1.6f : 2.2f, true);
+            if (!homeOnly) DrawCircle(marker, 2.2f, ink);
+            if (chosen || lead.State == RivalChartState.Travelling)
             {
-                LabelAt(marker, lead.Name, 16);
+                if (chosen) LabelAt(marker, lead.Name, 16);
                 if (lead.Destination is { } dest && Chart.Places.TryGetValue(dest, out var destPos))
                 {
                     var destOn = On(destPos);
-                    DrawClippedDashed(marker, destOn, Ui.Red, 2, 7);
-                    if (frame.HasPoint(destOn))
+                    DrawClippedDashed(marker, destOn, chosen ? Ui.Red : new Color(Ui.Ink, 0.6f), chosen ? 2 : 1.5f, 7);
+                    if (chosen && frame.HasPoint(destOn))
                     {
                         DrawArc(destOn, 9, 0, Mathf.Tau, 24, Ui.Red, 2.5f, true);
                         LabelAt(destOn, $"→ {Career.PlaceName(dest)}", 15);
@@ -926,33 +986,33 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
 
     private void Describe(string port, Rect2 frame)
     {
-        var at = new Vector2(frame.Position.X, frame.Position.Y / 2 - 19);
-        var town = Career.Town(port);
-        var report = Career.Knows(port);
-        var days = Career.PassageDays(port);
-        DrawTextureRect(Flags.Of(town.Nation), new Rect2(at + new Vector2(0, -23), new Vector2(54, 32)), false);
+        var at = new Vector2(frame.Position.X, frame.Position.Y / 2 - 25);
+        var info = Career.ChartPortDetail(port);
         var harbour = Chart.Map.Harbours[port];
+        DrawTextureRect(Flags.Of(info.Nation), new Rect2(at + new Vector2(0, -23), new Vector2(54, 32)), false);
         var suffix = harbour.Inland is null ? "" : " · landing";
-        Letter(Career.PlaceName(port) + suffix, at + new Vector2(70, 2), 24);
-        Letter(days < 1 ? "In the roadstead" : $"Est. {Career.Date.AddDays((int)Math.Ceiling(days)):d MMM yyyy}   ·   {days:0} days", at + new Vector2(0, 34), 18);
+        Letter(info.Name + suffix, at + new Vector2(70, 2), 24);
+        var eta = info.PassageDays < 1 ? "In the roadstead" : $"Est. {Career.Date.AddDays((int)Math.Ceiling(info.PassageDays)):d MMM yyyy} · {info.PassageDays:0} d";
+        Letter($"{eta} · {info.Access} · {info.YardSummary}", at + new Vector2(0, 30), 16);
         var detail = at + new Vector2(frame.Size.X * .45f, 0);
-        if (report is null)
+        if (info.Report is not { } report)
         {
-            var exports = town.Stores.MaxBy(pair => pair.Value.Makes - pair.Value.Uses).Key;
-            Letter($"Known for {Career.Rules.Data.Goods[exports].Name.ToLowerInvariant()}", detail, 21);
+            Letter($"{info.Approach}", at + new Vector2(0, 54), 15, faint: true);
+            Letter($"Known for {Career.Rules.Data.Goods[info.PrimaryExport].Name.ToLowerInvariant()}", detail, 20);
             var hint = harbour.Inland is not null ? "The dotted trail leads to the inland market." :
-                harbour.ChartName is { } old && old != harbour.Name ? $"On earlier charts as {old}" : "No report yet. Ask at the tavern.";
-            Letter(hint, detail + new Vector2(0, 32), 17, faint: true);
+                harbour.ChartName is { } old && old != harbour.Name ? $"On earlier charts as {old}" : "No strength or price report yet. Ask at the tavern.";
+            Letter(hint, detail + new Vector2(0, 30), 16, faint: true);
             return;
         }
-        var stale = Career.Stale(report);
-        Letter($"{Career.ReportDate(report):d MMM yyyy}   ·   {report.Source}{(stale ? "   ·   OLD NEWS" : "")}", at + new Vector2(0, 61), 15, faint: !stale);
+        Letter($"{Career.ReportDate(report):d MMM yyyy} · {report.Source}{(info.Stale ? " · OLD NEWS" : "")}", at + new Vector2(0, 53), 14, faint: !info.Stale);
+        var status = info.Assessment!;
+        Letter($"{status.SettlementClass} · Pop {report.Population:N0} · {report.Garrison} men · Fort {report.Fort}/100", at + new Vector2(0, 74), 14, faint: info.Stale);
         var index = 0;
         foreach (var good in Career.Goods)
         {
             var cell = detail + new Vector2(index % 3 * frame.Size.X * .185f, index / 3 * 25 - 1);
             var name = good == Good.Cloth ? "Tools" : Career.Rules.Data.Goods[good].Name;
-            Letter($"{name}  {(report.Approximate ? "≈" : "")}{report.Prices[good]}", cell, 16, faint: stale);
+            Letter($"{name}  {(report.Approximate ? "≈" : "")}{report.Prices[good]}", cell, 16, faint: info.Stale);
             index++;
         }
     }

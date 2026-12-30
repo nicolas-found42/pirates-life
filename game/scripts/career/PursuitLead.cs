@@ -7,32 +7,8 @@ internal sealed record PursuitLead(Vessel Vessel, string From, string To, string
 {
     internal BarmaidLead? Sighting { get; init; }
 
-    internal static IEnumerable<PursuitLead> Reports(Career career)
-    {
-        if (career.ActiveKidnapping is { LeadGiven: true } kidnap && career.MendozaVessel is { Lying: false } mendoza)
-        {
-            var victim = career.Rules.Data.Partners.FirstOrDefault(p => p.Id == kidnap.PartnerId)?.Name ?? "your sweetheart";
-            yield return Report(career, mendoza, $"{kidnap.CaptorName} · rescue {victim}");
-        }
-        if (career.PayShip is { Lying: false } payShip)
-            yield return Report(career, payShip, "Paymaster's ship");
-        foreach (var fugitive in career.FugitivePursuits.Where(ship => !ship.Lying))
-            yield return Report(career, fugitive, "Fugitive's ship");
-        foreach (var lead in career.CurrentTavernReports)
-        {
-            var vessel = career.State.Vessels.First(ship => ship.Id == lead.VesselId);
-            yield return Report(career, vessel, lead.Detail) with { Sighting = lead };
-        }
-    }
-
-    private static PursuitLead Report(Career career, Vessel vessel, string title)
-    {
-        var chart = career.Rules.Chart;
-        var end = vessel.To;
-        var harbour = chart.Map.Harbours.ContainsKey(end) ? end
-            : chart.Map.Harbours.MinBy(p => (p.Value.Anchorage() - chart.Places[end]).Length).Key;
-        return new PursuitLead(vessel, vessel.From, end, harbour, title);
-    }
+    internal static IEnumerable<PursuitLead> Reports(Career career) =>
+        career.ActivePursuitTracks().Select(t => new PursuitLead(t.Vessel, t.From, t.To, t.Harbour, t.Title) { Sighting = t.Sighting });
 
     internal static string? Sighted(CareerStage stage, Ship ship, Vessel vessel)
     {

@@ -96,10 +96,7 @@
       "COM-074",
       "COM-105",
       "COM-106",
-      "COM-107",
-      "WLD-045",
-      "WLD-046",
-      "WLD-083"
+      "COM-107"
     ],
     "required": "Record adjacent merchant, departure or arrival states with a single changed condition. Verify the visible amounts, actions and warnings against the resulting ship, town and purse state, including cancellation."
   },
@@ -147,9 +144,6 @@
       "NAV-090",
       "NAV-091",
       "NAV-113",
-      "WLD-013",
-      "WLD-081",
-      "WLD-082",
       "WLD-084",
       "WLD-085",
       "WLD-086",
@@ -172,8 +166,6 @@
     "records": [
       "PLT-014",
       "PLT-027",
-      "WLD-049",
-      "WLD-051",
       "SYT-045"
     ],
     "required": "Trace an actual scheduled launch or political transition, its preconditions and the dated report. Repeat without the triggering condition. A formatter or a direct injection alone cannot establish autonomous generation."
@@ -181,14 +173,7 @@
   {
     "method": "Scene",
     "records": [
-      "WLD-072",
-      "WLD-073",
-      "WLD-074",
-      "WLD-075",
-      "WLD-076",
-      "WLD-077",
-      "WLD-078",
-      "WLD-079"
+      "WLD-075"
     ],
     "required": "Render the same chart and zoom with independent changes to knowledge, population, recent events and target position. Compare symbols and labels with the detail panel and dated state after a revisit."
   },

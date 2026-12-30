@@ -183,6 +183,7 @@ public sealed partial class CareerState
     /// <summary>True when the career keeps one save that updates by itself.</summary>
     public required bool SingleSave { get; init; }
     public required ulong Luck { get; set; }
+    public ulong RouteSeed { get; set; }
     public required int NextVessel { get; set; }
 
     /// <summary>Whole days that have been lived through, and how far distant ships have been moved.</summary>

@@ -242,13 +242,13 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
     }
 }
 
-/// <summary>A report as entered on the chart, with separate last sighting and reported travel destination.</summary>
-public sealed record RivalChartReport(Rival Captain, string Name, string Line, string Harbour, Vec2 Position, string? Destination = null, int? EstimatedGold = null);
+/// <summary>A report as entered on the chart, with separate travelling, last-seen and home-only states (WLD-078).</summary>
+public sealed record RivalChartReport(Rival Captain, string Name, string Line, string Harbour, Vec2 Position, string? Destination = null, int? EstimatedGold = null, RivalChartState State = RivalChartState.LastSeen);
 
 internal static class RivalsLedger
 {
-    // Keep long-ago rumours in papers. The ordinary chart prioritises recent reports.
-    private const double ChartDays = 90;
+    // Keep long-ago rumours in papers. The ordinary chart prioritises recent reports and falls back to home haven.
+    private const double ChartDays = Career.RivalChartSightingDays;
 
     public static IEnumerable<Rival> Known(Career career) => career.State.Rivals.Where(r => career.RivalIntel(r) is not null)
         .OrderByDescending(r => career.RivalIntel(r)!.Day).ThenBy(r => career.Profile(r).Name, StringComparer.CurrentCulture);
@@ -276,24 +276,14 @@ internal static class RivalsLedger
         return $"{sighting}{dest}{gold}";
     }
 
-    public static IEnumerable<RivalChartReport> ChartReports(Career career, Rival? requested = null)
-    {
-        foreach (var rival in Known(career))
-        {
-            var report = career.RivalIntel(rival)!;
-            if (career.Day - report.Day > ChartDays && rival != requested) continue;
-            if (OnChart(career, rival) is { } lead) yield return lead;
-        }
-    }
+    public static IEnumerable<RivalChartReport> ChartReports(Career career, Rival? requested = null) =>
+        career.RivalChartPins(requested).Select(pin => new RivalChartReport(
+            pin.Captain, pin.Name, pin.Line, pin.Harbour, pin.Position, pin.Destination, pin.EstimatedGold, pin.State));
 
-    public static RivalChartReport? OnChart(Career career, Rival rival)
-    {
-        if (career.RivalIntel(rival) is not { ReportedStatus: RivalStatus.Active, HasSighting: true } report) return null;
-        var chart = career.Rules.Chart;
-        var harbour = chart.Map.Harbours.MinBy(h => (h.Value.Anchorage() - report.At).Length).Key;
-        return new RivalChartReport(rival, career.Profile(rival).Name, Summary(career, rival), harbour, report.At,
-            career.RivalReportedDestination(rival), report.EstimatedGold);
-    }
+    public static RivalChartReport? OnChart(Career career, Rival rival) =>
+        career.RivalChartPins(rival).FirstOrDefault(pin => pin.Captain == rival) is { } pin
+            ? new RivalChartReport(pin.Captain, pin.Name, pin.Line, pin.Harbour, pin.Position, pin.Destination, pin.EstimatedGold, pin.State)
+            : null;
 
     public static DateOnly Date(Career career, double day) => career.ReportDay(day);
 

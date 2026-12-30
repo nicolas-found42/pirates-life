@@ -184,15 +184,20 @@ public sealed partial class Career
 
     private void RestockSettlement(Settlement s)
     {
-        var elapsed = s.LastVisitDay < 0 ? 30 : Math.Max(0, Day - s.LastVisitDay);
+        if (s.LastVisitDay < 0) return;
+        var elapsed = Math.Max(0, Day - s.LastVisitDay);
         if (elapsed <= 0) return;
         var capPurse = s.Prosperity switch { SettlementProsperity.Prosperous => 620, SettlementProsperity.Modest => 440, _ => 300 };
         if (s.Kind == SettlementKind.Haven) capPurse += 140;
-        s.Purse = Math.Min(capPurse, s.Purse + elapsed * 4.5);
-        s.Provisions = Math.Min(s.Kind == SettlementKind.Mission ? 18 : 14, s.Provisions + elapsed * 0.25);
-        s.StapleStock = Math.Min(18, s.StapleStock + elapsed * 0.2);
+        if (s.Purse < capPurse) s.Purse = Math.Min(capPurse, s.Purse + elapsed * 4.5);
+        var capProvisions = s.Kind == SettlementKind.Mission ? 18 : 14;
+        if (s.Provisions < capProvisions) s.Provisions = Math.Min(capProvisions, s.Provisions + elapsed * 0.25);
+        if (s.StapleStock < 18) s.StapleStock = Math.Min(18, s.StapleStock + elapsed * 0.2);
         if (s.Kind is SettlementKind.Haven or SettlementKind.European)
-            s.Recruits = Math.Min(s.Kind == SettlementKind.Haven ? 14 : 8, s.Recruits + (int)(elapsed / 12));
+        {
+            var capRecruits = s.Kind == SettlementKind.Haven ? 14 : 8;
+            if (s.Recruits < capRecruits) s.Recruits = Math.Min(capRecruits, s.Recruits + (int)(elapsed / 12));
+        }
     }
 
     private void EnsureSettlementJob(Settlement s)

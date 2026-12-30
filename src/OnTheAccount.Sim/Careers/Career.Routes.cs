@@ -3,11 +3,81 @@ namespace OnTheAccount.Sim;
 /// <summary>An estimate in game days, with an optional intermediate point in open water.</summary>
 public sealed record PassagePlan(IReadOnlyList<Vec2> Way, double Days, string? Via);
 
+/// <summary>A recommended open-water return course toward an active harbour (WLD-082).</summary>
+public sealed record OffshoreGuide(string Harbour, Nation Ruler, double DistanceMetres, double PassageDays, bool Open);
+
 public sealed partial class Career
 {
+    public const double OpenWaterDistance = 900;
+
     // The dial asks every frame. Reuse the survey until the ship has moved or conditions change.
     private readonly Dictionary<string, PassagePlan> plans = [];
     private (int X, int Z, int Day, string Kind, int Sails, bool Held, int Wind, int Strength, double Factor, bool Navigator) survey;
+
+    public bool IsFarAtSea
+    {
+        get
+        {
+            if (!AtSea || World.Engagement is not null) return false;
+            var chart = Rules.Chart;
+            if (chart.FromShore(Player.Position) < 200) return false;
+            var nearest = ActivePorts.Select(k => (chart.Aim(k) - Player.Position).Length).DefaultIfEmpty(0).Min();
+            return nearest >= OpenWaterDistance;
+        }
+    }
+
+    /// <summary>Up to five nearest active harbours from open water, favouring open anchorages first (WLD-082).</summary>
+    public IReadOnlyList<OffshoreGuide> OpenWaterReturnCourses(int max = 5)
+    {
+        if (max <= 0) return [];
+        var chart = Rules.Chart;
+        var ranked = ActivePorts
+            .Select(key => (Key: key, Open: Refusal(key) is null, Distance: chart.StillToSail(key, Player.Position)))
+            .OrderByDescending(item => item.Open)
+            .ThenBy(item => item.Distance)
+            .ThenBy(item => item.Key, StringComparer.Ordinal)
+            .Take(max)
+            .Select(item => new OffshoreGuide(item.Key, RulerOf(item.Key), item.Distance, PassageDays(item.Key), item.Open))
+            .ToArray();
+        return ranked;
+    }
+
+    /// <summary>Proactive open-water return hint on Landsman when sailing far offshore without a plotted course.</summary>
+    public OffshoreGuide? LandsmanOpenWaterPrompt(string? currentCourse) =>
+        State.Difficulty == Difficulty.Landsman && currentCourse is null && IsFarAtSea
+            ? OpenWaterReturnCourses(1).FirstOrDefault()
+            : null;
+
+    /// <summary>Navigable inward compass bearing away from the chart edge.</summary>
+    public double InwardBearingFromEdge(Vec2 at)
+    {
+        var map = Rules.Chart.Map;
+        var (dx, dz) = (0.0, 0.0);
+        if (at.X <= map.West + 120) dx += 1;
+        else if (at.X >= map.East - 120) dx -= 1;
+        if (at.Z <= map.North + 120) dz += 1;
+        else if (at.Z >= map.South - 120) dz -= 1;
+        if (dx == 0 && dz == 0)
+        {
+            var centre = new Vec2((map.West + map.East) * 0.5, (map.North + map.South) * 0.5);
+            return (centre - at).Bearing;
+        }
+        return new Vec2(dx, dz).Bearing;
+    }
+
+    /// <summary>Explains why movement stopped at or nears the edge of the chart and gives a navigable inward bearing (WLD-081).</summary>
+    public string? ChartEdgeWarning()
+    {
+        if (!AtSea || Player.Fate != Fate.Afloat) return null;
+        var chart = Rules.Chart;
+        var ahead = Player.Position + Vec2.FromBearing(Player.Heading, 120);
+        if (!Player.AtChartEdge && !chart.Outside(ahead)) return null;
+        var bearing = Angles.Wrap360(InwardBearingFromEdge(Player.Position));
+        var dir = TavernCompass[(int)Math.Round(bearing / 45) % TavernCompass.Length];
+        return Player.AtChartEdge
+            ? $"Edge of the Caribbean chart reached — open ocean lies beyond. Come about {dir} ({bearing:000}°) onto charted water."
+            : $"Chart boundary ahead — bear {dir} ({bearing:000}°) to stay within charted waters.";
+    }
 
     public PassagePlan Plot(string destination)
     {
