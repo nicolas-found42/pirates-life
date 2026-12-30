@@ -31,7 +31,8 @@ public sealed partial class Career
         {
             var quantity = cargo.Cargo[good];
             var name = Rules.Data.Goods[good].Name.ToLowerInvariant();
-            var report = Describe(cargo, BarmaidLeadKind.Cargo, $"Her cargo includes about {quantity:0} tons of {name}.");
+            var estValue = Math.Max(50, (int)Math.Round(quantity * Rules.Data.Goods[good].Price / 50.0) * 50);
+            var report = Describe(cargo, BarmaidLeadKind.Cargo, $"Her cargo includes about {quantity:0} tons of {name} (worth roughly {estValue:N0} pesos).");
             leads.Add(report with { Cargo = good, Quantity = quantity });
         }
 
@@ -84,16 +85,36 @@ public sealed partial class Career
         if (specialist.Officer is { } officer)
         {
             var detail = $"Carrying {officer.Name}, a {Duty(officer.Job)}.";
-            if (NoOfficerPlace(officer.Job) is { } blocked) detail += $" {blocked}";
+            detail += NoOfficerPlace(officer.Job) is { } blocked ? $" {blocked}" : " You have a vacant place for this trade.";
             leads.Add(Describe(specialist.Vessel, BarmaidLeadKind.Specialist, detail, passenger: officer.Id));
         }
         return leads;
+    }
+
+    /// <summary>Tavern warning pointing the captain to their worst hostile crown bounty in Ship's papers.</summary>
+    public string? TavernBountyWarning()
+    {
+        if (!CanConsultBartender) return null;
+        var hostile = Crowns.Where(Hostile)
+            .OrderByDescending(Bounty)
+            .ThenBy(n => State.Standing[n])
+            .ThenBy(n => n)
+            .ToArray();
+        if (hostile.Length == 0) return null;
+        var worst = hostile[0];
+        return $"Word on the quay: {Of(worst)} has {Bounty(worst):N0} pesos on your head. Check Nations in Ship’s papers for hunter sightings and ways to make amends.";
     }
 
     public string BarmaidLeadText(BarmaidLead lead) =>
         $"{lead.Ship}, {lead.ShipType}, was seen off {Nearest(lead.Position)} on {ReportDay(lead.Day):d MMM yyyy}, "
         + $"bound for {PlaceName(lead.To)}. {lead.Detail}";
 
+    /// <summary>
+    /// True while a recorded sighting is within 30 days and still matches the vessel's live voyage.
+    /// Cargo sightings enforce a minimum-quantity rule (&gt;= reported tons): unloading or reducing the
+    /// named lot below the sighted tonnage invalidates the report, while any additional tonnage keeps
+    /// the sighting current until replaced by a fresher lead from <see cref="BarmaidLeads"/>.
+    /// </summary>
     public bool IsBarmaidLeadCurrent(BarmaidLead lead)
     {
         if (Day - lead.Day is < 0 or > BarmaidReportDays) return false;

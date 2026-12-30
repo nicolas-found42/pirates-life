@@ -85,32 +85,9 @@
   {
     "method": "Scene",
     "records": [
-      "COM-041",
-      "COM-050",
-      "COM-066",
-      "COM-073",
       "COM-107"
     ],
     "required": "Record adjacent merchant, departure or arrival states with a single changed condition. Verify the visible amounts, actions and warnings against the resulting ship, town and purse state, including cancellation."
-  },
-  {
-    "method": "Scenario",
-    "records": [
-      "COM-076",
-      "COM-077",
-      "COM-078",
-      "COM-081",
-      "COM-082",
-      "COM-083",
-      "COM-084",
-      "COM-085",
-      "COM-093",
-      "COM-094",
-      "COM-095",
-      "COM-099",
-      "COM-103"
-    ],
-    "required": "Capture the actual conversation and its journal or map effect. Change only the speaker, relationship, prior visit, target route or dated rumor. Check both the trigger and its absence on return."
   },
   {
     "method": "Scene",

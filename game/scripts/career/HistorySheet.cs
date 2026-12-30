@@ -3,12 +3,13 @@ using OnTheAccount.Sim;
 namespace OnTheAccount.Game;
 
 /// <summary>Dated reports from the ports and the terms of the royal proclamation.</summary>
-public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) : CareerSheet(stage)
+public partial class HistorySheet(CareerStage stage, bool silverConvoy = false, string? reportTitle = null) : CareerSheet(stage)
 {
     private bool? accepting;
     private bool answered;
     private int? selectedReport;
     private bool readingConvoy = silverConvoy;
+    private string? initialReportTitle = reportTitle;
 
     private bool MayAnswer => Career.PardonPending && Career.CanSave && Career.Player.Fate == Fate.Afloat;
     protected override string Title => MayAnswer || answered ? "The royal pardon"
@@ -71,6 +72,12 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false) 
         }
 
         var reports = Career.HistoryReports;
+        if (initialReportTitle is { } cited)
+        {
+            initialReportTitle = null;
+            if (Career.HistoryReportIndex(cited) is > 0 and var found)
+                selectedReport = found;
+        }
         if (selectedReport is int index && index < reports.Count)
         {
             Report(reports[index]);

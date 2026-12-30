@@ -1,5 +1,7 @@
 namespace OnTheAccount.Sim;
 
+public sealed record RecruitingFactor(string Label, double Multiplier);
+
 public sealed record RecruitmentQuote(int Deck, int Reserves, double RoomAfter, double FoodDaysAfter)
 {
     public int Total => Deck + Reserves;
@@ -10,10 +12,44 @@ public sealed record LocalSaleCue(double TradeTons, double FundedTons, double Fu
 
 public sealed partial class Career
 {
+    public const int RecruitReminderMinWilling = 5;
+
+    /// <summary>Current multipliers turning the authored local pool into willing hands.</summary>
+    public IReadOnlyList<RecruitingFactor> RecruitingFactors()
+    {
+        if (State.InPort is not { } key) return [];
+        var town = Town(key);
+        List<RecruitingFactor> factors =
+        [
+            new("Pay reputation", Company.Repute),
+            new("Crew morale", 0.6 + Company.Morale / 175),
+        ];
+        if (HasSpecialty(Specialty.Charm)) factors.Add(new("Charm specialty", 1.2));
+        if (State.Standing.TryGetValue(town.Nation, out var standing))
+            factors.Add(new($"{Of(town.Nation)} standing", 0.8 + standing / 100 * 0.5));
+        if (RankHere is { Recruits: > 1 } rank)
+            factors.Add(new($"{rank.Title} rank", rank.Recruits));
+        var (fear, word) = (State.Renown.Fear - 20, State.Renown.Word - 50);
+        factors.Add(town.Haven
+            ? new("Fear & word", 1 + fear / 160 + word / 400)
+            : new("Word", 1 + word / 200));
+        return factors;
+    }
+
+    /// <summary>True on Landsman when the flagship is below two thirds of fighting berths and five or more hands are willing.</summary>
+    public bool NeedsRecruitReminder => State.InPort is not null
+        && State.Difficulty == Difficulty.Landsman
+        && Willing >= RecruitReminderMinWilling
+        && Player.Crew * 3 < BerthLimit * 2;
+
+    /// <summary>Last-chance Landsman reminder shown before making sail short-handed.</summary>
+    public string? RecruitDepartureReminder => !NeedsRecruitReminder ? null
+        : $"Only {Player.Crew:0} of {BerthLimit} fighting berths are manned (below two thirds), and {Willing} willing hands wait at {Here!.Tavern}. Visit the tavern before making sail, or depart as you are.";
+
     public RecruitmentQuote PlanRecruitment(int requested)
     {
         var take = Math.Max(0, Math.Min(requested, Math.Min(Willing, Berths)));
-        var deck = Math.Min(take, Math.Max(0, (int)Math.Floor(BerthLimit - Player.Crew)));
+        var deck = Math.Min(take, Math.Max(0, (int)Math.Floor(BerthLimit - Player.Crew + 1e-9)));
         var reserves = take - deck;
         var daily = (Men + take) / Rules.Data.Crew.MenPerTon *
             (1 - (Aboard(Job.Cooper)?.Skill ?? 0) * OfficerRules.CooperSavingPerSkill) / 30.4;

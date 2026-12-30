@@ -9,11 +9,18 @@ public partial class MinorTavernSheet(CareerStage stage, Settlement settlement) 
 
     protected override void Fill()
     {
-        Choice("Ask after the nearest harbour", () => Say(Career.AskSettlementNews(), "page"));
+        var market = Career.NearestHarbourTo(settlement.Mark);
+        Choice($"Ask after {Career.PlaceName(market)} (nearest harbour)\nFresh market news for {Career.PlaceName(market)} at no charge", () => Say(Career.AskSettlementNews(), "page"));
         Choice($"Sign on local hands · {settlement.Recruits} available", () => Say(Career.RecruitAtSettlement(settlement.Recruits)),
             settlement.Recruits == 0 ? "Nobody is signing on today." : null);
         Choice("Meet the travelling merchant", () => Pile.Open(new EquipmentSheet(Stage, trading: true)));
-        var market = Career.NearestHarbourTo(settlement.Mark);
+        if (Career.TravelerCityReportPort() is { } remoteCity)
+            Choice($"Hear a free report on {Career.PlaceName(remoteCity)}\nMarks {Career.PlaceName(remoteCity)} in your chart notebook at no charge", () =>
+            {
+                var reply = Career.AcceptTravelerCityReport();
+                if (reply.Done && Career.CanSave) Stage.SaveNow();
+                Say(reply, "page");
+            });
         var fragment = Career.RivalCaches.Where(Career.CacheKnown).Where(r => !r.Hunt.Solved)
             .SelectMany(r => Career.CachePieces(r).Where(p => p.Clue is null && p.Source == market)
                 .Select(p => (Cache: r, Piece: p))).FirstOrDefault();
@@ -21,9 +28,15 @@ public partial class MinorTavernSheet(CareerStage stage, Settlement settlement) 
             Choice($"Buy {fragment.Piece.Title.ToLowerInvariant()} for {fragment.Cache.Hunt.Title} · {fragment.Piece.Price} pesos",
                 () => Say(Career.ReadCacheFragment(fragment.Cache, fragment.Piece.Index), "page"),
                 Career.CannotReadCacheFragment(fragment.Cache, fragment.Piece.Index));
-        foreach (var rival in Career.SettlementRivals(settlement))
-            Choice($"Speak to {Career.Profile(rival).Name} about their next passage",
+        var present = Career.SettlementRivals(settlement).ToArray();
+        var presentIds = present.Select(r => r.Id).ToHashSet();
+        foreach (var rival in present)
+            Choice($"Speak to {Career.Profile(rival).Name} about their next passage\nShip lying at {settlement.Name}",
                 () => Say(Career.HearSettlementRival(settlement, rival), "page"));
+        foreach (var away in Career.HavenContacts(settlement).Where(r => !presentIds.Contains(r.Id)).Take(4))
+            Choice($"Speak to {Career.Profile(away).Name} about their next passage",
+                () => Say(Career.HearSettlementRival(settlement, away), "page"),
+                $"{Career.Profile(away).Name}’s ship is away from {settlement.Name}. Direct passage talk requires the ship here.");
         Choice("Back to the landing", Back);
     }
 }

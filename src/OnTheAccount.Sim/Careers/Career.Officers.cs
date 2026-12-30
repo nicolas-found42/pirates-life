@@ -2,8 +2,33 @@ namespace OnTheAccount.Sim;
 
 public sealed partial class Career
 {
+    public const double OfficerPromiseLoyalty = 25;
+    public const double OfficerPromiseBaseWord = 3;
+
     private OfficerTuning OfficerRules => Rules.Data.Officers;
     private OfficerProfile Profile(Officer officer) => OfficerRules.Roster[officer.Id];
+
+    /// <summary>Player-facing officer promise reward summary showing both the base Word reward and live scaled gain.</summary>
+    public string OfficerPromiseRewardSummary
+    {
+        get
+        {
+            var before = State.Renown.Word;
+            var after = WordAfter(OfficerPromiseBaseWord);
+            var gain = after - before;
+            return $"fulfilling a promise adds +1 skill (to 3), +{OfficerPromiseLoyalty:0} loyalty and +{OfficerPromiseBaseWord:0} base word (+{gain:0.#} now: {before:0.#} → {after:0.#}).";
+        }
+    }
+
+    private string OfficerSettleReward(Officer officer)
+    {
+        var skillText = officer.Skill < 3 ? $"+1 skill ({officer.Skill} → {officer.Skill + 1})" : "skill 3/3 (max)";
+        var loyaltyGain = Math.Min(100 - officer.Loyalty, OfficerPromiseLoyalty);
+        var before = State.Renown.Word;
+        var after = WordAfter(OfficerPromiseBaseWord);
+        var wordGain = after - before;
+        return $"{skillText} · +{loyaltyGain:0.#} loyalty · +{OfficerPromiseBaseWord:0} base word (+{wordGain:0.#} now: {before:0.#} → {after:0.#})";
+    }
 
     /// <summary>People at this tavern who have never sailed with you.</summary>
     public IEnumerable<Officer> Candidates => State.InPort is not { } here ? [] : OfficerRules.Roster
@@ -133,10 +158,11 @@ public sealed partial class Career
                 choices.Add(new("abandon", "Withdraw your promise · lose loyalty", away));
                 break;
             case OfficerQuest.Ready:
+                var reward = OfficerSettleReward(officer);
                 if (profile.SettleAt is { } port)
-                    choices.Add(new("settle", profile.Settle + QuestPrice(profile), away ?? NotHere(port) ?? CannotSettleQuest(profile)));
+                    choices.Add(new("settle", $"{profile.Settle}{QuestPrice(profile)}\n{reward}", away ?? NotHere(port) ?? CannotSettleQuest(profile)));
                 else
-                    choices.Add(new("settle", profile.Settle, away ?? CannotSign(officer)));
+                    choices.Add(new("settle", $"{profile.Settle}\n{reward}", away ?? CannotSign(officer)));
                 choices.Add(new("abandon", "Withdraw your promise · lose loyalty", away));
                 break;
         }
@@ -213,8 +239,8 @@ public sealed partial class Career
         officer.Quest = OfficerQuest.Fulfilled;
         officer.Skill = Math.Min(3, officer.Skill + 1);
         EquipFleet();
-        ChangeLoyalty(officer, 25);
-        GiveWord(3, $"You kept your word to {officer.Name}");
+        ChangeLoyalty(officer, OfficerPromiseLoyalty);
+        GiveWord(OfficerPromiseBaseWord, $"You kept your word to {officer.Name}");
         var profile = Profile(officer);
         Note(LogKind.Crew, $"{profile.Goal}. {profile.Done}");
         return Reply.Yes(profile.Done);

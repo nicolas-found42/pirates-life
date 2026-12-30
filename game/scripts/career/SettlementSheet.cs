@@ -192,14 +192,20 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             Write($"The Haven · {settlement.Leader}", 22);
             if (Career.MajorHavenFor(settlement) is { } home)
                 Choice($"Chart the nearby pirate port · {Career.PlaceName(home)}", () => Pile.Open(new ChartSheet(Stage, destination: home)));
+            var presentRivals = Career.SettlementRivals(settlement).Select(r => r.Id).ToHashSet();
             foreach (var rival in Career.HavenContacts(settlement).Take(4))
-                Choice($"Ask after {Career.Profile(rival).Name} \nNews from {Career.PlaceName(rival.Home)}",
+            {
+                var locationNote = presentRivals.Contains(rival.Id)
+                    ? $"Ship lying in this anchorage · speak directly in the local tavern"
+                    : $"Away from this anchorage · general word from {Career.PlaceName(rival.Home)}";
+                Choice($"Ask after {Career.Profile(rival).Name} \n{locationNote}",
                     () =>
                     {
                         var news = Career.AskAboutRival(rival, RivalClueSource.Tavern);
                         if (news.Done) Pile.Open(new RivalsSheet(Stage, rival));
                         else Say(news, "page");
                     });
+            }
             if (settlement.Recruits > 0)
                 Choice($"Sign on up to {Math.Min(settlement.Recruits, Career.Berths)} hands",
                     () => Say(Career.RecruitAtSettlement(settlement.Recruits), LeaderCue),

@@ -21,7 +21,7 @@ public partial class EquipmentSheet(CareerStage stage, bool trading = false) : C
     {
         if (trading)
         {
-            Write("Four categories rotate each month at each port. Fully upgraded categories leave their place empty. Charts and leads are sold separately.", 17);
+            Write("Four categories rotate deterministically each month at each port (courtship does not alter stock). Upgraded articles cost three times the basic tier, and fully owned categories leave their place empty.", 17);
             if (Career.GearMarket is { IsSmall: true }) Write("Small settlement stock costs 10% more. The quote is the full charge.", 17);
             var offers = Career.GearOffers().ToArray();
             if (offers.Length == 0) Write("You have better goods than I can offer this month.", 18, Ui.Faded);

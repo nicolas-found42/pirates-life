@@ -336,15 +336,13 @@ public partial class CareerHud(CareerStage stage) : Control
         var company = Career.Company;
         date.Text = $"{Career.Date:d MMMM yyyy}";
         purse.Text = $"Chest {company.Chest:N0}   ·   Yours {company.Fortune:N0}";
-        var months = Career.MonthsOfFood;
-        food.Text = $"Food for {(months < 1 ? $"{months * 30.4:0} days" : $"{months:0.#} months")}{(months < 1.5 ? "  ·  low!" : "")}";
-        food.AddThemeColorOverride("font_color", months < 1.5 ? Ui.Red : Ui.Ink);
-        var heading = Career.MoraleTarget - company.Morale;
-        crew.Text = $"{Career.Men:0} men, {Career.Mood.ToString().ToLowerInvariant()}{(Options.Now.Figures ? $" ({company.Morale:0} → {Career.MoraleTarget:0})" : "")}";
-        if (Career.ReserveCrew > 0) crew.Text += $"\n{Player.FightingCrew:0} on deck, {Career.ReserveCrew:0} in reserve";
+        food.Text = Career.HudFoodSummary();
+        food.AddThemeColorOverride("font_color", Career.LowFoodWarning ? Ui.Red : Ui.Ink);
+        crew.Text = Career.HudCrewSummary(Options.Now.Figures);
         crew.AddThemeColorOverride("font_color", Career.Mood <= Mood.Unhappy ? Ui.Red : Ui.Ink);
-        moraleIcon.Visible = heading > 4 || heading < -4;
-        if (moraleIcon.Visible) moraleIcon.Texture = Art.Picture(heading > 4 ? "ui/icons/up.png" : "ui/icons/down.png");
+        var trend = Career.MoraleTrend;
+        moraleIcon.Visible = trend != 0;
+        if (moraleIcon.Visible) moraleIcon.Texture = Art.Picture(trend > 0 ? "ui/icons/up.png" : "ui/icons/down.png");
         share.Text = $"Share {Career.EachHas:N0} / {Career.EachExpects:N0} due  ·  Fame {Career.EarnedFame:0.#}";
 
         myFlag.Texture = Flags.Of(Career.State.Flag);

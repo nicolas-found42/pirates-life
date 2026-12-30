@@ -152,6 +152,8 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
 
         if (Career.State.Officers.Count == 0)
             Write("Ask at the tavern for officers. Their skills matter aboard the flagship, and each can captain a prize.", 18, Ui.Faded);
+        else
+            Write($"Roster {Career.State.Officers.Count}/{OnTheAccount.Sim.Career.OfficerCapacity} places · detached captains keep their slot while pausing flagship bonuses. Warnings start below {Career.Rules.Data.Officers.WarnBelow:0} loyalty ({Career.Rules.Data.Officers.WarningDays:0} days to recover to {Career.Rules.Data.Officers.ReassuredAt:0}); {Career.OfficerPromiseRewardSummary}", 16, Ui.Faded);
 
         foreach (var officer in Career.State.Officers.ToArray())
         {
@@ -159,7 +161,7 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
             var report = Career.OfficerReport(officer);
             Write($"{OfficerTitle(officer.Job)} · {report}", 17, Career.HasOfficerWarning(officer) ? Ui.Red : Ui.Ink);
             var aboard = Career.IsAboard(officer);
-            Write($"{(aboard ? "On the flagship" : "Flagship benefit while aboard")} · {OfficerBenefit(officer.Job)}", 16, aboard ? Ui.Green : Ui.Faded);
+            Write($"{(aboard ? "Active on the flagship" : "Away on command (keeps slot; flagship bonus paused)")} · {OfficerBenefit(officer.Job)}", 16, aboard ? Ui.Green : Ui.Faded);
             var effect = Career.SpecialistEffect(officer);
             if (effect.Length > 0) Write(effect, 16, aboard ? Ui.Green : Ui.Faded);
             Write(Career.OfficerGoal(officer), 17);
@@ -271,7 +273,7 @@ public partial class FleetPrizeSheet(CareerStage stage, Prize prize) : CareerShe
         {
             Write("Choose a captain", 22);
             foreach (var officer in Career.State.Officers.Where(Career.IsAboard).ToArray())
-                Choice($"Give command to {officer.Name}\n{FleetSheet.OfficerTitle(officer.Job)} leaves the flagship", () => Say(Career.Assign(prize, officer), "stamp"), Career.CannotAssign(prize, officer));
+                Choice($"Give command to {officer.Name}\n{FleetSheet.OfficerTitle(officer.Job)} leaves the flagship (keeps roster slot; pauses flagship bonus)", () => Say(Career.Assign(prize, officer), "stamp"), Career.CannotAssign(prize, officer));
             if (!Career.State.Officers.Any(Career.IsAboard))
                 Write("No officer is free to take command. Look for officers in the tavern.", 17, Ui.Faded);
         }

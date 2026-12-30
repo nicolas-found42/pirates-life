@@ -66,6 +66,39 @@ public sealed partial class Career
         : VisitingSettlement is { Kind: SettlementKind.European or SettlementKind.Haven } settlement ? (settlement.Mark, true)
         : null;
 
+    private string? TravelerReportSlot => GearMarket is { } market
+        ? $"{market.Id}:{Date.Year * 12 + Date.Month - 1}"
+        : null;
+
+    /// <summary>Deterministic unreported active city the traveler can share for free once per market-month.</summary>
+    public string? TravelerCityReportPort()
+    {
+        if (Retired || TravelerReportSlot is not { } slot || State.TravelerReportTaken == slot || State.TravelerReportsTaken.Contains(slot)) return null;
+        var here = State.InPort;
+        var unreported = ActivePorts
+            .Where(port => port != here && !State.Notebook.ContainsKey(port))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        if (unreported.Length == 0) return null;
+        var month = Date.Year * 12 + Date.Month - 1;
+        var index = (GearMarket!.Value.Id.Sum(c => (int)c) + month * 7) % unreported.Length;
+        return unreported[index];
+    }
+
+    /// <summary>Accept the traveler's free remote city report: charges zero gold and marks only the identified city.</summary>
+    public Reply AcceptTravelerCityReport()
+    {
+        if (TravelerCityReportPort() is not { } target)
+            return Reply.No("The traveler has no unreported city news to share here this month.");
+        var hereName = VisitingSettlement?.Name ?? PlaceName(State.InPort!);
+        var report = WriteReport(target, $"A traveler at {hereName}");
+        Keep(State.Notebook, report);
+        State.TravelerReportTaken = TravelerReportSlot;
+        if (TravelerReportSlot is { } takenSlot) State.TravelerReportsTaken.Add(takenSlot);
+        Note(LogKind.Trade, $"A traveler at {hereName} shared fresh news of {PlaceName(target)} at no charge.");
+        return Reply.Yes($"The traveler marks {PlaceName(target)} in your chart notebook at no charge.");
+    }
+
     public static int GearPrice(Gear kind, int tier, bool smallSettlement = false) =>
         Article(kind).Price * (tier == 1 ? 1 : 3) * (smallSettlement ? 11 : 10) / 10;
 

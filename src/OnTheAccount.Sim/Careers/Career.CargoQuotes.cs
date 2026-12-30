@@ -89,6 +89,25 @@ public sealed partial class Career
         return Reply.Yes($"The merchant bought {tons:0.##} tons for {plan.Sum(s => s.Lot.Pesos):0.00} pesos.");
     }
 
+    public double ProvisionsSurplus => Math.Max(0, Company.Cargo[Good.Provisions] - EatenAMonth);
+
+    public CargoLot QuoteProvisionsSurplus()
+    {
+        if (State.InPort is not { } key) return new(0, 0, "You are at sea.");
+        if (MerchantRefusal(key) is { } refusal) return new(0, 0, refusal);
+        return ProvisionsSurplus <= 1e-9
+            ? new(0, 0, $"Hold keeps at least {EatenAMonth:0.##} t for one month's rations.")
+            : QuoteCargo(Good.Provisions, ProvisionsSurplus, buying: false);
+    }
+
+    public Reply SellProvisionsSurplus()
+    {
+        var lot = QuoteProvisionsSurplus();
+        if (lot.Tons <= 0) return Reply.No(lot.Limit ?? "No surplus provisions above one month's ration.");
+        ApplySale(Good.Provisions, lot);
+        return Reply.Yes($"{lot.Tons:0.##} tons of provisions sold for {lot.Pesos:0.00} pesos, leaving {Company.Cargo[Good.Provisions]:0.##} t.");
+    }
+
     private void ApplySale(Good good, CargoLot lot)
     {
         if (lot.Tons <= 0) return;

@@ -13,8 +13,9 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
 
     protected string Standing()
     {
-        var (company, food) = (Career.Company, Career.MonthsOfFood);
-        return $"{Career.Date:d MMMM yyyy}.  Chest {company.Chest:N0}, your own {company.Fortune:N0} pesos.  {Career.Men:0} men.  Hold {Career.Laden:0.##} of {Career.Hold:0.##} tons.  Food for {food:0.#} months{(food < 1.5 ? " (low!)" : "")}.";
+        var company = Career.Company;
+        var food = Career.FoodMonthsText;
+        return $"{Career.Date:d MMMM yyyy}.  Chest {company.Chest:N0}, your own {company.Fortune:N0} pesos.  {Career.Men:0} men.  Hold {Career.Laden:0.##} of {Career.Hold:0.##} tons.  Food for {food} {(food == "1" ? "month" : "months")}{(Career.LowFoodWarning ? " (low!)" : "")}.";
     }
 
     /// <summary>"England, Spain and the Netherlands"</summary>
@@ -29,7 +30,7 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
     {
         var renown = Career.State.Renown;
         Gauge("Fear", renown.Fear / 100, $"{renown.Fear switch { < 15 => "Nobody has heard of you", < 35 => "A name in a few taverns", < 60 => "Captains talk about you", < 80 => "Merchants run when they know you", _ => "They frighten children with you" }}{(Figures ? $" ({renown.Fear:0} of 100)" : "")}", Ui.Red);
-        Gauge("Word", renown.Word / 100, $"{renown.Word switch { < 20 => "Nobody believes you", < 40 => "They count their change", < 60 => "As good as most", < 80 => "You keep your promises", _ => "Your word is enough" }}{(Figures ? $" ({renown.Word:0} of 100)" : "")}", Ui.Green);
+        Gauge("Word", renown.Word / 100, $"{renown.Word switch { < 20 => "Nobody believes you", < 40 => "They count their change", < 60 => "As good as most", < 80 => "You keep your promises", _ => "Your word is enough" }}{(Figures ? $" ({renown.Word:0.#} of 100)" : "")}", Ui.Green);
         Write("Ships that fear you give up sooner, if they also believe you will spare them.", 16, Ui.Faded);
     }
 
@@ -115,6 +116,7 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
 
 public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
 {
+    private bool confirmShortHanded;
     private TownData Town => Career.Here!;
 
     protected override string Picture => PictureOf(Town.Nation);
@@ -144,8 +146,8 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
     {
         HarbourSeal(Town.Nation);
         var company = Career.Company;
-        var months = Career.MonthsOfFood;
-        Write($"Chest {company.Chest:N0} · Your purse {company.Fortune:N0} pesos · {Career.Men:0} hands · {Career.Laden:0.##}/{Career.Hold:0.##} t · {months:0.#} months' food{(months < 1.5 ? " (low)" : "")}", 18, Ui.Soft);
+        var months = Career.FoodMonthsText;
+        Write($"Chest {company.Chest:N0} · Your purse {company.Fortune:N0} pesos · {Career.Men:0} hands · {Career.Laden:0.##}/{Career.Hold:0.##} t · {months} {(months == "1" ? "month's" : "months'")} food{(Career.LowFoodWarning ? " (low)" : "")}", 18, Ui.Soft);
         var key = Career.State.InPort!;
         var port = Career.State.Ports[key];
         var restriction = Career.MerchantRefusal(key);
@@ -160,11 +162,19 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         if (Town.Yard <= 0) Write("There is no working yard here.", 16, Ui.Faded);
         else if (Career.InlandJourneyDays(key) > 0) Write("Arrange yard service at the coastal landing.", 16, Ui.Faded);
         if (Career.CannotDivide(Career.Forecast()) is { } division) Write(division, 16, Ui.Faded);
+        if (Career.ArrivalRollCall is { } rollCall)
+        {
+            var inland = rollCall.InlandDays > 0 ? $" (including {rollCall.InlandDays:0.#} d inland)" : "";
+            if (rollCall.Deserted > 0)
+                Write($"Arrival roll call after {rollCall.TotalDays:0.#} d{inland} · {rollCall.Deserted} {(rollCall.Deserted == 1 ? "hand" : "hands")} deserted before shore leave ({rollCall.CrewAfter} left aboard the {Career.State.Flagship}).", 16, Ui.Red);
+            else if (Career.DesertionWarning)
+                Write($"Arrival roll call after {rollCall.TotalDays:0.#} d{inland} settled with no desertions, but morale stays below {Career.Rules.Data.Crew.DesertBelow:0}.", 16, Ui.Red);
+        }
         if (Career.DesertionWarning)
         {
             var warning = Career.Aboard(Job.Quartermaster) is { } quartermaster
-                ? $"{quartermaster.Name} helps morale recover. Men already set on leaving may still desert."
-                : "Men may desert while morale stays low. Check the crew ledger before sailing.";
+                ? $"{quartermaster.Name} helps morale recover. Raise morale before your next harbour’s arrival roll call."
+                : $"Morale is below {Career.Rules.Data.Crew.DesertBelow:0} — men may desert at your next harbour’s arrival roll call. Check the crew ledger before sailing.";
             Write(warning, 16, Ui.Red);
         }
         if (Honour() is { } honour) Write($"The governor will see you{honour}", 17, Ui.Green);
@@ -194,10 +204,22 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         Choice("Caribbean chronicle\nNews and relief", () => Pile.Open(new HistorySheet(Stage)));
         Choice("Pirate-o-pedia\nEncyclopedia of ports, ships, goods and seamanship", () => Pile.Open(new EncyclopediaSheet(career: Career)));
         if (Career.Player.Hull < 0.5) Write("She is badly hurt. Think of the shipwright before you go.", 17, Ui.Red);
-        if (Career.MonthsOfFood < 1.5) Write($"There is food for only {Career.MonthsOfFood * 30.4:0} days.", 17, Ui.Red);
-
-        var sail = Footer.Button("Make sail", () =>
+        if (Career.PortLowFoodWarning is { } lowFood) Write(lowFood, 17, Ui.Red);
+        if (!Career.NeedsRecruitReminder) confirmShortHanded = false;
+        if (Career.RecruitDepartureReminder is { } recruitCue)
         {
+            Write(recruitCue, 17, Ui.Red);
+            Choice($"Sign waiting hands at {Town.Tavern} · {Career.Willing} willing", () => Pile.Open(new TavernSheet(Stage)));
+        }
+
+        var sail = Footer.Button(confirmShortHanded ? "Make sail short-handed anyway" : "Make sail", () =>
+        {
+            if (Career.NeedsRecruitReminder && !confirmShortHanded)
+            {
+                confirmShortHanded = true;
+                Refresh();
+                return;
+            }
             var reply = Career.LeavePort();
             if (!reply.Done)
             {
@@ -212,7 +234,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         if (sail is InkButton ink)
         {
             ink.Prominent = true;
-            ink.Caption = "Put to sea  →";
+            ink.Caption = confirmShortHanded ? "Put to sea short-handed  →" : "Put to sea  →";
             ink.Alignment = HorizontalAlignment.Left;
         }
     }
@@ -279,8 +301,16 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         Lot("Buy up to ten tons", selected, 10, true);
         Lot("Sell one ton", selected, 1, false);
         Lot("Sell up to ten tons", selected, 10, false);
-        var surplus = selected == Good.Provisions ? Math.Max(0, held - Career.EatenAMonth) : held;
-        Lot(selected == Good.Provisions ? "Sell provisions above a month's ration" : "Sell this cargo", selected, surplus, false);
+        if (selected == Good.Provisions)
+        {
+            var surplusLot = Career.QuoteProvisionsSurplus();
+            var title = "Sell provisions above a month's ration";
+            if (surplusLot.Tons > 0) title += $" · {surplusLot.Tons:0.##} t for {surplusLot.Pesos:0.00} pesos";
+            if (surplusLot.Tons > 0 && surplusLot.Limit is not null) title += $"\n{surplusLot.Limit}";
+            Choice(title, () => Say(Career.SellProvisionsSurplus()), surplusLot.Tons > 0 ? null : surplusLot.Limit ?? "Nothing available in this lot.");
+        }
+        else
+            Lot("Sell this cargo", selected, held, false);
         if (Career.PortCharityEligible)
             Choice("Ask for emergency provisions · 3 tons\nOnce per visit below 2 t when unable to buy a ton",
                 () => Say(Career.Buy(Good.Provisions, 1), "stamp"), Career.PortCharityRefusal);
@@ -332,10 +362,12 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Picture => "scenes/tavern.jpg";
     protected override string Portrait => "tavern_contact";
     protected override string Title => Career.Here!.Tavern;
-    protected override string Subtitle => Career.Willing == 0 ? "Nobody here will sign with you now." : $"{Career.Willing} men here would sail with you.";
+    protected override string Subtitle => Career.Willing == 0
+        ? "Nobody here will sign with you now."
+        : $"{Career.Willing} {(Career.Willing == 1 ? "man" : "men")} here would sail with you.";
 
     private void Recruit(RecruitmentQuote plan, string title, string? closed = null) =>
-        Choice($"{title} · {plan.Total} hands\n{plan.Deck} fight, {plan.Reserves} in reserve. {plan.ReserveTons:0.##} t for reserves, {plan.RoomAfter:0.##} t free and food for {plan.FoodDaysAfter:0} days afterwards.",
+        Choice($"{title} · {plan.Total} {(plan.Total == 1 ? "hand" : "hands")}\n{plan.Deck} fight, {plan.Reserves} in reserve. {plan.ReserveTons:0.##} t for reserves, {plan.RoomAfter:0.##} t free and food for {plan.FoodDaysAfter:0} days afterwards.",
             () => Say(Career.Recruit(plan.Total), "stamp"), closed);
 
     protected override void Fill()
@@ -343,20 +375,21 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         Write(Standing(), 17);
         Choice("Meet the traveler\nGear for sale, chart fragments and local introductions", () => Pile.Open(new TavernTravelerSheet(Stage)));
         TavernContacts();
-        var deck = Math.Min(Career.Willing, Math.Max(0, (int)Math.Floor(Career.BerthLimit - Career.Player.Crew)));
+        var deck = Math.Min(Career.Willing, Math.Max(0, (int)Math.Floor(Career.BerthLimit - Career.Player.Crew + 1e-9)));
         var plan = Career.PlanRecruitment(int.MaxValue);
         Section("Signing hands");
-        Write($"{Career.Willing} willing · {Career.State.Ports[Career.State.InPort!].Men:0} in the local pool. Pay reputation, morale, standing, Word and crown rank matter (Top Ten ordinal and private savings do not add recruits).", 17);
-        if (Career.LocalRecruitingMultiplier > 1) Write($"Crown rank · Recruiting ×{Career.LocalRecruitingMultiplier:0.##} on the local pool (rounded down).", 16, Ui.Faded);
-        if (Career.State.Profile.Specialty == Specialty.Charm) Write("Charm · Recruiting appeal ×1.20.", 16, Ui.Green);
+        Write($"{Career.Willing} willing from {Career.State.Ports[Career.State.InPort!].Men:0} in the local pool. Top Ten ordinal and private savings do not buy recruits; career age does not reduce turnout.", 17);
+        var factors = Career.RecruitingFactors();
+        if (factors.Count > 0)
+            Write("Turnout factors · " + string.Join(" · ", factors.Select(f => $"{f.Label} ×{f.Multiplier:0.##}")), 16, Ui.Faded);
         Recruit(Career.PlanRecruitment(deck), "Deck crew", deck > 0 ? null :
             Career.Willing == 0 ? "Nobody will sign with you right now." : "The fighting berths are full.");
         if (deck > 10) Recruit(Career.PlanRecruitment(10), "Ten hands on deck");
-        if (plan.Reserves > 0) Recruit(plan, "Deck crew and reserves");
+        if (plan.Reserves > 0) Recruit(plan, plan.Deck > 0 ? "Deck crew and reserves" : "Reserves below deck");
         else if (Career.Willing > deck)
             Write("No more reserve berths available. Make room in the hold or free a berth.", 16, Ui.Faded);
-        Choice($"Stand the crew a night's drinking, {Career.DrinksCost:N0} pesos\nOut of your spendable purse. It lifts a gloomy crew for a while", () => Say(Career.StandDrinks(), "coins"),
-            Career.SpendableFortune < Career.DrinksCost ? $"You have only {Career.SpendableFortune:N0} spendable pesos." : null);
+        Choice($"Stand the crew a night's drinking, {Career.DrinksCost:N0} pesos\nOut of your spendable purse (+4 morale, +5 pride). Lifts a gloomy crew for a while", () => Say(Career.StandDrinks(), "coins"),
+            Career.CannotStandDrinks);
         Choice("Meet a chart dealer\nMap fragments and rival caches", () => Pile.Open(new RivalCachesSheet(Stage)));
         Rule();
         Jobs(Giver.Tavern);
@@ -364,8 +397,14 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         if (candidates.Length > 0)
         {
             Write("Officers looking for a ship", 22);
+            Write($"Roster {Career.State.Officers.Count}/{OnTheAccount.Sim.Career.OfficerCapacity} places · one per job · bonuses apply only while aboard the flagship.", 16, Ui.Faded);
             foreach (var officer in candidates)
-                Choice($"Sign {officer.Name}, {FleetSheet.OfficerTitle(officer.Job).ToLowerInvariant()}\n{Career.OfficerFee(officer):N0} pesos. {FleetSheet.OfficerBenefit(officer.Job)}. {Career.OfficerReport(officer)}", () => Say(Career.RecruitOfficer(officer), "stamp"), Career.CannotRecruit(officer));
+            {
+                var effect = Career.SpecialistEffect(officer);
+                var detail = effect.Length > 0 ? effect : FleetSheet.OfficerBenefit(officer.Job) + ".";
+                Choice($"Sign {officer.Name}, {FleetSheet.OfficerTitle(officer.Job).ToLowerInvariant()} (skill {officer.Skill}/3, {officer.Temperament})\n{Career.OfficerFee(officer):N0} pesos. {detail} {Career.OfficerReport(officer)}",
+                    () => Say(Career.RecruitOfficer(officer), "stamp"), Career.CannotRecruit(officer));
+            }
             Rule();
         }
         Write("What people are saying", 22);
@@ -381,9 +420,15 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
                 Stage.SaveNow();
                 Pile.Open(new HistorySheet(Stage, silverConvoy: true));
             });
+        else
+            Choice("Ask which way the silver fleet sailed", () => Say(Career.AskAboutSilverConvoy()), Career.CannotAskAboutSilverConvoy);
         if (Career.TavernReport() is { } report)
-            Choice($"{(report.Rumour ? "Local rumour" : "News from the quay")} · {report.Title}\nRead the chronicle",
-                () => Pile.Open(new HistorySheet(Stage)));
+        {
+            Write($"Historical news from this harbour · {report.Date:d MMM yyyy}", 17, Ui.Green);
+            Choice($"{(report.Rumour ? "Local rumour" : "News from the quay")} · {report.Title}\nOpen this report in the Caribbean chronicle",
+                () => Pile.Open(new HistorySheet(Stage, reportTitle: report.Title)));
+        }
+        Write("Dated letters from outside ports (up to four recent)", 16, Ui.Faded);
         foreach (var rumour in Career.Rumours()) Write($"“{rumour}”", 17);
         Choice("Rivals\nRead the reports you have gathered", () => Pile.Open(new RivalsSheet(Stage)));
         foreach (var port in FortSheet.PlansNear(Stage))
