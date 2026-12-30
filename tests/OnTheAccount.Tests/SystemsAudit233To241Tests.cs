@@ -501,6 +501,20 @@ public sealed class SystemsAudit233To241Tests : IDisposable
     // #240 — In-Game Encyclopedia (SYT-019..SYT-026)
     // =========================================================================
 
+    [Theory]
+    [InlineData(0, 400)]
+    [InlineData(400, 600)]
+    public void Issue240_SavingsExamplesMatchTheOperatingReserve(int cash, int protectedPesos)
+    {
+        var career = new Career(GameData.Rules, 7);
+        career.Company.Fortune = cash;
+        var locked = career.ProtectedDivisionGain(800);
+        Assert.Equal(protectedPesos, locked);
+        var article = Assert.IsType<EncyclopediaArticle>(EncyclopediaBook.Build(GameData.Rules).Find("term:protected-savings"));
+        Assert.Contains($"with {cash} pesos on hand, you save {locked} pesos", string.Join(" ", article.Paragraphs),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void Issue240_Encyclopedia_CoversGlossarySearchGearTiersPortServicesAndOriginalMechanics()
     {

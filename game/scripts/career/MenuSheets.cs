@@ -5,6 +5,8 @@ namespace OnTheAccount.Game;
 
 public partial class PauseSheet(CareerStage stage) : CareerSheet(stage)
 {
+    internal void ReadShortcuts() => Stage.OpenRecordShortcut();
+
     protected override string Title => "On the Account";
     protected override string Subtitle => $"Captain {Career.State.Captain}, {Career.Date:d MMMM yyyy}. {(Career.State.SingleSave ? "This career keeps one save, which updates by itself." : "Saved in port, before you attack and after battle.")}";
     protected override (float Left, float Right) Place => (0.32f, 0.68f);

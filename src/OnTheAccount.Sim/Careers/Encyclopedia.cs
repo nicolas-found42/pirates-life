@@ -280,7 +280,8 @@ public sealed partial class EncyclopediaBook
         raw.Add(new EncyclopediaArticle("term:protected-savings", "Game Terms", "Protected Retirement Savings",
             "Unspendable share locked automatically on every division for retirement fame",
             [
-                "On each plunder division, 75% of the captain’s share above a 400-peso spendable operating stake is locked automatically into protected retirement savings. You cannot deposit into or withdraw from protected savings manually.",
+                "When you divide the plunder, the game sets aside 75% of your full share, rounded down. It saves less if needed to leave a 400-peso operating stake, counting the spendable cash you already have.",
+                "Suppose your share is 800 pesos. With 0 pesos on hand, you save 400 pesos. With 400 pesos on hand, you save 600 pesos. You cannot deposit into or withdraw from protected savings manually.",
                 "Protected savings cannot pay for hideout founding or upgrades, merchants, shipyards, taverns, or prison ransom — they remain untouchable and count directly toward Wealth fame alongside owned land at retirement.",
             ],
             ["term:divide-the-plunder", "term:hideout", "term:ranks-and-land"], "scenes/divide.jpg"));

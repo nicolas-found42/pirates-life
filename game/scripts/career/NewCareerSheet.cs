@@ -85,7 +85,7 @@ public partial class NewCareerSheet : Sheet
             () => Choose("Difficulty", difficulty, CareerDifficultyInfo.Options, value => difficulty = value));
         Choice(single
             ? "Saving · One save, updated automatically\nSingle-save continuity: manual saves, quick-save and loading another slot are disabled for this captain."
-            : "Saving · Manual saves and autosave\nAutosaves in port and around battles, plus manual and quick-save slots. Toggle for single-save continuity.", () =>
+            : "Saving · Manual saves and autosave\nAutosaves in port and around battles. Switching to one save disables manual saves, quick-save and loading another slot.", () =>
         {
             single = !single;
             Refresh();

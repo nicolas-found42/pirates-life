@@ -78,6 +78,7 @@ public partial class Sheets : CanvasLayer
         else if (Controls.JustPressed("tab_right")) top.Turn(1);
         else if (Controls.JustPressed("detail") && !top.Typing)
             top.Detail();
+        else if (top is PauseSheet pause) pause.ReadShortcuts();
     }
 }
 
@@ -92,6 +93,7 @@ public abstract partial class Sheet : Control
     private string? said;
     private bool refused;
     private int kept = -1, keptScroll;
+    private int layoutVersion;
 
     public Sheets Pile { get; set; } = null!;
     protected VBoxContainer Body { get; private set; } = null!;
@@ -244,10 +246,15 @@ public abstract partial class Sheet : Control
 
     protected int ScrollPosition => scroll.ScrollVertical;
 
-    protected void RestoreScroll(int y) => Callable.From(() =>
+    protected async void RestoreScroll(int y)
     {
-        if (IsInsideTree()) scroll.ScrollVertical = Math.Max(0, y);
-    }).CallDeferred();
+        // Wrapped text can still be growing the scroll range during deferred layout.
+        // Applying the offset earlier clamps it to the page we just left.
+        var version = layoutVersion;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (IsInstanceValid(this) && IsVisibleInTree() && layoutVersion == version)
+            scroll.ScrollVertical = Math.Max(0, y);
+    }
 
     /// <summary>Another sheet goes on top. This one remembers where the focus and scroll were.</summary>
     public virtual void Cover()
@@ -267,6 +274,7 @@ public abstract partial class Sheet : Control
     private void Rebuild(bool keepFocus)
     {
         if (!IsInsideTree()) return;
+        layoutVersion++;
         var held = GetViewport().GuiGetFocusOwner();
         var before = Focusable(Body).Concat(Focusable(Footer)).ToList();
         var place = held is null ? -1 : before.IndexOf(held);

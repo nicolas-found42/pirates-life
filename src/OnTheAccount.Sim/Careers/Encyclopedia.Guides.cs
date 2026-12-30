@@ -206,6 +206,7 @@ public sealed partial class EncyclopediaBook
             "guide:shore", "term:lost-cities");
         Add("guide:courtship", "Field Guides", "A first visit ashore", "Make an introduction and let a relationship grow at its own pace",
             ["Meet a contact at their home port after an introduction through local standing, work, a return visit or suitable dress.",
+             "When a contact shares a confidence, choose whether to keep it private or speak up. Practise your answer first to try both replies without spending time. The contact remembers only the answer you give in the conversation.",
              "Conversations and optional introduction rehearsals are deliberate, untimed choices with no reflex test. Listen before advising, choose a favor that advances their own work, and check whether they want a personal gift or will accept jewelry.",
              "Write from the correspondent’s port when both are ready. Read the reply and return when asked. Friendship remains available if circumstances change."], "term:hostage-rescue", "gear:jewelry:1", "gear:shoes:1", "gear:hat:1");
     }

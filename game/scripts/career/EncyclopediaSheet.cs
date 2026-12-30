@@ -10,7 +10,6 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
     private static EncyclopediaBook Book => cached ??= EncyclopediaBook.Build(Session.Rules);
 
     private readonly Stack<(string? Article, int Scroll)> history = [];
-    private ScrollContainer ArticleScroll => (ScrollContainer)Body.GetParent().GetParent();
     private string? activeCategory;
     private string? currentId = initialArticleId;
     private string searchQuery = "";
@@ -258,7 +257,7 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
     {
         if (Book.Find(id) is null) return;
         if (!string.Equals(currentId, id, StringComparison.OrdinalIgnoreCase))
-            history.Push((currentId, ArticleScroll.ScrollVertical));
+            history.Push((currentId, ScrollPosition));
         currentId = id;
         Sound.Play("page", 0.55f);
         RefreshPage();
@@ -272,7 +271,7 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
             currentId = previous.Article;
             Sound.Play("ui_back", 0.5f);
             RefreshPage();
-            Callable.From(() => { if (IsInsideTree()) ArticleScroll.ScrollVertical = previous.Scroll; }).CallDeferred();
+            RestoreScroll(previous.Scroll);
             return;
         }
         if (currentId is not null)

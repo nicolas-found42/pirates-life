@@ -154,6 +154,12 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
             return;
         }
 
+        if (choices.Any(a => a.Key == "private"))
+        {
+            Write("Take your time. Your contact will remember the answer you give here.", 17, Ui.Faded);
+            Choice("Practise your answer first\nTry both replies without making a decision or spending time.",
+                () => Pile.Open(new ConfidencePracticeSheet(contact)));
+        }
         foreach (var source in choices)
             Choice(source.Text, () =>
             {
