@@ -54,6 +54,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 Say(reply);
                 return;
             }
+            Stage.Learn("shore-settlements");
             Sound.Play("sail_set");
         }
         Pile.Close(this);

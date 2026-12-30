@@ -315,6 +315,8 @@ public sealed partial class Career
         vessel.Gold += payroll + bullion;
         vessel.Dispatch = new Dispatch(vessel.To, purpose, IsPort(vessel.From) ? WriteReport(vessel.From, vessel.Name) : null,
             Recipient: purpose == Consignment.None ? null : target.Nation, Payroll: payroll + bullion);
+        if (purpose == Consignment.Smuggler && State.InPort == vessel.From)
+            Note(LogKind.Trade, $"Harbour talk says the {vessel.Name} slipped out of {PlaceName(vessel.From)} as a smuggler bound for {PlaceName(vessel.To)}.");
     }
 
     /// <summary>Older orders were addressed to the port's original ruler.</summary>

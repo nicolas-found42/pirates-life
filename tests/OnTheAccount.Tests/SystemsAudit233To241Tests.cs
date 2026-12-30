@@ -217,7 +217,10 @@ public sealed class SystemsAudit233To241Tests : IDisposable
         Assert.DoesNotContain("Left stick   Steer", trialsCs, StringComparison.Ordinal);
         Assert.DoesNotContain("(Shift+S to save)", stageCs, StringComparison.Ordinal);
         Assert.Contains("Controls.KeyName(\"quick_save\")", stageCs, StringComparison.Ordinal);
+        Assert.Contains("Controls.KeyName(\"helm_port\")", hudCs, StringComparison.Ordinal);
+        Assert.Contains("Controls.KeyName(\"helm_starboard\")", hudCs, StringComparison.Ordinal);
         Assert.Contains("Foot.Say", shoreCs, StringComparison.Ordinal);
+        Assert.DoesNotContain("Esc  return", shoreCs, StringComparison.Ordinal);
         Assert.Contains("Foot.Say", landingCs, StringComparison.Ordinal);
     }
 
@@ -392,6 +395,7 @@ public sealed class SystemsAudit233To241Tests : IDisposable
     public void Issue238_CustomArtStaging_SupportsPairedApplyCancelResetAccentedPathsAndFaultIsolation()
     {
         Assert.True(CustomArtStaging.IsSupportedExtension("Étendard d'Or.png"));
+        Assert.True(CustomArtStaging.IsSupportedExtension("Signal west.jpg"));
         Assert.True(CustomArtStaging.IsSupportedExtension("Cœur de Soleil.jpeg"));
         Assert.True(CustomArtStaging.IsSupportedExtension("Crest.dds"));
         Assert.True(CustomArtStaging.IsSupportedExtension("Emblem.tga"));
@@ -453,6 +457,102 @@ public sealed class SystemsAudit233To241Tests : IDisposable
         Assert.Null(staging.AppliedSail);
     }
 
+    [Fact]
+    public void Issue238_CustomArtPreviewFraming_KeepsMastheadFlagUnclippedAndBroadsideAcrossFleet()
+    {
+        // Positive control: preview wind and camera present the masthead flag broadside rather than edge-on.
+        var flagDir = CustomArtPreviewFraming.FlagDirection(CustomArtPreviewFraming.PreviewWindFromDegrees);
+        var flagBroadside = CustomArtPreviewFraming.HorizontalProjection(flagDir, CustomArtPreviewFraming.CameraDirection);
+        Assert.True(flagBroadside >= 0.75f, $"Expected broadside flag projection >= 0.75, got {flagBroadside:F3}");
+
+        // Exercise hulls spanning the fleet's length and mast-height ratios (sloop, tallest royal_sloop, smallest war_canoe, largest galleon).
+        const float previewAspect = 872f / 240f;
+        var hulls = new (string Name, float Length, float MastHeightRatio, float MastStation)[]
+        {
+            ("war_canoe", 18f, 0.79f * 0.94f, 0.015f),
+            ("sloop", 24f, 1.13f * 0.94f, 0.082f),
+            ("royal_sloop", 28f, 1.13f * 1.054f, 0.082f),
+            ("flag_galleon", 49f, 1.07f * 1.054f, -0.018f),
+            ("treasure_galleon", 54f, 0.84f * 1.054f, -0.107f),
+        };
+
+        foreach (var (name, length, mastHeightRatio, mastStation) in hulls)
+        {
+            var mastTop = length * mastHeightRatio;
+            var mastZ = -length * mastStation;
+            var flagPoints = new PreviewPoint[]
+            {
+                new(0, mastTop, mastZ),
+                new(0, mastTop - 3f, mastZ),
+                new(flagDir.X * 5f, mastTop, mastZ + flagDir.Z * 5f),
+                new(flagDir.X * 5f, mastTop - 3f, mastZ + flagDir.Z * 5f),
+            };
+            var hullAndRigPoints = new List<PreviewPoint>(flagPoints)
+            {
+                new(-length * 0.25f, -length * 0.08f, length * 0.55f),
+                new(length * 0.25f, -length * 0.08f, -length * 0.85f),
+                new(-length * 0.35f, mastTop * 0.65f, length * 0.4f),
+                new(length * 0.35f, mastTop * 0.65f, -length * 0.5f),
+            };
+
+            foreach (var aspect in new[] { previewAspect, 1.0f })
+            {
+                var framed = CustomArtPreviewFraming.Fit(hullAndRigPoints, aspect, length);
+                Assert.True(framed.FlagHorizontalProjection >= 0.75f);
+
+                var allProj = CustomArtPreviewFraming.ProjectNormalized(hullAndRigPoints, framed, aspect);
+                Assert.True(allProj.MinX > 0f && allProj.MaxX < 1f, $"{name} (aspect {aspect:F2}) clipped horizontally: [{allProj.MinX:F3}, {allProj.MaxX:F3}]");
+                Assert.True(allProj.MinY > 0f && allProj.MaxY < 1f, $"{name} (aspect {aspect:F2}) clipped vertically: [{allProj.MinY:F3}, {allProj.MaxY:F3}]");
+
+                var flagProj = CustomArtPreviewFraming.ProjectNormalized(flagPoints, framed, aspect);
+                Assert.True(flagProj.MinY > 0f && flagProj.MaxY < 1f, $"{name} flag clipped vertically: [{flagProj.MinY:F3}, {flagProj.MaxY:F3}]");
+                Assert.True(flagProj.MaxX - flagProj.MinX > 0.01f, $"{name} flag collapsed horizontally: width {flagProj.MaxX - flagProj.MinX:F4}");
+                Assert.True(flagProj.MaxY - flagProj.MinY > 0.04f, $"{name} flag collapsed vertically: height {flagProj.MaxY - flagProj.MinY:F4}");
+            }
+        }
+
+        // Negative / fault control 1: the previous 67b8146 fixed camera (wind=105, dir=(2,0.85,0.62), targetY=0.37*L, size=1.2*L)
+        // placed the sloop flag nearly edge-on (< 10% horizontal projection) and clipped its masthead above the viewport (MinY < 0).
+        var oldCamDir = new PreviewPoint(2f, 0.85f, 0.62f);
+        var oldFlagDir = CustomArtPreviewFraming.FlagDirection(105);
+        var oldBroadside = CustomArtPreviewFraming.HorizontalProjection(oldFlagDir, oldCamDir);
+        Assert.True(oldBroadside < 0.10f, $"Historical regression control should be near edge-on, got {oldBroadside:F3}");
+
+        const float sloopLen = 24f;
+        var sloopMastTop = sloopLen * 1.13f * 0.94f;
+        var sloopMastZ = -sloopLen * 0.082f;
+        var oldCamera = new PreviewCamera(
+            new PreviewPoint(2f * sloopLen, 0.85f * sloopLen, 0.62f * sloopLen),
+            new PreviewPoint(0, 0.37f * sloopLen, 0),
+            sloopLen * 1.2f,
+            oldBroadside);
+        var oldSloopFlag = new PreviewPoint[]
+        {
+            new(0, sloopMastTop, sloopMastZ),
+            new(0, sloopMastTop - 3f, sloopMastZ),
+            new(oldFlagDir.X * 5f, sloopMastTop, sloopMastZ + oldFlagDir.Z * 5f),
+            new(oldFlagDir.X * 5f, sloopMastTop - 3f, sloopMastZ + oldFlagDir.Z * 5f),
+        };
+        var oldFlagProj = CustomArtPreviewFraming.ProjectNormalized(oldSloopFlag, oldCamera, previewAspect);
+        Assert.True(oldFlagProj.MinY < 0f, $"Historical sloop camera should clip masthead above viewport, got MinY={oldFlagProj.MinY:F3}");
+
+        // Negative / fault control 2: empty, degenerate, or non-finite inputs fall back cleanly without NaN or zero size.
+        var fallback = CustomArtPreviewFraming.Fit(
+            [new PreviewPoint(float.NaN, 0, 0), new PreviewPoint(float.PositiveInfinity, 1, 2)],
+            aspect: 0f,
+            fallbackLength: 0f,
+            margin: -1f);
+        Assert.True(float.IsFinite(fallback.OrthographicSize) && fallback.OrthographicSize > 0f);
+        Assert.True(float.IsFinite(fallback.Position.X) && float.IsFinite(fallback.Position.Y) && float.IsFinite(fallback.Position.Z));
+        Assert.True(float.IsFinite(fallback.Target.X) && float.IsFinite(fallback.Target.Y) && float.IsFinite(fallback.Target.Z));
+
+        // Verify CustomArtSheet wires the dynamic framing helper rather than hardcoded camera offsets.
+        var customArtCs = File.ReadAllText(Path.Combine(RepoRoot(), "game", "scripts", "career", "CustomArtSheet.cs"));
+        Assert.Contains("CustomArtPreviewFraming.PreviewWindFromDegrees", customArtCs, StringComparison.Ordinal);
+        Assert.Contains("CustomArtPreviewFraming.Fit(", customArtCs, StringComparison.Ordinal);
+        Assert.Contains("view.SizeChanged +=", customArtCs, StringComparison.Ordinal);
+    }
+
     // =========================================================================
     // #239 — Activity Rehearsal & Teaching Replay (SYT-016..SYT-018)
     // =========================================================================
@@ -495,6 +595,91 @@ public sealed class SystemsAudit233To241Tests : IDisposable
         Assert.DoesNotContain("if (o.Teaching) o.Learnt.Clear();", menuCs, StringComparison.Ordinal);
         Assert.Contains("o.Learnt.Clear();", menuCs, StringComparison.Ordinal);
         Assert.Contains("Coach(\"cover\",", coverCs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Issue239_SeaLessonSelector_CoversAllEightLessonsAndBombardment_WithTeachingAndClosedHarbourControls()
+    {
+        var learnt = new List<string>();
+
+        // 1. Fresh profile progression across all 8 persisted sea lessons plus bombardment hint.
+        var (steerKey, steerText) = SeaLessonSelector.Select(true, learnt, false, false, 0, true, false, true);
+        Assert.Equal("steer", steerKey);
+        Assert.Contains("[helm_port]", steerText, StringComparison.Ordinal);
+        learnt.Add("steer");
+
+        var (chartKey, chartText) = SeaLessonSelector.Select(true, learnt, false, false, 0, true, false, true);
+        Assert.Equal("chart", chartKey);
+        Assert.Contains("[chart]", chartText, StringComparison.Ordinal);
+        learnt.Add("chart");
+
+        // Port lesson must appear when between open harbour buoys even if traffic is in sight or tick > 1800.
+        var (portKey, portText) = SeaLessonSelector.Select(true, learnt, false, false, 2400, true, true, true);
+        Assert.Equal("port", portKey);
+        Assert.Contains("[port]", portText, StringComparison.Ordinal);
+
+        // Negative control 1: Closed or refused harbour (openPortInOffing: false) must NOT trigger the port lesson.
+        var (notPortKey, _) = SeaLessonSelector.Select(true, learnt, false, false, 500, false, false, false);
+        Assert.Null(notPortKey);
+
+        learnt.Add("port");
+
+        // Negative control 2: Sail lesson waits until worldTick > 1800.
+        var (earlySailKey, _) = SeaLessonSelector.Select(true, learnt, false, false, 1800, false, false, false);
+        Assert.Null(earlySailKey);
+
+        var (sailKey, sailText) = SeaLessonSelector.Select(true, learnt, false, false, 1801, false, false, false);
+        Assert.Equal("sail", sailKey);
+        Assert.Contains("[sail_reduced]", sailText, StringComparison.Ordinal);
+        learnt.Add("sail");
+
+        var (targetKey, targetText) = SeaLessonSelector.Select(true, learnt, false, false, 2000, true, false, false);
+        Assert.Equal("target", targetKey);
+        Assert.Contains("[target]", targetText, StringComparison.Ordinal);
+        learnt.Add("target");
+
+        var (attackKey, attackText) = SeaLessonSelector.Select(true, learnt, false, false, 2000, true, true, false);
+        Assert.Equal("attack", attackKey);
+        Assert.Contains("[attack]", attackText, StringComparison.Ordinal);
+        learnt.Add("attack");
+
+        var (coloursKey, coloursText) = SeaLessonSelector.Select(true, learnt, false, false, 2000, true, true, false);
+        Assert.Equal("colours", coloursKey);
+        Assert.Contains("[colours]", coloursText, StringComparison.Ordinal);
+        learnt.Add("colours");
+
+        Assert.Equal((null, ""), SeaLessonSelector.Select(true, learnt, false, false, 2000, true, true, true));
+
+        // Combat lesson and bombardment hint.
+        var (fightKey, fightText) = SeaLessonSelector.Select(true, learnt, false, true, 2000, true, true, false);
+        Assert.Equal("fight", fightKey);
+        Assert.Contains("[fire]", fightText, StringComparison.Ordinal);
+        learnt.Add("fight");
+        Assert.Equal((null, ""), SeaLessonSelector.Select(true, learnt, false, true, 2000, true, true, false));
+
+        var (bombKey, bombText) = SeaLessonSelector.Select(true, learnt, true, true, 2000, true, true, false);
+        Assert.Equal("bombard", bombKey);
+        Assert.Contains("Round shot breaks the battery", bombText, StringComparison.Ordinal);
+
+        // Negative control 3: Disabling teaching suppresses every lesson and the bombardment hint.
+        Assert.Equal((null, ""), SeaLessonSelector.Select(false, [], true, true, 2000, true, true, true));
+        Assert.Equal((null, ""), SeaLessonSelector.Select(false, [], false, false, 2000, true, true, true));
+
+        // Reset makes lessons eligible again.
+        learnt.Clear();
+        Assert.Equal("steer", SeaLessonSelector.Select(true, learnt, false, false, 0, false, false, false).Key);
+
+        // Source invariants: CareerHud never suppresses lessons with !promptPanel.Visible, SettlementSheet learns on leave,
+        // and Main visibly distinguishes standalone rehearsals on the title menu.
+        var root = RepoRoot();
+        var hudCs = File.ReadAllText(Path.Combine(root, "game", "scripts", "career", "CareerHud.cs"));
+        var settlementCs = File.ReadAllText(Path.Combine(root, "game", "scripts", "career", "SettlementSheet.cs"));
+        var mainCs = File.ReadAllText(Path.Combine(root, "game", "scripts", "Main.cs"));
+        Assert.DoesNotContain("&& !promptPanel.Visible", hudCs, StringComparison.Ordinal);
+        Assert.Contains("SeaLessonSelector.Select(", hudCs, StringComparison.Ordinal);
+        Assert.Contains("Stage.Learn(\"shore-settlements\")", settlementCs, StringComparison.Ordinal);
+        Assert.Contains("Try a ship\\nStandalone sailing rehearsal", mainCs, StringComparison.Ordinal);
+        Assert.Contains("Prototypes & development trials\\nStandalone rehearsals", mainCs, StringComparison.Ordinal);
     }
 
     // =========================================================================
@@ -735,6 +920,221 @@ public sealed class SystemsAudit233To241Tests : IDisposable
         var loadedSmuggle = Career.Load(GameData.Rules, smuggle.Save(), "Smuggle round-trip");
         Assert.Equal(smuggle.Log, loadedSmuggle.Log);
         Assert.Contains(Enum.GetNames<Consignment>(), name => name.Equals("Smuggler", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Issue241_SmugglerOriginDeparture_LogsOnlyWhenInOriginPort_AndSurvivesReload()
+    {
+        // Positive case: witness an actual wartime smuggler departing Santa Marta in 1660 (seed 7) while docked there.
+        var docked = new Career(GameData.Rules, 7, startYear: 1660);
+        Assert.True(docked.LeavePort().Done);
+        docked.State.Standing[docked.RulerOf("santaMarta")] = 10;
+        docked.Stand(GameData.Rules.Chart.Places["santaMarta"], 0);
+        Assert.True(docked.EnterPort().Done);
+        var logBefore = docked.Log.Count;
+        Vessel? smuggler = null;
+        for (var day = 0; day < 14 && smuggler is null; day++)
+        {
+            Assert.True(docked.WaitForTavernNews().Done);
+            smuggler = docked.State.Vessels.FirstOrDefault(v => v.Dispatch?.Purpose == Consignment.Smuggler && !v.Lying && v.From == "santaMarta");
+        }
+        Assert.NotNull(smuggler);
+        Assert.True(docked.AtWar(smuggler!.Nation, docked.RulerOf(smuggler.To)));
+        var destName = docked.PlaceName(smuggler.To);
+        Assert.Contains(docked.Log.Skip(logBefore), line =>
+            line.Kind == LogKind.Trade &&
+            line.Text.Contains(smuggler.Name, StringComparison.Ordinal) &&
+            line.Text.Contains("Santa Marta", StringComparison.Ordinal) &&
+            line.Text.Contains("smuggler", StringComparison.OrdinalIgnoreCase) &&
+            line.Text.Contains(destName, StringComparison.Ordinal));
+
+        // Barmaid lead is fresh while underway and turns stale after the smuggler finishes the crossing.
+        var lead = docked.BarmaidLeads().Single(l => l.Kind == BarmaidLeadKind.Transport && l.Transport == Consignment.Smuggler && l.VesselId == smuggler.Id);
+        Assert.True(docked.RecordTavernLead(lead).Done);
+        Assert.True(docked.IsBarmaidLeadCurrent(lead));
+
+        var reloaded = Career.Load(GameData.Rules, docked.Save(), "Smuggler departure round-trip");
+        Assert.Equal(docked.Log, reloaded.Log);
+        Assert.True(reloaded.IsBarmaidLeadCurrent(reloaded.State.TavernReports.Single(r => r.VesselId == smuggler.Id)));
+
+        var reloadedVessel = reloaded.State.Vessels.Single(v => v.Id == smuggler.Id);
+        reloadedVessel.Along = reloadedVessel.Way.Zip(reloadedVessel.Way.Skip(1)).Sum(p => (p.First - p.Second).Length) + 100;
+        reloaded.Pass(0.2);
+        Assert.False(reloaded.IsBarmaidLeadCurrent(reloaded.State.TavernReports.Single(r => r.VesselId == smuggler.Id)));
+        Assert.Contains("smuggler", reloaded.State.Ports[smuggler.To].Tidings, StringComparison.OrdinalIgnoreCase);
+
+        // Negative control 1: when the captain is at sea (not in the origin port), no omniscient departure entry is written.
+        var atSea = new Career(GameData.Rules, 7, startYear: 1660);
+        Assert.True(atSea.LeavePort().Done);
+        Vessel? seaSmuggler = null;
+        for (var day = 0; day < 14 && seaSmuggler is null; day++)
+        {
+            atSea.Pass(1);
+            seaSmuggler = atSea.State.Vessels.FirstOrDefault(v => v.Dispatch?.Purpose == Consignment.Smuggler && !v.Lying);
+        }
+        Assert.NotNull(seaSmuggler);
+        Assert.DoesNotContain(atSea.Log, line => line.Text.Contains(seaSmuggler!.Name, StringComparison.Ordinal));
+
+        // Negative control 2: under universal peace, zero autonomous smugglers depart or log.
+        var peace = new Career(GameData.Rules, 7, startYear: 1660);
+        foreach (var pact in peace.State.Pacts) { pact.Crown = false; pact.Local = null; pact.Heard = false; }
+        foreach (var v in peace.State.Vessels) if (v.Dispatch?.Purpose == Consignment.Smuggler) v.Dispatch = null;
+        Assert.True(peace.LeavePort().Done);
+        peace.State.Standing[peace.RulerOf("santaMarta")] = 10;
+        peace.Stand(GameData.Rules.Chart.Places["santaMarta"], 0);
+        Assert.True(peace.EnterPort().Done);
+        var peaceBefore = peace.Log.Count;
+        for (var day = 0; day < 14; day++) Assert.True(peace.WaitForTavernNews().Done);
+        Assert.DoesNotContain(peace.State.Vessels, v => v.Dispatch?.Purpose == Consignment.Smuggler);
+        Assert.DoesNotContain(peace.Log.Skip(peaceBefore), line => line.Text.Contains("smuggler", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Issue241_WarrantMendozaAndTownVoyageBranches_ProduceDistinctTraceableRecordsAcrossReload()
+    {
+        // 1. Warrant capture/hand-in vs escape branches (#241.2).
+        var warrant = new Career(GameData.Rules, 7);
+        var lead = warrant.FugitiveLeads.First();
+        Assert.True(warrant.OpenFugitiveCase(lead.Id).Done);
+        var fugitive = warrant.FugitiveCasesKnown.Single(f => f.Id == lead.Id);
+        var hidingPort = warrant.FugitiveHidingPort(fugitive);
+        if (warrant.State.InPort != hidingPort)
+        {
+            Assert.True(warrant.LeavePort().Done);
+            warrant.Stand(GameData.Rules.Chart.Places[hidingPort], 0);
+            Assert.True(warrant.EnterPort().Done);
+        }
+        foreach (var witness in Enum.GetValues<FugitiveWitness>())
+            Assert.True(warrant.QuestionFugitiveWitness(fugitive, witness).Done);
+        warrant.Player.Fit(crew: warrant.Flagship.MinCrew + 12);
+
+        var warrantSnap = warrant.Save();
+        var caughtBranch = Career.Load(GameData.Rules, warrantSnap, "warrant-catch");
+        var caughtFug = caughtBranch.FugitiveCasesKnown.Single(f => f.Id == lead.Id);
+        var trustGood = Enum.GetValues<FugitiveWitness>().First(w => w != caughtFug.PaidWitness);
+        var otherExit = Enum.GetValues<FugitiveExit>().First(e => e != caughtFug.EscapeExit);
+        Assert.True(caughtBranch.SearchForFugitive(caughtFug, trustGood, caughtFug.EscapeExit, otherExit).Done);
+        Assert.Equal(FugitiveStatus.Caught, caughtFug.Status);
+        if (caughtBranch.State.InPort != caughtBranch.FugitivePort(caughtFug))
+        {
+            Assert.True(caughtBranch.LeavePort().Done);
+            caughtBranch.Stand(GameData.Rules.Chart.Places[caughtBranch.FugitivePort(caughtFug)], 0);
+            Assert.True(caughtBranch.EnterPort().Done);
+        }
+        Assert.True(caughtBranch.ResolveFugitive(caughtFug, "hand-in").Done);
+        var caughtReload = Career.Load(GameData.Rules, caughtBranch.Save(), "warrant-caught-reload");
+        Assert.Equal(FugitiveStatus.HandedIn, caughtReload.FugitiveCasesKnown.Single(f => f.Id == lead.Id).Status);
+        Assert.Contains(caughtReload.Log, l => l.Kind == LogKind.Name && l.Text.Contains(caughtReload.FugitiveName(caughtFug), StringComparison.Ordinal) && l.Text.Contains("handed over", StringComparison.OrdinalIgnoreCase));
+
+        // Divergent branch: wrong exits let the fugitive flee by sea.
+        var fledBranch = Career.Load(GameData.Rules, warrantSnap, "warrant-flee");
+        var fledFug = fledBranch.FugitiveCasesKnown.Single(f => f.Id == lead.Id);
+        var wrongExits = Enum.GetValues<FugitiveExit>().Where(e => e != fledFug.EscapeExit).Take(2).ToArray();
+        Assert.True(fledBranch.SearchForFugitive(fledFug, trustGood, wrongExits[0], wrongExits[1]).Done);
+        Assert.Equal(FugitiveStatus.Fled, fledFug.Status);
+        Assert.Contains(fledBranch.Log, l => l.Kind == LogKind.Name && l.Text.Contains(fledBranch.FugitiveName(fledFug), StringComparison.Ordinal) && l.Text.Contains("sailed for", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(fledBranch.Log, l => l.Text.Contains("handed over", StringComparison.OrdinalIgnoreCase));
+
+        // 2. Mendoza rescue vs waiting departure branch (#241.4).
+        var romance = new Career(GameData.Rules, 7);
+        var partner = GameData.Rules.Data.Partners.First();
+        Assert.True(romance.LeavePort().Done);
+        if (Career.Crowns.Contains(romance.RulerOf(partner.Port)))
+            romance.State.Standing[romance.RulerOf(partner.Port)] = 10;
+        romance.Stand(GameData.Rules.Chart.Places[partner.Port], 0);
+        Assert.True(romance.EnterPort().Done);
+        romance.State.Ports[partner.Port].Visits = 3;
+        Assert.True(romance.ChoosePartner(partner, "meet").Done);
+        Assert.True(romance.ChoosePartner(partner, partner.Preference == Confidence.Kept ? "private" : "public").Done);
+        var prec = romance.PartnerRecord(partner)!;
+        prec.Favour = true;
+        prec.Gift = true;
+        if (romance.PartnerChoices(partner).Any(c => c.Key == "invitation" && c.Closed is null))
+            Assert.True(romance.ChoosePartner(partner, "invitation").Done);
+        Assert.True(romance.ChoosePartner(partner, "court").Done);
+        Assert.True(romance.TriggerKidnapping(partner).Done);
+        Assert.True(romance.AskGovernorKidnappingLead().Done);
+        var mendozaSnap = romance.Save();
+
+        // Rescue branch at sea.
+        var rescueBranch = Career.Load(GameData.Rules, mendozaSnap, "mendoza-rescue");
+        Assert.True(rescueBranch.LeavePort().Done);
+        var mendozaVessel = rescueBranch.State.Vessels.Single(v => v.Id == rescueBranch.ActiveKidnapping!.VesselId);
+        var mendozaShip = BringIntoView(rescueBranch, mendozaVessel);
+        rescueBranch.Take(mendozaShip);
+        Assert.True(rescueBranch.DecidePrize(PrizeFate.Sink).Done);
+        var rescueReload = Career.Load(GameData.Rules, rescueBranch.Save(), "mendoza-rescue-reload");
+        Assert.True(rescueReload.WasPartnerRescued(partner));
+        Assert.Contains(rescueReload.Log, l => l.Kind == LogKind.Name && l.Text.Contains(partner.Name, StringComparison.Ordinal) && l.Text.Contains("1,500 pesos", StringComparison.Ordinal));
+
+        // Waiting branch: Mendoza arrives ashore and later departs for next Spanish port.
+        var waitBranch = Career.Load(GameData.Rules, mendozaSnap, "mendoza-wait");
+        var waitShip = waitBranch.State.Vessels.Single(v => v.Id == waitBranch.ActiveKidnapping!.VesselId);
+        waitShip.Along = waitShip.Way.Zip(waitShip.Way.Skip(1)).Sum(p => (p.First - p.Second).Length) + 100;
+        waitBranch.Pass(0.2);
+        waitBranch.Pass(36);
+        Assert.False(waitBranch.WasPartnerRescued(partner));
+        Assert.Contains(waitBranch.Log, l => l.Kind == LogKind.Name && l.Text.Contains("Colonel Mendoza sailed from", StringComparison.Ordinal));
+        Assert.DoesNotContain(waitBranch.Log, l => l.Text.Contains("1,500 pesos", StringComparison.Ordinal));
+
+        // 3. Delivered vs intercepted seedlings, governor, and settlers voyages agree with resulting town state (#241.7).
+        var townBase = new Career(GameData.Rules, 7);
+        townBase.State.Peace = double.MaxValue;
+        Assert.True(townBase.LeavePort().Done);
+        var seedTarget = townBase.ActivePorts.First(p => townBase.RulerOf(p) == Nation.Spain && townBase.State.Ports[p].SugarBonus < 0.01);
+        var govTarget = townBase.ActivePorts.First(p => townBase.RulerOf(p) == Nation.Spain && p != seedTarget);
+        var setTarget = townBase.ActivePorts.First(p => townBase.RulerOf(p) == Nation.Spain && p != seedTarget && p != govTarget);
+        var origSugar = townBase.State.Ports[seedTarget].SugarBonus;
+        var origGov = townBase.State.Ports[govTarget].Governor;
+        var origPop = townBase.State.Ports[setTarget].Population;
+
+        // Delivered branch
+        var delivered = Career.Load(GameData.Rules, townBase.Save(), "town-delivered");
+        var spanishShips = delivered.State.Vessels.Where(v => v.Nation == Nation.Spain && v.Trade == Trade.Merchant && delivered.RivalOf(v) is null).Take(3).ToArray();
+        void StageDispatch(Vessel v, string to, Consignment kind, string? nominee = null)
+        {
+            v.Lying = false;
+            v.To = to;
+            v.Way = [v.Position, GameData.Rules.Chart.Places[to]];
+            v.Along = v.Way.Zip(v.Way.Skip(1)).Sum(p => (p.First - p.Second).Length) + 100;
+            v.Dispatch = new Dispatch(to, kind, null, Recipient: Nation.Spain, GovernorNominee: nominee);
+        }
+        StageDispatch(spanishShips[0], seedTarget, Consignment.Seedlings);
+        StageDispatch(spanishShips[1], govTarget, Consignment.Governor, "Governor Navarro");
+        StageDispatch(spanishShips[2], setTarget, Consignment.Settlers);
+        delivered.Pass(0.2);
+        var deliveredReload = Career.Load(GameData.Rules, delivered.Save(), "town-delivered-reload");
+        Assert.InRange(deliveredReload.State.Ports[seedTarget].SugarBonus - origSugar, 0.44, 0.46);
+        Assert.Equal("Governor Navarro", deliveredReload.State.Ports[govTarget].Governor);
+        Assert.Equal(origPop + 110, deliveredReload.State.Ports[setTarget].Population);
+        Assert.Contains("sugar seedlings", deliveredReload.State.Ports[seedTarget].Tidings, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("new governor", deliveredReload.State.Ports[govTarget].Tidings, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("settlers", deliveredReload.State.Ports[setTarget].Tidings, StringComparison.OrdinalIgnoreCase);
+
+        // Intercepted branch: state stays unchanged and failed deliveries are logged + recorded overdue.
+        var intercepted = Career.Load(GameData.Rules, townBase.Save(), "town-intercepted");
+        var intShips = intercepted.State.Vessels.Where(v => v.Nation == Nation.Spain && v.Trade == Trade.Merchant && intercepted.RivalOf(v) is null).Take(3).ToArray();
+        var plans = new (Vessel Ship, string To, Consignment Kind, string? Nominee)[]
+        {
+            (intShips[0], seedTarget, Consignment.Seedlings, null),
+            (intShips[1], govTarget, Consignment.Governor, "Governor Navarro"),
+            (intShips[2], setTarget, Consignment.Settlers, null),
+        };
+        foreach (var (ship, to, kind, nominee) in plans)
+        {
+            ship.Lying = false;
+            ship.To = to;
+            ship.Dispatch = new Dispatch(to, kind, null, Recipient: Nation.Spain, GovernorNominee: nominee);
+            var hull = BringIntoView(intercepted, ship);
+            intercepted.Take(hull);
+            Assert.True(intercepted.DecidePrize(PrizeFate.Sink).Done);
+        }
+        Assert.Contains(intercepted.Log, l => l.Kind == LogKind.Sea && l.Text.Contains("sugar seedlings", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(intercepted.Log, l => l.Kind == LogKind.Sea && l.Text.Contains("new governor", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(intercepted.Log, l => l.Kind == LogKind.Sea && l.Text.Contains("settlers", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(origSugar, intercepted.State.Ports[seedTarget].SugarBonus);
+        Assert.Equal(origGov, intercepted.State.Ports[govTarget].Governor);
+        Assert.Equal(origPop, intercepted.State.Ports[setTarget].Population);
     }
 
     private static Ship BringIntoView(Career career, Vessel vessel)

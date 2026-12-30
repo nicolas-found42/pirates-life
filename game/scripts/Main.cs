@@ -98,11 +98,11 @@ public partial class Main : Control
         if (latest is not null) AddEntry(menuBox, $"Continue\n{latest.Name}", () => Continue(latest.Name));
         AddEntry(menuBox, "New career", () => sheets.Open(new NewCareerSheet()));
         if (latest is not null) AddEntry(menuBox, "Saved careers", () => sheets.Open(new SavesSheet()));
-        AddEntry(menuBox, "Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials()),
+        AddEntry(menuBox, "Try a ship\nStandalone sailing rehearsal · never changes a career save", () => Prototypes.Show(GetTree(), new SeaTrials()),
             "Standalone sailing rehearsal · never creates or changes a career save");
         AddEntry(menuBox, "Pirate-o-pedia", () => sheets.Open(new EncyclopediaSheet()));
         AddEntry(menuBox, "Options", () => sheets.Open(new OptionsSheet()));
-        AddEntry(menuBox, "Prototypes & development trials", () => sheets.Open(new PrototypesSheet()),
+        AddEntry(menuBox, "Prototypes & development trials\nStandalone rehearsals · never changes a career save", () => sheets.Open(new PrototypesSheet()),
             "Standalone sailing, gunnery and boarding rehearsals · never changes a career save");
         AddEntry(menuBox, "Retirement roll", () => sheets.Open(new CareerRollSheet()));
         AddEntry(menuBox, "Credits", () => sheets.Open(new CreditsSheet()));
