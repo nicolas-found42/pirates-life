@@ -31,6 +31,12 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
     {
         Coach("cover", "Pick a disguise, crossing time and route to slip into a closed harbour. Compare recognition risk before committing, or stay at sea.");
         Write(Career.HarbourTerms(harbour), 19);
+        if (Career.AssaultAt(harbour) is { } brief)
+        {
+            var battery = brief.Fort > 0 ? $"Battery {brief.Fort}/100" : "Battery silent";
+            var readiness = brief.EntryBlocked is { } why ? $" · {why}" : "";
+            Write($"Defences: {brief.Garrison} garrison · {battery} · {brief.LandableCrew} ready (fixed min {OnTheAccount.Sim.Career.MinimumLandingHands} spare){readiness}", 17, Ui.Faded);
+        }
         if (Career.ClosedHarbour is not null)
         {
             Choice("Merchant with false papers\nBuy up to three tons of provisions and reach tavern leads in The Good Intent account. The watch checks papers by day.", () => Pick(ShoreCover.Merchant));
@@ -39,7 +45,12 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             Choice("Run cargo ashore by boat\nDeal with a buyer out of sight of the harbour watch.", () => Pile.Open(new SmugglingSheet(Stage)));
         }
         if (Stage.FortHere is { } port && port == harbour)
-            Choice("Survey the harbour defences\nSee landable hands, the garrison and any restrictions on an assault.", () => Pile.Open(new FortSheet(Stage, port)));
+        {
+            var summary = Career.AssaultAt(port) is { } assault
+                ? $"{assault.Garrison} defenders · {(assault.Fort > 0 ? $"Battery {assault.Fort}/100 (sea bombardment or overland march)" : assault.EntryBlocked is null ? "Battery silent (ready to plan landing)" : "Battery silent (landing blocked — see survey)")} · {assault.LandableCrew}/{OnTheAccount.Sim.Career.MinimumLandingHands} hands."
+                : "See landable hands, the garrison and any restrictions on an assault.";
+            Choice($"Survey the harbour defences\n{summary}", () => Pile.Open(new FortSheet(Stage, port)));
+        }
         Choice("Stay at sea", Back);
     }
 

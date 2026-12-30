@@ -21,6 +21,7 @@ internal static partial class Program
         PracticeField();
         CampaignLandings();
         ShoreApproaches();
+        ActionAudit242To248();
         BoardingOrders();
         FaceOffs();
         Fugitives();

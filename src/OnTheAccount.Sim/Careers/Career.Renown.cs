@@ -14,11 +14,17 @@ public sealed partial class Career
     /// <summary>True under the flag of a nation that never gave you leave to fly it.</summary>
     public bool FalseColours => State.Flag.Kind == Colours.Nation && With(State.Flag.Nation).Rank == 0;
 
-    private void SpreadFear(double points, string why)
+    private double FearAfter(double points)
     {
         var before = State.Renown.Fear;
         // The first stories do the most.
-        State.Renown.Fear = Math.Clamp(before + (points > 0 ? points * (1.2 - before / 100) : points), 0, 100);
+        return Math.Clamp(before + (points > 0 ? points * (1.2 - before / 100) : points), 0, 100);
+    }
+
+    private void SpreadFear(double points, string why)
+    {
+        var before = State.Renown.Fear;
+        State.Renown.Fear = FearAfter(points);
         if (Math.Abs(points) >= 2) Note(LogKind.Name, $"{(points > 0 ? "They fear you more" : "They fear you less")}. {why}.", $"fear {before:0} to {State.Renown.Fear:0} of 100");
     }
 

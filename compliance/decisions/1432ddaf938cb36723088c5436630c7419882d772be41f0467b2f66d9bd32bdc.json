@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified deterministic simulation probes in ActionAudit242To248.cs confirming absent artillery (max range 3), absent grenadoes, ranged-2 allied guides without separate melee scouts, flat drill board without elevation, deterministic melee independent of career difficulty, and uniform Militia/Watch/Horse defence across regional ports, plus 17 passing xUnit tests in ActionAudit242To248Tests.cs with targeted negative controls across #242-#248.",
+  "files": [
+    "actions.json",
+    "fixtures.json"
+  ],
+  "issue": 242,
+  "reason": "Close the six portable simulation Action audit records for #246-#248 (ACN-047, ACN-049, ACN-050, ACN-056, ACN-065, ACN-154) in tests/ActionCompliance/ActionAudit242To248.cs and add regression controls for exact transfer standing preview/settlement (#244 ACN-016) and two-way cavalry pursuit (#248 ACN-046). Retire only those six measured IDs from compliance/outstanding.json while preserving the four rendered-only Scene records (ACN-001, ACN-028, ACN-029, ACN-041) and all existing exceptions unchanged."
+}

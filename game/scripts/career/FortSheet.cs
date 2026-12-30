@@ -28,8 +28,12 @@ public partial class FortSheet(CareerStage stage, string port) : CareerSheet(sta
             "The battery is silent. Steer to the anchorage before sending the landing party.", 16, Ui.Faded);
         Rule();
         Write($"{brief.Garrison} in the garrison   ·   {brief.LandableCrew} ready to land", 21);
+        Write($"Fixed landing floor: {OnTheAccount.Sim.Career.MinimumLandingHands} spare hands beyond sailing crews (nearby active prizes contribute spare hands only).", 16, Ui.Faded);
         Write(brief.Fort <= 0 ? "Battery silenced." : $"Battery {brief.Fort}/100. {brief.Weakness}", 18, brief.Fort <= 0 ? Ui.Green : Ui.Ink);
-        if (brief.Plans) Write("Your pilot has marked the passages through the walls.", 17, Ui.Green);
+        if (brief.TruceActive) Write("Blocked by an active truce (separate from the 90-day raid guard).", 17, Ui.Red);
+        if (brief.DaysUntilSafeToRaid > 0) Write($"Town guard active after your last assault · {brief.DaysUntilSafeToRaid} days left of the {OnTheAccount.Sim.Career.AssaultRecoveryDays}-day lock.", 17, Ui.Red);
+        else if (brief.Readiness < 0.99) Write("No player raid lock active (recent autonomous raids or supply losses do not bar your attack).", 16, Ui.Faded);
+        if (brief.Plans) Write("Harbour plans in hand (+16% wall assault strength).", 17, Ui.Green);
         if (Figures)
         {
             Write($"Readiness {brief.Readiness:P0}   ·   Treasury {brief.TownFunds:N0} pesos", 16, Ui.Faded);
@@ -38,21 +42,26 @@ public partial class FortSheet(CareerStage stage, string port) : CareerSheet(sta
         }
 
         if (!brief.Plans)
-            Choice($"Buy harbour plans · {brief.PlansPrice:N0} pesos\nThe pilot can show you where to send the men.", () => Say(Career.BuyAssaultPlans(port), "stamp"), brief.PlansBlocked);
+            Choice($"Buy harbour plans · {brief.PlansPrice:N0} pesos\nAdds +16% wall assault strength on landing (quote scales 150–1,200 pesos with fort and garrison).", () => Say(Career.BuyAssaultPlans(port), "stamp"), brief.PlansBlocked);
 
         if (Career.State.InPort is null)
         {
             Rule();
             var title = brief.Fort > 0 ? "Engage the harbour battery" : "Send the landing party";
-            var note = brief.Fort > 0 ? $"Open fire on {Career.Of(brief.Nation)}. You can break off at sea." : "Divide the men between the walls, treasury and retreat.";
+            var note = brief.Fort > 0 ? $"Open fire on {Career.Of(brief.Nation)}. Visible firing arc; you can break off at sea." : "Preview wall, treasury and retreat shares before committing.";
             Choice($"{title}\n{note}", () => Pile.Open(new FortCommitSheet(Stage, port)), brief.EntryBlocked);
         }
 
         if (Career.AtSea && Career.ShoreNearby)
-            Choice("Sound the shore for a landward route", () => Pile.Open(new ShoreWalkSheet(Stage)));
+        {
+            var landNote = brief.Fort > 0
+                ? "Overland march bypasses sea bombardment for +6 hours and +18% resistance while the battery stands."
+                : "Overland march adds 6 hours; garrisons of 12 or fewer can be demanded at the gate.";
+            Choice($"Sound the shore for a landward route\n{landNote}", () => Pile.Open(new ShoreWalkSheet(Stage)));
+        }
         if (brief.Fort == 0)
-            Choice("Rehearse the landing on the chart\nCompare formation tactics without committing men or stores.", () => Pile.Open(new TownDrillSheet(Stage, port, brief)),
-                brief.LandableCrew < 18 ? "Spare at least 18 hands to plan a landing." : null);
+            Choice("Rehearse the landing on the chart\nTabletop practice only — compares formations without spending hands, time or settling the town.", () => Pile.Open(new TownDrillSheet(Stage, port, brief)),
+                brief.LandableCrew < OnTheAccount.Sim.Career.MinimumLandingHands ? $"Spare at least {OnTheAccount.Sim.Career.MinimumLandingHands} hands to plan a landing." : null);
         Choice("Close the survey", Back);
         Foot.Say("Enter  choose      [detail]  figures      Esc  close", "D-pad  move      {A}  choose      [detail]  figures      {B}  close");
     }
