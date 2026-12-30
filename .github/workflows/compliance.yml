@@ -2,7 +2,7 @@ name: Behavioral compliance
 
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
   pull_request:
   merge_group:
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
       - name: Check each introduced commit and the resulting tree
         if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         env:
-          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: tools/compliance revisions "$BEFORE" "$GITHUB_SHA" --output TestResults/commits
       - name: Extended careers and deterministic comparisons
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

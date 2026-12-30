@@ -7,6 +7,7 @@ import struct
 import subprocess
 from pathlib import Path
 
+import build_cache
 import market_news
 import signup
 import speech
@@ -63,21 +64,15 @@ def run(root, args, timeout=90):
 
 def simulation(root, output):
     path = output / "content-runtime.json"
+    assembly = build_cache.ensure_built(
+        root,
+        "content",
+        "tests/ContentCompliance/ContentCompliance.csproj",
+        output=output,
+    )
     run(
         root,
-        [
-            "dotnet",
-            "run",
-            "--project",
-            "tests/ContentCompliance",
-            "--no-launch-profile",
-            # Portable and rendered checks can build the same Sim project concurrently.
-            "--artifacts-path",
-            str(output / "content-build"),
-            "--",
-            "game/data",
-            str(path),
-        ],
+        ["dotnet", str(assembly), "game/data", str(path)],
         timeout=150,
     )
     result = json.loads(path.read_text(encoding="utf-8"))

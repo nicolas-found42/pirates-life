@@ -52,9 +52,19 @@ def parser():
                 run.add_argument(
                     "--pre-push", action="store_true", help="test HEAD against its upstream or the audit base"
                 )
+                p.add_argument(
+                    "--force-cold",
+                    action="store_true",
+                    help="bypass default-branch ancestry exclusion, commit receipts and build cache",
+                )
         elif cmd == "revisions":
             p.add_argument("before")
             p.add_argument("after")
+            p.add_argument(
+                "--force-cold",
+                action="store_true",
+                help="bypass default-branch ancestry exclusion, commit receipts and build cache",
+            )
         elif cmd == "report":
             p.add_argument("--github", action="store_true")
         elif cmd == "candidate":
@@ -96,7 +106,7 @@ def run_checks(args, cat, output):
                 case["evidence"] = evidence[case["id"]]
         return cases
 
-    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, min(len(suites), os.cpu_count() or 1))) as pool:
         running = {name: pool.submit(execute, name) for name in suites}
         for suite, future in running.items():
             try:
@@ -154,15 +164,17 @@ def main():
             "Git snapshots always check every portable suite",
         )
         if args.staged:
-            return revisions.staged(ROOT)
-        return revisions.local_push(ROOT)
+            return revisions.staged(ROOT, force_cold=args.force_cold)
+        return revisions.local_push(ROOT, force_cold=args.force_cold)
     if name in ("install", "staged", "watch"):
         return getattr(revisions, name)(ROOT)
     if name == "pre-push":
         return revisions.pre_push(ROOT, args.remote)
     output = args.output.resolve() if hasattr(args, "output") else None
     if name == "revisions":
-        return revisions.revisions(ROOT, args.before, args.after, output)
+        return revisions.revisions(ROOT, args.before, args.after, output, force_cold=args.force_cold)
+    if name == "check" and args.force_cold:
+        os.environ["COMPLIANCE_FORCE_COLD"] = "1"
     cat = Catalog(ROOT)
     if name == "report":
         data = load(output / "results.json")

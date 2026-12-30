@@ -11,6 +11,8 @@ import struct
 import subprocess
 import sys
 
+import build_cache
+
 
 OPTIONS = json.dumps({"teaching": False, "calmCamera": True, "commandKeypad": True})
 PNG_HEADER = struct.Struct(">8sI4sII")
@@ -259,8 +261,13 @@ def observe(root: Path, output: Path):
     rendered = output / "rendered"
     rendered.mkdir()
     fixtures = rendered / "fixtures"
-    run(root, ["dotnet", "run", "--project", "tools/gameplay-probes/Fixtures.csproj", "--",
-               str(root / "game" / "data"), str(fixtures)], rendered / "fixtures.log")
+    assembly = build_cache.ensure_built(
+        root,
+        "fixtures",
+        "tools/gameplay-probes/Fixtures.csproj",
+        output=rendered,
+    )
+    run(root, ["dotnet", str(assembly), str(root / "game" / "data"), str(fixtures)], rendered / "fixtures.log")
     yield from amnesty(root, rendered, fixtures)
     yield from journal_and_controls(root, rendered, fixtures)
     frames = capture(root, rendered, fixtures, "shared-helm", "journal",

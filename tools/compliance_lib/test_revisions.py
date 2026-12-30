@@ -284,6 +284,88 @@ class RevisionsTests(unittest.TestCase):
         revisions.install(self.root)
         self.assertEqual(self.git("config", "--get", "core.hooksPath").stdout.strip(), ".githooks")
 
+    def test_new_branch_excludes_verified_origin_main_unless_force_cold(self):
+        first = self.framework()
+        (self.root / "state with spaces").write_text("main-tip\n")
+        main_tip = self.commit("merged on main")
+        self.git("update-ref", "refs/remotes/origin/main", main_tip)
+
+        self.git("checkout", "-b", "feature", main_tip)
+        (self.root / "state with spaces").write_text("branch-work\n")
+        branch_commit = self.commit("branch commit")
+
+        # Default new-branch push (old=0*40) excludes origin/main ancestry and checks only branch_commit.
+        self.assertEqual(
+            revisions._introduced(self.root, "0" * 40, branch_commit, remote="origin", dest_ref="refs/heads/feature"),
+            [branch_commit],
+        )
+        # Pushing a branch sitting at origin/main introduces zero new commits.
+        self.assertEqual(
+            revisions._introduced(self.root, "0" * 40, main_tip, remote="origin", dest_ref="refs/heads/feature"),
+            [],
+        )
+        # Force-cold replays back to BASELINE.
+        self.assertEqual(
+            revisions._introduced(
+                self.root, "0" * 40, branch_commit, remote="origin", dest_ref="refs/heads/feature", force_cold=True
+            ),
+            [first, main_tip, branch_commit],
+        )
+        # Pushing directly to refs/heads/main never excludes origin/main when before is zero.
+        self.assertEqual(
+            revisions._introduced(self.root, "0" * 40, main_tip, remote="origin", dest_ref="refs/heads/main"),
+            [first, main_tip],
+        )
+
+    def test_verified_commit_receipts_reuse_invalidate_and_respect_force_cold(self):
+        runner = RUNNER + '\nimport json\n(output / "results.json").write_text(json.dumps({"gate": "PASSED"}))\n'
+        tools = self.root / "tools"
+        tools.mkdir()
+        (tools / "compliance").write_text(runner)
+        (self.root / "state with spaces").write_text("good\n")
+        first = self.commit("verified commit")
+        out1 = self.directory / "out1"
+        out2 = self.directory / "out2"
+        out3 = self.directory / "out3"
+        out4 = self.directory / "out4"
+
+        with (
+            patch.dict(os.environ, {"CI": ""}),
+            patch.object(revisions, "_toolchain_fingerprint", return_value={"python": "3.13.0", "platform": "darwin", "dotnet": "10.0.100"}),
+            patch.object(revisions, "_check", wraps=revisions._check) as check_spy,
+        ):
+            revisions.revisions(self.root, self.baseline, first, out1)
+            self.assertEqual(check_spy.call_count, 1)
+
+            # Identical commit reuses the verified receipt without re-running _check.
+            revisions.revisions(self.root, self.baseline, first, out2)
+            self.assertEqual(check_spy.call_count, 1)
+
+            # Force-cold bypasses the receipt and re-runs _check.
+            revisions.revisions(self.root, self.baseline, first, out3, force_cold=True)
+            self.assertEqual(check_spy.call_count, 2)
+
+            # Tampering with a receipt invalidates it and forces a fresh run.
+            receipt_files = list((self.root / revisions.LOCAL_REPORTS / "receipts").glob("*.json"))
+            self.assertEqual(len(receipt_files), 1)
+            receipt_files[0].write_text('{"payload": {}, "digest": "bad"}\n', encoding="utf-8")
+            revisions.revisions(self.root, self.baseline, first, out4)
+            self.assertEqual(check_spy.call_count, 3)
+
+            # Merge commits never reuse receipts.
+            self.git("checkout", "-b", "side", first)
+            (self.root / "side.txt").write_text("side\n")
+            side = self.commit("side commit")
+            self.git("checkout", "main")
+            (self.root / "main.txt").write_text("main\n")
+            main_two = self.commit("main two")
+            self.git("merge", "--no-ff", side, "-m", "merge side")
+            merge_sha = self.git("rev-parse", "HEAD").stdout.strip()
+            revisions.revisions(self.root, main_two, merge_sha, self.directory / "out5")
+            calls_after_first_merge = check_spy.call_count
+            revisions.revisions(self.root, main_two, merge_sha, self.directory / "out6")
+            self.assertEqual(check_spy.call_count, calls_after_first_merge + 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,26 +4,22 @@ import json
 import subprocess
 from pathlib import Path
 
+import build_cache
+
 
 def observe(root: Path, output: Path):
     output.mkdir(parents=True, exist_ok=True)
     results = output / "actions.json"
-    project = root / "tests/ActionCompliance/ActionCompliance.csproj"
-    if not project.is_file():
-        raise FileNotFoundError(project)
+    assembly = build_cache.ensure_built(
+        root,
+        "actions",
+        "tests/ActionCompliance/ActionCompliance.csproj",
+        output=output,
+        extra_files=("tests/OnTheAccount.Tests/GameData.cs",),
+        copy_game_data=True,
+    )
     subprocess.run(
-        [
-            "dotnet",
-            "run",
-            "--project",
-            str(project),
-            "--configuration",
-            "Release",
-            "--artifacts-path",
-            str(output / "action-build"),
-            "--",
-            str(results),
-        ],
+        ["dotnet", str(assembly), str(results)],
         cwd=root,
         check=True,
     )
