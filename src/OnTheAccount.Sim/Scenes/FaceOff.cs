@@ -60,6 +60,18 @@ public sealed class FaceOff : IScene<FaceOffResult>
 
     public bool Practice => situation.Practice;
     public string Title => situation.Practice ? $"Practice bout · {situation.Opponent}" : $"Face-off with {situation.Opponent}";
+    public string Opponent => situation.Opponent;
+    public FaceOffTemperament Temperament => situation.Temperament;
+    public bool Known => situation.Known;
+    public double Advantage => situation.Advantage;
+    public double DifficultyPressure => situation.DifficultyPressure;
+    public int SwordTier => situation.SwordTier;
+    public int PistolTier => situation.PistolTier;
+    public int ArmorTier => situation.ArmorTier;
+    public int JacketTier => situation.JacketTier;
+    public FaceOffApproach? LastApproach => last;
+    public int Repetitions => repetitions;
+    public bool Wounded => wounded;
     public SceneStep? Now { get; private set; }
     public FaceOffResult? Result { get; private set; }
     public int Won { get; private set; }
@@ -88,13 +100,14 @@ public sealed class FaceOff : IScene<FaceOffResult>
             Edge(situation.Temperament, first) == FaceOffEdge.Strong && edge == FaceOffEdge.Even;
     }
 
-    private double Chance(FaceOffApproach approach)
+    private double RawChance(FaceOffApproach approach)
     {
-        if (Proven(approach)) return 1;
         var edge = Edge(situation.Temperament, approach) switch { FaceOffEdge.Weak => .31, FaceOffEdge.Strong => .73, _ => .52 };
-        return Math.Clamp(edge + Math.Clamp(situation.Advantage, -.19, .19) - RepetitionCost(approach)
-            + BluffBonus(approach) + Sword(approach) + Pistol(approach) + Jacket(approach) - situation.DifficultyPressure, .07, .95);
+        return edge + Math.Clamp(situation.Advantage, -.19, .19) - RepetitionCost(approach)
+            + BluffBonus(approach) + Sword(approach) + Pistol(approach) + Jacket(approach) - situation.DifficultyPressure;
     }
+
+    private double Chance(FaceOffApproach approach) => Proven(approach) ? 1 : Math.Clamp(RawChance(approach), .07, .95);
 
     private bool FirstExchange => Won + Lost == 0;
     private double Sword(FaceOffApproach approach) => approach == FaceOffApproach.Strike ? .05 * situation.SwordTier : 0;
@@ -119,7 +132,7 @@ public sealed class FaceOff : IScene<FaceOffResult>
             if (Sword(approach) > 0) detail += $" Blade +{Sword(approach):0%}.";
             if (Pistol(approach) > 0) detail += $" Personal pistol +{Pistol(approach):0%} for this opening only.";
             if (Jacket(approach) > 0) detail += $" Jacket +{Jacket(approach):0%} for changing approach.";
-            if (approach == FaceOffApproach.Strike && situation.ArmorTier > 0)
+            if (approach == FaceOffApproach.Strike && situation.ArmorTier > 0 && !situation.Practice)
                 detail += $" Armor has a {situation.ArmorTier * 25}% chance to prevent a wound on a lost Strike.";
             if (situation.Known)
                 detail += Edge(situation.Temperament, approach) switch
@@ -134,7 +147,15 @@ public sealed class FaceOff : IScene<FaceOffResult>
             if (repeat > 0) detail += " They are watching for that move now.";
             var workings = situation.Known ? $"{situation.Temperament} · {Edge(situation.Temperament, approach).ToString().ToLowerInvariant()} approach · position {situation.Advantage:+0%;-0%;0%} · repetition −{repeat:0%}." : null;
             if (workings is not null && BluffBonus(approach) > 0) workings += $" Cunning +{BluffBonus(approach):0%}.";
+            if (workings is not null && Sword(approach) > 0) workings += $" Blade +{Sword(approach):0%}.";
+            if (workings is not null && Pistol(approach) > 0) workings += $" Pistol +{Pistol(approach):0%} (opening only).";
+            if (workings is not null && Jacket(approach) > 0) workings += $" Jacket +{Jacket(approach):0%} (switch).";
             if (workings is not null && situation.DifficultyPressure != 0) workings += $" Difficulty {-situation.DifficultyPressure:+0%;-0%;0%}.";
+            if (workings is not null)
+            {
+                var raw = RawChance(approach);
+                if (raw < .07 || raw > .95) workings += " Clamped to 7%–95%.";
+            }
             return new SceneChoice(approach.ToString().ToLowerInvariant(), label, detail, situation.Known ? Chance(approach) : null, workings);
         }).ToArray();
         return new SceneStep($"Exchange {Won + Lost + 1} · {Won} to {Lost}", story, choices);
@@ -212,7 +233,7 @@ public sealed class FaceOff : IScene<FaceOffResult>
             new("capture", "Take them alive", "Take their ship as a prize and keep the captain under guard."),
             new("death", "Finish the fight", "The captain dies. Their ship is still yours to deal with."),
             new("deal", "Let them sail on your terms", "Leave their ship and cargo alone in exchange for goodwill.", Closed: situation.NoDeal),
-            new("release", "Let them sail without terms", "Spare the captain, ship and cargo. No pact, prize or reward."),
+            new("release", "Let them sail without terms", "Spare the captain, ship and cargo. No prize, pact or standing change; they keep clear for 7 days."),
         ]);
     }
 

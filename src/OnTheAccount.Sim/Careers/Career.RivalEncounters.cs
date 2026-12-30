@@ -37,6 +37,15 @@ public sealed partial class Career
 
     public RivalIntel? RivalIntel(Rival rival) => rival.Encounters.Intel;
 
+    public static string TemperamentBrief(FaceOffTemperament temperament) => temperament switch
+    {
+        FaceOffTemperament.Proud => "Face-off opening: Bluff is strong, Bargain is weak (odds still depend on position, gear and repetition — never guaranteed).",
+        FaceOffTemperament.Cautious => "Face-off opening: Bargain is strong, Strike is weak (odds still depend on position, gear and repetition — never guaranteed).",
+        FaceOffTemperament.Desperate => "Face-off opening: Bargain is strong, Bluff is weak (odds still depend on position, gear and repetition — never guaranteed).",
+        FaceOffTemperament.Calculating => "Face-off opening: Strike is strong, Bluff is weak (odds still depend on position, gear and repetition — never guaranteed).",
+        _ => "Face-off opening: Bluff is strong, Strike is weak (odds still depend on position, gear and repetition — never guaranteed).",
+    };
+
     public IEnumerable<RivalChronicle> RivalStories(Rival rival) =>
         State.RivalChronicle.Where(e => e.RivalId == rival.Id && e.Day <= rival.Encounters.StoriesThrough);
 
@@ -365,6 +374,8 @@ public sealed partial class Career
 
     private void LetRivalSail(Ship ship, Vessel vessel)
     {
+        if (pendingSpoilsOutcome is { } pending && pending.VesselId == vessel.Id)
+            pendingSpoilsOutcome = null;
         ship.Fate = Fate.Afloat;
         vessel.Doubt = double.MaxValue;
         vessel.Spared = true;

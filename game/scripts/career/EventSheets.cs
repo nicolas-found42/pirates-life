@@ -30,11 +30,11 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
         _ => 0,
     };
 
+    private ConfrontationBrief Brief => Career.ConfrontationSummary(scene);
     private bool OnDeck => scene is Boarding or Repel;
     protected override string? Picture => scene is FaceOff { Practice: true } ? "scenes/governor.jpg"
         : scene.Title switch { "Marooned" => "scenes/marooned.jpg", "Taken prisoner" => "scenes/jail.jpg", "The crew comes aft" => "scenes/divide.jpg", _ => null };
-    protected override string? Portrait => scene is FaceOff { Practice: true } ? "captain_cautious"
-        : scene.Title switch { "Taken prisoner" => "jailer", "The crew comes aft" => "quartermaster", "Marooned" or "Taking the town" => null, _ => FoeCaptain() };
+    protected override string? Portrait => Brief.PortraitKey;
     protected override string Title => scene.Now?.Heading ?? scene.Title;
     private int? previousEdge;
 
@@ -54,25 +54,13 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override string Subtitle => scene switch
     {
-        Boarding b => $"{b.Title} · {b.Across} across · {b.Reserve} in reserve · {b.TheirMen} defending · Rounds {b.RoundsWon}–{b.RoundsLost}",
-        Repel r => $"Your deck · {r.Title} · Your men {r.YourMen} · Theirs {r.TheirMen} · Rounds {r.RoundsWon}–{r.RoundsLost}",
-        FaceOff f => $"{f.Title} · Exchanges {f.Won}–{f.Lost}",
+        Boarding b => $"{b.Title} · {b.Across} across · {b.Reserve} in reserve · {b.TheirMen} defending · Lost {b.YourLosses}/{b.TheirLosses} · Rounds {b.RoundsWon}–{b.RoundsLost} (first to {b.RoundsToWin})",
+        Repel r => $"Your deck · {r.Title} · Your men {r.YourMen} · Theirs {r.TheirMen} · Lost {r.YourLosses}/{r.TheirLosses} · Rounds {r.RoundsWon}–{r.RoundsLost} (first to {r.RoundsToWin})",
+        FaceOff f => $"{f.Title} · Exchanges {f.Won}–{f.Lost} (first to 2) · Position {f.Advantage:+0%;-0%;0%}",
         _ => scene.Title,
     };
     protected override bool CanGoBack => false;
     protected override (float Left, float Right) Place => (OnDeck ? 0.52f : scene.Title == "Taking the town" ? 0.42f : 0.47f, 0.975f);
-
-    private string? FoeCaptain()
-    {
-        if (Career.FacingSubscriber is { } subscriber)
-            return subscriber switch
-            {
-                Subscriber.Insurer => "merchant", Subscriber.Silver => "captain_proud",
-                Subscriber.Banker => "captain_cautious", Subscriber.Paymaster => "captain_wily", _ => "captain_ruthless",
-            };
-        var her = Career.World.Ships.Where(s => Career.VesselOf(s) is not null).MinBy(Stage.Gap);
-        return her is null ? null : $"captain_{Career.VesselOf(her)!.Temper switch { "hunter" => "ruthless", var temper => temper }}";
-    }
 
     public override void Back() => Pile.Open(new PauseSheet(Stage));
 
@@ -81,6 +69,11 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
         if (scene.Now is not { } now) return;
         // A press meant for the guns mustn't choose something.
         if (ready == 0) ready = Time.GetTicksMsec() + 600;
+        var brief = Brief;
+        if (scene is FaceOff { Practice: true } || scene is FaceOff && Career.FacingSubscriber is not null)
+            Write($"Venue · {EncounterVenue}", 16, Ui.Faded);
+        else if (brief.Venue is { } venue)
+            Write(brief.Light is { } light ? $"{venue} · {light}" : venue, 17, Ui.Soft);
         if (scene is Boarding or Repel or FaceOff)
         {
             var edge = Edge;
@@ -90,11 +83,21 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
                 : "Advantage: evenly matched";
             if (swung)
                 stance += edge > previousEdge ? " (momentum shifted your way)" : " (reversal — momentum turned against you)";
-            Write($"Venue · {EncounterVenue}", 16, Ui.Faded);
+            Write(brief.PortraitCaption, 15, Ui.Faded);
+            Write(brief.KitSummary, 16, brief.HasUpgradedKit ? Ui.Green : Ui.Faded);
             Write(stance, 17, edge > 0 ? Ui.Green : edge < 0 ? Ui.Red : Ui.Soft);
         }
+        if (scene is Boarding board)
+        {
+            var coverTag = board.IsCovered
+                ? $"Retreat covered ({board.Reserve}/{board.CoverRequired} reserve)"
+                : $"Retreat UNCOVERED ({board.Reserve}/{board.CoverRequired} reserve needed)";
+            var loneTag = (board.Across == 1 ? " · Last hand across!" : "")
+                + (board.TheirMen == 1 ? " · Last defender standing!" : "");
+            Write($"Clock paused while ordering · {coverTag}{loneTag}", 15, board.IsCovered ? Ui.Faded : Ui.Red);
+        }
         Write(now.Story, 20);
-        if (OnDeck) Coach("boarding", "Compare your party with the defenders. Keep some hands in reserve to reinforce the boarding or recover if you break away.");
+        if (OnDeck) Coach("boarding", "Compare your party with the defenders. Keep at least 30% in reserve to cover a retreat or reinforce after the rush.");
         for (var i = 0; i < now.Choices.Count; i++)
         {
             var choice = now.Choices[i];
@@ -135,8 +138,10 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
 
         if (scene is Boarding { Result: { } result })
             Stage.TellShoreOutcome(string.Join(" ", result.Story.TakeLast(2)));
-        else if (scene is Repel { Result: { } repelResult } && Career.Spoils is null)
-            Stage.TellShoreOutcome(string.Join(" ", repelResult.Story.TakeLast(1)));
+        else if (scene is Repel { Result: { End: RepelEnd.CutFree or RepelEnd.ThrownBack } repelResult })
+            Stage.TellShoreOutcome(string.Join(" ", repelResult.Story.TakeLast(2)));
+        else if (scene is Repel { Result: { } otherRepel } && Career.Spoils is null)
+            Stage.TellShoreOutcome(string.Join(" ", otherRepel.Story.TakeLast(1)));
         else if (scene is FaceOff { Result: { } faceOff } && Career.Spoils is null && subscriber is null)
             Stage.TellShoreOutcome(faceOff.End switch
             {
@@ -248,6 +253,8 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         if (Career.Spoils is null) return;
+        if (Spoils.Outcome is { } outcome)
+            Write(outcome, 17, Ui.Green);
         if (Spoils.RivalPrize)
             Write("This share comes from money aboard the prize. The rival's fortune ashore stays ashore.", 16, Ui.Faded);
         foreach (var nation in Career.Crowns.Where(n => Career.With(n).Rank == 0 && Career.AtWar(n, Spoils.Nation)))

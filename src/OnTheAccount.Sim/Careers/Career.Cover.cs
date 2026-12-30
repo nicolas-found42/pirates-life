@@ -28,6 +28,55 @@ public sealed partial class Career
         _ => 0,
     };
 
+    public static IReadOnlyList<CoverDoor> CoverDoors(ShoreCover guise) => guise switch
+    {
+        ShoreCover.Merchant =>
+        [
+            new("Merchant", true, "Buy up to 3 t of provisions"),
+            new("Tavern", true, "One report & Good Intent tavern leads"),
+            new("Governor", false, "Requires Envoy cover"),
+            new("Harbour pilot", false, "Requires Fisherman cover"),
+        ],
+        ShoreCover.Fisherman =>
+        [
+            new("Tavern", true, "One report & Good Intent tavern leads"),
+            new("Harbour pilot", true, "One harbour report & contacts"),
+            new("Governor", false, "Requires Envoy cover"),
+            new("Merchant", false, "Requires Merchant cover"),
+        ],
+        _ =>
+        [
+            new("Governor", true, "War news, one report & Good Intent governor leads"),
+            new("Tavern", false, "Requires Merchant or Fisherman cover"),
+            new("Merchant", false, "Requires Merchant cover"),
+            new("Harbour pilot", false, "Requires Fisherman cover"),
+        ],
+    };
+
+    public CoverGuidance? DescribeCover(ShoreCover guise, ShoreWatch watch, ShoreBribe bribe, ShorePassage passage = ShorePassage.Quay)
+    {
+        if (PlanCover(guise, watch, bribe, passage) is not { } plan) return null;
+        var town = State.Ports[plan.Harbour];
+        var band = plan.Exposure switch
+        {
+            < .20 => "LOW",
+            < .40 => "MODERATE",
+            < .60 => "HIGH",
+            _ => "SEVERE",
+        };
+        var watchful = Math.Min(.24, town.Fort / 700.0 + town.Garrison / 6000.0 + town.Inspection * .012);
+        var watchSummary = $"Risk band: {band} ({plan.Exposure:P1}, bounds 5%–85%) · Garrison {town.Garrison}, fort {town.Fort}, inspection {town.Inspection} (watchfulness +{watchful:P1}, max +24%) · Difficulty {State.Difficulty} ({DifficultyPressure:+0.#%;-0.#%;0%}).";
+        var laneDelta = watch == ShoreWatch.Night ? "−11 pts at night" : "−6 pts by day";
+        var routePreview = passage == ShorePassage.BackLane
+            ? $"Back lane active ({laneDelta}, +6 hours vs quay). Planning route — no mid-street hide, wall climb or sentry knockout."
+            : $"Quay active (fastest route). Switching to the back lane trims exposure ({laneDelta}) for +6 hours.";
+        const string commitRule = "Committing rolls exposure once immediately (no mid-street evasion if seen) and raises harbour inspection by +2.";
+        var discoveryRule = guise == ShoreCover.Envoy
+            ? "If discovered (Envoy): immediate arrest, +3 extra inspection (+5 total), −8 standing, 420-peso ransom, 56 days jail (240 seized), −20% harder escape run."
+            : "If discovered (Merchant/Fisherman): immediate arrest, +3 extra inspection (+5 total), −4 standing, 180-peso ransom, 28 days jail (90 seized); one escape run offered (back-lane relief waits 6h for +14%).";
+        const string exitHint = "[Exit] Choose 'Slip back to the ship' (or press Esc) to leave once ashore and return straight to sea.";
+        return new CoverGuidance(band, watchSummary, routePreview, commitRule, discoveryRule, CoverDoors(guise), exitHint);
+    }
     public bool CanVisitUnderCover(Giver giver) => cover is { Arrest: null } visit && (visit.Guise, giver) switch
     {
         (ShoreCover.Merchant, Giver.Merchant or Giver.Tavern) => true,

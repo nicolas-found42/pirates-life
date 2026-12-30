@@ -27,19 +27,28 @@ public sealed class Repel : IScene<RepelResult>
     private readonly SimRandom random;
     private int yourLosses, theirLosses, tries;
 
-    public Repel(string enemy, BoardingSide yours, BoardingSide theirs, BoardingTuning tuning, ulong seed, string? leader = null)
+    public Repel(string enemy, BoardingSide yours, BoardingSide theirs, BoardingTuning tuning, ulong seed,
+        string? leader = null, string? venue = null, string? light = null)
     {
         (this.yours, this.theirs, this.tuning, random) = (yours, theirs, tuning, new SimRandom(seed));
-        (Title, YourMen, TheirMen) = ($"Boarders from the {enemy}", yours.Crew, theirs.Crew);
+        (Title, Venue, Light, YourMen, TheirMen) = ($"Boarders from the {enemy}", venue, light, yours.Crew, theirs.Crew);
         var lead = string.IsNullOrWhiteSpace(leader) ? "" : $" {leader} leads them over the side.";
-        Now = Face($"Grapples come over the rail, and {TheirMen} men behind them.{lead} You have {YourMen}.");
+        Now = Face($"Grapples come over the rail, and {TheirMen} men behind them.{lead} You have {YourMen}. Win {tuning.RoundsToWin} rounds or clear the deck to throw them back.");
     }
 
     public string Title { get; }
+    public string? Venue { get; }
+    public string? Light { get; }
     public SceneStep? Now { get; private set; }
     public RepelResult? Result { get; private set; }
+    public int StartingYours => yours.Crew;
+    public int StartingTheirs => theirs.Crew;
     public int YourMen { get; private set; }
     public int TheirMen { get; private set; }
+    public int YourLosses => yourLosses;
+    public int TheirLosses => theirLosses;
+    public int CutTries => tries;
+    public int RoundsToWin => tuning.RoundsToWin;
     public int RoundsWon { get; private set; }
     public int RoundsLost { get; private set; }
 
@@ -50,12 +59,13 @@ public sealed class Repel : IScene<RepelResult>
     private SceneStep Face(string story)
     {
         var figures = $"{YourMen} men against {TheirMen}, which comes to {Ratio:0.0} times their strength";
+        var cutWorkings = $"Try {tries + 1}: 30% base + 35% × round odds ({Odds.FromRatio(Ratio):P0}) + {tries * 20}% prior tries{(RoundsWon > RoundsLost ? " + 20% ahead" : "")}, capped at 90%.";
         return new SceneStep(RoundsWon > RoundsLost ? "They are giving ground" : RoundsWon == RoundsLost ? "Hold your deck" : "They have half the deck", story,
         [
-            new("hold", "Hold the rail", "Fight from behind your own rail. Win and they go home.", Odds.FromRatio(Ratio * Rail), $"{figures}, and ×{Rail:0.0#} behind the rail."),
-            new("counter", "Drive them back aboard", "Give up the rail for a chance at their ship.", Odds.FromRatio(Ratio), $"{figures}."),
-            new("cut", "Cut the grapples", "Break away, and leave whoever is still aboard you to swim.", CutChance, "Better when they are giving ground, and at each new try."),
-            new("yield", "Strike your colours", "Nobody else dies today, but the ship is lost."),
+            new("hold", "Hold the rail", $"Fight behind your own rail (×{Rail:0.0#}). Win {tuning.RoundsToWin} rounds and they shear off.", Odds.FromRatio(Ratio * Rail), $"{figures}, and ×{Rail:0.0#} behind the rail."),
+            new("counter", "Drive them back aboard", "Give up the rail bonus (×1.0) for a chance to carry their ship as a prize.", Odds.FromRatio(Ratio), $"{figures}."),
+            new("cut", "Cut the grapples", $"Break away immediately (try {tries + 1}; each failed try raises odds by +20% up to 90%, but costs half-round losses and a round).", CutChance, cutWorkings),
+            new("yield", "Strike your colours", "No further casualties today, but your flagship is surrendered."),
         ]);
     }
 
@@ -116,6 +126,6 @@ public sealed class Repel : IScene<RepelResult>
     private void Finish(RepelEnd end, string line)
     {
         Now = null;
-        Result = new RepelResult(end, yourLosses, theirLosses, [line]);
+        Result = new RepelResult(end, yourLosses, theirLosses, [line, $"You lost {yourLosses} hands. They lost {theirLosses}."]);
     }
 }

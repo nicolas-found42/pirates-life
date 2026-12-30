@@ -27,6 +27,7 @@ internal static partial class Program
         Fugitives();
         CareerActionEncounters();
         BoardingAndInfiltration();
+        ActionAudit249To253();
         Geography();
         Amnesty();
         WorldAudit219To224();

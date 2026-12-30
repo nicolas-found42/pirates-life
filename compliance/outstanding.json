@@ -10,17 +10,6 @@
     "required": "Enter from the helm with the same actor, landing and hostility. Record the commands offered, execute each relevant transition, then return and check party and ship position."
   },
   {
-    "method": "Interaction",
-    "records": [
-      "ACN-102",
-      "ACN-103",
-      "ACN-104",
-      "ACN-109",
-      "ACN-110"
-    ],
-    "required": "Use the same patrol and approach with and without the obstacle or hint. Capture the route, visibility, guard response and resulting alarm or destination."
-  },
-  {
     "method": "Timing",
     "records": [
       "ACN-122",
@@ -33,18 +22,6 @@
   {
     "method": "Interaction",
     "records": [
-      "ACN-139",
-      "ACN-140",
-      "ACN-141",
-      "ACN-142",
-      "ACN-143",
-      "ACN-144",
-      "ACN-145",
-      "ACN-149",
-      "ACN-150",
-      "ACN-151",
-      "ACN-152",
-      "ACN-153",
       "PRS-024",
       "PRS-032"
     ],

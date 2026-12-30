@@ -25,6 +25,7 @@ public partial class MenuProbe : Node
             await CheckArticle(title);
             await CheckPause();
             await CheckPractice();
+            await CheckBladeDrill();
         }
         catch (Exception error)
         {
@@ -125,6 +126,32 @@ public partial class MenuProbe : Node
         await Layout();
         Check(career.PartnerRecord(contact)?.Memory == Confidence.Kept, "Real answer did not take effect");
         CheckSheetCues(stage);
+    }
+
+    private async Task CheckBladeDrill()
+    {
+        var scene = new BladeDrillScene();
+        Prototypes.Show(Tree, scene);
+        await Layout();
+        await Tap(Key.C);
+        var stage = Button(scene, "Stage High Chop");
+        stage.GrabFocus();
+        await Layout();
+        await Tap(Key.Enter);
+        var timing = Button(scene, "Cycle Timing");
+        timing.GrabFocus();
+        await Layout();
+        foreach (var band in new[] { "too late", "too early", "early counter" })
+        {
+            await Tap(Key.Enter);
+            Check(timing.HasFocus() && scene.GetViewportRect().Encloses(timing.GetGlobalRect()),
+                $"Focused timing control off screen at {band}");
+            Check(scene.FindChildren("*", "Label", true, false).OfType<Label>()
+                .Any(l => l.IsVisibleInTree() && l.Text.Contains(band)), $"Missing timing band {band}");
+        }
+        await Tap(Key.E);
+        Check(scene.FindChildren("*", "Label", true, false).OfType<Label>()
+            .Any(l => l.IsVisibleInTree() && l.Text.StartsWith("Dodge counter!")), "Early Duck did not counter High Chop");
     }
 
     private void CheckSheetCues(CareerStage stage)

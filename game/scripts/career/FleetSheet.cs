@@ -95,6 +95,12 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
 
     private void BoardingOrders()
     {
+        var currentEffect = Career.DeckPreparation switch
+        {
+            BoardingPreparation.Quick => "Active: Quick — offers one rail exchange; ×1.42 on a right rush (×1.25 unprepared, ×0.83 misread).",
+            BoardingPreparation.Guarded => "Active: Guarded — offers one rail exchange; ×1.42 and defender resolve ×0.9 on a right brace (×1.25 unprepared, ×0.83 misread).",
+            _ => "Active: Standard — usual commitment and reserve orders with no separate rail exchange.",
+        };
         var next = Career.DeckPreparation switch
         {
             BoardingPreparation.Standard => BoardingPreparation.Quick,
@@ -103,11 +109,12 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
         };
         var detail = next switch
         {
-            BoardingPreparation.Quick => "A light party can rush a gap more effectively.",
-            BoardingPreparation.Guarded => "Hands set to brace can blunt an opposing rush.",
-            _ => "The company uses the usual commitment and reserve orders.",
+            BoardingPreparation.Quick => "Switch to quick: light party set to rush an opening (×1.42 right rush).",
+            BoardingPreparation.Guarded => "Switch to guarded: leads set to brace and blunt an opposing rush (×1.42, resolve ×0.9).",
+            _ => "Switch to standard: usual company commitment and reserve orders.",
         };
-        Choice($"Boarding preparation · {Career.DeckPreparation}\nSwitch to {next.ToString().ToLowerInvariant()}. {detail}",
+        Write($"{currentEffect} Locks in once grapples bite; personal combat gear in your sea chest applies in face-offs.", 16, Ui.Faded);
+        Choice($"Boarding preparation · {Career.DeckPreparation}\n{detail}",
             () => Say(Career.PrepareBoarding(next), "stamp"));
     }
 

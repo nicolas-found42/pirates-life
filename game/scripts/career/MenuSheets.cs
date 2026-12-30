@@ -128,6 +128,9 @@ public partial class PrototypesSheet : Sheet
             Choice($"{part.Title}\n{prototype.Keys} · Controller: {prototype.Pad}",
                 () => Prototypes.Show(GetTree(), prototype.Make()));
         }
+        var blade = Prototypes.All["blade"];
+        Choice($"Blade counter & deck prototype\n{blade.Keys}",
+            () => Prototypes.Show(GetTree(), blade.Make()));
         Rule();
         Choice("Back", Back);
         Foot.Say("Esc  back", "{B}  back");

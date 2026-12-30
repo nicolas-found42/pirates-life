@@ -165,8 +165,12 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
             var label = intel.ReportedStatus == RivalStatus.Active ? "Location report" : "Fate report";
             Write($"{label} · {intel.Source}", 16, Ui.Faded);
             if (intel.Hint.Length > 0) Write(intel.Hint, 18);
-            if (intel.Temperament is { } temperament) Write($"Temperament · {temperament}", 17, Ui.Green);
-            else Write("Temperament uncertain. Ask people who have dealt with this captain.", 16, Ui.Faded);
+            if (intel.Temperament is { } temperament)
+            {
+                Write($"Temperament · {temperament}", 17, Ui.Green);
+                Write(OnTheAccount.Sim.Career.TemperamentBrief(temperament), 16, Ui.Ink);
+            }
+            else Write($"Temperament uncertain ({captain.Encounters.Clues.Count} of 2 independent accounts gathered). Ask people who have dealt with this captain.", 16, Ui.Faded);
             if (RivalsLedger.OnChart(Career, captain) is { } chartLead)
             {
                 Choice("Find last sighting on the chart", () => Pile.Open(new ChartSheet(Stage, captain)));
