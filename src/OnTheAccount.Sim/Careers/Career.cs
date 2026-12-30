@@ -68,6 +68,7 @@ public sealed partial class Career
         CallOnContacts(departure);
         FindWork(departure);
         State.Luck = luck.State;
+        State.RouteSeed = luck.State;
         trackingFame = true;
         if (profile is not null) Note(LogKind.Port, $"Your name still carries some weight in {The(profile.Nation)}.", "standing +5");
         Note(LogKind.Port, $"{era.Year} ({era.Name}). You have the {start.ShipName}, {kit.Crew} men, {kit.Guns} guns and {kit.Fortune:0} pesos.");
@@ -477,6 +478,7 @@ public sealed partial class Career
         if (State.StartYear != 0 && FindEra(State.StartYear) is null)
             throw new InvalidDataException("The career’s starting era is unsupported.");
         luck = new SimRandom(State.Luck);
+        if (State.RouteSeed == 0) State.RouteSeed = State.Luck;
         World = new World(rules.Tuning, rules.Sea, 0, rules.Weather, StartYear) { DayLimit = LastInstant(StartYear) };
         World.Restore(file.World, rules.Ships, rules.Temperaments);
         // JSON can be intact while a referenced port, cargo entry or ship is missing.

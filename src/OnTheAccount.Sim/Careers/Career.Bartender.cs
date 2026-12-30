@@ -97,9 +97,9 @@ public sealed partial class Career
             var sponsor = State.Settlements
                 .Where(s => s.Kind is SettlementKind.European or SettlementKind.Mission &&
                             IsCrown(s.Nation) && !Hostile(s.Nation) && !AtWar(s.Nation, town.Nation) &&
-                            Day >= s.CivicEscortUntil)
-                .OrderByDescending(s => CivicEscortOffers(s).Any(o => o.Kind == Consignment.Settlers && o.ToPort == here))
-                .ThenBy(s => (Rules.Chart.Aim(s.Mark) - herePos).Length)
+                            Day >= s.CivicEscortUntil &&
+                            CivicEscortOffers(s).Any(o => o.Kind == Consignment.Settlers && o.ToPort == here))
+                .OrderBy(s => (Rules.Chart.Aim(s.Mark) - herePos).Length)
                 .FirstOrDefault();
             if (sponsor is not null)
                 return new($"{PlaceName(here)} is short of people ({port.Population:N0} against a regional average of {meanPop:N0}). Speak to {sponsor.Leader} at {sponsor.Name} about bringing settlers to bolster the town.", sponsor.Mark);

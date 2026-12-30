@@ -115,7 +115,7 @@ public sealed partial class Career
         var bullion = 0.0;
         if (vessel.Trade == Trade.Merchant && purpose == Consignment.None && IsPort(vessel.From) && !IsSilverConvoyShip(vessel))
         {
-            var routeRng = new SimRandom(State.Luck ^ ((ulong)vessel.Id * 0x9E3779B97F4A7C15UL) ^ ((ulong)State.Calendar * 0x517CC1B727220A95UL) ^ 0x7BEA504EUL);
+            var routeRng = new SimRandom(State.RouteSeed ^ ((ulong)vessel.Id * 0x9E3779B97F4A7C15UL) ^ ((ulong)State.Calendar * 0x517CC1B727220A95UL) ^ 0x7BEA504EUL);
             // Independent treasure sailings (WLD-049): two wealthy ports outside convoy status load extra bullion.
             var originWealth = State.Ports[vessel.From].Wealth;
             var destWealth = State.Ports[vessel.To].Wealth;
@@ -128,6 +128,7 @@ public sealed partial class Career
             }
             // Wartime blockade runners / smugglers (WLD-051): merchants running contraband across enemy lines during war.
             else if (IsCrown(vessel.Nation) && AtWar(vessel.Nation) &&
+                     Concerning(vessel) is null &&
                      State.Vessels.Count(v => v.Dispatch?.Purpose == Consignment.Smuggler) < 6 &&
                      routeRng.Chance(0.14))
             {

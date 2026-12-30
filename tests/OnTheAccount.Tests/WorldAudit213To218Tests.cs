@@ -1496,5 +1496,78 @@ public sealed class WorldAudit213To218Tests
         // Negative control 3: pirate haven returns null for BartenderRegionalOpportunity.
         Assert.True(NationTests.Call(c, "tortuga").Done);
         Assert.Null(c.BartenderRegionalOpportunity());
+
+        // Negative control 4: underpopulated town with no live matching settler offer does NOT falsely promise settlers.
+        Assert.True(NationTests.Call(c, wealthyPort).Done);
+        c.State.Ports[wealthyPort].Wealth = 2000;
+        c.State.Ports[wealthyPort].Population = 400;
+        foreach (var s in c.State.Settlements) s.CivicEscortUntil = c.Day + 90;
+        var noOfferTip = c.BartenderRegionalOpportunity();
+        if (noOfferTip is not null)
+            Assert.DoesNotContain("settlers", noOfferTip.Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Issue215_CodexControls_SaveDoesNotAlterRouteSeed_AndEscortedMerchantsAreNeverReroutedAsSmugglers()
+    {
+        // Control 1: calling Save() mid-career must not alter subsequent autonomous treasure/smuggler routing.
+        var unsaved = Start(seed: 8, year: 1660);
+        var saved = Start(seed: 8, year: 1660);
+        Assert.True(unsaved.LeavePort().Done);
+        Assert.True(saved.LeavePort().Done);
+        unsaved.Pass(5);
+        saved.Pass(5);
+        _ = saved.Save();
+        unsaved.Pass(20);
+        saved.Pass(20);
+        var unsavedRoutes = unsaved.State.Vessels.Select(v => (v.Id, v.To, v.Dispatch?.Purpose)).ToArray();
+        var savedRoutes = saved.State.Vessels.Select(v => (v.Id, v.To, v.Dispatch?.Purpose)).ToArray();
+        Assert.Equal(unsavedRoutes, savedRoutes);
+
+        // Control 2: an accepted escort merchant is never rerouted into an enemy port as a wartime smuggler.
+        var war = Start(seed: 8, year: 1660);
+        Assert.True(war.LeavePort().Done);
+        Vessel? candidate = null;
+        for (var d = 0; d < 45 && candidate is null; d++)
+        {
+            war.Pass(1);
+            candidate = war.State.Vessels.FirstOrDefault(v => v.Dispatch?.Purpose == Consignment.Smuggler && !v.Lying);
+        }
+        Assert.NotNull(candidate);
+        var seal = typeof(Career).GetMethod("SealOrders", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var escorted = Start(seed: 8, year: 1660);
+        var ship = escorted.State.Vessels.Single(v => v.Id == candidate!.Id);
+        ship.From = candidate!.From;
+        var friendlyDest = escorted.ActivePorts.First(p => p != ship.From && escorted.RulerOf(p) == ship.Nation);
+        ship.To = friendlyDest;
+        ship.Dispatch = null;
+        ship.Lying = false;
+        escorted.State.Missions.Add(new Mission
+        {
+            Id = escorted.State.NextMission++,
+            Kind = Errand.Escort,
+            Giver = Giver.Merchant,
+            For = ship.Nation,
+            From = ship.From,
+            To = friendlyDest,
+            Vessel = ship.Id,
+            Ship = ship.Name,
+            Title = "Escort merchant",
+            Story = "See her safely to port.",
+            Pay = 250,
+            Standing = 2,
+            Days = 10,
+            Until = escorted.Day + 10,
+            State = Progress.Taken,
+        });
+        for (var cal = 0; cal < 60; cal++)
+        {
+            escorted.State.Calendar = cal;
+            ship.To = friendlyDest;
+            ship.Dispatch = null;
+            seal.Invoke(escorted, [ship]);
+            Assert.Equal(friendlyDest, ship.To);
+            Assert.NotEqual(Consignment.Smuggler, ship.Dispatch?.Purpose);
+        }
     }
 }
