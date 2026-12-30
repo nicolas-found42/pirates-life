@@ -1,7 +1,6 @@
-"""Live weather and social rehearsal observations from embedded Godot."""
+"""Live weather and social rehearsal observations from Godot."""
 
 import re
-import sys
 from pathlib import Path
 from urllib.parse import quote
 
@@ -166,8 +165,6 @@ def rehearsal(root: Path, output: Path):
 
 
 def visual(root: Path, output: Path):
-    if sys.platform != "darwin":
-        raise RuntimeError("Encounter probes require macOS embedded Godot with Metal")
     folder = output / "encounters"
     folder.mkdir()
     yield from storm(root, folder)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture the game on macOS without opening a window or playing sound.
+"""Capture the game on macOS or Linux without opening a window or playing sound.
 
 tools/capture /tmp/ship --scene=ships --ship=war_canoe --shots=2,5
 tools/capture /tmp/turn --movie --scene=ships --keys=E@2-5 --shots=6
@@ -24,8 +24,8 @@ def drain(server):
 
 
 def main(args):
-    if sys.platform != "darwin":
-        sys.exit("Godot's embedded display driver requires macOS.")
+    if sys.platform not in ("darwin", "linux"):
+        sys.exit("Captures need macOS or Linux with Xvfb and Mesa.")
     movie = []
     if args and args[0] == "--stress":
         if len(args) > 1 and (len(args) != 2 or not args[1].startswith("--ships=") or not args[1][8:].isdecimal()):
@@ -47,21 +47,39 @@ def main(args):
                 if not fps.isdecimal() or int(fps) < 1:
                     sys.exit("Expected a positive capture frame rate.")
                 movie = ["--fixed-fps", fps]
+                if sys.platform == "linux":
+                    game.append("--render-stills=1")
     else:
         sys.exit(__doc__)
 
-    with socket.socket() as host, tempfile.TemporaryDirectory() as saves:
+    with tempfile.TemporaryDirectory() as saves:
+        godot = str(Path(__file__).with_name("godot"))
+        options = ["--audio-driver", "Dummy", "--resolution", os.getenv("CAPTURE_SIZE", "1440x900")]
+        if sys.platform == "linux":
+            # Always use an isolated display, even on a developer's desktop.
+            command = [
+                "xvfb-run", "-a", "-s", "-screen 0 1920x1440x24 -nolisten tcp",
+                godot, "--display-driver", "x11", "--rendering-method", "gl_compatibility",
+                "--rendering-driver", "opengl3", "--disable-vsync",
+                *options, *movie, "--", *game, f"--saves={saves}",
+            ]
+            env = {**os.environ, "LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe"}
+            return subprocess.run(command, stdin=subprocess.DEVNULL, env=env).returncode
+        return embedded(godot, options, movie, game, saves)
+
+
+def embedded(godot, options, movie, game, saves):
+    with socket.socket() as host:
         host.bind(("127.0.0.1", 0))
         host.listen(1)
         threading.Thread(target=drain, args=(host,), daemon=True).start()
         # Embedded mode requires a nonzero window ID. On macOS Godot renders
         # into a standalone Metal layer and never looks up the parent window.
         command = [
-            str(Path(__file__).with_name("godot")), "--embedded", "--audio-driver", "Dummy",
+            godot, "--embedded",
             "--remote-debug", f"tcp://127.0.0.1:{host.getsockname()[1]}",
             "--editor-pid", str(os.getpid()), "--wid", "1",
-            "--resolution", os.getenv("CAPTURE_SIZE", "1440x900"),
-            *movie, "--", *game, f"--saves={saves}",
+            *options, *movie, "--", *game, f"--saves={saves}",
         ]
         return subprocess.run(command, stdin=subprocess.DEVNULL).returncode
 

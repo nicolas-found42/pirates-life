@@ -1,11 +1,10 @@
-"""Reference catalog and journal cross-checks plus optional embedded game captures."""
+"""Reference catalog and journal cross-checks plus optional game captures."""
 
 import configparser
 import json
 import re
 import struct
 import subprocess
-import sys
 from pathlib import Path
 
 REFERENCE = Path("compliance/reference")
@@ -433,8 +432,6 @@ def labels_present(frame, labels, in_view=True):
 
 
 def visual(root: Path, output: Path):
-    if sys.platform != "darwin":
-        raise RuntimeError("Content visual probes require macOS embedded Godot.")
     services, cues = captures(
         root,
         output,

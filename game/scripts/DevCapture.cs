@@ -25,14 +25,17 @@ public static class DevCapture
     // Movie Maker encodes faster or slower than real time. Time the controls and
     // stills against the recorded frames so they agree on a fast and a slow Mac.
     private static readonly int MovieFps = Argument("movie-fps")?.ToInt() ?? 0;
-    private static readonly bool Headless = DisplayServer.GetName() == "headless";
+    // Software capture advances every simulation tick but draws only the requested stills.
+    private static readonly bool StillsOnly = Argument("render-stills") == "1" && Argument("observe-ui") is not null;
+    private static readonly bool ProcessClock = StillsOnly || DisplayServer.GetName() == "headless";
     private static double Now => MovieFps > 0
-        ? (Headless ? Engine.GetProcessFrames() : Engine.GetFramesDrawn()) * 1000.0 / MovieFps
+        ? (ProcessClock ? Engine.GetProcessFrames() : Engine.GetFramesDrawn()) * 1000.0 / MovieFps
         : Time.GetTicksMsec();
 
     public static async void AttachIfRequested(SceneTree tree)
     {
         if (Argument("capture") is not { } path) return;
+        if (StillsOnly) RenderingServer.RenderLoopEnabled = false;
         foreach (var press in (Argument("keys") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Press(tree, press);
 
         if (Argument("speed") is { } speed) Engine.TimeScale = speed.ToFloat();
@@ -46,7 +49,9 @@ public static class DevCapture
         for (var i = 0; i < shots.Length; i++)
         {
             await Until(tree, began + shots[i] * 1000);
+            if (StillsOnly) RenderingServer.RenderLoopEnabled = true;
             await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            if (StillsOnly) RenderingServer.RenderLoopEnabled = false;
             var imagePath = $"{path}-{i + 1}.png";
             using var image = tree.Root.GetTexture().GetImage();
             if (observationPath is not null && !HasVisibleDetail(image))
@@ -71,7 +76,10 @@ public static class DevCapture
             System.IO.File.WriteAllText(observationPath, JsonSerializer.Serialize(observations));
 
         var seconds = (Time.GetTicksMsec() - started) / 1000.0;
-        GD.Print($"captured {shots.Length}, {(Engine.GetFramesDrawn() - frames) / seconds:0} frames per second");
+        if (StillsOnly)
+            GD.Print($"captured {shots.Length} on {RenderingServer.GetCurrentRenderingDriverName()} using {RenderingServer.GetVideoAdapterName()}");
+        else
+            GD.Print($"captured {shots.Length}, {(Engine.GetFramesDrawn() - frames) / seconds:0} frames per second");
         Sound.Finish(tree);
     }
 

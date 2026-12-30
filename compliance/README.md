@@ -12,7 +12,7 @@ Use Python 3.10 or later, Git and the .NET 10 SDK in [global.json](../global.jso
 | `tools/compliance replay NAV-002.data.sloop.guns` | Print the observed value, PC expectation, design and source for one assertion |
 | `tools/compliance check --area naval` | Exercise an area, including any associated rendered or long cases |
 | `tools/compliance check --issue 158` | Exercise San Timon in a real Godot session |
-| `tools/compliance check --rendered` | Exercise the macOS game with a muted mixer, private saves and an embedded Metal surface |
+| `tools/compliance check --rendered` | Exercise the live game on macOS or Linux with muted audio and private saves |
 | `tools/compliance check --nightly` | Run portable checks and five bot careers through retirement |
 | `tools/compliance check --all` | Run portable, long and rendered probes |
 | `tools/compliance revalidate` | Independently verify original files, ship and town tables, journal records, book headings and five research questions |
@@ -26,7 +26,13 @@ Use Python 3.10 or later, Git and the .NET 10 SDK in [global.json](../global.jso
 | `tools/compliance compare --baseline` | Repeat the portable run against the checked-in locks |
 | `tools/compliance report --github` | Write the saved summary to the GitHub job summary |
 
-Use `--fast` with a selector to restrict it to portable probes. A selector with no executable observation fails with an explicit evidence gap. For a clean Mac checkout with Godot 4.8 .NET installed, run `tools/godot --headless --audio-driver Dummy --import` before a rendered check. The workshop, rehearsal, journal and action scenes use generated characters. Input injection does not exercise physical controller pairing. Mixer dispatch cannot establish speaker output.
+Use `--fast` with a selector to restrict it to portable probes. A selector with no executable observation fails with an explicit evidence gap. For a clean checkout with Godot 4.8 .NET installed, run `tools/godot --headless --audio-driver Dummy --import` before a rendered check. The workshop, rehearsal, journal and action scenes use generated characters. Input injection does not exercise physical controller pairing. Mixer dispatch cannot establish speaker output.
+
+### Rendered checks
+
+On macOS, the game renders every frame with the embedded Metal driver. On Linux, set `GODOT` to the Godot 4.8 .NET executable. The [hosted workflow](../.github/workflows/compliance.yml) pins the editor download and lists the Ubuntu dependencies. Each Linux capture starts a private Xvfb display and verifies that Mesa llvmpipe rendered the frames using OpenGL. A missing driver, empty frame or engine error fails the run.
+
+The Linux runner advances all gameplay ticks and input events at the same fixed 30 Hz as the Mac. To bound CPU cost it draws only the requested stills. Both paths run the same 39 checks on the live UI and retain 60 screenshots and 20 traces. Use a Mac for Metal appearance, motion or frame-rate checks. The Linux job verifies UI behavior and cannot establish those properties.
 
 ## Reading results
 
@@ -43,7 +49,7 @@ Do not use the number of passing tests as a percentage of game parity. Hundreds 
 
 Install the hooks after cloning. Pre-commit runs every portable suite against an isolated index snapshot. Local hook reports survive cleanup of the temporary game trees under `TestResults/compliance/staged` and `TestResults/compliance/commits/<SHA>`. Pre-push reads each updated ref, checks the introduced trees and runs the rule suite at each distinct tip. Full history is necessary. A new branch is checked back to the audit boundary. Only ancestors of the audited build are excluded. Fetch missing commits before retrying a shallow or rewritten history. To remove these hooks after a revert, run `git config --local --unset core.hooksPath` if its current value is `.githooks`.
 
-[GitHub Actions](../.github/workflows/compliance.yml) repeats the checks on branch pushes, pull requests and merge groups. The PR run includes the integration tree. Mac checks run on PRs, merge groups, scheduled and manual runs. The nightly job exercises long careers and mutation controls. PRs and merge groups repeat the mutation controls. The runner reports later revisions even if an earlier check failed. Failures in a commit prevent accepting the range even if a later commit would repair them. A branch rule requiring the checks must be configured on GitHub where supported. Local hooks can be bypassed.
+[GitHub Actions](../.github/workflows/compliance.yml) repeats the checks on branch pushes, pull requests and merge groups. The PR run includes the integration tree. Rendered checks run on PRs, merge groups, scheduled and manual runs. The nightly job exercises long careers and mutation controls. PRs and merge groups repeat the mutation controls. The runner reports later revisions even if an earlier check failed. Failures in a commit prevent accepting the range even if a later commit would repair them. A branch rule requiring the checks must be configured on GitHub where supported. Local hooks can be bypassed.
 
 Private PC revalidation requires the original files described in [pc.json](reference/pc.json), the English reference book, the audited tavern recording, FFmpeg and Tesseract. No original installation or secret is required for ordinary CI. The optional scheduled job needs a trusted runner labeled `ota-reference`, the repository variable `OTA_PRIVATE_REFERENCE=enabled` and the runner environment variable `OTA_REFERENCE_ROOT` pointing to the private collection outside the checkout. Use `OTA_PC_GOG_EXE` if the installed executable is elsewhere. Set `OTA_STOCK_REPLAY=enabled` as well for a host with the private replay environment and checkpoint. The private job is restricted to scheduled runs from the default branch. Never run untrusted changes on that host. A skipped job is not fresh PC evidence.
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
 
 from rendered import PNG_HEADER, label_present, observation, run
@@ -256,8 +255,6 @@ def presentation_settings(root: Path, output: Path):
 
 
 def visual(root: Path, output: Path):
-    if sys.platform != "darwin":
-        raise RuntimeError("Presentation probes require macOS embedded Godot with Metal")
     folder = output / "presentation"
     folder.mkdir()
     yield from signup(root, folder)

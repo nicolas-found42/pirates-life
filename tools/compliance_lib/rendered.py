@@ -1,4 +1,4 @@
-"""Rendered Godot scene probes on macOS with disposable careers and dummy audio."""
+"""Rendered Godot scene probes with disposable careers and dummy audio."""
 
 from __future__ import annotations
 
@@ -29,6 +29,11 @@ def run(root: Path, args: list[str], log: Path, *, size="1650x1150", timeout=150
     if result.returncode or error:
         cause = error.group().strip() if error else f"exit status {result.returncode}"
         raise RuntimeError(f"{log.stem} failed ({cause})\n{output[-4000:]}")
+    if sys.platform == "linux" and Path(args[0]).name == "capture":
+        driver = re.search(r"^captured \d+ on opengl3 using llvmpipe.*", output, re.MULTILINE)
+        if not driver:
+            raise RuntimeError(f"{log.stem} did not confirm Mesa software rendering\n{output[-1500:]}")
+        print(f"{log.stem} {driver.group()}", flush=True)
     return output
 
 
@@ -148,8 +153,6 @@ def journal_and_controls(root: Path, output: Path, fixtures: Path):
 
 
 def observe(root: Path, output: Path):
-    if sys.platform != "darwin":
-        raise RuntimeError("Rendered Godot gameplay probes require macOS with Godot 4.8 .NET and Metal")
     rendered = output / "rendered"
     rendered.mkdir()
     fixtures = rendered / "fixtures"
