@@ -77,14 +77,14 @@ public sealed partial class Career
         {
             var minorHaven = State.Settlements
                 .Where(s => s.Kind == SettlementKind.Haven && Day >= s.RaidCooldownUntil &&
-                            HavenRaidTargets(Rules.Chart.Aim(s.Mark)).Contains(here))
+                            HavenRaidTargets(Rules.Chart.Aim(s.Mark)).Take(2).Contains(here))
                 .OrderBy(s => (Rules.Chart.Aim(s.Mark) - herePos).Length)
                 .FirstOrDefault();
             if (minorHaven is not null)
                 return new($"Trade has filled {PlaceName(here)}’s vaults ({port.Wealth:N0} pesos). {minorHaven.Leader} at {minorHaven.Name} will outfit raiders against this port for {HavenRaidCost(here):N0} pesos.", minorHaven.Mark);
 
             var majorHaven = active
-                .Where(k => Town(k).Haven && HavenRaidTargets(Rules.Chart.Places[k]).Contains(here))
+                .Where(k => Town(k).Haven && HavenRaidTargets(Rules.Chart.Places[k]).Take(3).Contains(here))
                 .OrderBy(k => (Rules.Chart.Places[k] - herePos).Length)
                 .FirstOrDefault();
             if (majorHaven is not null)
@@ -108,7 +108,7 @@ public sealed partial class Career
         // 3. Well-defended / remaining crown town -> suggest a nearby Indigenous village chief within canoe reach.
         var village = State.Settlements
             .Where(s => s.Kind == SettlementKind.Village && Day >= s.RaidCooldownUntil &&
-                        HavenRaidTargets(Rules.Chart.Aim(s.Mark)).Contains(here))
+                        HavenRaidTargets(Rules.Chart.Aim(s.Mark)).Take(2).Contains(here))
             .OrderBy(s => (Rules.Chart.Aim(s.Mark) - herePos).Length)
             .FirstOrDefault();
         if (village is not null)
