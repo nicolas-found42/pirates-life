@@ -353,7 +353,9 @@ public partial class CareerHud(CareerStage stage) : Control
         newsLeft -= delta;
         news.GetParent().GetParent<Control>().Visible = newsLeft > 0 || stage.Halted;
         if (stage.Halted) news.Text = "Paused";
-        var danger = Player.Fate == Fate.Afloat ? stage.Danger() ?? Career.NavigatorWarning : null;
+        var danger = Player.Fate == Fate.Afloat
+            ? stage.Danger() ?? Career.NavigatorWarning ?? NavalHud.StormWarningLine(Career.CurrentStormExposure())
+            : null;
         warning.Text = danger ?? "";
         warning.GetParent().GetParent<Control>().Visible = danger is not null;
 
@@ -439,15 +441,12 @@ public partial class CareerHud(CareerStage stage) : Control
         foreach (var ship in stage.InSight.Where(s => s != stage.Target)) marks.Add((stage.Hunting(ship) ? DialMark.Hunter : DialMark.Ship, (ship.Position - Player.Position).Bearing));
         dial.Marks = marks;
         dial.Show(Player, World.Wind.From, World.WindAt(Player.Position), stage.Yaw, stage.Target is { } t ? (t.Position - Player.Position).Bearing : null);
-        var wind = World.WindAt(Player.Position);
-        var flow = Passage.Current(Career.Rules.Chart, Player.Position);
-        sailing.Text = $"{(Player.Dismasted ? "Rig down" : Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}  ·  "
-            + $"{(Player.InIrons ? "In irons!" : (Player.Speed / Player.Class.Speed) switch { < 0.25 => "Barely\u00a0moving", < 0.55 => "Slow", < 0.85 => "Good\u00a0speed", _ => "Flying" })}\n"
-            + $"{(wind < 0.7 ? "Light airs" : wind < 1.2 ? "Fair breeze" : wind < 1.6 ? "Strong wind" : "Gale")} · {CareerStage.Compass(World.Wind.From)}"
-            + (World.Weather?.FairSquall is { } cloud && cloud.Power * cloud.DepthAt(Player.Position) > 0.02 ? "\nWhite squall · extra speed" : "")
-            + (flow.Length > .4 ? $"\nCurrent {CareerStage.Compass(flow.Bearing)} {flow.Length:0.#}\u00a0m/s" : "")
-            + (stage.Course is { } to ? $"\nTo {Career.PlaceName(to)}: {ChartSheet.TravelTime(Career, to)}" : "")
-            + (Options.Now.Figures ? $"\n{Player.Speed:0.0} / {Player.Class.Speed:0.0}\u00a0m/s{(Ui.Scale > 1.25f ? "\n" : " · ")}Wind ×{wind:0.0#}" : "");
+        sailing.Text = NavalHud.SailingReadout(
+            Career,
+            stage.Course,
+            stage.Course is { } to ? ChartSheet.TravelTime(Career, to) : null,
+            Options.Now.Figures,
+            Ui.Scale > 1.25f);
     }
 
     private double Towards(string place)
@@ -495,10 +494,8 @@ public partial class CareerHud(CareerStage stage) : Control
             shotNames[idx].Say(name, name);
         }
 
-        var reach = Player.ShotRange(World.Tuning.Gunnery, Player.Shot);
-        var gap = stage.Target is { } her ? stage.Gap(her) : 0;
-        loaded.Text = World.Firing(Player) ? "Firing broadside…" : $"{(int)Player.Loaded} of {Player.Guns} loaded" + (Player.ChangingSail && !Player.Ready ? ", waiting for the sails"
-            : gap > reach ? $"  ·  {gap:0} m off (range {reach:0} m)" : Player.Ready ? "  ·  Ready" : "");
+        var gunnery = NavalHud.GunneryReadout(Career, stage.Target);
+        loaded.Text = gunnery.Line;
         if (Options.Now.Figures)
         {
             var factors = Career.FlagshipModifiers;
@@ -506,13 +503,7 @@ public partial class CareerHud(CareerStage stage) : Control
         }
         if (fight is not null)
         {
-            var selected = stage.Target is { } target && fight.Opponents.Contains(target) ? target.Id : (int?)null;
-            if (World.FireTarget(selected) is { } aim && !World.Firing(Player))
-            {
-                var side = Angles.Wrap180((aim.Position - Player.Position).Bearing - Player.Heading) < 0 ? "port" : "starboard";
-                var arc = World.Bears(Player, aim) ? $"{side} guns bear" : $"{side} · outside aim";
-                loaded.Text += $"\n{Career.NameOf(aim)} · {arc}";
-            }
+            if (gunnery.SolutionLine is { } solution) loaded.Text += $"\n{solution}";
             var distance = fight.EscapeDistance(World.Tuning.Engagement, World.Clearness);
             foreach (var enemy in fight.Opponents)
                 if (enemy.Battery is { } fort) distance = Math.Max(distance, fort.Range + 45);
@@ -548,10 +539,12 @@ public partial class CareerHud(CareerStage stage) : Control
                 herWhat.Text += $"\n{Career.PlaceName(vessel.From)} → {Career.PlaceName(vessel.To)}";
             if (stage.TargetRival is { } rival)
                 herWhat.Text = $"{Career.Profile(rival).Name} · {her.Class.Called}\n{stage.Gap(her):0}\u00a0m\u00a0off · {(Controls.Pad ? "Papers › Rivals" : "N for the dossier")}";
+            var metrics = NavalHud.OpponentReadout(Career, her, Options.Now.Figures);
+            if (metrics.FittingsLine is { } fittingsLine) herWhat.Text += $"\n{fittingsLine}";
             ShowView(vessel, her);
             var identified = vessel is not null && PursuitLead.Sighted(stage, her, vessel) is { } pursuit
                 ? $"{Career.NameOf(her)} · {pursuit}" : Career.NameOf(her);
-            hers.Show(World.Engagement is null ? identified : $"{identified} · {(int)her.Loaded}/{her.Guns} loaded", her);
+            hers.Show(World.Engagement is null ? identified : $"{identified} · {metrics.LoadedGuns}/{metrics.Guns} loaded", her);
         }
 
         sinceListed += delta;

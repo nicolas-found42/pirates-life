@@ -19,8 +19,8 @@ public sealed partial class Career
         while (moved < requested - 1e-9)
         {
             string? limit = buying
-                ? Room - moved < 1 ? "Your hold is full."
-                : stock - moved < 1 ? "There is no more stock."
+                ? Room - moved < 1 - 1e-9 ? "Your hold is full."
+                : stock - moved < 1 - 1e-9 ? "There is no more stock."
                 : null
                 : held - moved < .05 ? "You have none left to sell."
                 : null;

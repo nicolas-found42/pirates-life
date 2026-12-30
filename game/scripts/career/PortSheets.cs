@@ -14,7 +14,7 @@ public abstract partial class CareerSheet(CareerStage stage) : Sheet
     protected string Standing()
     {
         var (company, food) = (Career.Company, Career.MonthsOfFood);
-        return $"{Career.Date:d MMMM yyyy}.  Chest {company.Chest:N0}, your own {company.Fortune:N0} pesos.  {Career.Men:0} men.  Hold {Career.Laden:0} of {Career.Hold:0} tons.  Food for {food:0.#} months{(food < 1.5 ? " (low!)" : "")}.";
+        return $"{Career.Date:d MMMM yyyy}.  Chest {company.Chest:N0}, your own {company.Fortune:N0} pesos.  {Career.Men:0} men.  Hold {Career.Laden:0.##} of {Career.Hold:0.##} tons.  Food for {food:0.#} months{(food < 1.5 ? " (low!)" : "")}.";
     }
 
     /// <summary>"England, Spain and the Netherlands"</summary>
@@ -145,7 +145,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         HarbourSeal(Town.Nation);
         var company = Career.Company;
         var months = Career.MonthsOfFood;
-        Write($"Chest {company.Chest:N0} · Your purse {company.Fortune:N0} pesos · {Career.Men:0} hands · {Career.Laden:0}/{Career.Hold:0} t · {months:0.#} months' food{(months < 1.5 ? " (low)" : "")}", 18, Ui.Soft);
+        Write($"Chest {company.Chest:N0} · Your purse {company.Fortune:N0} pesos · {Career.Men:0} hands · {Career.Laden:0.##}/{Career.Hold:0.##} t · {months:0.#} months' food{(months < 1.5 ? " (low)" : "")}", 18, Ui.Soft);
         var key = Career.State.InPort!;
         var port = Career.State.Ports[key];
         var restriction = Career.MerchantRefusal(key);

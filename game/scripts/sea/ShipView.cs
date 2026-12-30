@@ -15,7 +15,6 @@ public sealed record Livery(Color Stripe, Texture2D Flag, Texture2D? CustomSail 
 /// </summary>
 public partial class ShipView : Node3D
 {
-    private const int WakePoints = 60;
     private const float MastFallSeconds = 1.65f;
     private static readonly CylinderMesh SpareStaff = new()
     {
@@ -38,7 +37,7 @@ public partial class ShipView : Node3D
         PixelSize = 0.00046f, FontSize = 38, OutlineSize = 8, LineSpacing = -4, Modulate = Ui.PaperLight, OutlineModulate = new Color("1f1710", 0.90f), Font = Ui.Heading,
     };
     private readonly ImmediateMesh wakeMesh = new();
-    private readonly List<(Vector3 At, Vector3 Side, float Strength)> wake = [];
+    private readonly WakeTrail wake = new();
     private MeshInstance3D wakeNode = null!;
     private Vec2 before, after;
     private double headingBefore, headingAfter;
@@ -242,26 +241,24 @@ public partial class ShipView : Node3D
     private void DrawWake()
     {
         var length = (float)ship.Class.Length;
-        var back = GlobalBasis.Z;
-        var stern = (GlobalPosition + back * length * 0.45f) with { Y = 0 };
-        if (wake.Count == 0 || wake[^1].At.DistanceTo(stern) > length * 0.18f)
-        {
-            wake.Add((stern, GlobalBasis.X, Mathf.Clamp((float)(ship.Speed / ship.Class.Speed), 0, 1)));
-            if (wake.Count > WakePoints) wake.RemoveAt(0);
-        }
+        var heading = Mathf.RadToDeg(-Rotation.Y);
+        wake.Record(new Vec2(GlobalPosition.X, GlobalPosition.Z), heading, ship.Speed, ship.Class);
+        var samples = wake.RenderSamples();
 
         wakeMesh.ClearSurfaces();
-        if (wake.Count < 3) return;
+        if (samples.Count < 2) return;
         wakeMesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
         (Vector3 Left, Vector3 Middle, Vector3 Right, Color Colour)? last = null;
-        for (var i = 0; i < wake.Count; i++)
+        for (var i = 0; i < samples.Count; i++)
         {
-            var age = 1 - i / (float)(wake.Count - 1);
-            var (at, across, strength) = wake[i];
-            var half = (across * length * (0.08f + 0.24f * age)) with { Y = 0 };
-            var middle = at with { Y = Swell.Top };
+            var age = 1 - i / (float)(samples.Count - 1);
+            var sample = samples[i];
+            var across = new Vector3((float)sample.Across.X, 0, (float)sample.Across.Z);
+            var half = across * (float)WakeTrail.HalfWidth(length, age);
+            var middle = new Vector3((float)sample.Position.X, Swell.Top, (float)sample.Position.Z);
+            var alpha = (float)WakeTrail.Alpha(age, sample.Strength);
             // Bright down the middle and nothing at the sides, so it melts into the water.
-            var now = (Left: middle - half, Middle: middle, Right: middle + half, Colour: new Color(0.93f, 0.98f, 0.95f, (1 - age) * (1 - age) * 0.7f * strength));
+            var now = (Left: middle - half, Middle: middle, Right: middle + half, Colour: new Color(0.93f, 0.98f, 0.95f, alpha));
             if (last is { } was)
                 foreach (var (from, to) in ((Vector3, Vector3)[])[(was.Left, now.Left), (was.Right, now.Right)])
                 {

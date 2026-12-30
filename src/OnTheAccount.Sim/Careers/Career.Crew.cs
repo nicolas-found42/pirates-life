@@ -32,6 +32,8 @@ public sealed partial class Career
 
     public double PrizeFightingCrew(Prize prize) => Math.Min(PrizeCrew(prize), Capacity(prize.Kind, prize.Fittings));
 
+    public double PrizeReserveCrew(Prize prize) => Math.Max(0, PrizeCrew(prize) - Capacity(prize.Kind, prize.Fittings));
+
     private double PrizeHold(Prize prize) => Rules.Ships[prize.Kind].Hold -
         ReserveSpace(PrizeCrew(prize), Capacity(prize.Kind, prize.Fittings));
 

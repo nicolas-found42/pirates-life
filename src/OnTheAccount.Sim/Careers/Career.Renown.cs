@@ -154,6 +154,11 @@ public sealed partial class Career
             if (ship.Fate != Fate.Afloat || (ship.Position - Player.Position).Length > Repute.HailRange * World.Clearness || !hailed.Add(ship.Id)) continue;
             var chance = WouldStrike(ship);
             if (chance > 0 && luck.Chance(chance)) World.Strike(ship);
+            else if (VesselOf(ship) is { } vessel)
+            {
+                if (Defiant(ship)) Note(LogKind.Battle, $"The {vessel.Name} defies your hail.");
+                else if (chance > 0) Note(LogKind.Battle, $"The {vessel.Name} refuses your hail and stands to her guns.");
+            }
         }
     }
 

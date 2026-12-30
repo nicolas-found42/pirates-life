@@ -606,7 +606,7 @@ public partial class CareerStage(Career career) : SeaStage
             case WorldEvent.GoalChanged change when World.Engagement?.Opponents.Contains(change.Captain.Ship) == true && change.Goal != Goal.Surrender:
                 hud!.Tell($"The {career.NameOf(change.Captain.Ship)} {change.Goal switch { Goal.Flee => "turns to run", Goal.Board => "means to board you", _ => "turns to fight" }}", 2);
                 break;
-            case WorldEvent.ShipStruck struck when struck.Ship != Player: hud!.Tell("She strikes her colours! Come alongside to take her", 3); break;
+            case WorldEvent.ShipStruck struck when struck.Ship != Player: hud!.Tell($"The {career.NameOf(struck.Ship)} strikes her colours! Come alongside to take her", 3); break;
             case WorldEvent.ShipSunk { Ship.IsBattery: true }:
                 hud!.Tell("The battery falls silent", 3);
                 break;
@@ -800,8 +800,7 @@ public partial class CareerStage(Career career) : SeaStage
 
     public void Learn(string lesson) => Options.Learn(lesson);
 
-    public static string Compass(double bearing) =>
-        ((string[])["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"])[(int)Math.Round(Angles.Wrap360(bearing) / 45) % 8];
+    public static string Compass(double bearing) => NavalHud.Compass(bearing);
 
     // The view
 

@@ -73,7 +73,11 @@ public sealed partial class Career
         var change = men - PrizeCrew(prize);
         prize.Crew = men;
         Player.Fit(crew: Player.Crew - change);
-        var text = $"{men} men aboard the {prize.Name}, {Player.Crew:0} on the flagship.";
+        var prizeFight = PrizeFightingCrew(prize);
+        var prizeReserve = PrizeReserveCrew(prize);
+        var prizeDetail = prizeReserve > 0 ? $" ({prizeFight:0} fighting, {prizeReserve:0} in reserve)" : $" ({prizeFight:0} fighting)";
+        var flagDetail = ReserveCrew > 0 ? $" ({Player.FightingCrew:0} fighting, {ReserveCrew:0} in reserve)" : $" ({Player.FightingCrew:0} fighting)";
+        var text = $"{men} men aboard the {prize.Name}{prizeDetail}, {Player.Crew:0} on the flagship{flagDetail}.";
         Note(LogKind.Crew, text);
         return Reply.Yes(text);
     }

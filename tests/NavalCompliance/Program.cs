@@ -28,6 +28,7 @@ internal sealed partial class Probe(string dataDirectory)
         probe.MoreChecks();
         probe.PursuitChecks();
         probe.FleetScenarios();
+        probe.Audit200To206Checks();
         if (probe.observations.Count == 0) throw new InvalidOperationException("No naval findings");
         if (probe.observations.Select(observation => observation["id"]).Distinct().Count() != probe.observations.Count)
             throw new InvalidOperationException("Duplicate naval check IDs");
