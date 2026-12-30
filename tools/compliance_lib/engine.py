@@ -79,22 +79,39 @@ def measure(name, root, output, catalog, evidence=None):
     module = importlib.import_module("career" if name == "extended" else name)
     runner = module.extended if name == "extended" else module.observe
     if name == "rendered":
+        from concurrent.futures import ThreadPoolExecutor
+        import subprocess
         from content import visual
         from encounters import visual as encounters
         from presentation import visual as scenes
 
         output.mkdir(exist_ok=True, parents=True)
-        with TemporaryDirectory(dir=output, prefix="captures-") as td:
-            folder = Path(td)
-            obs = list(runner(root, folder))
-            obs.extend(visual(root, folder))
-            obs.extend(scenes(root, folder))
-            obs.extend(encounters(root, folder))
-            from footage import collect
+        # Build the game assembly once up front so parallel capture workers never race on MSBuild.
+        subprocess.run(
+            ["dotnet", "build", str(root / "game/OnTheAccount.csproj"), "--nologo", "-v", "quiet"],
+            cwd=root,
+            check=True,
+        )
+        prior_skip = os.environ.get("OTA_GODOT_SKIP_BUILD")
+        os.environ["OTA_GODOT_SKIP_BUILD"] = "1"
+        try:
+            with TemporaryDirectory(dir=output, prefix="captures-") as td:
+                folder = Path(td)
+                tasks = (runner, visual, scenes, encounters)
+                workers = max(1, min(len(tasks), os.cpu_count() or 1))
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    futures = [pool.submit(lambda fn=fn: list(fn(root, folder))) for fn in tasks]
+                    obs = [item for fut in futures for item in fut.result()]
+                from footage import collect
 
-            frames = collect(folder, output, obs)
-            if evidence is not None:
-                evidence.update(frames)
+                frames = collect(folder, output, obs)
+                if evidence is not None:
+                    evidence.update(frames)
+        finally:
+            if prior_skip is None:
+                os.environ.pop("OTA_GODOT_SKIP_BUILD", None)
+            else:
+                os.environ["OTA_GODOT_SKIP_BUILD"] = prior_skip
     else:
         with TemporaryDirectory(prefix=f"ota-{name}-") as tmp:
             obs = list(runner(root, Path(tmp)))
@@ -144,6 +161,7 @@ def fixture_hashes(root):
     return fingerprints(
         [
             "compliance/outstanding.json",
+            "compliance/acceptance.json",
             *[
                 p.relative_to(root).as_posix()
                 for p in (root / "compliance/reference").rglob("*")

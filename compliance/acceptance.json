@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "catalog": "c249673374374287f98294b2ee370dc96c6f138568477d132d4c5bcf92b47972",
+  "scope": "bf0a69c35fda3a66f41057c4474192ea17d6c3be46dde4fb8f03129190b98aa0",
+  "plans": {
+    "158.1": {
+      "checks": [
+        "WLD-101.amnesty.farther.eligible",
+        "WLD-101.amnesty.farther.letter",
+        "WLD-101.amnesty.farther.order",
+        "WLD-101.ui.farther.dispatch",
+        "WLD-101.ui.farther.menu"
+      ],
+      "route": "Neutral San Timon, only Santiago at 25 heat. Open the Abbot and select the priest voyage.",
+      "observed": "One enabled and visible 220-peso offer, no local letter. Purse 1,000→780, one Spanish dispatch to Veracruz.",
+      "next": "Reject an altered voyage quote of 1,220 under exact price matching and verify the full payment trace.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/267#issuecomment-8214030703",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "158.2": {
+      "checks": [
+        "WLD-101.amnesty.nearest.eligible",
+        "WLD-101.amnesty.nearest.letter",
+        "WLD-101.amnesty.nearest.order",
+        "WLD-101.ui.nearest.dispatch",
+        "WLD-101.ui.nearest.menu"
+      ],
+      "route": "Neutral San Timon, only Veracruz at 25 heat. Verify and exercise the letter and the voyage in separate visits.",
+      "observed": "Both choices visible and enabled. Letter costs 180, 1,000→820, day 0.5→1.5 and Veracruz heat 25→0, no dispatch. Independent voyage costs 220 and launches one vessel.",
+      "next": "Bind the neutral nearest fixture to the menu and the one-day local action. Reject a hidden, disabled or seven-day letter.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/267#issuecomment-8214030703",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "158.3": {
+      "checks": [
+        "WLD-101.amnesty.clear.eligible",
+        "WLD-101.amnesty.clear.letter",
+        "WLD-101.amnesty.clear.order",
+        "WLD-101.amnesty.negative.eligible",
+        "WLD-101.amnesty.negative.letter",
+        "WLD-101.amnesty.negative.order",
+        "WLD-101.ui.clear.dispatch",
+        "WLD-101.ui.clear.menu",
+        "WLD-101.ui.negative.dispatch",
+        "WLD-101.ui.negative.menu"
+      ],
+      "route": "Compare two otherwise matched San Timon visits with clear Spanish ports, at standing 0 and −1. Attempt the available voyage and call the refused action in simulation.",
+      "observed": "At 0 neither option is shown and the direct voyage attempt preserves 1,000 pesos and zero vessels. At −1 the voyage is enabled and costs 220, with one destination.",
+      "next": "Distinguish the negative-standing and nearest-only saves even when their rendered controls look identical.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/267#issuecomment-8214030703",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "158.4": {
+      "checks": [
+        "WLD-101.amnesty.farther.duplicate",
+        "WLD-101.amnesty.nearest.duplicate",
+        "WLD-101.amnesty.negative.duplicate",
+        "WLD-101.amnesty.unfunded.eligible",
+        "WLD-101.amnesty.unfunded.letter",
+        "WLD-101.amnesty.unfunded.order"
+      ],
+      "route": "From only Santiago hot, try payment with 219 and with 220/1,000; leave, save, load, return and try the branch again.",
+      "observed": "219 refuses before and after returning with no time, debit or vessel change at either attempt. Adding one after return launches one. The funded 1,000 case retains 780 pesos and one vessel after reopening. A duplicate refusal keeps both.",
+      "next": "Retain the 219/220-peso and paid-voyage cold-return controls as separate regression trials.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/267#issuecomment-8214030703",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "158.5": {
+      "checks": [
+        "WLD-101.amnesty.farther.arrival",
+        "WLD-101.amnesty.farther.loss",
+        "WLD-101.amnesty.nearest.arrival",
+        "WLD-101.amnesty.nearest.loss",
+        "WLD-101.amnesty.negative.arrival",
+        "WLD-101.amnesty.negative.loss"
+      ],
+      "route": "Dispatch and compare arrival with loss. Keep the four scenario regressions and contrasting nearest/farther menus exact.",
+      "observed": "Advance the selected vessel past the final waypoint and tick, then check Santiago and Veracruz heat clear. A deliberately lost priest with an immediate grievance clears neither Santiago heat nor negative standing. Four menu variants remain recorded.",
+      "next": "Reconcile arrival and forced loss with the four distinct starting states and the two contrasting menus. Keep staged resolution explicit.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/267#issuecomment-8214030703",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "165.1": {
+      "checks": [
+        "CAR-007.career.cover-exposure"
+      ],
+      "route": "Compare identical uncapped inspections before and after choosing Cunning.",
+      "observed": "The existing exposure check measures 0.08. It does not establish the bluff or clue outcome.",
+      "next": "Measure ten additional bluff points, visible setup text and paired inspection and clue results.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/165",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "165.2": {
+      "checks": [
+        "CAR-008.career.navigation-effect"
+      ],
+      "route": "Try the same route survey before and after hiring a Navigator.",
+      "observed": "The existing factor and survey flags are measured separately from an actual player voyage.",
+      "next": "Compare uncapped flagship speed and survey detail with and without Navigation and the officer.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/165",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "165.3": {
+      "checks": [
+        "CAR-009.career.gunnery-effect"
+      ],
+      "route": "Use matched broadside opportunities with identical guns and preset.",
+      "observed": "The existing check reads factors of 1.20 and 1.18.",
+      "next": "Exercise aim and reload at those factors, plus a neutral control and setup labels.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/165",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "165.4": {
+      "checks": [
+        "CAR-010.career.recovery-and-deadline",
+        "CAR-012.career.age-at-new-year"
+      ],
+      "route": "Wait across New Year with matched wounds and compare both papers and the epilogue.",
+      "observed": "The December control showed a one-day estimate with incorrect plural wording. Medicine cleared the wound sooner.",
+      "next": "Correct the singular record and verify the Surgeon, medicine, casualty reduction and age boundary on the retained saves.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/165",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "165.5": {
+      "checks": [
+        "CAR-011.career.recruiting-and-buying"
+      ],
+      "route": "Inspect the gift description and offer, then buy and reload.",
+      "observed": "The Charm helper quoted 95 pesos. The button and purse showed 76. The control charged 95.",
+      "next": "Reconcile the visible quote and charge and verify matched recruitment, merchant margin and strained-standing trade.",
+      "source": "https://github.com/nicolas-found42/pirates-life/issues/165",
+      "at": "1aa0d40dee10a30ff192b6c56493272a616e2478"
+    },
+    "159.1": {
+      "checks": [],
+      "route": "Journal event appender 0x43a970. Follow both display paths to callers and classify call inputs.",
+      "observed": "Five formatter callers read existing rows. All 64 direct writer sites were classified, covering both computed listing calls. No reviewed argument gives 0x41 or 0xc1. The tavern’s 0x40 writer is at 0x4088f4.",
+      "next": "Recheck the appender and trace an alternate caller or a dated 0x41 creation. Do not credit current-game convoy checks for a PC writer.",
+      "source": "docs/research/silver-train.md",
+      "at": "249fb61f1815e2de70c5124e175be2daacfcbc64"
+    },
+    "159.2": {
+      "checks": [
+        "WLD-050.ui.aged-convoy.report",
+        "WLD-050.ui.sea-convoy.report",
+        "WLD-050.ui.sea-convoy.unasked",
+        "WLD-050.world.convoy.dated-sea-report",
+        "WLD-050.world.convoy.report-follows-existing-ships"
+      ],
+      "route": "Chronicle before asking, Tavern shipping news, dated report, Plot for Havana and accept. Make sail and select escort. Reload the aged fixture and reopen the recorded plan.",
+      "observed": "Three ships from Santiago de Cuba to Havana and La Muralla Real off Santiago. Nothing is saved before the question. Simulation pairs preserve ship IDs and positions after one day, and eight-day reload preserves the date and stale warning.",
+      "next": "Bind the report to the named ship. Reject an incorrect ship even when the date and route are unchanged.",
+      "source": "docs/research/silver-train.md",
+      "at": "c80f5728df620d58c6cbeb6486d1c5893acf8393"
+    },
+    "159.3": {
+      "checks": [
+        "WLD-050.ui.sea-convoy.pursuit"
+      ],
+      "route": "Set a course from the dated report and make contact with the escort.",
+      "observed": "Chart course and live escort selection make the sea lead actionable. Course points to the reported harbor and no intervention changed the sailing schedule. The verified pursuit ends at identification.",
+      "next": "Trace a new Silver Train event from creation through an interactable land route. The verified sea pursuit cannot settle that question.",
+      "source": "docs/research/silver-train.md",
+      "at": "c80f5728df620d58c6cbeb6486d1c5893acf8393"
+    }
+  },
+  "proposals": {},
+  "blockers": {}
+}

@@ -57,8 +57,10 @@ def main(args):
         options = ["--audio-driver", "Dummy", "--resolution", os.getenv("CAPTURE_SIZE", "1440x900")]
         if sys.platform == "linux":
             # Always use an isolated display, even on a developer's desktop.
+            # Spread starting display numbers by PID so parallel captures never race on display :99.
             command = [
-                "xvfb-run", "-a", "-s", "-screen 0 1920x1440x24 -nolisten tcp",
+                "xvfb-run", "-a", "-n", str(99 + (os.getpid() % 500)),
+                "-s", "-screen 0 1920x1440x24 -nolisten tcp",
                 godot, "--display-driver", "x11", "--rendering-method", "gl_compatibility",
                 "--rendering-driver", "opengl3", "--disable-vsync",
                 *options, *movie, "--", *game, f"--saves={saves}",

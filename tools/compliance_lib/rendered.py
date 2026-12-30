@@ -79,8 +79,62 @@ def observation(identifier: str, actual, design, source: str, *, complete: bool 
     }
 
 
-def amnesty(root: Path, output: Path, fixtures: Path):
+AMNESTY_EXACT_220 = re.compile(r" · 220 pesos$")
+AMNESTY_EXACT_180 = re.compile(r" · 180 pesos$")
+AMNESTY_LETTER_BODY = "Letter takes one day and clears heat at Veracruz"
+AMNESTY_FIXTURES = {
+    "nearest": {"spain_standing": 0, "veracruz_heat": 25, "santiago_heat": 0},
+    "farther": {"spain_standing": 0, "veracruz_heat": 0, "santiago_heat": 25},
+    "clear": {"spain_standing": 0, "veracruz_heat": 0, "santiago_heat": 0},
+    "negative": {"spain_standing": -1, "veracruz_heat": 0, "santiago_heat": 0},
+}
+
+
+def read_amnesty_fixture_state(save_path: Path) -> dict:
+    """Bind the rendered mission check to the actual starting standing and port heat."""
+    data = json.loads(save_path.read_text(encoding="utf-8"))
+    career = data["career"]
+    standing = career["standing"]
+    spain_standing = standing.get("Spain", standing.get("spain"))
+    ports = career["ports"]
+    return {
+        "spain_standing": int(round(spain_standing)),
+        "veracruz_heat": int(round(ports["veracruz"]["heat"])),
+        "santiago_heat": int(round(ports["santiago"]["heat"])),
+    }
+
+
+def evaluate_amnesty_menu(menu: dict, fixture_state: dict) -> dict:
+    """Tight menu parser rejecting substring price inflation, hidden/disabled/altered letters, and swapped saves."""
     priest = "Dispatch an amnesty priest to Spain"
+    options = [button for button in menu["buttons"] if button["text"].startswith(priest)]
+    letters = [
+        button
+        for button in menu["buttons"]
+        if " to intercede with Spain" in button["text"].partition("\n")[0]
+    ]
+    valid_letters = [
+        button
+        for button in letters
+        if button["enabled"]
+        and button["inView"]
+        and AMNESTY_EXACT_180.search(button["text"].partition("\n")[0])
+        and button["text"].partition("\n")[2].strip() == AMNESTY_LETTER_BODY
+    ]
+    return {
+        "voyages": len(options),
+        "selectable": sum(button["enabled"] for button in options),
+        "on_screen": sum(button["inView"] for button in options),
+        "quoted_220": sum(
+            bool(AMNESTY_EXACT_220.search(button["text"].partition("\n")[0])) for button in options
+        ),
+        "local_letters": len(letters),
+        "local_letters_valid": len(valid_letters),
+        "fixture": dict(fixture_state),
+    }
+
+
+def amnesty(root: Path, output: Path, fixtures: Path):
     for name, voyage, letter in [
         ("nearest", True, True),
         ("farther", True, False),
@@ -92,24 +146,26 @@ def amnesty(root: Path, output: Path, fixtures: Path):
         if voyage:
             keys += ",focus.Dispatch%20an%20amnesty%20priest%20to%20Spain@1.6,Enter@2.4"
             times = (1.9, 3.2)
+        fixture_state = read_amnesty_fixture_state(fixtures / f"{name}.career")
         frames = capture(root, output, fixtures, name, name, keys, times)
         menu = frames[0]
         if not label_present(menu, "The Abbot"):
             # Focusing the voyage can scroll the Abbot heading outside the viewport.
             if not any(label["text"] == "The Abbot" for label in menu["labels"]):
                 raise ValueError(f"The {name} fixture did not reach San Timon's mission sheet")
-        options = [button for button in menu["buttons"] if button["text"].startswith(priest)]
-        letters = [button for button in menu["buttons"]
-                   if " to intercede with Spain" in button["text"].partition("\n")[0]]
         yield observation(
             f"WLD-101.ui.{name}.menu",
-            {"voyages": len(options), "selectable": sum(button["enabled"] for button in options),
-             "on_screen": sum(button["inView"] for button in options),
-             "quoted_220": sum("220 pesos" in button["text"].partition("\n")[0] for button in options),
-             "local_letters": len(letters)},
-            {"voyages": int(voyage), "selectable": int(voyage), "on_screen": int(voyage),
-             "quoted_220": int(voyage), "local_letters": int(letter)},
-            f"San Timon seed 7 fixture {name}. Enter opens the abbot; rendered controls at {times[0]} s.",
+            evaluate_amnesty_menu(menu, fixture_state),
+            {
+                "voyages": int(voyage),
+                "selectable": int(voyage),
+                "on_screen": int(voyage),
+                "quoted_220": int(voyage),
+                "local_letters": int(letter),
+                "local_letters_valid": int(letter),
+                "fixture": dict(AMNESTY_FIXTURES[name]),
+            },
+            f"San Timon seed 7 fixture {name}. Enter opens the abbot; rendered controls and starting save state at {times[0]} s.",
             complete=True,
         )
         outcome = frames[-1]

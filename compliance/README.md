@@ -7,7 +7,9 @@ Use Python 3.10 or later, Git and the .NET 10 SDK in [global.json](../global.jso
 | Command | Result |
 | --- | --- |
 | `tools/compliance validate` | Check IDs, linked criteria, fixture hashes and suite inventories without starting a game |
-| `tools/compliance check` | Run the portable deterministic suites |
+| `tools/compliance acceptance` | Generate the per-criterion acceptance matrix (`--issue N`, `--require pr|closure`, `--trusted DIR`) |
+| `tools/compliance pre-merge PR` | Verify live PR base, head, CI checks, reviews, and unresolved threads before merging |
+| `tools/compliance check` | Run the portable deterministic suites (`--force-cold` bypasses caches and receipts) |
 | `tools/compliance check NAV-002` | Run the owning suites, report the Sloop family |
 | `tools/compliance replay NAV-002.data.sloop.guns` | Print the observed value, PC expectation, design and source for one assertion |
 | `tools/compliance check --area naval` | Exercise an area, including any associated rendered or long cases |

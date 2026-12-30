@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from catalog import load
+from catalog import load, require
 from engine import dump
 
 REPO = "https://github.com/nicolas-found42/pirates-life/issues/"
@@ -25,7 +25,17 @@ def revision(root):
     return git("rev-parse", "HEAD") + ("+local" if git("status", "--porcelain") else "")
 
 
+def _validate_results(results, bindings):
+    seen = set()
+    for r in results:
+        cid = r["id"]
+        require(cid not in seen, f"duplicate check result in report: {cid}")
+        require(cid in bindings, f"unknown check result in report: {cid}")
+        seen.add(cid)
+
+
 def aggregate(catalog, selected, results, bindings):
+    _validate_results(results, bindings)
     by_key = defaultdict(list)
     for r in results:
         by_key[r["id"].split(".")[0]].append(r)
@@ -77,10 +87,13 @@ def aggregate(catalog, selected, results, bindings):
         )
 
 
-def summarize(root, catalog, selected, names, results, bindings, errors):
+def summarize(root, catalog, selected, names, results, bindings, errors, contracts=None):
+    _validate_results(results, bindings)
     results.sort(key=lambda c: c["id"])
     records = list(aggregate(catalog, selected, results, bindings))
     primary = [r for r in records if r["id"] == r["primary"]]
+    gameplay_primary = [r for r in primary if r["classification"] != "Unverified"]
+    research_primary = [r for r in primary if r["classification"] == "Unverified"]
     issues = {str(r["issue"]): catalog.issues[str(r["issue"])] for r in records}
     failures = [x for x in results if x["regression"] == "REGRESSED"]
     improved = [x for x in results if x["regression"] == "IMPROVED"]
@@ -123,6 +136,7 @@ def summarize(root, catalog, selected, names, results, bindings, errors):
         at=datetime.now(timezone.utc).isoformat(),
         gate=state,
         suites=list(names),
+        contracts=dict(contracts) if contracts else {},
         errors=errors,
         checks=results,
         records=records,
@@ -149,6 +163,27 @@ def summarize(root, catalog, selected, names, results, bindings, errors):
             criteria=Counter(c["status"] for issue in issues.values() for c in issue["outcomes"].values()),
             failed=len(failures),
             improved=len(improved),
+            gameplay=dict(
+                total=len(gameplay_primary),
+                exercised=sum(bool(r["observed"]) for r in gameplay_primary),
+                complete=sum(r["complete"] for r in gameplay_primary),
+                parity=Counter(r["parity"] for r in gameplay_primary),
+                compliance=Counter(r["compliance"] for r in gameplay_primary),
+            ),
+            research=dict(
+                total=len(research_primary),
+                exercised=sum(bool(r["observed"]) for r in research_primary),
+                complete=sum(r["complete"] for r in research_primary),
+            ),
+            automation=dict(
+                registered=len(bindings),
+                executed=len(results),
+                passed=len(results) - len(failures),
+                failed=len(failures),
+                improved=len(improved),
+                unmeasuredPrimary=sum(not r["required"] for r in primary),
+                bySuite=Counter(r["suite"] for r in results),
+            ),
         ),
     )
 
@@ -167,6 +202,9 @@ def compact(value):
 
 def markdown(report):
     t = report["totals"]
+    gp = t.get("gameplay")
+    res = t.get("research")
+    auto = t.get("automation")
     lines = [
         f"## Behavior checks · {report['gate']}",
         "",
@@ -176,10 +214,26 @@ def markdown(report):
         f"Exercised {t['exercised']}/{t['primary']} primary and "
         f"{t['supportingExercised']}/{t['supporting']} supporting records. "
         f"Full primary coverage {t['complete']}/{t['primary']}.",
-        f"Outside this run {t['pending']} · Records citing changed files {t['stale']}",
-        "",
-        "Partial coverage and untested findings remain open in the [audit tracker](" + REPO + "157).",
     ]
+    if gp and res and auto:
+        suite_counts = ", ".join(f"{k}={v}" for k, v in sorted(auto["bySuite"].items())) or "none"
+        lines.extend(
+            [
+                f"Gameplay delivery scope (excluding research): {gp['exercised']}/{gp['total']} exercised, "
+                f"{gp['complete']}/{gp['total']} complete.",
+                f"Research scope (tracked separately): {res['exercised']}/{res['total']} exercised, "
+                f"{res['complete']}/{res['total']} complete.",
+                f"Automation: {auto['executed']}/{auto['registered']} registered checks executed "
+                f"({suite_counts}); {auto['unmeasuredPrimary']} primary records unmeasured.",
+            ]
+        )
+    lines.extend(
+        [
+            f"Outside this run {t['pending']} · Records citing changed files {t['stale']}",
+            "",
+            "Partial coverage and untested findings remain open in the [audit tracker](" + REPO + "157).",
+        ]
+    )
     for error in report["errors"]:
         lines.append(f"\n- Runner error `{compact(error)}`")
     changes = [c for c in report["checks"] if c["regression"] != "UNCHANGED"]
