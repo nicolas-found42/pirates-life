@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -15,11 +16,107 @@ from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import Iterator
 
+from catalog import digest
+
 BASELINE = "86862d143146b3b0b8d92aa85747cea24333d62d"
 RUNNER = Path("tools/compliance")
 LOCKS = Path("compliance/locks")
 LOCAL_REPORTS = Path("TestResults/compliance")
 OBJECT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+MAIN_REFS = {"refs/heads/main", "main"}
+
+
+def _force_cold_enabled(force_cold: bool = False) -> bool:
+    return force_cold or os.environ.get("COMPLIANCE_FORCE_COLD") == "1"
+
+
+def _default_remote_base(root: Path, remote: str | None = None) -> str | None:
+    names = [remote] if remote else ["origin"]
+    for name in names:
+        for ref in (f"refs/remotes/{name}/main", f"refs/remotes/{name}/HEAD"):
+            commit = _optional_commit(root, ref)
+            if commit is not None:
+                return commit
+    return None
+
+
+def _toolchain_fingerprint() -> dict[str, str] | None:
+    try:
+        result = subprocess.run(
+            ["dotnet", "--version"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+    except OSError:
+        return None
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    return {
+        "python": ".".join(map(str, sys.version_info[:3])),
+        "platform": sys.platform,
+        "dotnet": result.stdout.strip(),
+    }
+
+
+def _parent_locks_digest(root: Path, parent: str | None) -> str:
+    if parent is None:
+        return "none"
+    listing = _git(root, "ls-tree", "-r", parent, "--", LOCKS.as_posix()).stdout.decode("utf-8", errors="replace")
+    return digest(sorted(line for line in listing.splitlines() if line.strip()))
+
+
+def _receipt_payload(root: Path, revision: str, mode: str, toolchain: dict[str, str]) -> dict | None:
+    parents = _text(root, "rev-list", "--parents", "-n", "1", revision).split()[1:]
+    if len(parents) > 1:
+        # Never reuse cached commit receipts for merge commits.
+        return None
+    parent = parents[0] if parents else None
+    tree = _text(root, "rev-parse", "--verify", f"{revision}^{{tree}}")
+    return {
+        "version": 1,
+        "revision": revision,
+        "tree": tree,
+        "parentLocks": _parent_locks_digest(root, parent),
+        "mode": mode,
+        "toolchain": toolchain,
+        "gate": "PASSED",
+    }
+
+
+def _receipt_path(root: Path, payload: dict) -> Path:
+    key = digest(payload)[:32]
+    return root / LOCAL_REPORTS / "receipts" / f"{payload['revision'][:12]}-{key}.json"
+
+
+def _has_valid_receipt(root: Path, payload: dict) -> bool:
+    path = _receipt_path(root, payload)
+    if not path.is_file() or path.is_symlink():
+        return False
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(stored, dict) or stored.get("payload") != payload:
+        return False
+    return stored.get("digest") == digest(payload)
+
+
+def _write_receipt(root: Path, payload: dict, results_path: Path) -> None:
+    if not results_path.is_file():
+        return
+    try:
+        results = json.loads(results_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return
+    if not isinstance(results, dict) or results.get("gate") != "PASSED":
+        return
+    path = _receipt_path(root, payload)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {"payload": payload, "digest": digest(payload)}
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
 
 
 def _git(
@@ -103,19 +200,36 @@ def _verify_history(root: Path) -> None:
         raise RuntimeError(f"Compliance baseline {BASELINE} is unavailable. Fetch the audit baseline.")
 
 
-def _introduced(root: Path, before: str | None, tip: str) -> list[str]:
+def _introduced(
+    root: Path,
+    before: str | None,
+    tip: str,
+    *,
+    remote: str | None = None,
+    dest_ref: str | None = None,
+    force_cold: bool = False,
+) -> list[str]:
     exclusions = [f"^{BASELINE}"]
+    default_base = None
     if before and not _is_zero(before):
         old = _optional_commit(root, before)
         if old is None:
             raise RuntimeError(f"Previous revision {before} is unavailable. Fetch the destination and retry.")
         exclusions.append(f"^{old}")
+    elif not _force_cold_enabled(force_cold) and dest_ref not in MAIN_REFS:
+        default_base = _default_remote_base(root, remote)
+        if default_base is not None:
+            exclusions.append(f"^{default_base}")
     commits = _text(root, "rev-list", "--reverse", "--topo-order", tip, *exclusions).splitlines()
     if tip not in commits:
         # A previously uploaded commit can be promoted to the destination tip.
-        # Skip it only when Git proves it falls within the audit baseline history.
-        ancestor = _git(root, "merge-base", "--is-ancestor", tip, BASELINE, allowed=(0, 1))
-        if ancestor.returncode == 1:
+        # Skip it only when Git proves it falls within the audit baseline or already-verified default branch.
+        in_baseline = _git(root, "merge-base", "--is-ancestor", tip, BASELINE, allowed=(0, 1)).returncode == 0
+        in_default = (
+            default_base is not None
+            and _git(root, "merge-base", "--is-ancestor", tip, default_base, allowed=(0, 1)).returncode == 0
+        )
+        if not in_baseline and not in_default:
             commits.append(tip)
     return commits
 
@@ -169,7 +283,7 @@ def _archive(root: Path, revision: str, destination: Path, scratch: Path, *scope
         raise RuntimeError(f"Git archive did not include the complete tree at {revision}: {missing}")
 
 
-def _environment(root: Path, revision: str, previous: Path) -> dict[str, str]:
+def _environment(root: Path, revision: str, previous: Path, *, force_cold: bool = False) -> dict[str, str]:
     git_variables = _text(root, "rev-parse", "--local-env-vars").splitlines()
     environment = {key: value for key, value in os.environ.items() if key not in git_variables}
     environment.update(
@@ -177,6 +291,11 @@ def _environment(root: Path, revision: str, previous: Path) -> dict[str, str]:
         COMPLIANCE_PREVIOUS=str(previous),
         PYTHONDONTWRITEBYTECODE="1",
     )
+    if _force_cold_enabled(force_cold):
+        environment["COMPLIANCE_FORCE_COLD"] = "1"
+        environment.pop("COMPLIANCE_BUILD_CACHE", None)
+    else:
+        environment["COMPLIANCE_BUILD_CACHE"] = str((root / "TestResults" / ".build-cache").resolve())
     return environment
 
 
@@ -202,7 +321,9 @@ def _check(snapshot: Path, mode: str, output: Path, environment: dict[str, str],
 
 
 @contextmanager
-def _snapshot(root: Path, revision: str | None) -> Iterator[tuple[Path, Path, dict[str, str]]]:
+def _snapshot(
+    root: Path, revision: str | None, *, force_cold: bool = False
+) -> Iterator[tuple[Path, Path, dict[str, str]]]:
     with tempfile.TemporaryDirectory(prefix="compliance-snapshot-") as directory:
         scratch = Path(directory).resolve()
         snapshot = scratch / "tree"
@@ -224,23 +345,60 @@ def _snapshot(root: Path, revision: str | None) -> Iterator[tuple[Path, Path, di
         else:
             _archive(root, parent, previous, scratch, LOCKS.as_posix())
         (previous / LOCKS).mkdir(parents=True, exist_ok=True)
-        yield snapshot, scratch, _environment(root, revision or "staged", previous / LOCKS)
+        yield snapshot, scratch, _environment(
+            root, revision or "staged", previous / LOCKS, force_cold=force_cold
+        )
 
 
-def staged(root: Path) -> None:
+def staged(root: Path, *, force_cold: bool = False) -> None:
     """Check the same index that Git is about to commit, including alternate indexes."""
-    with _snapshot(root, None) as (snapshot, _, environment):
+    with _snapshot(root, None, force_cold=force_cold) as (snapshot, _, environment):
         print("Checking staged compliance snapshot.", flush=True)
         _check(snapshot, "--fast", root / LOCAL_REPORTS / "staged", environment)
 
 
-def _check_revisions(root: Path, commits: list[str], output: Path, suite_tips: set[str]) -> None:
+def _check_revisions(
+    root: Path,
+    commits: list[str],
+    output: Path,
+    suite_tips: set[str],
+    *,
+    force_cold: bool = False,
+    full_verify_commits: set[str] | None = None,
+) -> None:
+    cold = _force_cold_enabled(force_cold)
+    in_ci = bool(os.environ.get("CI"))
+    must_verify = set(full_verify_commits or ())
+    toolchain = None if (cold or in_ci) else _toolchain_fingerprint()
     failures = []
     for revision in commits:
-        print(f"Checking compliance at {revision}.", flush=True)
-        with _snapshot(root, revision) as (snapshot, _, environment):
+        payload = (
+            None
+            if (cold or in_ci or toolchain is None or revision in must_verify)
+            else _receipt_payload(root, revision, "--ci", toolchain)
+        )
+        reused = payload is not None and _has_valid_receipt(root, payload)
+        if reused and revision not in suite_tips:
+            print(
+                f"Reusing verified compliance receipt for {revision} (pass --force-cold to re-run).",
+                flush=True,
+            )
+            continue
+
+        if reused:
+            print(
+                f"Reusing verified compliance receipt for {revision}; running tip rule tests.",
+                flush=True,
+            )
+        else:
+            print(f"Checking compliance at {revision}.", flush=True)
+
+        with _snapshot(root, revision, force_cold=cold) as (snapshot, _, environment):
             try:
-                _check(snapshot, "--ci", output / revision, environment)
+                if not reused:
+                    _check(snapshot, "--ci", output / revision, environment)
+                    if payload is not None:
+                        _write_receipt(root, payload, output / revision / "results.json")
                 if revision in suite_tips:
                     _run(
                         [
@@ -262,46 +420,72 @@ def _check_revisions(root: Path, commits: list[str], output: Path, suite_tips: s
         raise RuntimeError("\n".join(failures))
 
 
-def revisions(root: Path, before: str | None, after: str, output: Path) -> None:
+def revisions(
+    root: Path, before: str | None, after: str, output: Path, *, force_cold: bool = False
+) -> None:
     """Check all introduced commits and the after tip, with reports by full SHA."""
     _verify_history(root)
-    commits = _introduced(root, before, _commit(root, after))
-    _check_revisions(root, commits, output.resolve(), set())
+    cold = _force_cold_enabled(force_cold)
+    commits = _introduced(root, before, _commit(root, after), force_cold=cold)
+    _check_revisions(root, commits, output.resolve(), set(), force_cold=cold)
 
 
-def local_push(root: Path) -> None:
+def local_push(root: Path, *, force_cold: bool = False) -> None:
     """Manual preview of a single-branch push without touching any remote."""
     _verify_history(root)
+    cold = _force_cold_enabled(force_cold)
     tip = _commit(root, "HEAD")
     upstream = _optional_commit(root, "@{upstream}")
-    _check_revisions(root, _introduced(root, upstream, tip), root / LOCAL_REPORTS / "commits", {tip})
+    sym = _git(root, "symbolic-ref", "--quiet", "HEAD", allowed=(0, 1))
+    branch = sym.stdout.decode().strip() if sym.returncode == 0 else None
+    full_verify = {tip} if branch in MAIN_REFS else set()
+    commits = _introduced(root, upstream, tip, dest_ref=branch, force_cold=cold)
+    _check_revisions(
+        root,
+        commits,
+        root / LOCAL_REPORTS / "commits",
+        {tip},
+        force_cold=cold,
+        full_verify_commits=full_verify,
+    )
 
 
-def pre_push(root: Path, remote: str) -> None:
+def pre_push(root: Path, remote: str, *, force_cold: bool = False) -> None:
     """Check Git's pre-push input, including all updates in a multi-ref push."""
     updates = defaultdict(list)
     for line in sys.stdin:
         fields = line.split()
         if len(fields) != 4 or any(not OBJECT_ID.fullmatch(fields[i]) for i in (1, 3)):
             raise RuntimeError(f"Malformed pre-push instruction for {remote}: {line.strip()!r}")
-        _, new, _, old = fields
+        _, new, dest_ref, old = fields
         if not _is_zero(new):
-            updates[new].append(old)
+            updates[new].append((dest_ref, old))
     if not updates:
         return
 
     _verify_history(root)
+    cold = _force_cold_enabled(force_cold)
     commits = {}
     tips = set()
-    for new, old_revisions in updates.items():
+    main_commits = set()
+    for new, refs in updates.items():
         tip = _commit(root, new)
-        for old in old_revisions:
-            selected = _introduced(root, old, tip)
+        for dest_ref, old in refs:
+            selected = _introduced(root, old, tip, remote=remote, dest_ref=dest_ref, force_cold=cold)
             commits.update(dict.fromkeys(selected))
             if selected:
                 tips.add(tip)
+            if dest_ref in MAIN_REFS:
+                main_commits.update(selected)
 
-    _check_revisions(root, list(commits), root / LOCAL_REPORTS / "commits", tips)
+    _check_revisions(
+        root,
+        list(commits),
+        root / LOCAL_REPORTS / "commits",
+        tips,
+        force_cold=cold,
+        full_verify_commits=main_commits,
+    )
 
 
 def _signature(root: Path) -> tuple:

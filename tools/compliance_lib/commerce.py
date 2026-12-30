@@ -4,29 +4,20 @@ import json
 import subprocess
 from pathlib import Path
 
+import build_cache
+
 
 def observe(root: Path, output: Path):
-    build = output / "commerce-build"
     result = output / "commerce-results.json"
-    project = root / "tests/CommerceCompliance/CommerceCompliance.csproj"
     fixtures = root / "compliance/reference/equipment.json"
-    subprocess.run(
-        [
-            "dotnet",
-            "build",
-            str(project),
-            "-c",
-            "Release",
-            "--artifacts-path",
-            str(build),
-            "--nologo",
-        ],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
+    assembly = build_cache.ensure_built(
+        root,
+        "commerce",
+        "tests/CommerceCompliance/CommerceCompliance.csproj",
+        output=output,
+        extra_files=("tests/OnTheAccount.Tests/GameData.cs",),
+        copy_game_data=True,
     )
-    assembly = build / "bin/CommerceCompliance/release/OnTheAccount.Tests.dll"
     subprocess.run(
         ["dotnet", str(assembly), str(fixtures), str(result)],
         cwd=root,

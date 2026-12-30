@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
+import build_cache
+
 REFERENCE = Path("compliance/reference")
 ERA_COUNTS = {1600: 28, 1620: 32, 1640: 39, 1660: 43, 1680: 42}
 CURVE_ANGLES = (11.25, 33.75, 56.25, 78.75, 101.25, 123.75, 146.25, 168.75, 191.25)
@@ -103,9 +105,9 @@ def _run(args, root):
 
 def _production(root, output):
     output.mkdir(parents=True, exist_ok=True)
-    sim = root / "src/OnTheAccount.Sim/OnTheAccount.Sim.csproj"
-    with tempfile.TemporaryDirectory(prefix="reference-static-", dir=output) as folder:
-        project = Path(folder)
+    sim = (root / "src/OnTheAccount.Sim/OnTheAccount.Sim.csproj").resolve()
+
+    def generate(project: Path) -> Path:
         (project / "Program.cs").write_text(PROBE, encoding="utf-8")
         csproj = project / "ReferenceProbe.csproj"
         csproj.write_text(
@@ -115,24 +117,18 @@ def _production(root, output):
             f"<ItemGroup><ProjectReference Include={quoteattr(str(sim))}/></ItemGroup></Project>",
             encoding="utf-8",
         )
-        artifacts = project / "artifacts"
-        _run(
-            [
-                "dotnet",
-                "build",
-                str(csproj),
-                "--nologo",
-                "-v",
-                "quiet",
-                "-c",
-                "Release",
-                "--artifacts-path",
-                str(artifacts),
-            ],
-            root,
-        )
-        assembly = artifacts / "bin/ReferenceProbe/release/ReferenceProbe.dll"
-        data = _run(["dotnet", str(assembly), str(root / "game/data"), *map(str, ERA_COUNTS)], root)
+        return csproj
+
+    assembly = build_cache.ensure_built(
+        root,
+        "reference",
+        "ReferenceProbe.csproj",
+        output=output,
+        assembly_name="ReferenceProbe.dll",
+        extra_digest_data=PROBE,
+        project_generator=generate,
+    )
+    data = _run(["dotnet", str(assembly), str(root / "game/data"), *map(str, ERA_COUNTS)], root)
     result = json.loads(data, object_pairs_hook=_unique_object)
     if not result["ships"] or any(not result["towns"][str(year)] for year in ERA_COUNTS):
         raise ValueError("Reference probe returned an empty ship or town catalog")
