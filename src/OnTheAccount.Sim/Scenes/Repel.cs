@@ -27,11 +27,12 @@ public sealed class Repel : IScene<RepelResult>
     private readonly SimRandom random;
     private int yourLosses, theirLosses, tries;
 
-    public Repel(string enemy, BoardingSide yours, BoardingSide theirs, BoardingTuning tuning, ulong seed)
+    public Repel(string enemy, BoardingSide yours, BoardingSide theirs, BoardingTuning tuning, ulong seed, string? leader = null)
     {
         (this.yours, this.theirs, this.tuning, random) = (yours, theirs, tuning, new SimRandom(seed));
         (Title, YourMen, TheirMen) = ($"Boarders from the {enemy}", yours.Crew, theirs.Crew);
-        Now = Face($"Grapples come over the rail, and {TheirMen} men behind them. You have {YourMen}.");
+        var lead = string.IsNullOrWhiteSpace(leader) ? "" : $" {leader} leads them over the side.";
+        Now = Face($"Grapples come over the rail, and {TheirMen} men behind them.{lead} You have {YourMen}.");
     }
 
     public string Title { get; }

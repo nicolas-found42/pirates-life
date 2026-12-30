@@ -221,22 +221,34 @@ public sealed partial class Career
         var hidden = fooled || World.Weather?.Darkness > 0.6 || World.Weather?.Fury(Player.Position) > 0.5;
         var theirs = Aboard(other);
         var yours = Aboard(Player);
+        var named = KnownNamedCaptain(vessel);
         if (World.Captains.First(c => c.Ship == other).Goal == Goal.Board)
         {
-            Scene = new Repel(vessel.Name, yours, theirs, Rules.Boarding, luck.NextULong());
+            Scene = new Repel(vessel.Name, yours, theirs, Rules.Boarding, luck.NextULong(), named);
             return;
         }
 
         Scene = new Boarding(new BoardingSituation
         {
             Name = $"Alongside the {vessel.Name}",
-            Story = $"The hulls grind together{(fooled ? " before they have understood" : hidden ? " in the dark" : "")}. You have {Player.FightingCrew:0} men on deck, and {other.FightingCrew:0} wait at her rail."
+            Story = $"The hulls grind together{(fooled ? " before they have understood" : hidden ? " in the dark" : "")}.{(named is not null ? $" {named} commands her." : "")} You have {Player.FightingCrew:0} men on deck, and {other.FightingCrew:0} wait at her rail."
                 + (ReserveCrew > 0 ? $" {ReserveCrew:0} of your hands stay below." : "")
                 + (other.Hull < 0.5 ? " Her side is beaten in, and she will be hard to defend." : "")
                 + (WoundDays > 0 ? $" You are wounded. {BoardingLeader?.Name ?? "A senior hand"} leads in your place." : ""),
             Yours = yours, Theirs = theirs, Preparation = DeckPreparation, Hidden = hidden, Suspicion = fooled ? Repute.LastLook : hidden ? 0.45 : 1,
             Fear = Math.Clamp(0.2 + State.Renown.Fear / 100, 0, 1), Trust = State.Flag.Kind == Colours.Red ? 0 : State.Renown.Word / 100, CanSheerOff = true,
         }, Rules.Boarding, luck.NextULong());
+    }
+
+    /// <summary>Returns the known named captain of a vessel when identified by intel or story, else null.</summary>
+    public string? KnownNamedCaptain(Vessel vessel)
+    {
+        if (IsMendozaShip(vessel)) return "Colonel Mendoza";
+        if (vessel == PayShip && Book.Hunts.GetValueOrDefault(Subscriber.Paymaster) is { Witness: true })
+            return SubscriberName(Subscriber.Paymaster);
+        if (RivalOf(vessel) is { } rival && RivalIntel(rival) is not null)
+            return Profile(rival).Name;
+        return null;
     }
 
     private BoardingSide Aboard(Ship ship) => new()
@@ -295,9 +307,9 @@ public sealed partial class Career
         for (var i = 0; i < 5; i++)
         {
             var spot = Player.Position + Vec2.FromBearing(away, 8);
-            if (Rules.Chart.FromShore(spot) > Player.Class.Length * 0.6) Player.MoveTo(spot, Player.Heading, Player.Speed);
+            if (!Rules.Chart.Outside(spot) && Rules.Chart.FromShore(spot) > Player.Class.Length * 0.6) Player.MoveTo(spot, Player.Heading, Player.Speed);
             spot = other.Position + Vec2.FromBearing(away + 180, 8);
-            if (Rules.Chart.FromShore(spot) > other.Class.Length * 0.6) other.MoveTo(spot, other.Heading, other.Speed);
+            if (!Rules.Chart.Outside(spot) && Rules.Chart.FromShore(spot) > other.Class.Length * 0.6) other.MoveTo(spot, other.Heading, other.Speed);
         }
     }
 
@@ -359,7 +371,7 @@ public sealed partial class Career
         if (Math.Abs(tons) < 1e-9) return Reply.No(Room < 0.5 ? $"Your hold is full. Leave something behind, or keep the {spoils.Name}." : "There is none.");
         hers[good] = hers.GetValueOrDefault(good) - tons;
         Company.Cargo[good] += tons;
-        return Reply.Yes($"{Math.Abs(tons):0} tons moved.");
+        return Reply.Yes($"{Math.Abs(tons):0.##} tons moved.");
     }
 
     /// <summary>Takes what you agreed to leave them.</summary>

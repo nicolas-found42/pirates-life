@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 24 new NavalAudit200To206Tests, and tools/compliance check --fast with 0 regressions closing all 9 unmeasured NAV records in #200-#206.",
+  "files": [
+    "fixtures.json",
+    "naval.json"
+  ],
+  "issue": 200,
+  "reason": "Close unmeasured NAV-018, NAV-098, NAV-099, NAV-112, NAV-114, NAV-115, NAV-116, NAV-120, and NAV-121 with deterministic NavalCompliance probes and resolve sailing and naval combat audit issues #200-#206."
+}

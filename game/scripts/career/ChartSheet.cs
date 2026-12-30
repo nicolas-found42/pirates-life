@@ -456,9 +456,13 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         var world = Career.World;
         if (filters.Events && world.Weather?.Storm is { } storm && (storm.Position - Career.Player.Position).Length - storm.Radius < Career.LookoutRange && frame.HasPoint(On(storm.Position)))
         {
-            DrawCircle(On(storm.Position), (float)storm.Radius * scale, new Color(0.2f, 0.27f, 0.32f, 0.3f));
-            DrawArc(On(storm.Position), (float)storm.Radius * scale, 0, Mathf.Tau, 48, new Color("47545c"), 2, true);
-            Letter("Storm", On(storm.Position), 17, middle: true);
+            var outerRadius = (float)storm.Radius * scale;
+            var coreRadius = (float)(storm.Radius * world.Weather.Tuning.StormCore) * scale;
+            DrawCircle(On(storm.Position), outerRadius, new Color(0.2f, 0.27f, 0.32f, 0.26f));
+            DrawCircle(On(storm.Position), coreRadius, new Color(0.55f, 0.18f, 0.14f, 0.22f));
+            DrawArc(On(storm.Position), outerRadius, 0, Mathf.Tau, 48, new Color("47545c"), 2, true);
+            DrawArc(On(storm.Position), coreRadius, 0, Mathf.Tau, 36, new Color(Ui.Red, 0.7f), 1.6f, true);
+            Letter("Storm core", On(storm.Position) + new Vector2(0, outerRadius + 14), 15, middle: true);
         }
 
         // The arrows point with the water. Sample the same current that moves the ship.

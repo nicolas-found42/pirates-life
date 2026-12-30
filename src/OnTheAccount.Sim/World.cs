@@ -255,6 +255,34 @@ public sealed class World(Tuning tuning, SeaData sea, ulong seed, WeatherTuning?
     /// <summary>True when a broadside fired now would go towards the target.</summary>
     public bool Bears(Ship by, Ship at) => ClearOfLand(by, at) && Gunnery.Bears(by, at, Tuning.Gunnery);
 
+    /// <summary>Returns the nearest intervening non-opponent afloat ship across the firing arc toward target, if any.</summary>
+    public Ship? LineOfFireObstructedBy(Ship by, Ship target)
+    {
+        var toTarget = target.Position - by.Position;
+        var targetRange = toTarget.Length;
+        var shotRange = by.ShotRange(Tuning.Gunnery, by.Shot);
+        if (targetRange < 1 || targetRange > shotRange) return null;
+        var targetBearing = toTarget.Bearing;
+        var aimCone = Math.Max(12, by.AimArc(Tuning.Gunnery));
+        Ship? closest = null;
+        var bestDistance = double.PositiveInfinity;
+        for (var i = 0; i < ships.Count; i++)
+        {
+            var other = ships[i];
+            if (other == by || other == target || other.IsBattery || other.Fate == Fate.Sunk) continue;
+            if (Engagement?.Opponents.Contains(other) == true) continue;
+            var gap = other.Position - by.Position;
+            var distance = gap.Length;
+            if (distance >= targetRange || distance > shotRange || distance >= bestDistance) continue;
+            var halfWidth = Math.Atan2(other.Class.Length * 0.5, Math.Max(1, distance)) * 180 / Math.PI;
+            var ally = Engagement?.Allies.Contains(other) == true;
+            var cone = ally ? Math.Max(30, Math.Max(aimCone, halfWidth)) : Math.Max(aimCone, halfWidth);
+            if (Angles.Between(gap.Bearing, targetBearing) <= cone)
+                (closest, bestDistance) = (other, distance);
+        }
+        return closest;
+    }
+
     private bool ClearOfLand(Ship by, Ship at) =>
         (by.Battery?.HasLine(Sea.Chart, at.Position) ?? true) && (at.Battery?.HasLine(Sea.Chart, by.Position) ?? true);
 

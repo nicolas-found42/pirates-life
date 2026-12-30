@@ -130,9 +130,7 @@
       "NAV-060",
       "NAV-063",
       "NAV-064",
-      "NAV-070",
-      "NAV-120",
-      "NAV-121"
+      "NAV-070"
     ],
     "required": "Start from a matched fleet encounter. Trace the branch through the return to sea and reload, recording time, crew, repairs, prize ownership and pursuit state. Include the opposite decision or loss as a control."
   },
@@ -148,11 +146,7 @@
       "NAV-089",
       "NAV-090",
       "NAV-091",
-      "NAV-112",
       "NAV-113",
-      "NAV-114",
-      "NAV-115",
-      "NAV-116",
       "WLD-013",
       "WLD-081",
       "WLD-082",
@@ -169,9 +163,7 @@
       "NAV-093",
       "NAV-094",
       "NAV-096",
-      "NAV-097",
-      "NAV-098",
-      "NAV-099"
+      "NAV-097"
     ],
     "required": "Use mixed fleets and a friendly port. Capture the pre-attack screen, choose the ship, enemy and support, and follow through to battle, boarding or refuge. Verify actual participants and persistent ownership."
   },
@@ -203,7 +195,6 @@
   {
     "method": "Visual",
     "records": [
-      "NAV-018",
       "PRS-004",
       "PRS-005",
       "PRS-008",

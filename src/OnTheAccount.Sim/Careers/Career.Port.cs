@@ -85,6 +85,8 @@ public sealed partial class Career
         if (World.Engagement is { } fight)
         {
             if (fight.Opponents.Any(o => o.Fate == Fate.Afloat && (o.Position - Player.Position).Length < 120)) return Reply.No("They are too close. You would never get the anchor down.");
+            if (fight.StartedBy != Player && fight.Opponents.Any(o => o.Fate == Fate.Afloat))
+                State.Peace = Math.Max(State.Peace, Day + Rules.Data.Meeting.QuietDays);
             Note(LogKind.Battle, $"You run in under the guns of {PlaceName(port)}, and nobody follows.");
         }
 
@@ -218,7 +220,7 @@ public sealed partial class Career
             Company.Cargo[good] += lot.Tons;
             port.Drawn[good] = Day;
             foreach (var mission in Asked(good).Where(m => m.To == key)) mission.Drawn += lot.Tons;
-            return Reply.Yes($"{lot.Tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {lot.Pesos:0.00} pesos.");
+            return Reply.Yes($"{lot.Tons:0.##} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {lot.Pesos:0.00} pesos.");
         }
         if (good == Good.Provisions && Purse < BuyPrice(key, good) && Company.Cargo[good] < 2 && !port.Charity)
         {
@@ -227,7 +229,7 @@ public sealed partial class Career
             return Reply.Yes("The merchant looks at your men, sighs, and has three tons rolled down to the boat.");
         }
 
-        return Reply.No(Room < 1 ? "Your hold is full." : port.Stores[good] < 1 ? "There is none left." : "You can't pay for it.");
+        return Reply.No(Room < 1 - 1e-9 ? "Your hold is full." : port.Stores[good] < 1 - 1e-9 ? "There is none left." : "You can't pay for it.");
     }
 
     /// <summary>Work that asks for this good to be brought somewhere.</summary>

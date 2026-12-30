@@ -64,15 +64,16 @@ public partial class ConditionPanel : VBoxContainer
         for (var i = 0; i < shares.Length; i++)
         {
             var (bar, figure) = bars[i];
+            var band = NavalHud.BandFor(shares[i]);
             bar.Value = snap ? shares[i] : Mathf.Lerp(bar.Value, shares[i], 0.24);
-            bar.FillColor = shares[i] > 0.55 ? Ui.Green : shares[i] > 0.35 ? Ui.Gold : Ui.Red;
+            bar.FillColor = band switch { ConditionBand.Healthy => Ui.Green, ConditionBand.Worn => Ui.Gold, _ => Ui.Red };
             figure.Text = (i switch
             {
                 2 => $"{ship.Guns}/{ship.Class.Guns}",
                 3 => $"{ship.FightingCrew:0}/{berths ?? ship.Class.Crew}",
                 _ => $"{shares[i]:P0}",
-            }) + (shares[i] > 0.35 ? "" : "!");
-            figure.AddThemeColorOverride("font_color", shares[i] > 0.35 ? Ui.Soft : Ui.Red);
+            }) + (band == ConditionBand.Critical ? "!" : "");
+            figure.AddThemeColorOverride("font_color", band == ConditionBand.Critical ? Ui.Red : Ui.Soft);
         }
     }
 }

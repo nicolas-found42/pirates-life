@@ -217,7 +217,7 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
                 () => Say(Career.SignSpecialist(), "stamp"), Career.CannotSignSpecialist);
             Rule();
         }
-        Write($"Your hold: {Career.Laden:0} of {Career.Hold:0} tons, {Career.Room:0} free.", 18, Career.Room < 1 ? Ui.Red : Ui.Ink);
+        Write($"Your hold: {Career.Laden:0.##} of {Career.Hold:0.##} tons, {Career.Room:0.##} free.", 18, Career.Room < 1 ? Ui.Red : Ui.Ink);
         foreach (var good in Career.Goods)
         {
             var (hers, yours) = (Spoils.Cargo.GetValueOrDefault(good), Career.Company.Cargo[good]);
