@@ -54,6 +54,7 @@ public partial class FittingsSheet(CareerStage stage, Prize? prize = null) : Car
                 var port = Career.WhereFitted(item).Where(key => Career.Refusal(key) is null)
                     .MinBy(key => (Career.Rules.Chart.Aim(key) - Career.Player.Position).Length);
                 if (port is not null) Write($"{Career.FittingName(item)} at {Career.PlaceName(port)}", 17);
+                else if (Career.WhereFitted(item).Any()) Write($"{Career.FittingName(item)} · stocked only at currently closed harbours", 16, Ui.Faded);
             }
         }
 

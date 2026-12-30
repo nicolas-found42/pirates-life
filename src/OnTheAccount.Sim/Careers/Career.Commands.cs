@@ -14,9 +14,45 @@ public sealed partial class Officer
     [Limits(0, 100)] public double Loyalty { get; set; } = 50;
 }
 
+/// <summary>Comparable crew, fighting berth and hold figures for one fleet hull.</summary>
+public sealed record FleetCrewInfo(
+    string Name,
+    string ClassName,
+    int CurrentHands,
+    int FightingHands,
+    int ReserveHands,
+    int MinCrew,
+    int FightingBerths,
+    int MaxCarryingHands,
+    double ReserveTons,
+    double BaseHold,
+    double EffectiveHold);
+
 public sealed partial class Career
 {
     public const int OfficerCapacity = 6;
+
+    public FleetCrewInfo InspectFleetCrew(Prize? prize = null)
+    {
+        if (prize is null)
+        {
+            var current = (int)Math.Floor(Player.Crew);
+            var fighting = (int)Math.Floor(Player.FightingCrew);
+            var berths = BerthLimit;
+            var reserves = Math.Max(0, current - berths);
+            var reserveTons = ReserveSpace(Player.Crew, berths);
+            return new(State.Flagship, Flagship.Name, current, fighting, reserves, Flagship.MinCrew,
+                berths, CarryingCrewLimit(Player.Kind, State.Fittings), reserveTons, Flagship.Hold, Flagship.Hold - reserveTons);
+        }
+        var kind = Rules.Ships[prize.Kind];
+        var hands = (int)Math.Floor(PrizeCrew(prize));
+        var fighters = (int)Math.Floor(PrizeFightingCrew(prize));
+        var rating = Capacity(prize.Kind, prize.Fittings);
+        var prizeReserves = Math.Max(0, hands - rating);
+        var tons = ReserveSpace(PrizeCrew(prize), rating);
+        return new(prize.Name, kind.Name, hands, fighters, prizeReserves, kind.MinCrew,
+            rating, CarryingCrewLimit(prize.Kind, prize.Fittings), tons, kind.Hold, kind.Hold - tons);
+    }
 
     public int FleetCount => 1 + State.Prizes.Count + State.Cruises.Count + State.Hideout.Guards.Count;
     public int BerthLimit => Capacity(Player.Kind, State.Fittings);

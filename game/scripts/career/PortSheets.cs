@@ -169,8 +169,11 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         }
         if (Honour() is { } honour) Write($"The governor will see you{honour}", 17, Ui.Green);
         if (Career.CargoBuyer() is { Port: { } destination } buyer)
-            Choice($"Chart a buyer at {Career.PlaceName(destination)}\n{buyer.Text}",
+            Choice($"Outside buyer lead · Chart {Career.PlaceName(destination)}\n{buyer.Text}",
                 () => Pile.Open(new ChartSheet(Stage, destination: destination)));
+        if (Career.DepartureTradeReminder() is { } localSale)
+            Choice($"Local buyer here · Open merchant\n{localSale.Text}",
+                () => Pile.Open(new MerchantSheet(Stage)));
         if (port.MalariaUntil > Career.Day) Write("Malaria outbreak in the town — vital medicines needed.", 17, Ui.Red);
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 18, Ui.Green);
         var assessment = Career.AssessPort(key);
@@ -252,7 +255,10 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         var held = Career.Company.Cargo[selected];
         var name = Career.Rules.Data.Goods[selected].Name;
         var refusal = Career.MerchantRefusal(harbour);
+        var holdInfo = Career.InspectMerchantHold();
         Write(Career.MerchantTerms(harbour), 16, refusal is null ? Ui.Green : Ui.Red);
+        Write($"Hold · {holdInfo.LadenTons:0.##} t cargo · {holdInfo.ReserveHands} reserves ({holdInfo.ReserveTons:0.##} t) · {holdInfo.FreeHoldTons:0.##} t free of {holdInfo.BaseHoldTons:0.##} t", 16, Ui.Faded);
+        Write(Career.MerchantSpreadSummary(harbour), 16, Ui.Faded);
         if (Career.LocalMerchantMarginReduction > 0)
             Write($"Rank waives {Career.LocalMerchantMarginReduction:P0} of the merchant's remaining margin. Sales still stop at the merchant's live purse.", 16, Ui.Green);
         if (Career.State.Profile.Specialty == Specialty.Charm)
@@ -272,12 +278,14 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         Lot("Buy one ton", selected, 1, true);
         Lot("Buy up to ten tons", selected, 10, true);
         Lot("Sell one ton", selected, 1, false);
+        Lot("Sell up to ten tons", selected, 10, false);
         var surplus = selected == Good.Provisions ? Math.Max(0, held - Career.EatenAMonth) : held;
         Lot(selected == Good.Provisions ? "Sell provisions above a month's ration" : "Sell this cargo", selected, surplus, false);
-        if (Career.CanRequestPortCharity)
-            Choice("Ask for charity provisions · 3 tons", () => Say(Career.Buy(Good.Provisions, 1), "stamp"));
+        if (Career.PortCharityEligible)
+            Choice("Ask for emergency provisions · 3 tons\nOnce per visit below 2 t when unable to buy a ton",
+                () => Say(Career.Buy(Good.Provisions, 1), "stamp"), Career.PortCharityRefusal);
         Choice("Prepare a mixed sale\nChoose which cargoes to include", () => Pile.Open(new CargoSaleSheet(Stage)),
-            refusal ?? (Career.Goods.Any(g => g != Good.Provisions && Career.Company.Cargo[g] >= .05) ? null : "No trade cargo aboard."));
+            refusal ?? (Career.Goods.Any(g => g != Good.Provisions && Career.Company.Cargo[g] >= .05 - 1e-9) ? null : "No trade cargo aboard."));
 
         Section("Commodity list");
         foreach (var good in Career.Goods)
@@ -305,10 +313,16 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         var lot = Career.QuoteCargo(good, requested, buying);
         var why = lot.Limit;
         if (lot.Tons > 0)
+        {
             title += $" · {lot.Tons:0.##} t for {lot.Pesos:0.00} pesos";
+            var next = Career.QuoteNextTonAfter(good, requested, buying);
+            var detail = next is { } rate ? $"Next ton after: {rate:0.00} pesos" : null;
+            if (detail is not null && why is not null) title += $"\n{detail} · {why}";
+            else if (detail is not null) title += $"\n{detail}";
+            else if (why is not null) title += $"\n{why}";
+        }
         else
             why ??= "Nothing available in this lot.";
-        if (lot.Tons > 0 && why is not null) title += $"\n{why}";
         Choice(title, () => Say(buying ? Career.Buy(good, requested) : Career.Sell(good, requested)), lot.Tons > 0 ? null : why);
     }
 }
@@ -420,8 +434,9 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
             row.Button("Next hull", () => Turn(1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         }
         Body.AddChild(ShipyardInspection.Picture(kind, ship.Length));
+        var crewInfo = Career.InspectFleetCrew(prize);
         Write($"Hull {prize?.Hull ?? Career.Player.Hull:P0} · Rig {prize?.Sails ?? Career.Player.Sails:P0} · {prize?.Guns ?? Career.Player.Guns}/{ship.Guns} mounted cannon", 18);
-        Write($"Base hold {ship.Hold:0.##} t · {Career.Capacity(kind, fittings)} fighting berths · {Career.CarryingCrewLimit(kind, fittings)} with reserves", 16);
+        Write($"Base hold {ship.Hold:0.##} t · {crewInfo.CurrentHands} hands ({crewInfo.FightingHands}/{crewInfo.FightingBerths} fighting berths · min {crewInfo.MinCrew} · {crewInfo.MaxCarryingHands} with reserves)", 16);
         Write(fittings.Count == 0 ? "No fittings installed." : string.Join(" · ", fittings.Select(Career.FittingName)), 16, Ui.Green);
         var quote = Career.QuoteYardWork(prize);
         var full = Career.QuoteYardWork(prize, affordable: false);
@@ -442,6 +457,12 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
         {
             Choice($"Review the sale of the {name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: true)));
             Choice($"Move your flag to the {name}", () => Say(Career.ShiftFlag(prize), "stamp"), Career.CannotShiftFlag(prize));
+        }
+        else
+        {
+            Write(Career.State.Prizes.Count > 0
+                ? "Your flagship cannot be sold while your flag flies aboard her. Select a prize and move your flag there first to sell this hull."
+                : "Your flagship cannot be sold while she is your only ship.", 16, Ui.Faded);
         }
         Section("Choose a hull");
         Inspect(Career.State.Flagship, null);
@@ -783,11 +804,13 @@ public partial class SmugglingSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         Write(Standing(), 17);
+        var port = Career.State.Ports[harbour];
+        Write($"Buyer purse {port.Purse:N0} pesos · Customs scrutiny {port.Inspection:0.#} t watched from recent runs.", 16, Ui.Faded);
         var any = false;
         foreach (var good in Career.Goods)
         {
             var previous = 0.0;
-            foreach (var limit in new[] { 1, 5, 15 })
+            foreach (var limit in new[] { 1, 5, 10, 15 })
             {
                 if (Career.Boatload(good, limit) is not { } offer || offer.Tons <= previous) continue;
                 previous = offer.Tons;

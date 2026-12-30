@@ -2,6 +2,16 @@ namespace OnTheAccount.Sim;
 
 public sealed record CargoLot(double Tons, double Pesos, string? Limit);
 public sealed record CargoSale(Good Good, CargoLot Lot);
+public sealed record MerchantHoldBreakdown(
+    double LadenTons,
+    int ReserveHands,
+    double ReserveTons,
+    double FreeHoldTons,
+    double EffectiveHoldTons,
+    double BaseHoldTons,
+    int MountedGuns,
+    int MaxGuns,
+    int CannonStock);
 
 public sealed partial class Career
 {
@@ -22,7 +32,7 @@ public sealed partial class Career
                 ? Room - moved < 1 - 1e-9 ? "Your hold is full."
                 : stock - moved < 1 - 1e-9 ? "There is no more stock."
                 : null
-                : held - moved < .05 ? "You have none left to sell."
+                : held - moved < .05 - 1e-9 ? "You have none left to sell."
                 : null;
             if (limit is not null) return new(moved, total, limit);
             var part = buying ? 1 : Math.Min(1, Math.Min(requested - moved, held - moved));
@@ -35,12 +45,33 @@ public sealed partial class Career
         return new(moved, total, null);
     }
 
+    /// <summary>The price the next full ton will cost or earn after the quoted lot moves stock.</summary>
+    public double? QuoteNextTonAfter(Good good, double requested, bool buying)
+    {
+        if (State.InPort is not { } key) return null;
+        var lot = QuoteCargo(good, requested, buying);
+        if (lot.Tons <= 0) return null;
+        var afterStock = buying ? HerePort.Stores[good] - lot.Tons : HerePort.Stores[good] + lot.Tons;
+        if (buying) return afterStock >= 1 - 1e-9 ? BuyPrice(HerePort, Here!, good, afterStock) : null;
+        return Bid(key, good, afterStock + 1);
+    }
+
+    /// <summary>Breaks down cargo tonnage, reserve crew space, free hold, mounts and cannon stock for the merchant screen.</summary>
+    public MerchantHoldBreakdown InspectMerchantHold()
+    {
+        var reserves = (int)Math.Round(ReserveCrew + State.Prizes.Sum(p => Math.Max(0, PrizeCrew(p) - Capacity(p.Kind, p.Fittings))));
+        var reserveTons = reserves * TonsPerReserve;
+        var baseHold = Flagship.Hold + State.Prizes.Sum(p => Rules.Ships[p.Kind].Hold);
+        var cannonStock = State.InPort is not null && MerchantRefusal(State.InPort) is null ? QuoteCannon().Stock : 0;
+        return new(Laden, reserves, reserveTons, Room, Hold, baseHold, Player.Guns, Flagship.Guns, cannonStock);
+    }
+
     public IReadOnlyList<CargoSale> QuoteCargoSale(IEnumerable<Good> choices)
     {
         if (State.InPort is null) return [];
         var purse = HerePort.Purse;
         var sales = new List<CargoSale>();
-        foreach (var good in choices.Distinct().Where(g => g != Good.Provisions && Company.Cargo[g] >= .05))
+        foreach (var good in choices.Distinct().Where(g => g != Good.Provisions && Company.Cargo[g] >= .05 - 1e-9))
         {
             var lot = QuoteCargo(good, Company.Cargo[good], buying: false, purse);
             sales.Add(new(good, lot));
@@ -76,7 +107,7 @@ public sealed partial class Career
         if (MerchantRefusal(harbour) is { } refusal)
         {
             if (!PortAllowsEntry(harbour)) return refusal;
-            return $"The harbor admits your ship, but the counter is closed. {refusal} Ask about an under-the-counter sale from the cover menu if it is available.";
+            return $"The harbor admits your ship, but the counter is closed. {refusal} Other port services stay open, emergency provisions remain available if you carry under 2 tons and lack gold, or you can trade at a haven or lenient small settlement.";
         }
 
         var town = Town(harbour);
@@ -91,5 +122,22 @@ public sealed partial class Career
             return "Your charm lets you trade despite local suspicion.";
         }
         return "Your standing and conduct allow ordinary trade. The merchant's purse and stocks continue to change between visits.";
+    }
+
+    /// <summary>Explains the active merchant bid spread and any treaty, rank, welcome or Charm modifiers.</summary>
+    public string MerchantSpreadSummary(string harbour)
+    {
+        var town = Town(harbour);
+        var port = State.Ports[harbour];
+        var ruler = port.Ruler ?? town.Nation;
+        var bidShare = BidShare(port, town, ruler);
+        List<string> notes = [];
+        if (port.TreatyUntil > Day) notes.Add("treaty trims 60% of remaining spread and 4% off duties");
+        if (!town.Haven && RankOf(ruler) is { Trade: > 0 } rank) notes.Add($"{rank.Title} trims {rank.Trade:P0} of remaining spread");
+        var welcome = Welcome(town);
+        if (welcome > 0) notes.Add($"sea-chest welcome trims {welcome:P0} of remaining spread");
+        if (HasSpecialty(Specialty.Charm)) notes.Add("Charm trims 25% of the purchase margin");
+        var active = notes.Count == 0 ? $"base {Rules.Data.Trade.Pays:P0} bid rate" : string.Join("; ", notes);
+        return $"Bids pay {bidShare:P0} of market value ({active}). Buying and selling back immediately loses the spread.";
     }
 }

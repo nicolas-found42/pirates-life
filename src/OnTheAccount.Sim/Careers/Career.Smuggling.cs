@@ -34,19 +34,20 @@ public sealed partial class Career
         Company.Cargo[good] -= lot.Tons;
         Gone(good, lot.Tons);
         port.Stores[good] += lot.Tons;
-        var what = $"{lot.Tons:0.#} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()}";
+        var goodName = Rules.Data.Goods[good].Name.ToLowerInvariant();
+        var what = $"{lot.Tons:0.#} tons of {goodName}";
         // Each round trip takes six hours. Resolve the quoted price and seizure
         // before the next day can replenish either the purse or the stores.
         if (luck.Chance(lot.Risk))
         {
             Offend(Town(lot.Harbour).Nation, Rules.Data.Standing.Attack, $"Customs seized {what} at {PlaceName(lot.Harbour)}", rewardEnemies: false);
             Pass(.25);
-            return Reply.No($"The watch seized {what}. No payment.");
+            return Reply.No($"The watch seized {what}. No payment. {Company.Cargo[good]:0.#} t of {goodName} remain aboard and {Company.Chest:0} pesos remain in the chest.");
         }
         Company.Chest += lot.Pesos;
         port.Purse -= lot.Pesos;
         Note(LogKind.Trade, $"You ran {what} ashore at {PlaceName(lot.Harbour)} for {lot.Pesos:0} pesos.");
         Pass(.25);
-        return Reply.Yes($"The boat returns with {lot.Pesos:0} pesos in the chest.");
+        return Reply.Yes($"The boat returns with {lot.Pesos:0} pesos in the chest ({Company.Chest:0} pesos total). {Company.Cargo[good]:0.#} t of {goodName} remain aboard.");
     }
 }

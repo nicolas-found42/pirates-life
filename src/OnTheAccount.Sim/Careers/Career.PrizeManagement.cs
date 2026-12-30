@@ -19,6 +19,7 @@ public sealed partial class Career
         after -= ReserveSpace(Player.Crew + returned, BerthLimit) - ReserveSpace(Player.Crew, BerthLimit);
         var closed = sale
             ? Here is not { Yard: > 0 } ? "There is no shipwright here."
+            : prize.Captain is not null && excess > .01 ? $"Recall her captain to the flagship and sell or unload {excess:0.##} tons first."
             : prize.Captain is not null ? "Recall her captain to the flagship before you sell her."
             : excess > .01 ? $"Sell or unload {excess:0.##} tons first."
             : null
@@ -31,6 +32,7 @@ public sealed partial class Career
 
     public IReadOnlyList<(Good Good, double Tons)> CargoToShed(double excess)
     {
+        if (excess <= 1e-9) return [];
         var cargo = new List<(Good Good, double Tons)>();
         foreach (var good in Goods.Where(g => g != Good.Provisions).OrderBy(g => Rules.Data.Goods[g].Price).Append(Good.Provisions))
         {
@@ -63,8 +65,11 @@ public sealed partial class Career
     {
         if (!CanSave || Retired) return Reply.No("Finish the action before renaming a ship.");
         if (prize is not null && !State.Prizes.Contains(prize)) return Reply.No("She isn't here alongside you.");
+        if (string.IsNullOrEmpty(name)) return Reply.No("Enter a ship name between 1 and 32 characters.");
+        if (name.Any(char.IsControl)) return Reply.No("Ship names cannot contain control characters.");
         name = name.Trim();
-        if (name.Length is < 1 or > 32 || name.Any(char.IsControl)) return Reply.No("Use a name between 1 and 32 characters.");
+        if (name.Length == 0) return Reply.No("Enter a ship name between 1 and 32 characters.");
+        if (name.Length > 32) return Reply.No("Keep ship names to 32 characters or fewer.");
         var old = prize?.Name ?? State.Flagship;
         if (prize is null) State.Flagship = name;
         else prize.Name = name;

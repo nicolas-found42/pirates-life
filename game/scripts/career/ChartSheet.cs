@@ -1004,7 +1004,7 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
             Letter(hint, detail + new Vector2(0, 30), 16, faint: true);
             return;
         }
-        Letter($"{Career.ReportDate(report):d MMM yyyy} · {report.Source}{(info.Stale ? " · OLD NEWS" : "")}", at + new Vector2(0, 53), 14, faint: !info.Stale);
+        Letter(Career.FormatReportHeader(report), at + new Vector2(0, 53), 14, faint: !info.Stale);
         var status = info.Assessment!;
         Letter($"{status.SettlementClass} · Pop {report.Population:N0} · {report.Garrison} men · Fort {report.Fort}/100", at + new Vector2(0, 74), 14, faint: info.Stale);
         var index = 0;

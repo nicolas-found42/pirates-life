@@ -29,6 +29,18 @@ public sealed class Spoils
 
 public enum PrizeFate { Keep, Sink, LetGo, NoQuarter }
 
+/// <summary>Crew and slot forecast for deciding whether a captured hull can be kept.</summary>
+public sealed record PrizeKeepForecast(
+    int PrizeMinCrew,
+    int FlagshipMinCrew,
+    int CurrentCrew,
+    int MissingHands,
+    int TakeableVolunteers,
+    bool VolunteersCloseGap,
+    bool FleetFull,
+    bool CanKeepAfterVolunteers,
+    string Summary);
+
 /// <summary>Everything a fight leads to: boardings, prizes, a changed name with each nation, and defeat.</summary>
 public sealed partial class Career
 {
@@ -369,12 +381,130 @@ public sealed partial class Career
     public Reply TakeCargo(Good good, double tons)
     {
         if (Spoils is not { } spoils) return Reply.No("There is no prize.");
+        if (!Enum.IsDefined(good) || !double.IsFinite(tons)) return Reply.No("Choose a valid cargo amount.");
         var hers = spoils.Vessel.Cargo;
-        tons = tons > 0 ? Math.Min(tons, Math.Min(hers.GetValueOrDefault(good), Room)) : -Math.Min(-tons, Company.Cargo[good]);
-        if (Math.Abs(tons) < 1e-9) return Reply.No(Room < 0.5 ? $"Your hold is full. Leave something behind, or keep the {spoils.Name}." : "There is none.");
-        hers[good] = hers.GetValueOrDefault(good) - tons;
-        Company.Cargo[good] += tons;
+        if (tons < 0)
+        {
+            // A released hull can be captured again with everything left aboard.
+            var space = spoils.Ship.Class.Hold - spoils.Vessel.Laden;
+            if (space < 1e-9) return Reply.No($"The {spoils.Name}'s hold is full.");
+            tons = -Math.Min(-tons, Math.Min(Company.Cargo[good], space));
+        }
+        else tons = Math.Min(tons, Math.Min(hers.GetValueOrDefault(good), Room));
+        if (Math.Abs(tons) < 1e-9) return Reply.No(Room < 0.01 && tons >= 0 ? $"Your hold is full. Leave something behind, or keep the {spoils.Name}." : "There is none.");
+        var left = hers.GetValueOrDefault(good) - tons;
+        hers[good] = left < 1e-9 ? 0 : left;
+        Company.Cargo[good] = Math.Max(0, Company.Cargo[good] + tons);
         return Reply.Yes($"{Math.Abs(tons):0.##} tons moved.");
+    }
+
+    /// <summary>Transfers prize goods into free hold, highest base value first, without exceeding hold space.</summary>
+    public Reply TakeAllPrizeCargo()
+    {
+        if (Spoils is not { } spoils) return Reply.No("There is no prize.");
+        if (Room < 1e-9) return Reply.No($"Your hold is full. Leave something behind, or keep the {spoils.Name}.");
+        var hers = spoils.Vessel.Cargo;
+        var ordered = Goods.Where(g => g != Good.Provisions).OrderByDescending(g => Rules.Data.Goods[g].Price).Append(Good.Provisions);
+        var moved = 0.0;
+        foreach (var good in ordered)
+        {
+            if (Room < 1e-9) break;
+            var available = hers.GetValueOrDefault(good);
+            if (available < 1e-9) continue;
+            var take = Math.Min(available, Room);
+            if (take < 1e-9) continue;
+            var left = available - take;
+            hers[good] = left < 1e-9 ? 0 : left;
+            Company.Cargo[good] += take;
+            moved += take;
+        }
+        if (moved < 1e-9) return Reply.No("There is no cargo left aboard her.");
+        var remaining = hers.Values.Sum();
+        return Reply.Yes(remaining >= .01
+            ? $"Took {moved:0.##} tons into your hold. {remaining:0.##} tons remain aboard the {spoils.Name}."
+            : $"Cleared all {moved:0.##} tons from the {spoils.Name} into your hold.");
+    }
+
+    /// <summary>Pure summary of what stays with the prize if declined and any cargo that would be jettisoned if overloaded.</summary>
+    public string PrizeDeclineSummary()
+    {
+        if (Spoils is not { } spoils) return "";
+        var goods = Goods
+            .Where(g => spoils.Cargo.GetValueOrDefault(g) >= .01)
+            .Select(g => $"{spoils.Cargo[g]:0.##} t {Rules.Data.Goods[g].Name.ToLowerInvariant()}")
+            .ToList();
+        if (spoils.Ship.Guns > 0)
+            goods.Add($"{spoils.Ship.Guns} {(spoils.Ship.Guns == 1 ? "gun" : "guns")}");
+        var left = goods.Count == 0
+            ? "If declined, her hold and mounts are clear."
+            : $"If declined, left with the hull: {string.Join(", ", goods)}.";
+        return left + PrizeDeclineWarning();
+    }
+
+    private string DescribeExcess(IReadOnlyList<(Good Good, double Tons)> cargo)
+    {
+        static string Amount(double tons) => tons < .01 ? "<0.01" : tons.ToString("0.##");
+        return string.Join(", ", cargo.Select(s => $"{Amount(s.Tons)} t {Rules.Data.Goods[s.Good].Name.ToLowerInvariant()}"));
+    }
+
+    private string PrizeDeclineWarning() => CargoToShed(Laden - Hold) is { Count: > 0 } shed
+        ? $" Your fleet will jettison {DescribeExcess(shed)} (provisions last)."
+        : "";
+
+    /// <summary>Pure preview of what keeping the prize needs in crew and fleet slots, including volunteers.</summary>
+    public PrizeKeepForecast? QuotePrizeKeep()
+    {
+        if (Spoils is not { } spoils) return null;
+        var prizeMin = spoils.Ship.Class.MinCrew;
+        var flagMin = Flagship.MinCrew;
+        var current = (int)Math.Floor(Player.Crew);
+        var missing = Math.Max(0, prizeMin + flagMin - current);
+        var takeable = Math.Min(Berths, spoils.Volunteers);
+        var closesGap = missing > 0 && takeable >= missing;
+        var fleetFull = FleetCount >= FleetCapacity;
+        var canKeepAfter = !fleetFull && (missing == 0 || closesGap);
+        string summary;
+        if (missing > 0)
+        {
+            var head = $"Missing {missing} {(missing == 1 ? "hand" : "hands")} to keep her ({prizeMin} for the {spoils.Name} and {flagMin} for your flagship; {current} aboard).";
+            var tail = closesGap && !fleetFull
+                ? $" Accepting {takeable} willing {(takeable == 1 ? "hand" : "hands")} makes keeping her possible."
+                : closesGap
+                    ? $" Accepting {takeable} willing {(takeable == 1 ? "hand" : "hands")} closes the crew shortfall, but all {FleetCapacity} command slots are full."
+                    : takeable > 0
+                        ? $" Taking all {takeable} willing {(takeable == 1 ? "hand" : "hands")} still leaves you {missing - takeable} short."
+                        : " No available volunteers can close the shortfall.";
+            summary = head + tail;
+        }
+        else if (fleetFull)
+        {
+            summary = $"All {FleetCapacity} command slots are full (1 flagship, {State.Prizes.Count} alongside, {State.Cruises.Count} away, {HideoutGuards.Count()} guarding the hideout).";
+        }
+        else
+        {
+            summary = $"Ready to keep: {prizeMin} hands sail her regardless of damage ({flagMin} minimum stay on the flagship; {FleetCount} of {FleetCapacity} slots used).";
+        }
+        return new(prizeMin, flagMin, current, missing, takeable, closesGap, fleetFull, canKeepAfter, summary);
+    }
+
+    /// <summary>Pure preview of survivors and standing, word, fear or hideout effects for each capture fate.</summary>
+    public string PrizeFatePreview(PrizeFate fate)
+    {
+        if (Spoils is not { } spoils) return "";
+        var preview = fate switch
+        {
+            PrizeFate.Keep => $"{spoils.Ship.Class.MinCrew} of your men sail her in your wake, remaining cargo and all, until you sell her or make her your flagship.",
+            PrizeFate.Sink => spoils.Held > 0
+                ? "Her people go ashore in the boats (survivors spared). Remaining cargo and guns go down with her; keeping your terms raises your Word, with no extra standing, fear or hideout change."
+                : "Her people go ashore in the boats (survivors spared). Remaining cargo and guns go down with her; no extra standing, word, fear or hideout change.",
+            PrizeFate.LetGo => !spoils.Vessel.Spared
+                ? $"Her surviving crew sails her away. {Of(spoils.Nation)} standing improves slightly and your Word rises."
+                    + (HomeCove is { } cove ? $" Released prisoners add 10 hideout exposure at {cove.Name} (scaled by secrecy)." : "")
+                : "Her surviving crew sails her away again. No repeat standing, word or hideout exposure change.",
+            PrizeFate.NoQuarter => $"No survivors from the surrendered crew. Fear rises sharply, Word falls, and {Of(spoils.Nation)} standing drops further. Nobody survives to expose a hideout.",
+            _ => "",
+        };
+        return fate is PrizeFate.LetGo or PrizeFate.Sink or PrizeFate.NoQuarter ? preview + PrizeDeclineWarning() : preview;
     }
 
     /// <summary>Takes what you agreed to leave them.</summary>
@@ -404,17 +534,26 @@ public sealed partial class Career
     }
 
     /// <summary>Why the prize can't be kept. Null when she can.</summary>
-    public string? CannotKeep => Spoils is not { } spoils ? "There is no prize."
-        : Player.Crew - spoils.Ship.Class.MinCrew < Flagship.MinCrew ? $"She needs {spoils.Ship.Class.MinCrew} men to sail her, and that would leave you too few."
-        : FleetCount >= FleetCapacity ? "You already command six ships, counting those away on orders." : null;
+    public string? CannotKeep => QuotePrizeKeep() is not { } forecast ? "There is no prize."
+        : forecast.MissingHands > 0 ? forecast.Summary
+        : forecast.FleetFull ? "You already command six ships, counting cruises and hideout guards." : null;
 
     public Reply DecidePrize(PrizeFate fate)
     {
         if (Spoils is not { } spoils) return Reply.No("There is no prize.");
+        if (!Enum.IsDefined(fate)) return Reply.No("Choose a valid fate for the prize.");
         if (fate == PrizeFate.Keep && CannotKeep is { } why) return Reply.No(why);
+        if (fate == PrizeFate.NoQuarter && State.Flag.Kind != Colours.Red) return Reply.No("No quarter belongs only to the red flag.");
         var (vessel, ship) = (spoils.Vessel, spoils.Ship);
         Spoils = null;
         if (spoils.Held > 0 && fate != PrizeFate.NoQuarter) GiveWord(Repute.TermsKept, $"You kept your terms with the {vessel.Name}");
+        var loss = "";
+        if (fate != PrizeFate.Keep && TrimCargo() is { Count: > 0 } shed)
+        {
+            var notice = $"Jettisoned {DescribeExcess(shed)} from your fleet.";
+            Note(LogKind.Sea, notice);
+            loss = " " + notice;
+        }
         if (fate == PrizeFate.LetGo)
         {
             if (vessel.Dispatch?.Purpose is Consignment.Payroll or Consignment.Treasure) vessel.Gold = spoils.Held;
@@ -433,7 +572,7 @@ public sealed partial class Career
             // Surrender satisfies a hunt. A released ship can still deliver her cargo and orders.
             if (Concerning(vessel) is { Kind: Errand.Hunt } wanted) Finish(wanted, $"The {vessel.Name} struck to you, and carries nothing worth having");
             World.Captains.First(c => c.Ship == ship).Avoid(20);
-            return Reply.Yes("She makes sail.");
+            return Reply.Yes("She makes sail." + loss);
         }
 
         if (fate == PrizeFate.Keep)
@@ -458,7 +597,7 @@ public sealed partial class Career
 
         Lose(vessel, byPlayer: true);
         World.Remove(ship);
-        return Reply.Yes(fate == PrizeFate.Keep ? "She is yours." : "She settles and is gone.");
+        return Reply.Yes(fate == PrizeFate.Keep ? "She is yours." : "She settles and is gone." + loss);
     }
 
     // Defeat

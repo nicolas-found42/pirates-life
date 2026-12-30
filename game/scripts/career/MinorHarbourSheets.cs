@@ -35,7 +35,16 @@ public partial class MinorYardSheet(CareerStage stage, Settlement settlement) : 
 
     protected override void Fill()
     {
-        Write($"The carpenter works on hull and rigging. A stocked haven can hang extra hammocks.", 17);
+        if (settlement.Kind == SettlementKind.Haven)
+        {
+            var staple = Career.Rules.Data.Goods[settlement.Staple].Name.ToLowerInvariant();
+            Write($"Flagship hull and rig repairs at 125% base labour. Prize bids cap at 60% of the local purse or 65% of normal resale.", 16, Ui.Faded);
+            Write($"Extra hammocks (flagship only): needs 2 t of {staple} ({Math.Floor(settlement.StapleStock):0} t here), 125% base price from spendable fortune, 3 days.", 16, Ui.Faded);
+        }
+        else
+        {
+            Write("European yard (requires modest prosperity or higher): flagship hull and rig repairs only at 125% base labour, no gun replacement. Prize bids cap at 60% of local purse or 65% of normal resale.", 16, Ui.Faded);
+        }
         var (cost, days, blocked) = Career.SettlementRepairQuote(settlement);
         Choice($"Repair the {Career.State.Flagship} · {cost:0} pesos · {days} d",
             () => Say(Career.RepairAtSettlement(settlement), "stamp"), blocked);

@@ -165,6 +165,7 @@ public class RenownTests
     public void Killing_people_who_gave_up_ruins_your_word_and_it_mends_slowly()
     {
         var career = NationTests.Start();
+        career.State.Flag = new(Colours.Red);
         var (fear, word) = (career.State.Renown.Fear, career.State.Renown.Word);
         NationTests.Take(career, Nation.Spain, PrizeFate.NoQuarter);
         Assert.True(career.State.Renown.Word <= word - 20);

@@ -33,6 +33,17 @@ public sealed partial class Career
         return new(labour * share, gunPrice, replacement, days, hull + (1 - hull) * share, sails + (1 - sails) * share, closed);
     }
 
+    public double YardRepairShare(Prize? prize = null, bool replaceGuns = true, bool affordable = true)
+    {
+        var hull = prize?.Hull ?? Player.Hull;
+        var sails = prize?.Sails ?? Player.Sails;
+        if (1 - hull <= 1e-9 && 1 - sails <= 1e-9) return 0;
+        var work = QuoteYardWork(prize, replaceGuns, affordable);
+        var full = QuoteYardWork(prize, replaceGuns, affordable: false);
+        if (work.Closed is not null) return 0;
+        return full.Labour > 0 ? Math.Clamp(work.Labour / full.Labour, 0, 1) : 1;
+    }
+
     public Reply RepairVessel(Prize? prize, bool replaceGuns)
     {
         var quote = QuoteYardWork(prize, replaceGuns);

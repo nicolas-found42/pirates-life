@@ -63,9 +63,11 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
 
     private void Ships()
     {
+        var flag = Career.InspectFleetCrew();
         Write(Career.State.Flagship, 23);
-        var flagReserve = Career.ReserveCrew > 0 ? $" · {Career.ReserveCrew:0} in reserve ({Career.ReserveCrew * OnTheAccount.Sim.Career.TonsPerReserve:0.##} t)" : "";
-        Write($"{Career.Flagship.Name} · flagship · {Career.Player.Crew:0} men ({Career.Player.FightingCrew:0} fighting{flagReserve})", 17);
+        Write($"{flag.ClassName} · flagship · {flag.CurrentHands} hands ({flag.FightingHands}/{flag.FightingBerths} fight · min {flag.MinCrew} · max {flag.MaxCarryingHands})", 17);
+        if (flag.ReserveHands > 0)
+            Write($"Reserves · {flag.ReserveHands} below deck ({flag.ReserveTons:0.##} t of {flag.BaseHold:0} t hold)", 16, Ui.Faded);
         Fittings(Career.State.Fittings);
         Choice("Rename the flagship", () => Pile.Open(new RenameShipSheet(Stage, null)));
         Write($"1 flagship · {Career.State.Prizes.Count} alongside · {Career.State.Cruises.Count} away · {Career.HideoutGuards.Count()} guarding the hideout", 16, Ui.Faded);
@@ -79,14 +81,13 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
         foreach (var prize in Career.State.Prizes.ToArray())
         {
             Rule();
-            var kind = Career.Rules.Ships[prize.Kind];
+            var info = Career.InspectFleetCrew(prize);
             var ship = Career.World.Find(prize.Ship);
             var skipper = Career.Skipper(prize);
             Write(prize.Name, 23);
-            Write($"{kind.Name} · {(skipper is null ? "prize crew" : $"Captain {skipper.Name}")}", 17);
-            var prizeReserve = Career.PrizeReserveCrew(prize);
-            var reserveNote = prizeReserve > 0 ? $", {prizeReserve:0} in reserve ({prizeReserve * OnTheAccount.Sim.Career.TonsPerReserve:0.##} t)" : "";
-            Write($"Hull {ship?.Hull ?? prize.Hull:P0} · sails {ship?.Sails ?? prize.Sails:P0} · {ship?.Guns ?? prize.Guns} guns · {Career.PrizeCrew(prize):0} men ({Career.PrizeFightingCrew(prize):0} fighting{reserveNote})", 16);
+            Write($"{info.ClassName} · {(skipper is null ? "prize crew" : $"Captain {skipper.Name}")}", 17);
+            var reserveNote = info.ReserveHands > 0 ? $" · {info.ReserveHands} reserve ({info.ReserveTons:0.##} t)" : "";
+            Write($"Hull {ship?.Hull ?? prize.Hull:P0} · sails {ship?.Sails ?? prize.Sails:P0} · {ship?.Guns ?? prize.Guns} guns · {info.CurrentHands} hands ({info.FightingHands}/{info.FightingBerths} fight · min {info.MinCrew} · max {info.MaxCarryingHands}{reserveNote})", 16);
             Fittings(prize.Fittings);
             Choice($"Manage the {prize.Name}", () => Pile.Open(new FleetPrizeSheet(Stage, prize)));
         }
@@ -279,9 +280,9 @@ public partial class FleetPrizeSheet(CareerStage stage, Prize prize) : CareerShe
             Write($"{skipper.Name} commands her. The flagship is sailing without its {FleetSheet.OfficerTitle(skipper.Job).ToLowerInvariant()}.", 18);
             Choice($"Return {skipper.Name} to the flagship", () => Say(Career.Assign(prize, null), "stamp"), Career.CannotAssign(prize, null));
             Choice($"Send the {prize.Name} to work", () => Pile.Open(new FleetCruiseSheet(Stage, prize)), Career.CannotDispatch(prize));
-            Crew();
             Choice("Choose her battle order", () => Pile.Open(new FleetOrdersSheet(Stage, prize)));
         }
+        Crew();
         Rule();
         Write(prize.Fittings.Count > 0
             ? $"Fittings on the {prize.Name} · {string.Join(" · ", prize.Fittings.Select(Career.FittingName))}. Fittings stay with each hull."
@@ -304,13 +305,14 @@ public partial class FleetPrizeSheet(CareerStage stage, Prize prize) : CareerShe
 
     private void Crew()
     {
-        var current = (int)Career.PrizeCrew(prize);
-        var prizeFight = Career.PrizeFightingCrew(prize);
-        var prizeReserve = Career.PrizeReserveCrew(prize);
-        var prizeReserveText = prizeReserve > 0 ? $", {prizeReserve:0} in reserve ({prizeReserve * OnTheAccount.Sim.Career.TonsPerReserve:0.##} t)" : "";
-        var flagReserveText = Career.ReserveCrew > 0 ? $", {Career.ReserveCrew:0} in reserve ({Career.ReserveCrew * OnTheAccount.Sim.Career.TonsPerReserve:0.##} t)" : "";
-        Write($"Prize crew · {current} aboard ({prizeFight:0} fighting{prizeReserveText})", 19);
-        Write($"Flagship crew · {Career.Player.Crew:0} aboard ({Career.Player.FightingCrew:0} fighting{flagReserveText})", 16, Ui.Faded);
+        var info = Career.InspectFleetCrew(prize);
+        var flag = Career.InspectFleetCrew();
+        var prizeReserveText = info.ReserveHands > 0 ? $" · {info.ReserveHands} reserve ({info.ReserveTons:0.##} t)" : "";
+        var flagReserveText = flag.ReserveHands > 0 ? $" · {flag.ReserveHands} reserve ({flag.ReserveTons:0.##} t)" : "";
+        Write($"{info.Name} · {info.CurrentHands} hands ({info.FightingHands}/{info.FightingBerths} fight · min {info.MinCrew} · max {info.MaxCarryingHands}{prizeReserveText})", 18);
+        Write($"{flag.Name} · {flag.CurrentHands} hands ({flag.FightingHands}/{flag.FightingBerths} fight · min {flag.MinCrew} · max {flag.MaxCarryingHands}{flagReserveText}) · {Career.Room:0.##} t free hold", 16, Ui.Faded);
+        if (Career.Here is null) return;
+        var current = info.CurrentHands;
         var fill = Career.TransferableHands(prize, toPrize: true);
         var take = Math.Min(10, fill);
         var give = Math.Min(10, Career.TransferableHands(prize, toPrize: false));

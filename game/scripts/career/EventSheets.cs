@@ -198,7 +198,7 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override string Picture => "scenes/prize.jpg";
     protected override string Title => $"The {Spoils.Name} is yours";
-    protected override string Subtitle => $"{Career.Adjective(Spoils.Nation)} {Spoils.Ship.Class.Called}, hull {Spoils.Ship.Hull:P0}, sails {Spoils.Ship.Sails:P0}, {Spoils.Ship.Guns} guns. {Spoils.Gold:N0} pesos were aboard, and they are in the chest.";
+    protected override string Subtitle => $"{Career.Adjective(Spoils.Nation)} {Spoils.Ship.Class.Called}, hull {Spoils.Ship.Hull:P0}, sails {Spoils.Ship.Sails:P0}, {Spoils.Ship.Guns} guns. {Spoils.Gold:N0} pesos credited to the chest (now {Career.Company.Chest:N0} pesos).";
     protected override bool CanGoBack => false;
     protected override (float Left, float Right) Place => (0.42f, 0.975f);
 
@@ -221,17 +221,21 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
             Rule();
         }
         Write($"Your hold: {Career.Laden:0.##} of {Career.Hold:0.##} tons, {Career.Room:0.##} free.", 18, Career.Room < 1 ? Ui.Red : Ui.Ink);
+        var prizeCargoTons = Career.Goods.Sum(g => Spoils.Cargo.GetValueOrDefault(g));
+        if (prizeCargoTons >= 0.01)
+            Choice($"Strip prize cargo into free hold\nTakes highest-value goods first up to {Career.Room:0.##} t free",
+                () => Say(Career.TakeAllPrizeCargo(), "gun_loaded"), Career.Room < 0.01 ? "Your hold is full." : null);
         foreach (var good in Career.Goods)
         {
             var (hers, yours) = (Spoils.Cargo.GetValueOrDefault(good), Career.Company.Cargo[good]);
-            if (hers < 0.5 && yours < 0.5) continue;
+            if (hers < 0.01 && yours < 0.01) continue;
             var row = Row();
             row.Text(Career.Rules.Data.Goods[good].Name, 20).CustomMinimumSize = new Vector2(130, 0) * Ui.Scale;
-            var figures = row.Text($"hers {hers:0}, yours {yours:0} t", 18);
+            var figures = row.Text($"hers {hers:0.##}, yours {yours:0.##} t", 18);
             figures.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            Move(row, "Take all", hers >= 0.5, good, hers);
-            Move(row, "Take 10", hers >= 0.5, good, 10);
-            Move(row, "Leave 10", yours >= 0.5, good, -10);
+            Move(row, "Take all", hers >= 0.01, good, hers);
+            Move(row, "Take 10", hers >= 0.01, good, 10);
+            Move(row, "Leave 10", yours >= 0.01, good, -10);
         }
 
         if (Spoils.Fittings.Count > 0)
@@ -243,6 +247,7 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
             Choice(transfer > 0 ? $"Take {transfer} guns into open mounts\nLeaves {Spoils.Ship.Guns - transfer} aboard the prize" : "Take guns",
                 () => Say(Career.TakePrizeGuns(), "gun_loaded"), transfer == 0 ? "Your flagship has no open mounts." : null);
         }
+        Write(Career.PrizeDeclineSummary(), 16, Ui.Faded);
         if (Spoils.Volunteers > 0)
         {
             var recruits = Math.Min(Career.Berths, Spoils.Volunteers);
@@ -257,13 +262,15 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
         }
 
         Rule();
-        var kind = Spoils.Ship.Class;
         Write($"Fleet · {Career.FleetCount}/{OnTheAccount.Sim.Career.FleetCapacity} · 1 flagship, {Career.State.Prizes.Count} alongside, {Career.State.Cruises.Count} away, {Career.HideoutGuards.Count()} guarding home.", 17);
-        Write("Even a prize in tow needs her minimum crew. Take more volunteers first if you can.", 16, Ui.Faded);
-        Choice($"Keep her\n{kind.MinCrew} of your men sail her in your wake, cargo and all, until you sell her or make her your flagship", () => Decide(PrizeFate.Keep), Career.CannotKeep);
-        Choice("Sink her\nWhat you haven't taken goes down with her", () => Decide(PrizeFate.Sink));
-        Choice($"Let her go\n{Career.Of(Spoils.Nation)} will think a little better of you, and her people will say you spared them", () => Decide(PrizeFate.LetGo));
-        if (Career.State.Flag.Kind == Colours.Red) Choice("No quarter\nWhat the red flag promises. You would be feared far more, and believed far less", () => Decide(PrizeFate.NoQuarter));
+        if (Career.QuotePrizeKeep() is { } keepForecast)
+            Write(keepForecast.Summary, 16, keepForecast.MissingHands > 0 || keepForecast.FleetFull ? Ui.Red : Ui.Faded);
+        Write("Minimum crew follows hull class regardless of damage. Prizes trailing over 70 m off station are towed forward.", 15, Ui.Faded);
+        Choice($"Keep her\n{Career.PrizeFatePreview(PrizeFate.Keep)}", () => Decide(PrizeFate.Keep), Career.CannotKeep);
+        Choice($"Sink her\n{Career.PrizeFatePreview(PrizeFate.Sink)}", () => Decide(PrizeFate.Sink));
+        Choice($"Let her go\n{Career.PrizeFatePreview(PrizeFate.LetGo)}", () => Decide(PrizeFate.LetGo));
+        if (Career.State.Flag.Kind == Colours.Red)
+            Choice($"No quarter\n{Career.PrizeFatePreview(PrizeFate.NoQuarter)}", () => Decide(PrizeFate.NoQuarter));
         Foot.Say("Arrows and Enter, or the mouse", "D-pad  move      {A}  choose");
     }
 

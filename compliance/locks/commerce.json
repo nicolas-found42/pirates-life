@@ -1,5 +1,5 @@
 {
-  "assertions": "8ad2036cc43a714d59f8dd3115e98311f6d04c882621af972e32684667592827",
+  "assertions": "10ff3a66537063d7e38d4769efb064c59569da534445682e3e8b503eeb5356d6",
   "differences": {
     "COM-003.trade.damaged_prize_staffing": [
       16,
@@ -107,6 +107,7 @@
     "COM-036.trade.partial_offer",
     "COM-037.trade.full_hold_recruit",
     "COM-038.trade.manual_hands_transfer",
+    "COM-042.trade.departure_trade_leads",
     "COM-043.trade.plunder_morale_adjustment",
     "COM-044.trade.mood_boundaries",
     "COM-045.trade.small_crew_desertion",
@@ -132,6 +133,7 @@
     "COM-070.trade.jettison_priority",
     "COM-071.trade.buyback_ratio",
     "COM-072.trade.emergency_provisions",
+    "COM-074.trade.lot_quotes_and_next_ton",
     "COM-075.trade.market_report_age",
     "COM-079.trade.small_trade_lead",
     "COM-080.trade.local_yard_advice",
@@ -149,6 +151,8 @@
     "COM-100.trade.minor_price_tiers",
     "COM-102.trade.paid_itinerary_vs_free_lead",
     "COM-104.trade.immediate_settlement",
+    "COM-105.trade.merchant_inventory_comparison",
+    "COM-106.trade.fleet_comparison_fields",
     "COM-108.trade.arrival_roll_call",
     "QST-001.trade.open_account",
     "QST-002.trade.saved_witness_outcomes",
