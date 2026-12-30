@@ -20,6 +20,7 @@ public partial class CareerStage(Career career) : SeaStage
     private LogLine? heardNegotiatedPrize;
     private Vector3 ahead;
     private float dressedFor;
+    private Vector2 dressedViewport;
     private double sinceSaved, sinceShot = 100, toldWind, wait;
     private long nextHullNotice;
     private Ship? lastHeard;
@@ -75,18 +76,23 @@ public partial class CareerStage(Career career) : SeaStage
         toldWind = World.Wind.From;
         Sky.Lightning += after =>
         {
-            Sound.Play(after < 0.6 ? "thunder_1" : "thunder_2", 0.9f, after: after);
+            var thunder = after < 0.6 ? "thunder_1" : "thunder_2";
+            if (World.Weather?.Storm is { } activeStorm)
+                Sound.At(thunder, StormSoundPosition(activeStorm), 0.9f, after: after);
+            else
+                Sound.Play(thunder, 0.9f, after: after);
             if (after < 0.6) Rig.Jolt(0.25f);
         };
         GetWindow().CloseRequested += SaveNow;
     }
 
-    /// <summary>Builds the display, and builds it again when the text size has changed.</summary>
+    /// <summary>Builds the display, and builds it again when the text size or viewport size has changed.</summary>
     private void Dress()
     {
         hud?.QueueFree();
         Hud.AddChild(hud = new CareerHud(this));
         dressedFor = Ui.Scale;
+        dressedViewport = GetViewport().GetVisibleRect().Size;
     }
 
     public override void _ExitTree()
@@ -176,7 +182,8 @@ public partial class CareerStage(Career career) : SeaStage
     {
         Settle(delta);
         Frozen = Sheets.Any || Halted || wait > 0;
-        if (!Sheets.Any && dressedFor != Ui.Scale) Dress();
+        var viewportSize = GetViewport().GetVisibleRect().Size;
+        if (!Sheets.Any && (dressedFor != Ui.Scale || dressedViewport != viewportSize)) Dress();
         hud!.Visible = !Sheets.Any;
         base._Process(delta);
         ReadLog();
@@ -583,8 +590,8 @@ public partial class CareerStage(Career career) : SeaStage
                     Sound.Play("broadside_*");
                     Rig.Jolt(0.45f);
                 }
-                else if (Gap(fired.By) < 260) Sound.Play("broadside_*", Sound.From(Gap(fired.By)) * 0.8f, 0.92f);
-                else Sound.Play("cannon_far", Sound.From(Gap(fired.By)));
+                else if (Gap(fired.By) < 260) Sound.At("broadside_*", fired.By.Position.ToScene(4), Sound.From(Gap(fired.By)) * 0.85f, 0.92f);
+                else Sound.At("cannon_far", fired.By.Position.ToScene(4), Sound.From(Gap(fired.By)));
                 break;
             case WorldEvent.CannonDischarged gun:
                 var discharge = Vec2.FromBearing(gun.By.Heading + (gun.Side == Sim.Side.Port ? -90 : 90)).ToScene();
@@ -595,7 +602,9 @@ public partial class CareerStage(Career career) : SeaStage
                 break;
             case WorldEvent.BallHit hit:
                 smoke.Burst(hit.Ball.Position.ToScene(5), -hit.Ball.Velocity.ToScene().Normalized(), 2, "8a6140", 0.55f);
-                Sound.At(hit.Ball.Shot switch { Shot.Chain => "hit_sail_1", Shot.Grape => "hit_crew", _ => "hit_hull_1" }, hit.Ball.Position.ToScene(5), .8f);
+                var hitSound = hit.GunsLost > 0 ? "hit_guns"
+                    : hit.Ball.Shot switch { Shot.Chain => "hit_sail_1", Shot.Grape => "hit_crew", _ => "hit_hull_1" };
+                Sound.At(hitSound, hit.Ball.Position.ToScene(5), .8f);
                 if (hit.Ship == Player) Rig.Jolt(0.35f);
                 break;
             case WorldEvent.BallSplashed splash:
@@ -710,7 +719,7 @@ public partial class CareerStage(Career career) : SeaStage
         }
         var delta = GetProcessDeltaTime();
         sinceShot += delta;
-        var ashore = career.State.InPort is not null;
+        var ashore = career.State.InPort is not null || career.VisitingSettlement is not null;
         var fury = (float)(World.Weather?.Fury(Player.Position) ?? 0);
         var strength = (float)World.WindAt(Player.Position);
         var chart = career.Rules.Chart;
@@ -749,6 +758,20 @@ public partial class CareerStage(Career career) : SeaStage
         var portMusic = Sheets.PortMusic;
         Sound.Play(ashore ? portMusic : fight is not null && (sinceShot < 25 || fight.Opponents.Any(o => Gap(o) < 170)) ? Music.Battle : fight is not null || chased ? Music.Chase : Music.Calm);
 
+        var storm = World.Weather?.Storm;
+        if (storm is not null)
+        {
+            var gapToStorm = Math.Max(0, (storm.Position - Player.Position).Length - storm.Radius);
+            var frontLevel = !ashore && gapToStorm < career.LookoutRange
+                ? (float)Math.Clamp(1 - gapToStorm / Math.Max(1, career.LookoutRange), 0, 1) * (float)storm.Power * 0.55f * busy
+                : 0f;
+            Sound.LoopSpatial("storm_front", "sea_storm", StormSoundPosition(storm), frontLevel, 0.92f);
+        }
+        else
+        {
+            Sound.LoopSpatial("storm_front", "sea_storm", Player.Position.ToScene(16), 0);
+        }
+
         if (Frozen) return;
         if (Target != lastHeard)
         {
@@ -778,11 +801,10 @@ public partial class CareerStage(Career career) : SeaStage
             hud!.Tell($"The wind has gone round to the {Compass(toldWind)}", 1);
         }
 
-        var storm = World.Weather?.Storm;
         if (storm is not null && !stormTold && (storm.Position - Player.Position).Length - storm.Radius < career.LookoutRange)
         {
             stormTold = true;
-            Sound.Play("thunder_2", 0.6f);
+            Sound.At("thunder_2", StormSoundPosition(storm), 0.65f);
             hud!.Tell($"A storm to the {Compass((storm.Position - Player.Position).Bearing)}. Steer clear, or take in sail", 3);
         }
         else if (storm is null) stormTold = false;
@@ -794,10 +816,21 @@ public partial class CareerStage(Career career) : SeaStage
         }
     }
 
-    /// <summary>What lies in the ship's path, in time to turn: land for everyone, and shallows for those that draw too much.</summary>
+    private Vector3 StormSoundPosition(Storm storm)
+    {
+        var offset = storm.Position - Player.Position;
+        var length = offset.Length;
+        if (length < 1) return Player.Position.ToScene(28);
+        var reach = Math.Min(length, 320);
+        return (Player.Position + offset * (reach / length)).ToScene(28);
+    }
+
+    /// <summary>What lies in the ship's path, in time to turn: land and exposed reef rocks for everyone, shallows for deeper hulls, and storm danger.</summary>
     public string? Danger()
     {
         var chart = career.Rules.Chart;
+        if (chart.RockAhead(Player.Position, Player.Heading, 168, Player.Class.Length * 0.45) is { } rock)
+            return $"Reef rocks ahead ({rock.Name})!";
         for (var i = 1; i <= 12; i++)
         {
             var spot = Player.Position + Vec2.FromBearing(Player.Heading, i * 14);
@@ -805,7 +838,11 @@ public partial class CareerStage(Career career) : SeaStage
             if (Player.Class.Draught != Draught.Shallow && chart.FromShoal(spot) < 0) return "Shoals ahead!";
         }
 
-        return Player.InShoals && Player.Class.Draught != Draught.Shallow ? "In the shallows!" : career.ChartEdgeWarning();
+        if (Player.InShoals && Player.Class.Draught != Draught.Shallow) return "In the shallows!";
+        if (career.ChartEdgeWarning() is { } edge) return edge;
+        if ((World.Weather?.Fury(Player.Position) ?? 0) > 0.25)
+            return Player.Sail == Sail.Full ? "Storm! Take in sail" : "In the storm · keep clear of shoals";
+        return null;
     }
 
     public void Learn(string lesson) => Options.Learn(lesson);

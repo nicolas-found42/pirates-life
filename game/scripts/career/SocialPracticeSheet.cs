@@ -6,7 +6,8 @@ namespace OnTheAccount.Game;
 public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile contact) : CareerSheet(stage)
 {
     private int beat, met;
-    public override void _EnterTree() => Sound.Play("tavern_offer", .46f, 1.16f);
+    private bool lastCueMet;
+    public override void _EnterTree() => Sound.Greet("tavern_offer", .46f, 1.16f);
     private string? feedback, ending;
 
     protected override string Title => "Practise the introduction";
@@ -15,15 +16,24 @@ public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile conta
 
     protected override void Fill()
     {
+        var portName = Career.PlaceName(contact.Port);
+        var hostNation = Career.Of(Career.RulerOf(contact.Port));
         if (ending is { } result)
         {
-            Write(result, 20);
+            Write($"Rehearsal at {portName} ({hostNation}) · Complete", 16, Ui.Faded);
+            if (!string.IsNullOrEmpty(feedback)) Write(feedback, 17, lastCueMet ? Ui.Green : Ui.Red);
+            Write(result, 20, met >= 2 ? Ui.Green : Ui.Red);
+            Write(met >= 2
+                ? $"Reward · Fresh harbour report for {Career.PlaceName(contact.Correspondent)} entered in your chart."
+                : "Outcome · No harbour report earned this time. You may rehearse again or continue talking.",
+                17, met >= 2 ? Ui.Green : Ui.Soft);
             Choice("Return to the conversation", Back);
             return;
         }
 
+        Write($"Exchange {beat + 1} of 3 · {met} met so far · {portName} ({hostNation})", 16, Ui.Faded);
         Write($"You have offered to rehearse a reception with {contact.Name}. Listen for the handover. There is no time limit.", 18);
-        if (feedback is not null) Write(feedback, 18);
+        if (feedback is not null) Write(feedback, 18, lastCueMet ? Ui.Green : Ui.Red);
         Rule();
         if (beat == 0)
         {
@@ -41,8 +51,8 @@ public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile conta
         else
         {
             Write("They collect their papers. “I must leave when the next bell rings. Can you bring us to a close?”", 20);
-            Choice("Thank them for their time and close", () => Answer(true, ""));
-            Choice("Ask for one more long story", () => Answer(false, ""));
+            Choice("Thank them for their time and close", () => Answer(true, "You close cleanly before the bell rings."));
+            Choice("Ask for one more long story", () => Answer(false, "They are caught looking toward the door as the bell sounds."));
         }
 
         Choice("Leave the rehearsal", Back);
@@ -51,6 +61,8 @@ public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile conta
 
     private void Answer(bool readCue, string note)
     {
+        lastCueMet = readCue;
+        feedback = note;
         if (readCue) met++;
         if (++beat == 3)
         {
@@ -66,7 +78,6 @@ public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile conta
         else
         {
             Sound.Play(readCue ? "tavern_whisper" : "tavern_decline", .58f, 1 + beat * .06f);
-            feedback = note;
         }
         RefreshPage();
     }

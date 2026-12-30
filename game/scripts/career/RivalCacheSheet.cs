@@ -91,22 +91,23 @@ public partial class RivalCacheSheet(CareerStage stage, RivalCache cache) : Care
             var sourceLine = atHideout
                 ? $"Seller at {Career.PlaceName(piece.Source)} · available here at your hideout tavern"
                 : $"Seller at {Career.PlaceName(piece.Source)}";
+            var paid = piece.Price > 0;
             Choice($"{label} · {piece.Price:N0} pesos\n{sourceLine}",
-                () => KeepFragment(Career.ReadCacheFragment(cache, piece.Index)), blocked);
+                () => KeepFragment(Career.ReadCacheFragment(cache, piece.Index), paid), blocked);
         }
         if (!cache.Fragments.Contains(3) && !Hunt.Solved)
         {
             Write("For the bearing, you can also bring the rival to terms or ask at a staffed hideout tavern.", 16, Ui.Faded);
-            Choice("Ask the rival for the bearing", () => KeepFragment(Career.ObtainCacheFromRival(cache)),
+            Choice("Ask the rival for the bearing", () => KeepFragment(Career.ObtainCacheFromRival(cache), paid: false),
                 Career.CannotObtainCacheFromRival(cache));
         }
         Choice("Back to the journal", Back);
     }
 
-    private void KeepFragment(Reply reply)
+    private void KeepFragment(Reply reply, bool paid)
     {
         if (reply.Done) Stage.SaveNow();
-        Say(reply, "page");
+        Say(reply, paid ? "coins" : "page", paid ? "tavern_decline" : "ui_refuse");
     }
 }
 

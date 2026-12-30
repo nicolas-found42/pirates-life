@@ -195,7 +195,7 @@ public abstract partial class SeaStage : Node3D
         Rig.Follow(focus, frame, (float)Player.Heading);
         // Move the water in whole cells so its corners never swim under the camera.
         sea.Position = new Vector3(Mathf.Snapped(focus.X, 60), 0, Mathf.Snapped(focus.Z, 60));
-        Sky.Show((float)(World.Weather?.Hour ?? 0.32), (float)(World.Weather?.Darkness ?? 0), fury, (float)World.Clearness, focus, frame);
+        Sky.Show((float)(World.Weather?.Hour ?? 0.32), (float)(World.Weather?.Darkness ?? 0), fury, (float)World.Clearness, focus, frame, World.Wind.From, World.WindAt(Player.Position));
         Sky.ShowClouds(World.Weather);
         Rig.Horizon(Sky.FogEnd);
         SurveyTowns();

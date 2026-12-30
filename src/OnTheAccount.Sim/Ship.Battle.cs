@@ -90,6 +90,14 @@ public sealed partial class Ship
 
     internal void Prepare(Shot shot) => (Shot, loading) = (shot, 1);
 
+    /// <summary>Creates a standalone visual preview ship with the specified hull and sail condition.</summary>
+    public static Ship Preview(string kind, ShipClass shipClass, double hull, double sails)
+    {
+        var ship = new Ship(0, shipClass, default, 0) { Kind = kind };
+        ship.Fit(hull: Math.Clamp(hull, 0.01, 1.0), sails: Math.Clamp(sails, 0.0, 1.0));
+        return ship;
+    }
+
     /// <summary>Puts a ship in a given state: as she was found, after repairs, or with men and guns moved between ships.</summary>
     internal void Fit(double? hull = null, double? sails = null, double? crew = null, int? guns = null) =>
         (Hull, Sails, Crew, Guns) = (hull ?? Hull, sails ?? Sails, crew ?? Crew, guns ?? Guns);

@@ -69,7 +69,7 @@ public partial class FleetSheet(CareerStage stage, int firstPage = 0) : CareerSh
         if (flag.ReserveHands > 0)
             Write($"Reserves · {flag.ReserveHands} below deck ({flag.ReserveTons:0.##} t of {flag.BaseHold:0} t hold)", 16, Ui.Faded);
         Fittings(Career.State.Fittings);
-        Choice("Rename the flagship", () => Pile.Open(new RenameShipSheet(Stage, null)));
+        Choice("Rename the flagship", () => Pile.Open(new RenameShipSheet(Stage, null, AcceptNotice)));
         Write($"1 flagship · {Career.State.Prizes.Count} alongside · {Career.State.Cruises.Count} away · {Career.HideoutGuards.Count()} guarding the hideout", 16, Ui.Faded);
         BoardingOrders();
         if (Career.State.Prizes.Count == 0)
@@ -289,7 +289,7 @@ public partial class FleetPrizeSheet(CareerStage stage, Prize prize) : CareerShe
         Write(prize.Fittings.Count > 0
             ? $"Fittings on the {prize.Name} · {string.Join(" · ", prize.Fittings.Select(Career.FittingName))}. Fittings stay with each hull."
             : $"No fittings on the {prize.Name}. Fittings stay with each hull when shifting your flag.", 16, prize.Fittings.Count > 0 ? Ui.Green : Ui.Faded);
-        Choice($"Rename the {prize.Name}", () => Pile.Open(new RenameShipSheet(Stage, prize)));
+        Choice($"Rename the {prize.Name}", () => Pile.Open(new RenameShipSheet(Stage, prize, AcceptNotice)));
         Choice($"Move your flag to the {prize.Name}", () =>
         {
             var reply = Career.ShiftFlag(prize);
@@ -297,9 +297,9 @@ public partial class FleetPrizeSheet(CareerStage stage, Prize prize) : CareerShe
             Say(reply, "stamp");
         }, Career.CannotShiftFlag(prize));
         if (Career.Here is { Yard: > 0 })
-            Choice($"Review sale of the {prize.Name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: true)));
+            Choice($"Review sale of the {prize.Name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: true, AcceptNotice)));
         if (Career.AtSea)
-            Choice($"Review scuttling the {prize.Name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: false)));
+            Choice($"Review scuttling the {prize.Name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: false, AcceptNotice)));
 
         Choice("Back", Back);
         Foot.Say("Esc  back", "{B}  back");

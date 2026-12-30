@@ -12,6 +12,7 @@ internal partial class EmbarkationSheet(CaptainProfile profile, string captain, 
     {
         Nation.England => "scenes/port_english.jpg",
         Nation.Spain => "scenes/port_spanish.jpg",
+        Nation.Netherlands => "scenes/chart_paper.jpg",
         _ => "scenes/port_french.jpg",
     };
     protected override string Portrait => CaptainPortrait.Key(profile);

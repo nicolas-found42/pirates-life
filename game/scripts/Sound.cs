@@ -21,15 +21,17 @@ public partial class Sound : Node
 
     private readonly Dictionary<string, AudioStream?> streams = [];
     private readonly AudioStreamPlayer[] voices = new AudioStreamPlayer[Voices];
+    private AudioStreamPlayer? greeting;
     private readonly Dictionary<string, (AudioStreamPlayer Player, float Wanted, float Pitch)> loops = [];
     private readonly Dictionary<string, (AudioStreamPlayer3D Player, float Wanted, float Pitch)> spatialLoops = [];
     private readonly AudioStreamSynchronized tune = new() { StreamCount = 3 };
     private static readonly Music[] Rooms = [Music.Port, Music.Tavern, Music.Governor, Music.Merchant, Music.Shipwright];
     private readonly AudioStreamSynchronized rooms = new() { StreamCount = Rooms.Length };
     private readonly float[] roomMix = new float[Rooms.Length];
-    private readonly AudioStreamPlayer3D[] volley = new AudioStreamPlayer3D[8];
+    private readonly AudioStreamPlayer3D[] volley = new AudioStreamPlayer3D[12];
     private ulong lastPass;
     private static readonly bool Trace = DevCapture.Rehearsing && DevCapture.Argument("trace-sound") == "1";
+    internal static ulong Dispatched { get; private set; }
     private int cueSession, sheetSession, pursuitSession;
     private readonly float[] parts = [0, 0, 0];
     private readonly AudioStreamPlayer atSea = new(), inPort = new(), epilogue = new();
@@ -112,9 +114,11 @@ public partial class Sound : Node
         var master = now.Muted ? 0.0 : Math.Clamp(now.MasterVolume, 0, 1);
         AudioServer.SetBusMute(0, DevCapture.Rehearsing || now.Muted || master <= 0);
         AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb((float)Math.Max(0.0001, master * master)));
-        foreach (var (bus, volume) in new[] { ("Music", now.Music), ("Effects", now.Effects), ("Surroundings", now.Surroundings) })
+        foreach (var (bus, raw) in new[] { ("Music", now.Music), ("Effects", now.Effects), ("Surroundings", now.Surroundings) })
         {
             var index = AudioServer.GetBusIndex(bus);
+            if (index < 0) continue;
+            var volume = Math.Clamp(raw, 0, 1);
             AudioServer.SetBusVolumeDb(index, Mathf.LinearToDb((float)Math.Max(0.0001, volume * volume)));
             AudioServer.SetBusMute(index, volume <= 0 || master <= 0 || now.Muted);
         }
@@ -214,6 +218,7 @@ public partial class Sound : Node
         var session = mixer.cueSession;
         var sheet = mixer.sheetSession;
         var pursuit = mixer.pursuitSession;
+        Dispatched++;
         mixer.GetTree().CreateTimer(after).Timeout += () =>
         {
             if (heard != mixer || session != mixer.cueSession) return;
@@ -224,9 +229,26 @@ public partial class Sound : Node
     }
 
     // Use actual sea coordinates so the listener follows the turning camera.
-    public static void At(string name, Vector3 position, float volume, float pitch = 1)
+    public static void At(string name, Vector3 position, float volume, float pitch = 1, float after = 0)
     {
-        if (heard is not { } mixer || !mixer.IsNodeReady()) return;
+        if (heard is not { } mixer || !mixer.IsNodeReady() || volume < 0.01f) return;
+        if (after > 0)
+        {
+            var session = mixer.cueSession;
+            Dispatched++;
+            mixer.GetTree().CreateTimer(after).Timeout += () =>
+            {
+                if (heard != mixer || session != mixer.cueSession) return;
+                At(name, position, volume, pitch);
+            };
+            return;
+        }
+        if (name.EndsWith('*'))
+        {
+            var versions = Enumerable.Range(1, 9).TakeWhile(i => FileAccess.FileExists($"res://audio/{name[..^1]}{i}.ogg")).Count();
+            name = $"{name[..^1]}{GD.RandRange(1, Math.Max(1, versions))}";
+            pitch *= (float)GD.RandRange(0.94, 1.06);
+        }
         var now = Time.GetTicksMsec();
         if (name == "passing_shot")
         {
@@ -242,10 +264,20 @@ public partial class Sound : Node
         voice.GlobalPosition = position;
         voice.VolumeDb = Mathf.LinearToDb(volume);
         voice.PitchScale = pitch;
+        Dispatched++;
         voice.Play();
     }
 
-    private void Say(string name, float volume, float pitch)
+    // A greeting belongs to the open sheet. The same recording can also confirm an outcome
+    // that must keep playing through a close and the following prize or account sheet.
+    internal static void Greet(string name, float volume, float pitch = 1)
+    {
+        if (heard is not { } mixer || !mixer.IsNodeReady() || volume < 0.01f) return;
+        StopGreetings();
+        mixer.Say(name, volume, pitch, isGreeting: true);
+    }
+
+    private void Say(string name, float volume, float pitch, bool isGreeting = false)
     {
         if (name.EndsWith('*'))
         {
@@ -254,14 +286,24 @@ public partial class Sound : Node
             pitch *= (float)GD.RandRange(0.94, 1.06);
         }
 
-        // The same sound twice at the same moment is only louder, and not better.
+        // Do not double a cue. A greeting can be interrupted, so it must never
+        // suppress the outcome that replaces it, even when both use the same clip.
         var now = Time.GetTicksMsec();
         if (last.TryGetValue(name, out var before) && now - before < 45) return;
-        last[name] = now;
         if (Stream(name, loop: false) is not { } stream) return;
+        if (!isGreeting)
+        {
+            last[name] = now;
+            if (greeting?.Stream == stream) StopGreetings();
+        }
         if (Trace) GD.Print($"sound {Engine.GetProcessFrames()} {name}");
-        var voice = voices.FirstOrDefault(v => !v.Playing) ?? voices[next = (next + 1) % Voices];
+        var slot = Array.FindIndex(voices, v => !v.Playing);
+        if (slot < 0) slot = next = (next + 1) % Voices;
+        var voice = voices[slot];
+        if (isGreeting) greeting = voice;
+        else if (voice == greeting) greeting = null; // The pool reused the greeting's slot.
         (voice.Stream, voice.VolumeDb, voice.PitchScale) = (stream, Mathf.LinearToDb(volume), pitch);
+        Dispatched++;
         voice.Play();
         // Music steps back for a moment, so a sound with something to say isn't lost.
         if (name.StartsWith("sting_")) hush = 4;
@@ -285,9 +327,18 @@ public partial class Sound : Node
         heard.loops[name] = (loop.Player, volume, pitch);
     }
 
+    internal static void StopGreetings()
+    {
+        if (heard?.greeting is not { } player) return;
+        player.Stop();
+        heard.greeting = null;
+    }
+
     internal static void LeavingSheet()
     {
-        if (heard is { } mixer) mixer.sheetSession++;
+        if (heard is not { } mixer) return;
+        mixer.sheetSession++;
+        StopGreetings();
     }
 
     internal static void ChangingTarget()

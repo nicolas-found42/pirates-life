@@ -158,6 +158,10 @@ public partial class OptionsSheet(string hull = "sloop") : Sheet
         Level("Music", now.Music, v => Options.Change(o => o.Music = v));
         Level("Guns and other effects", now.Effects, v => Options.Change(o => o.Effects = v));
         Level("Sea, wind and rain", now.Surroundings, v => Options.Change(o => o.Surroundings = v));
+        Write(now.Muted || now.MasterVolume <= 0
+            ? "All sound is silenced (your Music, Effects and Surroundings levels stay saved; all warnings and outcomes remain in text)."
+            : "Master volume and Mute govern Music, Effects and Surroundings together. Muting keeps all alerts and outcomes in text.",
+            16, now.Muted || now.MasterVolume <= 0 ? Ui.Red : Ui.Faded);
 
         Section("Display & graphics");
         BrightnessRow(now.Brightness);
@@ -246,8 +250,8 @@ public partial class OptionsSheet(string hull = "sloop") : Sheet
     private void Level(string name, double value, Action<double> set)
     {
         var row = Row();
-        row.Text(name, 20).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var step = (int)Math.Round(value * 10);
+        var step = Math.Clamp((int)Math.Round(value * 10), 0, 10);
+        row.Text($"{name} ({step * 10}%)", 20).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(new NotchMeter(step, 10));
         var minus = row.Button("−", () => Move(-1), 21);
         var plus = row.Button("+", () => Move(1), 21);

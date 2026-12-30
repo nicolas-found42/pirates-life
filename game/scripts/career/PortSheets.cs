@@ -130,7 +130,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
     // Escape has to lead somewhere, and at sea it leads to the menu.
     public override void Back() => Pile.Open(new PauseSheet(Stage));
 
-    private void ServiceRow(params (string Name, Action Open)[] services)
+    private void ServiceRow(params (string Name, Action Open, bool Disabled)[] services)
     {
         var row = Row(5);
         foreach (var service in services)
@@ -138,7 +138,7 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
             var button = row.Button(service.Name, service.Open, 17);
             button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            button.Disabled = service.Name == "Shipwright" && Town.Yard <= 0;
+            button.Disabled = service.Disabled;
         }
     }
 
@@ -151,17 +151,18 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         var key = Career.State.InPort!;
         var port = Career.State.Ports[key];
         var restriction = Career.MerchantRefusal(key);
+        var noDivision = Career.CannotDivide(Career.Forecast());
         Section("Port services");
-        ServiceRow(("Merchant", () => Pile.Open(new MerchantSheet(Stage))),
-            ($"Tavern · {Career.Willing} willing", () => Pile.Open(new TavernSheet(Stage))),
-            (Town.Independent ? "Council" : Town.Haven ? "Haven keeper" : "Governor", () => Pile.Open(new GovernorSheet(Stage))));
-        ServiceRow(("Shipwright", () => Pile.Open(new YardSheet(Stage))),
-            ("Divide", () => Pile.Open(new DivideSheet(Stage))),
-            ("Ship’s papers", () => Pile.Open(new PapersSheet(Stage))));
+        ServiceRow((restriction is null ? "Merchant" : "Merchant\nCounter closed", () => Pile.Open(new MerchantSheet(Stage)), false),
+            ($"Tavern · {Career.Willing} willing", () => Pile.Open(new TavernSheet(Stage)), false),
+            (Town.Independent ? "Council" : Town.Haven ? "Haven keeper" : "Governor", () => Pile.Open(new GovernorSheet(Stage)), false));
+        ServiceRow((Town.Yard <= 0 ? "Shipwright\nNo yard" : "Shipwright", () => Pile.Open(new YardSheet(Stage)), Town.Yard <= 0),
+            (noDivision is null ? "Divide" : "Divide\nNo plunder yet", () => Pile.Open(new DivideSheet(Stage)), false),
+            ("Ship’s papers", () => Pile.Open(new PapersSheet(Stage)), false));
         if (restriction is not null) Write(Career.MerchantTerms(key), 16, Ui.Red);
         if (Town.Yard <= 0) Write("There is no working yard here.", 16, Ui.Faded);
         else if (Career.InlandJourneyDays(key) > 0) Write("Arrange yard service at the coastal landing.", 16, Ui.Faded);
-        if (Career.CannotDivide(Career.Forecast()) is { } division) Write(division, 16, Ui.Faded);
+        if (noDivision is { } division) Write(division, 16, Ui.Faded);
         if (Career.ArrivalRollCall is { } rollCall)
         {
             var inland = rollCall.InlandDays > 0 ? $" (including {rollCall.InlandDays:0.#} d inland)" : "";
@@ -258,15 +259,15 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
     {
         var list = Career.Goods;
         var next = (Array.IndexOf(list, selected) + by % list.Length + list.Length) % list.Length;
-        Select(list[next]);
+        Select(list[next], by < 0 ? 0.92f : 1.08f);
     }
 
-    private void Select(Good good)
+    private void Select(Good good, float pitch = 1f)
     {
         if (selected != good)
         {
             compare = selected;
-            Sound.Play("ui_adjust", .7f);
+            Sound.Play("ui_adjust", .7f, pitch);
         }
         selected = good;
         Hush();
@@ -455,11 +456,12 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
     {
         Prize?[] ships = [null, .. Career.State.Prizes];
         var current = Array.IndexOf(ships, selected);
-        Select(ships[(Math.Max(0, current) + by % ships.Length + ships.Length) % ships.Length]);
+        Select(ships[(Math.Max(0, current) + by % ships.Length + ships.Length) % ships.Length], by < 0 ? 0.92f : 1.08f);
     }
 
-    private void Select(Prize? prize)
+    private void Select(Prize? prize, float pitch = 1f)
     {
+        if (selected != prize) Sound.Play("ui_adjust", .65f, pitch);
         selected = prize;
         Hush();
         RefreshPage();
@@ -473,6 +475,8 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
         var ship = Career.Rules.Ships[kind];
         var name = prize?.Name ?? Career.State.Flagship;
         var fittings = prize?.Fittings ?? Career.State.Fittings;
+        var hull = prize?.Hull ?? Career.Player.Hull;
+        var sails = prize?.Sails ?? Career.Player.Sails;
 
         Section($"{name} · {ship.Name}");
         if (Career.State.Prizes.Count > 0)
@@ -481,9 +485,9 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
             row.Button("Previous hull", () => Turn(-1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.Button("Next hull", () => Turn(1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
         }
-        Body.AddChild(ShipyardInspection.Picture(kind, ship.Length));
+        Body.AddChild(ShipyardInspection.Picture(kind, ship, hull, sails, Livery.Yours with { Flag = Flags.Of(Career.State.Flag) }));
         var crewInfo = Career.InspectFleetCrew(prize);
-        Write($"Hull {prize?.Hull ?? Career.Player.Hull:P0} · Rig {prize?.Sails ?? Career.Player.Sails:P0} · {prize?.Guns ?? Career.Player.Guns}/{ship.Guns} mounted cannon", 18);
+        Write($"Hull {hull:P0} · Rig {sails:P0} · {prize?.Guns ?? Career.Player.Guns}/{ship.Guns} mounted cannon", 18);
         Write($"Base hold {ship.Hold:0.##} t · {crewInfo.CurrentHands} hands ({crewInfo.FightingHands}/{crewInfo.FightingBerths} fighting berths · min {crewInfo.MinCrew} · {crewInfo.MaxCarryingHands} with reserves)", 16);
         Write(fittings.Count == 0 ? "No fittings installed." : string.Join(" · ", fittings.Select(Career.FittingName)), 16, Ui.Green);
         var quote = Career.QuoteYardWork(prize);
@@ -492,18 +496,18 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.YardRank is { Repairs: < 1 } rank)
             Write($"{rank.Title} pays {rank.Repairs:P0} of usual repair labor. Replacement guns are billed separately.", 16, Ui.Green);
         Choice($"Review work on the {name} · {quote.Total:0.##} pesos, {quote.Days:0} days",
-            () => Pile.Open(new YardRepairSheet(Stage, prize, guns: true)), quote.Closed);
+            () => Pile.Open(new YardRepairSheet(Stage, prize, guns: true, AcceptNotice)), quote.Closed);
         var rig = Career.QuoteYardWork(prize, replaceGuns: false);
         if (full.Guns > 0)
             Choice($"Review labor only · {rig.Total:0.##} pesos, {rig.Days:0} days",
-                () => Pile.Open(new YardRepairSheet(Stage, prize, guns: false)), rig.Closed);
+                () => Pile.Open(new YardRepairSheet(Stage, prize, guns: false, AcceptNotice)), rig.Closed);
         if (Career.FittingOffers.Any())
             Choice($"Fit out the {name}", () => Pile.Open(new FittingsSheet(Stage, prize)));
         else
             Write("The yard has no fittings in stock. A fitting discount does not change what the yard carries.", 16, Ui.Faded);
         if (prize is not null)
         {
-            Choice($"Review the sale of the {name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: true)));
+            Choice($"Review the sale of the {name}", () => Pile.Open(new PrizeDisposalSheet(Stage, prize, sale: true, AcceptNotice)));
             Choice($"Move your flag to the {name}", () => Say(Career.ShiftFlag(prize), "stamp"), Career.CannotShiftFlag(prize));
         }
         else
@@ -542,6 +546,10 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         var key = Career.State.InPort!;
         var port = Career.State.Ports[key];
         var assessment = Career.AssessPort(key);
+        var powerLabel = Town.Independent ? $"Independent community · {Career.Of(Town.Nation)}"
+            : Town.Haven ? "Free anchorage · Pirate haven"
+            : $"Ruling power · {Career.Of(Town.Nation)}";
+        Write($"{powerLabel} · {Career.PlaceName(key)}", 17, Ui.Soft);
         Write($"{port.Population:N0} people   ·   Wealth {port.Wealth:N0} pesos", 19);
         if (!Town.Independent) Write($"Garrison {port.Garrison}   ·   Fort {port.Fort}/100   ·   Readiness {Career.DefenceReadiness(key):P0}", 18);
         Write($"Merchant purse {port.Purse:N0} pesos   ·   Recruit pool {port.Men:0}", 17, Ui.Soft);

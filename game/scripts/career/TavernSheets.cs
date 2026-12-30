@@ -17,7 +17,7 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
     {
         base._Ready();
         var topRank = Career.State.Service.Values.Select(s => s.Rank).DefaultIfEmpty(0).Max();
-        Sound.Play("tavern_keeper", topRank switch { >= 5 => .76f, >= 3 => .65f, >= 1 => .57f, _ => .43f },
+        Sound.Greet("tavern_keeper", topRank switch { >= 5 => .76f, >= 3 => .65f, >= 1 => .57f, _ => .43f },
             topRank switch { >= 5 => 1.12f, >= 3 => 1.06f, >= 1 => 1f, _ => .9f });
     }
 
@@ -73,7 +73,7 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
         }
         else
         {
-            Write(topic, 19, Ui.Red);
+            Write($"{topic}  ·  Local note", 18, Ui.Soft);
             Write(advice.Text, 18);
         }
     }
@@ -98,17 +98,20 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
     public override void _Ready()
     {
         base._Ready();
-        Sound.Play("tavern_whisper", Career.BarmaidLeads().Count > 0 ? .62f : .36f);
+        Sound.Greet("tavern_whisper", Career.BarmaidLeads().Count > 0 ? .62f : .36f);
     }
 
     protected override void Fill()
     {
         var leads = Career.BarmaidLeads();
-        if (leads.Count == 0) Write("No word of a ship nearby. Try again after the next boats come in.", 20);
+        Write(leads.Count == 0
+            ? "“Quiet night, Captain — no ships’ gossip yet. Try again after the next boats come in.”"
+            : "“Keep it quiet, Captain — here is what the passing crews let slip.”", 18, Ui.Soft);
+        if (leads.Count == 0) Write("No word of a ship nearby. Try again after the next boats come in.", 17, Ui.Faded);
         else Write("Choose a report to enter it in the log and mark the passage on your chart. A fresh report replaces the previous one on that subject.", 17);
         foreach (var lead in leads.OrderByDescending(tip => tip.Kind == BarmaidLeadKind.Specialist))
         {
-            var action = Career.State.TavernReports.Contains(lead) ? "View on chart" : "Mark passage";
+            var action = Career.State.TavernReports.Contains(lead) ? "Recorded · View on chart" : "New lead · Mark passage";
             Choice($"{Subject(lead.Kind)}  ·  {action}\n{Career.BarmaidLeadText(lead)}", () => Mark(lead));
         }
         if (leads.Any(lead => lead.Kind == BarmaidLeadKind.Specialist))

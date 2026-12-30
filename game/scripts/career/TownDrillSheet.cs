@@ -12,7 +12,10 @@ public partial class TownDrillSheet(CareerStage stage, string port, AssaultBrief
     public override void _EnterTree() => Sound.Play("sighted", .43f, .84f);
 
     protected override string Title => $"Rehearse the landing at {Career.PlaceName(port)}";
-    protected override string Subtitle => $"Practice tabletop only (no campaign cost) · {drill.Orders} {(drill.Orders == 1 ? "order" : "orders")} given";
+    private string OrdersGiven => $"{drill.Orders} {(drill.Orders == 1 ? "order" : "orders")} given";
+    protected override string Subtitle => drill.Result is null
+        ? $"Practice only (no campaign cost) · {OrdersGiven} · Your turn #{drill.Orders + 1}"
+        : $"Practice complete · {OrdersGiven}";
     protected override (float Left, float Right) Place => (.17f, .92f);
 
     protected override void Fill()
@@ -21,10 +24,12 @@ public partial class TownDrillSheet(CareerStage stage, string port, AssaultBrief
         var account = drill.AlliedHands == 0
             ? $"Embarked {drill.EmbarkedHands} · Fielded {drill.FieldedCompanyHands} · Reserve {drill.ReservedHands} · Steady {drill.CompanySteadyHands} · Routed {drill.CompanyRoutedHands} · Dead {drill.CompanyCasualties} · Returning {drill.CompanyReturningHands}"
             : $"Company: Embarked {drill.EmbarkedHands} · Fielded {drill.FieldedCompanyHands} · Reserve {drill.ReservedHands} · Steady {drill.CompanySteadyHands} · Routed {drill.CompanyRoutedHands} · Dead {drill.CompanyCasualties} · Returning {drill.CompanyReturningHands}   |   Local guides: {drill.AlliedSteadyHands}/{drill.AlliedHands} steady, {drill.AlliedRoutedHands} routed, {drill.AlliedCasualties} dead";
+        if (drill.LastDefenderAction is { } reaction)
+            Write($"Defender’s turn · {reaction}", 17, Ui.Soft);
         if (drill.Result is { } result)
         {
-            Write(result, 23);
-            Write("Practice result only — your real crew, purse, calendar and town garrison are untouched.", 18, Ui.Green);
+            Write(result, 23, drill.Units.Any(u => u.Friendly && u.Steady && u.At == TownDrill.Gate) || !drill.Units.Any(u => !u.Friendly && u.Steady) ? Ui.Green : Ui.Red);
+            Write("Practice result only — your real crew, purse, calendar and town control are unchanged.", 18, Ui.Green);
             Write(account, 17);
             Write($"{drill.Casualties} casualties in the exercise. {drill.Rejoined} routed hands survived and rejoined at the boats.", 17, Ui.Faded);
             Choice("Return to the harbour survey\nChoose your real campaign assault orders or leave.", Back);
@@ -45,9 +50,7 @@ public partial class TownDrillSheet(CareerStage stage, string port, AssaultBrief
             });
         }
 
-        var nextReply = drill.NextDefender is { } foeTurn
-            ? $"{(drill.Visible(foeTurn) ? foeTurn.Name : "Concealed defender")} replies next"
-            : "No steady defenders remain";
+        var nextReply = drill.NextDefenderName is { } foeTurn ? $"{foeTurn} replies next" : "No steady defenders remain";
         Write($"Eligible: {string.Join(", ", drill.EligibleFormations.Select(u => u.Name))} (any steady friendly may act again; each move, attack or scout spends 1 order and triggers one defender reply) · {nextReply}.", 16);
         foreach (var shaky in drill.EligibleFormations.Where(u => u.Morale < 25))
             Write($"Warning: {shaky.Name} is near rout ({shaky.Morale} morale) — morale does not cut power while steady, but 0 morale routs it.", 16, Ui.Red);
@@ -102,7 +105,7 @@ public partial class TownDrillSheet(CareerStage stage, string port, AssaultBrief
         }
 
         foreach (var lost in drill.Units.Where(u => drill.Visible(u) && !u.Steady))
-            Write($"{lost.Name} · {(lost.Routed ? $"{lost.Hands} routed survivors (rejoin at boats)" : "out of action")}", 16);
+            Write($"{(lost.Friendly ? "Friendly" : "Defender")} · {lost.Name} · {(lost.Routed ? $"{lost.Hands} routed survivors (rejoin at boats)" : "out of action")}", 16, lost.Friendly ? Ui.Red : Ui.Green);
         Choice("Withdraw to the boats\nEnds practice immediately with no campaign cost.", () => Order(drill.Withdraw));
         Foot.Say("Arrows and Enter  select and order      Esc  leave drill", "D-pad and {A}  select and order      {B}  leave drill");
     }

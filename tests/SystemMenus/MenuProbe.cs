@@ -124,6 +124,34 @@ public partial class MenuProbe : Node
         Button(dossier, contact.KeepLabel).EmitSignal(BaseButton.SignalName.Pressed);
         await Layout();
         Check(career.PartnerRecord(contact)?.Memory == Confidence.Kept, "Real answer did not take effect");
+        CheckSheetCues(stage);
+    }
+
+    private void CheckSheetCues(CareerStage stage)
+    {
+        var pile = stage.Sheets;
+        var voices = Tree.Root.GetNode<Sound>("Sound").GetChildren().OfType<AudioStreamPlayer>()
+            .Where(player => player.Bus == "Effects").ToArray();
+        Sound.Quiet();
+
+        // SceneSheet confirms negotiated terms immediately before closing. Check the live
+        // players synchronously, since a dispatch trace also records sounds stopped on close.
+        Sound.Greet("audience_peace", .56f);
+        Sound.Play("audience_peace", .62f);
+        var outcome = voices.Single(player => player.Playing);
+        pile.Close(pile.Top!);
+        Check(outcome.Playing, "Closing the sheet cut off the negotiated outcome");
+
+        var bartender = new BartenderSheet(stage);
+        pile.Open(bartender);
+        Check(outcome.Playing && voices.Count(player => player.Playing) == 2,
+            "Opening the next contact replaced the outcome or stacked greetings");
+        Sound.Greet("audience_war", .56f);
+        Check(outcome.Playing && voices.Count(player => player.Playing) == 2,
+            "Replacing a greeting stacked contacts or cut off the outcome");
+        pile.Close(bartender);
+        Check(outcome.Playing && voices.Count(player => player.Playing) == 1,
+            "Closing the contact must stop only its greeting");
     }
 
     private static Button Button(Node parent, string prefix) =>

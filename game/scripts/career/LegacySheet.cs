@@ -14,7 +14,48 @@ public partial class LegacySheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         var (origin, specialty) = (Career.State.Profile.Nation, Career.State.Profile.Specialty);
-        Write($"{Career.StartYear} ({Career.EraFor(Career.StartYear).Name})  ·  {(specialty == Specialty.None ? "No specialty" : $"{Career.Adjective(origin)} captain · {specialty}")}", 18, Ui.Faded);
+        var identity = Row(10);
+        identity.AddChild(new TextureRect
+        {
+            Texture = Flags.Of(origin),
+            CustomMinimumSize = new Vector2(Ui.Points(36), Ui.Points(23)),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        });
+        var originLine = identity.Text(
+            $"{Career.StartYear} ({Career.EraFor(Career.StartYear).Name})  ·  {Career.Adjective(origin)} captain{(specialty == Specialty.None ? "" : $" · {specialty}")}",
+            18, Ui.Faded);
+        originLine.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        originLine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+        var commissions = Career.State.Service
+            .Where(entry => entry.Value.Rank > 0 && Career.RankOf(entry.Key) is not null)
+            .OrderByDescending(entry => entry.Value.Rank)
+            .ToArray();
+        if (commissions.Length == 0)
+        {
+            Write("Crown commissions · Uncommissioned (no letter of marque held)", 17, Ui.Soft);
+        }
+        else
+        {
+            foreach (var (nation, service) in commissions)
+            {
+                var rank = Career.RankOf(nation)!;
+                var badge = Row(8);
+                badge.AddChild(new TextureRect
+                {
+                    Texture = Flags.Of(nation),
+                    CustomMinimumSize = new Vector2(Ui.Points(30), Ui.Points(19)),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                });
+                var rankLabel = badge.Text($"{new string('◆', service.Rank)}  {rank.Title} of {Career.The(nation)} · {rank.Benefit}", 17, Ui.Green);
+                rankLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                rankLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            }
+        }
         var effects = Career.FlagshipModifiers;
         Write($"Flagship · Sailing ×{effects.Sailing:0.##} · Aim ×{effects.Aiming:0.##} · Reload ×{effects.Reloading:0.##}", 17, Ui.Faded);
         if (Career.Aboard(Job.Navigator) is { } navigator)
@@ -134,14 +175,21 @@ public partial class RetirementSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
-        var share = Career.Forecast();
-        if (share.Chest + share.Extra >= 1)
+        var preview = Career.PreviewRetirement();
+        if (preview.FinalShare > 0)
         {
-            var protectedGain = Career.ProtectedDivisionGain(share.Yours);
-            Write($"Take {share.Yours:N0} pesos from the final split. {protectedGain:N0} of it goes to protected savings.", 22);
-            Write($"Before and after · {Career.SpendableFortune:N0} → {Career.SpendableFortune + share.Yours - protectedGain:N0} spendable · {Career.ProtectedSavings:N0} → {Career.ProtectedSavings + protectedGain:N0} protected.", 17);
-            Write(Career.ProtectedDivisionExplanation(share.Yours), 16, Ui.Faded);
+            Write($"Take {preview.FinalShare:N0} pesos from the final split. {preview.ProtectedGain:N0} of it goes to protected savings.", 22);
+            Write($"Before and after · {Career.SpendableFortune:N0} → {preview.SpendableAfter:N0} spendable · {Career.ProtectedSavings:N0} → {preview.ProtectedSavingsAfter:N0} protected (total {preview.TotalFortuneAfter:N0} pesos).", 17);
+            Write(Career.ProtectedDivisionExplanation(preview.FinalShare), 16, Ui.Faded);
         }
+        else
+        {
+            Write("No undivided plunder remains. Retiring keeps your settled fortune without another payment.", 20, Ui.Soft);
+            Write($"Retained fortune · {preview.TotalFortuneAfter:N0} pesos ({preview.ProtectedSavingsAfter:N0} protected · {preview.SpendableAfter:N0} spendable).", 17);
+        }
+        Write($"Retirement location · {preview.Residence}", 18, Ui.Ink);
+        Write($"Expected occupation · {preview.Occupation} ({preview.ProjectedScore:0.#} projected fame)", 18, Ui.Green);
+        Write(preview.OccupationReason, 16, Ui.Faded);
         Write($"Finish today · {Career.Date:d MMMM yyyy}", 18, Ui.Green);
         Write("Retiring finishes this career and records your captain’s fate.", 19);
         Rule();
@@ -189,7 +237,9 @@ public partial class EpilogueSheet(CareerStage stage) : CareerSheet(stage)
         }
         if (Ending.Residence is { Length: > 0 } residence)
             Write($"Residence: {residence}{(Ending.Companions is { Length: > 0 } comp ? $"  ·  Companions: {string.Join(", ", comp)}" : "")}", 18, Ui.Ink);
-        Write($"Protected savings: {Ending.ProtectedSavings:N0} pesos  ·  Owned land: {Ending.LandAcres:N0} acres", 17, Ui.Green);
+        Write($"Final fortune: {Career.Company.Fortune:N0} pesos  ·  Protected savings: {Ending.ProtectedSavings:N0} pesos  ·  Owned land: {Ending.LandAcres:N0} acres", 17, Ui.Green);
+        if (Ending.FinalShare > 0)
+            Write($"Final settlement payment: {Ending.FinalShare:N0} pesos (settled once — revisiting these pages pays no further share).", 16, Ui.Faded);
         Rule();
         page = Math.Min(page, Pages - 1);
         foreach (var line in Ending.Lines.Skip(page * PerPage).Take(PerPage)) Write(line, 19);

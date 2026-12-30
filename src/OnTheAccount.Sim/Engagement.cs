@@ -99,7 +99,7 @@ public abstract record WorldEvent
     public sealed record ShotFired(Ship By, Ship At) : WorldEvent;
     public sealed record BroadsideFired(Ship By, Side Side, Shot Shot) : WorldEvent;
     public sealed record CannonDischarged(Ship By, Side Side, Shot Shot, Vec2 Position) : WorldEvent;
-    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking, double Killed, double HullLost) : WorldEvent;
+    public sealed record BallHit(Ball Ball, Ship Ship, bool Raking, double Killed, double HullLost, int GunsLost = 0) : WorldEvent;
     public sealed record Recovered(FlotsamKind Kind, int Count) : WorldEvent;
     public sealed record BallSplashed(Ball Ball) : WorldEvent;
     public sealed record GoalChanged(Captain Captain, Goal Goal) : WorldEvent;

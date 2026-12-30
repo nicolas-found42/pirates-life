@@ -2,7 +2,7 @@ namespace OnTheAccount.Game;
 
 public partial class TavernTravelerSheet(CareerStage stage) : CareerSheet(stage)
 {
-    public override void _EnterTree() => Sound.Play("tavern_offer", .57f);
+    public override void _EnterTree() => Sound.Greet("tavern_offer", .57f);
 
     protected override string Picture => "scenes/tavern.jpg";
     protected override string Portrait => "captain_wily";
@@ -11,6 +11,8 @@ public partial class TavernTravelerSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
+        Write("“Have a look before you spend a peso, Captain. Gear, charts, or names — nothing is yours until you say the word.”", 18, Ui.Soft);
+        Rule();
         var stockCount = Career.GearOffers().Count();
         Choice($"Open the sea chest · {stockCount} {(stockCount == 1 ? "line" : "lines")} this month\nBrowse the equipment and see each price before offering to buy.",
             () => Pile.Open(new EquipmentSheet(Stage, trading: true)));
