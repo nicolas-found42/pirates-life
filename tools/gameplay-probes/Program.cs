@@ -47,3 +47,40 @@ journal.State.Log.Clear();
 for (var number = 1; number <= 100; number++)
     journal.State.Log.Add(new LogLine(journal.Day, LogKind.Sea, $"Audit voyage entry {number:000}"));
 saves.Write("journal", journal.Save());
+
+// Put a known convoy on its first coastal leg through the calendar, then dock where the news is available.
+var convoy = new Career(rules, 7);
+convoy.State.Peace = double.MaxValue;
+const string harbor = "santiago";
+var spanish = convoy.State.Vessels.Where(ship => ship.Nation == Nation.Spain).ToArray();
+var reserved = spanish.Where(ship => ship.Trade == Trade.Merchant).Take(2)
+    .Append(spanish.First(ship => ship.Trade == Trade.Warship)).ToArray();
+foreach (var ship in spanish) ship.SailsOn = double.MaxValue;
+foreach (var ship in reserved)
+{
+    ship.Lying = true;
+    ship.From = harbor;
+    ship.To = harbor;
+    ship.SailsOn = 0;
+    ship.Position = rules.Chart.Places[harbor];
+    ship.Way = [];
+    convoy.State.Missions.RemoveAll(mission => mission.Vessel == ship.Id);
+}
+
+var marchEnd = new DateOnly(1691, 3, 31).DayNumber - Career.OpeningDate(convoy.StartYear).DayNumber;
+convoy.World.Skip(marchEnd - convoy.Day);
+convoy.State.Calendar = marchEnd;
+convoy.State.Moved = marchEnd;
+convoy.Pass(1);
+if (!convoy.LeavePort().Done)
+    throw new InvalidOperationException("The convoy fixture could not leave its starting port.");
+convoy.Player.MoveTo(rules.Chart.Places[harbor], 0, 0);
+if (!convoy.EnterPort().Done || convoy.SilverConvoyLead is not null)
+    throw new InvalidOperationException("The convoy fixture must begin in Santiago before hearing the report.");
+convoy.AssignCareerRecord();
+saves.Write("convoy", convoy.Save());
+
+if (!convoy.AskAboutSilverConvoy().Done)
+    throw new InvalidOperationException("The stale-report fixture has no shipping news to age.");
+convoy.Pass(8);
+saves.Write("convoy-stale", convoy.Save());

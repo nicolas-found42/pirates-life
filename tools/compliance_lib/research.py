@@ -55,6 +55,50 @@ def _direct_references(text, target):
     ]
 
 
+def _silver_dispatches(image, gog, text, calls):
+    """Recheck the reviewed x86 argument sites in build 30927, not arbitrary executable versions."""
+    readers = {}
+    for reader, push, address, sites in (
+        (0x43B8E0, 0x43BBF6, 0x700A14, [0x43CB07, 0x43D170]),
+        (0x43AA10, 0x43AD22, 0x701550, [0x407247, 0x40CE20, 0x40D1AE]),
+    ):
+        _require(_direct_references(text, reader) == sites, "Silver Train formatter callers")
+        _require(_matched_bytes(image, gog, push, 5) == struct.pack("<BI", 0x68, address), "city format")
+        readers[hex(reader)] = [hex(site) for site in sites]
+
+    # At most sites the type is a PUSH imm8 immediately before the call.
+    # These 18 sites have other instructions between the push and the call.
+    distance = {
+        0x4059B2: 8, 0x405A86: 14, 0x40862E: 12, 0x40F433: 14, 0x44D755: 8, 0x44D937: 8,
+        0x44DB86: 4, 0x45DCB4: 13, 0x45DDE5: 8, 0x45E018: 23, 0x45EAC6: 7, 0x45F0ED: 15,
+        0x45F2B8: 12, 0x45F342: 12, 0x45F47E: 8, 0x4656FC: 8, 0x46A961: 8, 0x479AD1: 12,
+    }
+    _require(distance.keys() | {0x45ED87, 0x460F0B} <= set(calls), "journal argument sites")
+    writers = {}
+    for site in calls:
+        _require(_matched_bytes(image, gog, site, 5)[0] == 0xE8, "direct journal call")
+        if site == 0x45ED87:
+            # SETNE DL produces 0 or 1. The appender takes only the low byte.
+            code = _matched_bytes(image, gog, site - 11, 11)
+            _require(code[:3] == bytes.fromhex("0f 95 c2") and code[-4:] == bytes.fromhex("83 c2 21 52"),
+                     "computed capture event")
+            values = [0x21, 0x22]
+        else:
+            push = _matched_bytes(image, gog, site - distance.get(site, 2), 2)
+            _require(push[0] == 0x6A, f"journal type argument at {site:#x}")
+            values = [push[1]]
+            if site == 0x460F0B:
+                # A second predecessor pushes a different event and jumps straight to this call.
+                branch = _matched_bytes(image, gog, 0x460EA2, 4)
+                _require(branch == bytes.fromhex("6a 11 eb 65") and values == [0x13], "diplomacy events")
+                values.append(branch[1])
+        for value in values:
+            writers.setdefault(f"{value:#04x}", []).append(hex(site))
+    _require(writers.get("0x40") == [hex(FLEET_WRITE)], "sea convoy control")
+    _require(not {"0x41", "0xc1"}.intersection(writers), "possible Silver Train dispatch")
+    return {"formatter_callers": readers, "direct_call_sites_by_raw_type": writers}
+
+
 def _journal(image, gog, listing, text):
     appender = _function(listing, APPEND)
     _require(
@@ -138,6 +182,7 @@ def _journal(image, gog, listing, text):
             "annual_fleet_control": {"routine": "0x406f60", "call": hex(FLEET_WRITE), "event": "0x40"},
             "remaining_test": followup,
         }
+    evidence["WLD-050"].update(_silver_dispatches(image, gog, text, calls))
     return evidence
 
 

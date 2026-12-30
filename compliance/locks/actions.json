@@ -1,5 +1,5 @@
 {
-  "assertions": "40198e5e14be8f8edc45792d7a887f0e0efd6ac95c6a1a239a49638011cf5b4c",
+  "assertions": "8390ca6848b2d348ec0f8cb4ed473608e609c566b9dc4a539b51953a1a0920ca",
   "differences": {
     "ACN-002.action.landing.eligibility-scaling": [
       false,
@@ -256,6 +256,8 @@
     "WLD-043.world.town.daily-wealth-converges-on-local-policy-target",
     "WLD-044.world.town.soldier-policy-adds-eight-and-one-fort",
     "WLD-048.world.convoy.reading-lead-delays-departure",
+    "WLD-050.world.convoy.dated-sea-report",
+    "WLD-050.world.convoy.report-follows-existing-ships",
     "WLD-052.world.traffic.local-density-changes-over-time",
     "WLD-053.world.traffic.unseen-vessel-still-delivers",
     "WLD-054.world.traffic.troop-arrival-fort-and-readiness",

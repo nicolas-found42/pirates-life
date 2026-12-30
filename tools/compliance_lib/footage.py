@@ -7,6 +7,8 @@ from engine import dump
 SCENES = {
     "rendered/controller": "SYT-005",
     "rendered/keyboard": "SYT-028.ui SYT-033",
+    "rendered/silver-convoy": "WLD-050.ui.sea-convoy",
+    "rendered/silver-convoy-aged": "WLD-050.ui.aged-convoy",
     "content-services": "PRS-006 PRS-007 PRS-015",
     "content-trade": "PRS-009 PRS-010",
     "content-book": "SYT-018 SYT-019 SYT-021",
