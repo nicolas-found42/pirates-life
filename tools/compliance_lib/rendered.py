@@ -17,14 +17,19 @@ PNG_HEADER = struct.Struct(">8sI4sII")
 JOURNAL_ENTRY = re.compile(r"Audit voyage entry (\d{3})")
 
 
-def run(root: Path, args: list[str], log: Path) -> None:
-    env = {**os.environ, "CAPTURE_SIZE": "1650x1150"}
+def run(root: Path, args: list[str], log: Path, *, size="1650x1150", timeout=150) -> str:
+    env = {**os.environ, "CAPTURE_SIZE": size}
     with log.open("w") as stream:
         result = subprocess.run(args, cwd=root, env=env, stdout=stream, stderr=subprocess.STDOUT,
-                                check=False, timeout=150)
+                                check=False, timeout=timeout)
     output = log.read_text(errors="replace")
-    if result.returncode or re.search(r"^\s*(?:SCRIPT )?ERROR:", output, re.MULTILINE):
-        raise RuntimeError(f"Rendered probe failed. See {log}\n{output[-4000:]}")
+    # Godot may report a failed GPU readback and still exit successfully.
+    # Lead with the cause since the job summary is clipped and the log is temporary.
+    error = re.search(r"^[ \t]*(?:SCRIPT )?ERROR:.*", output, re.MULTILINE)
+    if result.returncode or error:
+        cause = error.group().strip() if error else f"exit status {result.returncode}"
+        raise RuntimeError(f"{log.stem} failed ({cause})\n{output[-4000:]}")
+    return output
 
 
 def capture(root: Path, output: Path, fixtures: Path, name: str, fixture: str,

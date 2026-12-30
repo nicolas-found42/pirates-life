@@ -75,6 +75,10 @@ jobs:
           test -x "$editor"
           echo "GODOT=$editor" >> "$GITHUB_ENV"
       - name: Import, exercise real menus and capture frames
+        env:
+          # Use native Metal hazard tracking on the runner's paravirtual GPU.
+          # Godot 4.8 can otherwise time out reading frames (godotengine/godot#124859).
+          GODOT_MTL_SYNC_MODE: none
         run: |
           tools/godot --headless --audio-driver Dummy --import
           tools/compliance check --rendered

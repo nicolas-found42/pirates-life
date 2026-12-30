@@ -48,7 +48,14 @@ public static class DevCapture
             await Until(tree, began + shots[i] * 1000);
             await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             var imagePath = $"{path}-{i + 1}.png";
-            var error = tree.Root.GetTexture().GetImage().SavePng(imagePath);
+            using var image = tree.Root.GetTexture().GetImage();
+            if (observationPath is not null && !HasVisibleDetail(image))
+            {
+                GD.PushError($"Empty or solid-color UI frame at {imagePath}.");
+                Sound.Finish(tree, 1);
+                return;
+            }
+            var error = image.SavePng(imagePath);
             if (observationPath is not null)
             {
                 if (error != Error.Ok)
@@ -66,6 +73,17 @@ public static class DevCapture
         var seconds = (Time.GetTicksMsec() - started) / 1000.0;
         GD.Print($"captured {shots.Length}, {(Engine.GetFramesDrawn() - frames) / seconds:0} frames per second");
         Sound.Finish(tree);
+    }
+
+    // A failed GPU readback can return a valid black PNG with a populated UI tree.
+    private static bool HasVisibleDetail(Image image)
+    {
+        if (image.IsEmpty()) return false;
+        var first = image.GetPixel(0, 0);
+        for (var y = 0; y < image.GetHeight(); y += 16)
+            for (var x = 0; x < image.GetWidth(); x += 16)
+                if (image.GetPixel(x, y) != first) return true;
+        return false;
     }
 
     private static object ObserveUi(SceneTree tree)

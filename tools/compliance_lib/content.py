@@ -382,9 +382,11 @@ def audio_checks(root):
 
 
 def captures(root, output, key, shots, keys, extra=()):
+    from rendered import run as run_capture
+
     prefix = output / key
     ui_path = prefix.with_suffix(".json")
-    stdout = run(
+    stdout = run_capture(
         root,
         [
             str(root / "tools/capture"),
@@ -397,6 +399,8 @@ def captures(root, output, key, shots, keys, extra=()):
             "--trace-sound=1",
             *extra,
         ],
+        prefix.with_suffix(".log"),
+        size="1440x900",
         timeout=180,
     )
     snapshots = json.loads(ui_path.read_text(encoding="utf-8"))

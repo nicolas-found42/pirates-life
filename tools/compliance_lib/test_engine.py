@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -124,6 +125,21 @@ class ComplianceTests(unittest.TestCase):
         self.assertTrue(partial)
         self.assertTrue(all(c["status"] == "PARTIAL" for c in partial))
         self.assertTrue(any(len(c["records"]) > 1 for c in partial))
+
+    def test_render_errors_survive_successful_capture_and_summary_truncation(self):
+        from rendered import run
+
+        script = (
+            "import sys; print('Build succeeded.' * 20); "
+            "print('ERROR: timeout waiting for fence', file=sys.stderr); "
+            "print('captured 2, 4 frames per second')"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(RuntimeError) as failure:
+                run(ROOT, [sys.executable, "-u", "-c", script], Path(tmp) / "nearest.log")
+        summary = report.compact(f"rendered — {failure.exception}")
+        self.assertIn("nearest", summary)
+        self.assertIn("timeout waiting for fence", summary)
 
     def test_every_rendered_check_has_current_frame_and_trace_links(self):
         from footage import SCENES, collect
