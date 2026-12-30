@@ -64,7 +64,7 @@ public sealed partial class Career
     {
         var chart = Rules.Chart;
         if (!ShorePartyReady(walk)) return "Return to the boat.";
-        if (walk.Trail.Count >= 80) return "It is too late to go farther. Follow your tracks back.";
+        if (walk.Trail.Count > 96) return "It is too late to go farther. Follow your tracks back.";
         if (chart.Inside(at) != at || (at - walk.Beach).Length > WalkRange) return "Stay within reach of the boat.";
         var gap = at - walk.Party;
         if (gap.Length > WalkStep + 1) return "That is too far to walk in one step.";
@@ -81,11 +81,13 @@ public sealed partial class Career
         return Reply.Yes("");
     }
 
+    public double ReturnDays(ShoreWalk walk) => walk.TimeAshore + (walk.AtBeach ? 0 : (walk.Trail.Count - 1) / 96.0);
+
     public Reply ReturnScouts(ShoreWalk walk)
     {
         if (walk.Returned || !AtSea || (Player.Position - walk.Ship).Length >= 2) return Reply.No("The boat cannot return right now.");
         walk.Returned = true;
-        Pass(walk.TimeAshore + (walk.AtBeach ? 0 : (walk.Trail.Count - 1) / 96.0));
+        Pass(ReturnDays(walk));
         return Reply.Yes("Your party follows its tracks to the boat. The ship has not moved.");
     }
 

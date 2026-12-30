@@ -30,6 +30,9 @@ public sealed class Vessel
     /// <summary>The day she sails again. Only means something in port.</summary>
     public required double SailsOn { get; set; }
 
+    /// <summary>The day she departed on her current passage. Null while lying in port or in legacy saves.</summary>
+    public double? SailedOn { get; set; }
+
     /// <summary>In port, or gone beyond the map, when true.</summary>
     public required bool Lying { get; set; }
 

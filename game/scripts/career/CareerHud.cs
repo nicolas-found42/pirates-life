@@ -273,7 +273,12 @@ public partial class CareerHud(CareerStage stage) : Control
         btn.ButtonDown += () => (target, encounter) = (stage.Target, World.Engagement);
         btn.FocusMode = FocusModeEnum.None;
         btn.MouseFilter = MouseFilterEnum.Stop;
-        if (btn is InkButton ink) ink.SetCompact((holdable ? 74 : 60) * Ui.Scale);
+        if (btn is InkButton ink)
+        {
+            // InkButton draws centred captions with 10 px padding on each side.
+            var caption = Ui.BodySemi.GetStringSize(text, fontSize: ink.GetThemeFontSize("font_size")).X;
+            ink.SetCompact(Math.Max((holdable ? 74 : 60) * Ui.Scale, caption + 20));
+        }
         return btn;
     }
 
@@ -429,6 +434,7 @@ public partial class CareerHud(CareerStage stage) : Control
                     (doubt.Visible, doubt.Value) = (fooled, Career.Suspicion(vessel));
                     lines.Add(fooled ? $"She takes you for {(Career.State.Flag.Nation == Nation.England ? "an" : "a")} {Career.Adjective(Career.State.Flag.Nation)} ship. Doubts:" : "She has seen through your colours");
                 }
+                if (Career.PreBattleWarning(vessel, her) is { } hailWarning) lines.Add(hailWarning);
             }
         }
 
@@ -473,13 +479,20 @@ public partial class CareerHud(CareerStage stage) : Control
         grapeBtn.TooltipText = grapeBtn.Disabled ? "Fit grape shot at a shipwright first" : $"Aim for the crew ({Controls.KeyName("shot_grape")})";
         chaseBtn.Text = stage.ChaseCamera ? "Orbit" : "Chase";
         chaseBtn.TooltipText = $"Switch camera ({Controls.KeyName("chase_camera")})";
-        pursueBtn.Disabled = stage.Target is null || World.Engagement is not null;
-        pursueBtn.TooltipText = World.Engagement is not null ? "Already engaged" :
-            stage.Target is null ? "Select a target first" : $"Engage the selected ship without firing ({Controls.KeyName("attack")})";
-        fireBtn.Disabled = Player.Guns == 0 || World.Firing(Player) || Player.Broadside == 0
-            || (World.Engagement is null && stage.Target is null);
-        fireBtn.TooltipText = Player.Guns == 0 ? "No cannon aboard" : Player.Broadside == 0 ? "Still loading"
-            : stage.Target is null && World.Engagement is null ? "Choose a target first" : $"Order a broadside ({Controls.KeyName("fire")})";
+        var canPursue = Career.CanPursueTarget(stage.Target);
+        var canFire = Career.CanOpenFireOn(stage.Target);
+        pursueBtn.Disabled = !canPursue;
+        pursueBtn.TooltipText = World.Engagement is not null ? "Already engaged"
+            : stage.Target is null ? "Select a target first"
+            : !canPursue ? $"Close within {World.Tuning.Engagement.CommitRange * World.Clearness:0} m to pursue"
+            : $"Engage the selected ship without firing ({Controls.KeyName("attack")})";
+        fireBtn.Disabled = !canFire;
+        fireBtn.TooltipText = Player.Guns == 0 ? "No cannon aboard"
+            : Player.Broadside == 0 ? "Still loading"
+            : World.Firing(Player) ? "Firing broadside"
+            : stage.Target is null && World.Engagement is null ? "Choose a target first"
+            : !canFire ? $"Close within {Math.Min(Player.OpeningRange(World.Tuning.Engagement), Player.ShotRange(World.Tuning.Gunnery, Player.Shot)):0} m to open fire"
+            : $"Order a broadside ({Controls.KeyName("fire")})";
     }
 
     private void ShowGuns()
@@ -538,10 +551,11 @@ public partial class CareerHud(CareerStage stage) : Control
             herFlag.Texture = vessel is null ? Flags.Yours : Flags.Of(vessel.Nation);
             herLead.Text = vessel is null ? "Your prize" : "Another sail";
             var hostile = vessel is not null && Career.State.Standing.TryGetValue(vessel.Nation, out var standing) ? Opinion(standing, Career) : "nobody's friend";
+            var cargoCue = vessel is not null ? Career.CargoLoadCue(vessel, her) : null;
             herWhat.Text = vessel is null ? "Your prize" : $"{Career.Adjective(vessel.Nation)} {her.Class.Called}, {(stage.Gap(her) < 350 ? Career.Purpose(vessel) : vessel.Trade.ToString().ToLowerInvariant())}{temper}\n"
-                + $"{stage.Gap(her):0}\u00a0m\u00a0off · {hostile}{(vessel.Laden > her.Class.Hold * 0.5 && vessel.Trade == Trade.Merchant ? ", low in the water" : "")}";
+                + $"{stage.Gap(her):0}\u00a0m\u00a0off · {hostile}{(cargoCue is not null ? $", {cargoCue}" : "")}";
             if (vessel is not null && stage.Gap(her) < 350 && World.Engagement is null)
-                herWhat.Text += $"\n{Career.PlaceName(vessel.From)} → {Career.PlaceName(vessel.To)}";
+                herWhat.Text += $"\n{Career.ContactRouteSummary(vessel)}";
             if (stage.TargetRival is { } rival)
                 herWhat.Text = $"{Career.Profile(rival).Name} · {her.Class.Called}\n{stage.Gap(her):0}\u00a0m\u00a0off · {(Controls.Pad ? "Papers › Rivals" : $"{Controls.KeyName("rivals")} for the dossier")}";
             var metrics = NavalHud.OpponentReadout(Career, her, Options.Now.Figures);
@@ -584,15 +598,16 @@ public partial class CareerHud(CareerStage stage) : Control
         var text = "";
         if (Career.TreasureCourses.FirstOrDefault(Career.AtTreasure) is { } hunt)
             text = $"[port]  {hunt.Title} · {(hunt.AtSea ? "Search the wreck" : "Go ashore")}";
-        else if (Career.NearbySettlement is { } settlement) text = $"[port]  Visit {settlement.Name} ({settlement.Leader})";
+        else if (Career.NearbySettlement is { } settlement) text = $"[port]  Visit {settlement.Name} · {Career.DescribeSettlement(settlement)}";
         else if (Career.NearbyCove is { } cove) text = $"[port]  Put in at {cove.Name}";
         else if (Career.Bombarding is null && Career.Offing is { } port)
-            text = Career.ClosedHarbour is not null ? $"[port]  Sneak into {Career.PlaceName(port)} or smuggle goods" : Career.Refusal(port) is { } why ? why : $"[port]  Put into {Career.PlaceName(port)}";
-        else if (World.Engagement is null && stage.Target is { } her && Career.VesselOf(her) is { } vessel)
         {
-            var reach = World.Tuning.Engagement.CommitRange * World.Clearness;
-            text = stage.Gap(her) < reach ? $"[attack]  {(Career.Concerning(vessel) is { Kind: Errand.Escort } ? "Turn on" : "Go after")} the {vessel.Name}" : "";
+            var place = Career.DescribeHarbour(port, Options.Now.Figures);
+            text = Career.ClosedHarbour is not null ? $"[port]  Sneak into {Career.PlaceName(port)} ({place}) or smuggle goods"
+                : Career.Refusal(port) is { } why ? $"{why} ({place})"
+                : $"[port]  Put into {Career.PlaceName(port)} · {place}";
         }
+        else if (Career.PursuitHint(stage.Target) is { } pursuit) text = $"[attack]  {pursuit}";
 
         if (text == "" && Player.AtChartEdge) text = Career.ChartEdgeWarning() ?? "Edge of the chart · come about onto charted water";
         if (text == "" && Player.Ashore) text = "Hull against the shore · steer into open water";
@@ -600,12 +615,15 @@ public partial class CareerHud(CareerStage stage) : Control
             text = "Shoals · hull taking damage";
         if (text == "" && Player.InShoals && Player.Class.Draught == Draught.Medium)
             text = "Shoals · reduced speed";
+        if (text == "" && World.Engagement is null && Career.Offing is null && Career.ShoreNearby && Career.CanSave && Career.ShoreBeach() is not null)
+            text = "[port]  Put ashore · sound the beach";
         if (text == "" && World.Engagement is { } fight && fight.Opponents.FirstOrDefault(ship => ship.Fate == Fate.Struck) is { } struck)
             text = $"The {Career.NameOf(struck)} struck · close to {World.Tuning.Engagement.TakeRange:0} m to secure her";
 
         var fort = FortHint(stage);
         if (fort != "") text = text == "" ? fort : $"{text}     {fort}";
         if (stage.Halted && text == "") text = "[halt]  Resume sailing";
+        if (text == "" && Career.StragglerCue is { } straggler) text = straggler;
         if (text == "" && stage.Course is not null && World.Engagement is null)
             text = stage.Following ? "[passage]  Take the helm" : "[passage]  Follow chart course";
         if (text == "" && World.Engagement is null && Career.LandsmanOpenWaterPrompt(stage.Course) is { } guide)

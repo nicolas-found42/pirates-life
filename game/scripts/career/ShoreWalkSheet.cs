@@ -62,7 +62,11 @@ public partial class ShoreWalkSheet(CareerStage stage) : CareerSheet(stage)
             var at = Career.ShoreStep(party, i * 45);
             Choice($"Walk {Directions[i].ToLowerInvariant()}", () => { Career.WalkAshore(party, at); Refresh(); }, Career.CannotWalkAshore(party, at));
         }
-        Choice(party.AtBeach ? "Board the boat" : "Follow the trail back to the boat", Back);
+        var totalHours = Career.ReturnDays(party) * 24;
+        var backtrackHours = (party.Trail.Count - 1) / 96.0 * 24;
+        Choice(party.AtBeach
+            ? $"Board the boat\nReturns with {totalHours:0.#} hours charged"
+            : $"Follow the trail back to the boat\nAdds {backtrackHours:0.#} hours backtracking ({totalHours:0.#} hours total)", Back);
         Foot.Say("Arrows and Enter  choose a bearing      Esc  return", "D-pad, {A}  choose a bearing      {B}  return");
     }
 

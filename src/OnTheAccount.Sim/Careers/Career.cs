@@ -552,6 +552,7 @@ public sealed partial class Career
                 !double.IsFinite(vessel.MinorHavenAfter) || vessel.MinorHavenAfter < 0 ||
                 vessel.PatrolHarbour is { } patrol && !IsPort(patrol) ||
                 !double.IsFinite(vessel.PatrolUntil) || vessel.PatrolUntil < 0 ||
+                vessel.SailedOn is { } sailed && (!double.IsFinite(sailed) || sailed < 0 || sailed > Day) ||
                 !Exists(vessel.Ship, vessel.Kind) || !rules.Temperaments.ContainsKey(vessel.Temper) ||
                 !rules.Chart.Places.ContainsKey(vessel.To) || !rules.Chart.Places.ContainsKey(vessel.From) ||
                 !vessel.Lying && vessel.Way.Length == 0)
