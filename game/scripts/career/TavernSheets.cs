@@ -29,6 +29,12 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
             _ => "“Keep your voice low and your purse ready, friend. Here’s what’s moving.”",
         }, 18, Ui.Soft);
         Rule();
+        if (Career.GuardInterceptsTavern)
+        {
+            Write("The quay watch is eyeing the tavern over your coastal heat. Ordinary bartender advice stays open here; deal with the watch in the barmaid's corner.", 16, Ui.Red);
+            Choice("Answer the quay watch at the barmaid's corner", () => Pile.Open(new BarmaidSheet(Stage)));
+            Rule();
+        }
         Advice("Local business", Career.BartenderService());
         Advice("A buyer for your cargo", Career.CargoBuyer());
         Advice("Introductions", Career.BartenderCourtship());
@@ -95,9 +101,10 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
         {
             Section("The quay watch interrupts");
             Write("The officer has heard talk of your recent visits. He wants a guarantee from somebody who will answer for your crew.", 18);
-            Choice("Produce your crown papers", () => AnswerWatch("papers"));
-            Choice("Ask the room to vouch for your word", () => AnswerWatch("testimony"));
-            Choice("Make room for the watch and let them pass", () => AnswerWatch("leave"));
+            var rankTitle = Career.State.InPort is { } pk ? Career.RankOf(Career.RulerOf(pk))?.Title : null;
+            Choice($"Produce your crown papers\n{(rankTitle is not null ? $"You hold {rankTitle} here — persuades the watch and raises recruits." : "No commission from this crown — fails and adds 2 coastal heat.")}", () => AnswerWatch("papers"));
+            Choice($"Ask the room to vouch for your word\nNeeds Word 55 or higher (yours is {Career.State.Renown.Word:0}). Failure adds 2 coastal heat.", () => AnswerWatch("testimony"));
+            Choice("Make room for the watch and let them pass\nNo heat added and no extra recruits.", () => AnswerWatch("leave"));
         }
         if (!Career.UnderCover)
         {

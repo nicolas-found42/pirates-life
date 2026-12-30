@@ -106,7 +106,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         Gauge("Hull", me.Hull, $"{me.Hull:P0}", me.Hull > 0.4 ? Ui.Green : Ui.Red);
         Gauge("Sails", me.Sails, $"{me.Sails:P0}", me.Sails > 0.4 ? Ui.Green : Ui.Red);
         Gauge("Guns", (double)me.Guns / kind.Guns, $"{me.Guns} of {kind.Guns}", Ui.Green);
-        Gauge("Crew on deck", me.CrewShare, $"{me.FightingCrew:0} of {Career.BerthLimit} can fight", Ui.Green);
+        Gauge("Crew on deck", me.CrewShare, $"{me.FightingCrew:0} of {Career.BerthLimit} can fight (min {kind.MinCrew} · max {Career.CarryingCrewLimit(me.Kind, Career.State.Fittings)})", Ui.Green);
         if (Career.ReserveCrew > 0)
             Write($"{me.Crew:0} hands aboard, including {Career.ReserveCrew:0} reserves below. They take {Career.ReserveCrew * OnTheAccount.Sim.Career.TonsPerReserve:0.#} tons of cargo space.", 17);
         Write("Hold:  " + (Career.Laden < 0.5 ? "empty" : string.Join(",  ", Career.Goods.Where(g => Career.Company.Cargo[g] >= 0.5).Select(g => $"{Career.Company.Cargo[g]:0} t {Career.Rules.Data.Goods[g].Name.ToLowerInvariant()}"))) + ".", 17);
@@ -114,8 +114,8 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.State.Prizes.Count == 0) Write("You have no prizes with you.", 17, Ui.Faded);
         foreach (var prize in Career.State.Prizes.ToArray())
         {
-            var prizeKind = Career.Rules.Ships[prize.Kind];
-            Write($"The {prize.Name}, prize. {prizeKind.Name}, hull {prize.Hull:P0}, sails {prize.Sails:P0}, {prize.Guns} guns. {Career.PrizeCrew(prize):0} of your men sail her.", 18);
+            var info = Career.InspectFleetCrew(prize);
+            Write($"The {prize.Name}, prize. {info.ClassName}, hull {prize.Hull:P0}, sails {prize.Sails:P0}, {prize.Guns} guns. {info.CurrentHands} hands ({info.FightingHands}/{info.FightingBerths} fight · min {info.MinCrew} · max {info.MaxCarryingHands}).", 18);
             Choice($"Manage the {prize.Name}", () => Pile.Open(new FleetPrizeSheet(Stage, prize)));
         }
 

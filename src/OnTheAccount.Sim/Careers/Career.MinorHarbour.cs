@@ -86,9 +86,11 @@ public sealed partial class Career
     {
         var fitting = FittingRules.Types[Fitting.Hammocks];
         var cost = Math.Ceiling(1.25 * (fitting.Labour + Flagship.Price * fitting.Materials));
-        var reason = VisitingSettlement != settlement || settlement.Kind != SettlementKind.Haven || settlement.StapleStock < 2
-            ? "Only a stocked pirate yard can hang additional hammocks here."
+        var stapleName = Rules.Data.Goods[settlement.Staple].Name.ToLowerInvariant();
+        var reason = VisitingSettlement != settlement || settlement.Kind != SettlementKind.Haven
+            ? "Only a pirate haven yard can hang additional hammocks here."
             : State.Fittings.Contains(Fitting.Hammocks) ? "The flagship already has additional hammocks."
+            : settlement.StapleStock < 2 ? $"Needs 2 tons of {stapleName} in stock here (only {Math.Floor(settlement.StapleStock):0} t available)."
             : SpendableFortune < cost ? $"You need {cost:0} spendable pesos of your own." : null;
         return (cost, fitting.Days + 1, reason);
     }

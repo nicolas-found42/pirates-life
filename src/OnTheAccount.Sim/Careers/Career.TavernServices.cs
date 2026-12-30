@@ -6,6 +6,8 @@ public sealed record RecruitmentQuote(int Deck, int Reserves, double RoomAfter, 
     public double ReserveTons => Reserves * Career.TonsPerReserve;
 }
 
+public sealed record LocalSaleCue(double TradeTons, double FundedTons, double FundedPesos, string Text);
+
 public sealed partial class Career
 {
     public RecruitmentQuote PlanRecruitment(int requested)
@@ -26,14 +28,40 @@ public sealed partial class Career
             .Where(r => r.Origin != from && IsActivePort(r.Origin) && !Stale(r) &&
                 !r.Approximate && MerchantRefusal(r.Origin) is null)
             .SelectMany(r => r.Prices
-                .Where(p => p.Key != Good.Provisions && Company.Cargo[p.Key] >= .05)
+                .Where(p => p.Key != Good.Provisions && Company.Cargo[p.Key] >= .05 - 1e-9)
                 .Select(p => (Report: r, Good: p.Key, Price: p.Value, Usual: Rules.Data.Goods[p.Key].Price)))
-            .Where(p => p.Price > p.Usual * 1.15)
-            .OrderByDescending(p => p.Price / p.Usual)
+            .Where(p => p.Price * 100 > p.Usual * 115)
+            .OrderByDescending(p => (decimal)p.Price / (decimal)p.Usual)
             .ThenBy(p => Metres(from, p.Report.Origin)).FirstOrDefault();
         if (best.Report is null) return null;
         var name = Rules.Data.Goods[best.Good].Name.ToLowerInvariant();
         return new($"You carry {Company.Cargo[best.Good]:0.##} t of {name}. The {ReportDate(best.Report):d MMM yyyy} letter from {PlaceName(best.Report.Origin)} reports about {best.Price} pesos per ton at its market. Ask for a new bid when you arrive.", best.Report.Origin);
+    }
+
+    /// <summary>Total non-provision trade goods currently carried across the fleet.</summary>
+    public double TradeCargoTons => Goods.Where(g => g != Good.Provisions).Sum(g => Company.Cargo[g]);
+
+    /// <summary>Non-blocking local-sale reminder for Landsman captains departing with over 99 t of trade goods when a local buyer can pay.</summary>
+    public LocalSaleCue? DepartureTradeReminder()
+    {
+        if (State.InPort is not { } port || State.Difficulty != Difficulty.Landsman) return null;
+        if (TradeCargoTons <= 99 + 1e-9 || MerchantRefusal(port) is not null) return null;
+        var plan = QuoteCargoSale(Goods);
+        var fundedTons = plan.Sum(s => s.Lot.Tons);
+        if (fundedTons <= 0) return null;
+        var fundedPesos = plan.Sum(s => s.Lot.Pesos);
+        return new(TradeCargoTons, fundedTons, fundedPesos,
+            $"You carry {TradeCargoTons:0.#} t of trade goods. The merchant here in {PlaceName(port)} can buy {fundedTons:0.#} t now for {fundedPesos:0.00} pesos before you make sail.");
+    }
+
+    /// <summary>Chart header displaying date, age in days, source, approximate status and stale warning.</summary>
+    public string FormatReportHeader(Report report)
+    {
+        var ageDays = Math.Max(0, (int)Math.Floor(Day) - report.Day);
+        var age = ageDays == 0 ? "today" : ageDays == 1 ? "1 day old" : $"{ageDays} days old";
+        var approx = report.Approximate ? " · approx." : "";
+        var stale = Stale(report) ? " · OLD NEWS" : "";
+        return $"{ReportDate(report):d MMM yyyy} ({age}) · {report.Source}{approx}{stale}";
     }
 
     public bool GuardInterceptsTavern => State.InPort is { } key && CanSave && Here is { Haven: false, Independent: false } &&

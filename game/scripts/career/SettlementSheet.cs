@@ -220,7 +220,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 () => Pile.Open(new MinorTavernSheet(Stage, settlement)));
             Choice("Shore carpenter\nRepair hull and rigging or sell a prize",
                 () => Pile.Open(new MinorYardSheet(Stage, settlement)),
-                Career.HasSettlementYard(settlement) ? null : "There is no yard at this settlement's current prosperity.");
+                Career.HasSettlementYard(settlement) ? null : "A European settlement needs at least modest prosperity to open a yard and buy prizes.");
             if (Career.HasSettlementCannon(settlement))
             {
                 var (ask, bid, blocked) = Career.SettlementCannonQuote(settlement);
@@ -234,6 +234,8 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
 
         // Trade counter
         Write("Local trade", 22);
+        var stapleName = Career.Rules.Data.Goods[settlement.Staple].Name.ToLowerInvariant();
+        Write($"Limited stop · provisions, local staple ({stapleName}) and one specialty good; thin stock raises prices and purse is {settlement.Purse:N0} pesos.", 16, Ui.Faded);
         if (Career.SettlementTradeRefusal(settlement) is { } refused)
             Write(refused, 17, Ui.Red);
         if (Career.CanRequestSettlementCharity(settlement))
@@ -242,13 +244,15 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         foreach (var good in Career.SettlementGoods(settlement))
         {
             var quote = Career.QuoteSettlement(settlement, good);
+            var sellable = (int)Math.Floor(quote.Stock);
             var held = Career.Company.Cargo[good];
             var name = Career.Rules.Data.Goods[good].Name;
-            Write($"{name} · You have {held:0.#} t · {quote.Stock:0} t here · Buy {quote.Buy:0}, sell {quote.Sell:0}", 17);
+            var role = good == Good.Provisions ? "provisions" : good == settlement.Staple ? "staple" : "specialty";
+            Write($"{name} ({role}) · You have {held:0.#} t · {sellable} t available · Buy {quote.Buy:0}, sell {quote.Sell:0}", 17);
             var row = Row();
             var canCharity = good == Good.Provisions && Career.CanRequestSettlementCharity(settlement);
-            AddTrade(row, "+1", canCharity || quote.Refusal is null && quote.Stock >= 1, () => Career.BuyAtSettlement(good, 1));
-            AddTrade(row, "+5", quote.Refusal is null && quote.Stock >= 1, () => Career.BuyAtSettlement(good, 5));
+            AddTrade(row, "+1", canCharity || quote.Refusal is null && sellable >= 1, () => Career.BuyAtSettlement(good, 1));
+            AddTrade(row, "+5", quote.Refusal is null && sellable >= 1, () => Career.BuyAtSettlement(good, 5));
             AddTrade(row, "−1", quote.Refusal is null && held >= 1, () => Career.SellAtSettlement(good, 1));
             AddTrade(row, "−5", quote.Refusal is null && held >= 1, () => Career.SellAtSettlement(good, 5));
         }

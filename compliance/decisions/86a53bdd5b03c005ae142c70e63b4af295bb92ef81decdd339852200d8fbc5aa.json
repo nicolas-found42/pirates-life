@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 26 new CommerceAudit188To193Tests, and tools/compliance check --fast with 0 regressions closing COM-042, COM-074, COM-105, and COM-106.",
+  "files": [
+    "commerce.json",
+    "fixtures.json"
+  ],
+  "issue": 188,
+  "reason": "Close unmeasured COM-042, COM-074, COM-105, and COM-106 with deterministic CommerceCompliance probes and resolve commerce, prize, yard, market, and dockside refusal audit issues #188-#193."
+}

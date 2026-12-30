@@ -72,9 +72,12 @@ public sealed partial class Career
         if (Tier(Gear.Disguise) >= 1) return null;
         if (RankOf(ruler) is not null) return null;
         if (HasSpecialty(Specialty.Charm) && standing > -25 && state.Heat < 15) return null;
+        var exemptions = "A crown rank, trade treaty, truce, disguise, or Charm within bounds can open the counter.";
+        if (strained && heated)
+            return $"The merchant refuses trade while {Of(ruler)} standing is {standing:0} (refused at −15 or lower) and coastal heat at {PlaceName(port)} is {state.Heat:0} (refused at 10 or higher). {exemptions}";
         return strained
-            ? $"The merchant refuses to trade while {Of(ruler)} holds you in poor standing. A disguise, better standing, or a small settlement may open the counter."
-            : $"The merchant at {PlaceName(port)} refuses your custom while coastal patrols are watching this quay. A disguise or time offshore will ease it.";
+            ? $"The merchant refuses to trade while {Of(ruler)} standing is {standing:0} (refused at −15 or lower). {exemptions}"
+            : $"The merchant at {PlaceName(port)} refuses your custom while coastal heat is {state.Heat:0} (refused at 10 or higher). {exemptions}";
     }
 
     public Reply EnterPort()
@@ -194,8 +197,29 @@ public sealed partial class Career
         return HasSpecialty(Specialty.Charm) ? price * (1 - (1 - BidShare(port, town, ruler)) * .25) : price;
     }
 
-    public bool CanRequestPortCharity => State.InPort is { } port && !State.Ports[port].Charity
-        && Company.Cargo[Good.Provisions] < 2 && Purse < BuyPrice(port, Good.Provisions);
+    public bool PortCharityEligible => State.InPort is { } port
+        && (Company.Cargo[Good.Provisions] < 2 || State.Ports[port].Charity)
+        && Purse < BuyPrice(port, Good.Provisions);
+
+    public string? PortCharityRefusal => State.InPort is not { } port ? "You are at sea."
+        : State.Ports[port].Charity ? "The merchant has already granted emergency provisions on this visit."
+        : Company.Cargo[Good.Provisions] >= 2 ? "Emergency provisions apply only below 2 tons when you cannot afford a ton."
+        : Purse >= BuyPrice(port, Good.Provisions) ? "You can afford ordinary provisions."
+        : Room < 3 - 1e-9 ? $"Free at least 3 tons in the hold before taking emergency provisions (only {Room:0.##} t free)."
+        : null;
+
+    public bool CanRequestPortCharity => PortCharityRefusal is null;
+
+    private Reply TryPortCharity(Port port)
+    {
+        if (port.Charity)
+            return Reply.No("The merchant has already granted emergency provisions on this visit.");
+        if (Room < 3 - 1e-9)
+            return Reply.No($"Free at least 3 tons in the hold before taking emergency provisions (only {Room:0.##} t free).");
+        port.Charity = true;
+        Company.Cargo[Good.Provisions] += 3;
+        return Reply.Yes($"The merchant looks at your men, sighs, and has three tons rolled down to the boat. You now carry {Company.Cargo[Good.Provisions]:0.##} tons of provisions.");
+    }
 
     public Reply Buy(Good good, double tons)
     {
@@ -203,12 +227,8 @@ public sealed partial class Career
         var port = HerePort;
         if (MerchantRefusal(key) is { } refused)
         {
-            if (good == Good.Provisions && Purse < BuyPrice(key, good) && Company.Cargo[good] < 2 && !port.Charity)
-            {
-                port.Charity = true;
-                Company.Cargo[good] += 3;
-                return Reply.Yes("The merchant looks at your men, sighs, and has three tons rolled down to the boat.");
-            }
+            if (good == Good.Provisions && Purse < BuyPrice(key, good) && (Company.Cargo[good] < 2 || port.Charity))
+                return TryPortCharity(port);
             return Reply.No(refused);
         }
         var lot = QuoteCargo(good, tons, buying: true);
@@ -222,12 +242,8 @@ public sealed partial class Career
             foreach (var mission in Asked(good).Where(m => m.To == key)) mission.Drawn += lot.Tons;
             return Reply.Yes($"{lot.Tons:0.##} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} for {lot.Pesos:0.00} pesos.");
         }
-        if (good == Good.Provisions && Purse < BuyPrice(key, good) && Company.Cargo[good] < 2 && !port.Charity)
-        {
-            port.Charity = true;
-            Company.Cargo[good] += 3;
-            return Reply.Yes("The merchant looks at your men, sighs, and has three tons rolled down to the boat.");
-        }
+        if (good == Good.Provisions && Purse < BuyPrice(key, good) && (Company.Cargo[good] < 2 || port.Charity))
+            return TryPortCharity(port);
 
         return Reply.No(Room < 1 - 1e-9 ? "Your hold is full." : port.Stores[good] < 1 - 1e-9 ? "There is none left." : "You can't pay for it.");
     }
@@ -269,13 +285,15 @@ public sealed partial class Career
     }
 
     /// <summary>Puts cargo that no longer fits over the side, cheapest first.</summary>
-    private void TrimCargo()
+    private IReadOnlyList<(Good Good, double Tons)> TrimCargo()
     {
-        foreach (var (good, tons) in CargoToShed(Laden - Hold))
+        var shed = CargoToShed(Laden - Hold);
+        foreach (var (good, tons) in shed)
         {
             Company.Cargo[good] -= tons;
             Gone(good, tons);
         }
+        return shed;
     }
 
     // The tavern

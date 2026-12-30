@@ -44,11 +44,16 @@ public partial class YardRepairSheet(CareerStage stage, Prize? prize, bool guns)
     {
         var work = Career.QuoteYardWork(prize, guns);
         var full = Career.QuoteYardWork(prize, guns, affordable: false);
-        Write($"Hull and rig labor {work.Labour:0.##} pesos · {work.Guns} replacement guns at {work.GunPrice:0.##} each", 19);
-        Write($"Pay {work.Total:0.##} pesos · {work.Days:0} days · result {work.Hull:P0} hull and {work.Sails:P0} sails", 18);
+        var share = Career.YardRepairShare(prize, guns);
+        var afterLabour = Math.Max(0, Career.Purse - work.Labour);
+        Write($"Hull and rig restoration · {work.Labour:0.##} of {full.Labour:0.##} pesos ({share:P0} of needed repair)", 19);
+        if (guns)
+            Write($"Replacement guns from remaining {afterLabour:0.##} pesos · {work.Guns} of {full.Guns} missing at {work.GunPrice:0.##} each", 18);
+        else
+            Write("The yard leaves your cannon as they are.", 16, Ui.Faded);
+        Write($"Pay {work.Total:0.##} pesos · {work.Days:0} {(work.Days == 1 ? "day" : "days")} (1-day minimum for accepted work) · result {work.Hull:P0} hull and {work.Sails:P0} sails", 18);
         if (work.Total < full.Total)
             Write($"With the full {full.Total:0.##} pesos, the same service would take {full.Days:0} days.", 16, Ui.Faded);
-        if (!guns) Write("The yard leaves your cannon as they are.", 16, Ui.Faded);
         Choice("Confirm this work", () =>
         {
             var answer = Career.RepairVessel(prize, guns);
@@ -71,7 +76,7 @@ public partial class PrizeDisposalSheet(CareerStage stage, Prize prize, bool sal
     {
         var quote = Career.QuotePrizeDisposal(prize, sale);
         Write($"Fleet hold after departure · {quote.HoldAfter:0.##} tons", 19);
-        Write($"Crew · {quote.Returned} hands return to the flagship. {quote.Discharged} leave the company.", 18);
+        Write($"Crew · {quote.Returned} hands return to the flagship. {quote.Discharged} {(sale ? "are paid off ashore" : "leave the company in boats")}.", 18);
         if (quote.Excess > .01)
             Write(sale ? $"Unload {quote.Excess:0.##} tons to make the sale possible."
                 : $"{quote.Excess:0.##} tons go overboard, cheapest cargo first.", 18, Ui.Red);
@@ -80,7 +85,11 @@ public partial class PrizeDisposalSheet(CareerStage stage, Prize prize, bool sal
                 Write($"{Career.Rules.Data.Goods[good].Name} · {tons:0.##} t overboard", 16, Ui.Red);
         if (Career.Skipper(prize) is { } officer)
             Write(sale ? $"Recall {officer.Name} before making the sale." : $"{officer.Name} returns to the flagship.", 17);
-        if (sale) Write($"Company chest receives {quote.Payout:N0} pesos.", 18);
+        if (sale)
+        {
+            Write($"Company chest receives {quote.Payout:N0} pesos.", 18);
+            Write("Valued by hull class and condition alone; fittings and crown repair privileges do not raise the yard bid.", 16, Ui.Faded);
+        }
         else Write("Free one fleet slot. No payment for the hull.", 17);
         Choice(sale ? "Confirm sale" : "Confirm scuttling", () =>
         {
@@ -104,6 +113,7 @@ public partial class RenameShipSheet(CareerStage stage, Prize? prize) : CareerSh
 
     protected override void Fill()
     {
+        Write("1–32 characters; spaces and punctuation allowed. Press Enter to confirm.", 16, Ui.Faded);
         var name = new LineEdit { Text = prize?.Name ?? Career.State.Flagship, MaxLength = 32 };
         nameField = name;
         Ui.StyleInput(name);

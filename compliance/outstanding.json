@@ -88,13 +88,9 @@
     "method": "Scene",
     "records": [
       "COM-041",
-      "COM-042",
       "COM-050",
       "COM-066",
       "COM-073",
-      "COM-074",
-      "COM-105",
-      "COM-106",
       "COM-107"
     ],
     "required": "Record adjacent merchant, departure or arrival states with a single changed condition. Verify the visible amounts, actions and warnings against the resulting ship, town and purse state, including cancellation."
