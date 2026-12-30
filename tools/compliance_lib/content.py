@@ -7,6 +7,8 @@ import struct
 import subprocess
 from pathlib import Path
 
+import speech
+
 REFERENCE = Path("compliance/reference")
 # English bonus heading line -> current source port and its ordinary link controls.
 # The PC links and the current port data were checked separately in book-links.md.
@@ -67,6 +69,9 @@ def simulation(root, output):
             "--project",
             "tests/ContentCompliance",
             "--no-launch-profile",
+            # Portable and rendered checks can build the same Sim project concurrently.
+            "--artifacts-path",
+            str(output / "content-build"),
             "--",
             "game/data",
             str(path),
@@ -561,6 +566,7 @@ def visual(root: Path, output: Path):
     saved = output / "content-runtime.career"
     if not saved.exists():
         simulation(root, output)
+    yield from speech.visual(root, output, captures)
     log, _ = captures(
         root, output, "content-log", "2.2", "J@.65,focus.Log@1.3,Enter@1.75", (f"--open-file={saved}",)
     )
@@ -698,6 +704,7 @@ def observe(root: Path, output: Path):
         "PackedStringArray()",
     )
     runtime = simulation(root, output)
+    yield speech.conversation(runtime["conversation"])
     yield from article_checks(root, runtime)
     yield from journal_checks(runtime)
     yield from port_news_checks(runtime)

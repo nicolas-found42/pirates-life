@@ -1,5 +1,5 @@
 {
-  "assertions": "a1ba82fd4e5964c51140a4f89bcc406d55edc529b0284028c207d01249fcd571",
+  "assertions": "4079e8adddbfaae3822960faba317b62783bb02304e2a9b2005d8c0610572360",
   "differences": {
     "PRS-013.content.governor-score-files": {
       "durationRange": [
@@ -513,6 +513,7 @@
     "SYT-028.content.first-retained-after-trim",
     "SYT-028.content.journal-round-trip",
     "SYT-029.content.registered-translations",
+    "SYT-030.content.introduction",
     "SYT-034.content.warrant-arrest",
     "SYT-034.content.warrant-opened",
     "SYT-034.content.warrant-roundtrip",

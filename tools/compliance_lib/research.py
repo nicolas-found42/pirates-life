@@ -265,6 +265,76 @@ def _book(image, gog, listing, archive):
     }
 
 
+def _speech_table(block, start, base):
+    """Read the 32 static string constructors in one GOG 30927 table."""
+    pointers = []
+    pos = 0
+    pointer = None
+    for i in range(32):
+        # MOV EBX, string. Two consecutive replacements reuse the same value.
+        if block[pos:pos + 1] == b"\xbb":
+            _require(pos + 5 <= len(block), "short speech pointer")
+            pointer = struct.unpack_from("<I", block, pos + 1)[0]
+            pos += 5
+        _require(pointer is not None and pos + 10 <= len(block), "missing speech initializer")
+        mov, slot, call, offset = struct.unpack_from("<BIBi", block, pos)
+        pos += 10
+        _require(mov == 0xB8 and slot == base + 4 * i and call == 0xE8 and
+                 start + pos + offset == 0x412CB0, f"speech constructor {slot:#x}")
+        pointers.append(pointer)
+    _require(pos == len(block), "unexpected speech table length")
+    return pointers
+
+
+def _speech_dispatch(image, gog):
+    for site, code in (
+        # Locale bounds, Windows local time, month, day and write to the shared flag.
+        (0x4CE5CD, "8b 47 04 83 f8 06 7c 30 83 f8 0b 7f 2b 8d 44 24 04 50 ff 15 54 00 6c 00 "
+                   "66 83 7c 24 06 09 75 18 66 83 7c 24 0a 13 75 10 32 c0 c6 05 15 ac 8c 00 01"),
+        (0x4CE3D0, "a0 15 ac 8c 00 84 c0 53 56 57 0f 84 6c 01 00 00"),  # Read flag and skip if clear.
+        (0x4CE3F0, "8b 83 d8 9e 8e 00"),  # Search table.
+        (0x4CE457, "8b 83 58 9e 8e 00"),  # Replacement table.
+        (0x4CE469, "83 c3 04 81 fb 80 00 00 00 0f 8c 6f ff ff ff"),  # 32 pairs.
+        (0x4CE47D, "83 f9 20 5d 0f 8c 1c 01 00 00"),  # At least 32 bytes.
+        (0x4CE4BA, "83 fb 0a 0f 8d e0 00 00 00"),  # First alphanumeric before byte 10.
+        (0x4CE4D6, "6b f6 21 0f be d1 03 f2 40 75 ef 33 d2 8b c6 b9 07 00 00 00 f7 f1 "
+                   "83 fa 02 0f 87 ae 00 00 00 83 e6 03 83 fe 03 0f 87 a2 00 00 00 "
+                   "ff 24 b5 ac e5 4c 00"),  # Rolling hash, remainder test and prefix switch.
+    ):
+        expected = bytes.fromhex(code)
+        _require(_matched_bytes(image, gog, site, len(expected)) == expected, f"speech dispatch {site:#x}")
+    sites = struct.unpack("<4I", _matched_bytes(image, gog, 0x4CE5AC, 16))
+    _require(sites == (0x4CE508, 0x4CE519, 0x4CE52A, 0x4CE53B), "interjection switch")
+    prefixes = (b"Ahoy! ", b"Avast! ", b"Arrr! ", b"Shiver me timbers! ")
+    for i, site in enumerate(reversed(sites)):
+        _require(_matched_bytes(image, gog, site, 5) == struct.pack("<BI", 0x68, 0x70DB98 + 8 * i),
+                 f"interjection push {site:#x}")
+        prefix = prefixes[i] + b"\0"
+        _require(_matched_bytes(image, gog, 0x70DB98 + 8 * i, len(prefix)) == prefix,
+                 f"interjection text {i}")
+
+    def table(start, end, base):
+        return _speech_table(_matched_bytes(image, gog, start, end - start), start, base)
+
+    replace = table(0x6BAF81, 0x6BB157, 0x8E9E58)
+    search = table(0x6BB171, 0x6BB351, 0x8E9ED8)
+    for i, word, replacement in ((13, b"are", b"be"), (14, b"you", b"ye"), (17, b"Your", b"Yer")):
+        for address, text in ((search[i], word), (replace[i], replacement)):
+            _require(_matched_bytes(image, gog, address, len(text) + 1) == text + b"\0",
+                     f"speech pair {i} at {address:#x}")
+    # Ignore alignment padding, including the extra word before the last
+    # replacement. Two slots reuse the string at index 11.
+    for pointers, first, end in ((search, 0x70DBCC, 0x70DCF0), (replace, 0x70DCF0, 0x70DE80)):
+        strings = _matched_bytes(image, gog, first, end - first)
+        starts = [first + m.start() for m in re.finditer(rb"[^\0]+\0", strings)]
+        if pointers is replace:
+            _require(len(starts) == 30, "speech replacement count")
+            starts[12:12] = [starts[11]] * 2
+        _require(pointers == starts, "speech string pointers")
+    return {"interjection_sites": len(sites), "initialized_pairs": len(search),
+            "checked_pairs": ["are -> be", "you -> ye", "Your -> Yer"]}
+
+
 def _language(image, gog, listing):
     flag = _function(listing, 0x4CE5C0)
     for marker in ("imp_GetLocalTime", "sStack_e == 9", "sStack_a == 0x13", "DAT_008cac15 = 1;"):
@@ -285,13 +355,17 @@ def _language(image, gog, listing):
     (iat,) = struct.unpack("<I", reference._pe_section(gog, 0x6C0054, 4))
     _require(reference._pe_section(gog, BASE + iat + 2, 13) == b"GetLocalTime\0", "GOG Windows date import")
     return {
-        "status": "trigger_verified_in_shipping_code_runtime_unobserved",
+        "status": "date_and_substitution_dispatch_verified_in_shipping_code",
+        "dispatch": _speech_dispatch(image, gog),
         "trigger": {"system_local_month": 9, "system_local_day": 19, "locale_ids": list(range(6, 12))},
         "date_hook": "0x4ce5c0",
         "formatter": "0x4ce3d0",
         "flag": "0x8cac15",
         "vtable_slots": ["0x70db84", "0x70db8c"],
-        "remaining_test": "On an isolated PC, run the same save and conversation on September 18 and 19 with supported language settings. Compare dialogue, a journal entry and a menu label, then reboot the game to establish scope and persistence.",
+        "prior_runtime": "The English GOG prompt, menu and log followed the Windows launch date in "
+                         "both cross-load directions. See pirate-speech.md. This check reads files only.",
+        "remaining_test": "Repeat with a verified effective locale outside 6–11 and matching language "
+                          "resources to distinguish exclusion from fallback to English.",
     }
 
 
