@@ -92,7 +92,7 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
                 if (!state.Favour) Write(contact.Favour, 18);
                 if (!state.Gift)
                 {
-                    Write($"A useful gift · {contact.Gift} ({contact.GiftPrice} pesos)", 17);
+                    Write(Career.PartnerGiftHint(contact), 17);
                     if (contact.Preference == Confidence.Shared)
                         Write("They would also accept very fine jewelry. Ask travelling merchants in taverns about their next offer.", 16, Ui.Faded);
                 }

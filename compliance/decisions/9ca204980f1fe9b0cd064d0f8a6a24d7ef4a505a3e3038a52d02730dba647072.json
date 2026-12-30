@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified with CareerAudit165To170Tests (28 new xUnit tests, 1,312/1,312 passing), tools/compliance validate, tools/compliance check --fast (0 regressions), and muted headless Godot before/after UI captures.",
+  "files": [
+    "career.json",
+    "fixtures.json"
+  ],
+  "issue": 167,
+  "reason": "Add CAR-045.career.first-fame-milestone compliance probe in tests/CareerCompliance/Accounting.cs and retire CAR-045 from compliance/outstanding.json while keeping all existing career assertions and locks intact."
+}

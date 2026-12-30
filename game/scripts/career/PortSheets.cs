@@ -253,6 +253,8 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         Write(Career.MerchantTerms(harbour), 16, refusal is null ? Ui.Green : Ui.Red);
         if (Career.LocalMerchantMarginReduction > 0)
             Write($"Rank waives {Career.LocalMerchantMarginReduction:P0} of the merchant's remaining margin.", 16, Ui.Green);
+        if (Career.State.Profile.Specialty == Specialty.Charm)
+            Write("Charm lowers the merchant’s remaining buying margin by 25%.", 16, Ui.Green);
         Section(name);
         var switcher = Row(8);
         switcher.Button("Previous good", () => Turn(-1), 16).SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -330,6 +332,7 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         Section("Signing hands");
         Write($"{Career.Willing} willing · {Career.State.Ports[Career.State.InPort!].Men:0} in the local pool. Pay reputation, morale and standing matter. Private savings do not buy a better reputation.", 17);
         if (Career.LocalRecruitingMultiplier > 1) Write($"Crown rank · Recruiting ×{Career.LocalRecruitingMultiplier:0.##} before the local pool limit.", 16, Ui.Faded);
+        if (Career.State.Profile.Specialty == Specialty.Charm) Write("Charm · Recruiting appeal ×1.20.", 16, Ui.Green);
         Recruit(Career.PlanRecruitment(deck), "Deck crew", deck > 0 ? null :
             Career.Willing == 0 ? "Nobody will sign with you right now." : "The fighting berths are full.");
         if (deck > 10) Recruit(Career.PlanRecruitment(10), "Ten hands on deck");
@@ -684,11 +687,13 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         Write($"Captain’s share · {Career.Rules.Data.Crew.CaptainShare:P0} of the proceeds · {share.Yours:N0} pesos", 20, Ui.Green);
         Write($"Spendable · {Career.SpendableFortune:N0} → {Career.SpendableFortune + share.Yours - protectedShare:N0} pesos", 18);
         Write($"Protected · {Career.ProtectedSavings:N0} → {Career.ProtectedSavings + protectedShare:N0} pesos", 18);
+        Write(Career.ProtectedDivisionExplanation(share.Yours), 16, Ui.Faded);
         Write($"Each man's share: {share.Each:N0} pesos. They hope for {share.Expected:N0}.", 19, share.Each >= share.Expected ? Ui.Green : Ui.Red);
         Write($"About {share.Staying:0} of {Career.Men:0} men would stay with you.", 19);
         Write(share.Repute switch { < 0.75 => "Men will think twice before they sign with you again.", < 1.05 => "It is what men expect. Nobody will talk about it.", _ => "Word will get round that you pay. Recruiting will be easier." }, 19);
         Write($"{Career.Company.Shares:0} shares based on peak company size. Recruiting ×{share.Repute:0.0#}.", 16, Ui.Faded);
         Section("Vessels and cargo");
+        Write("Uncommanded prizes sell at yard value and trade cargo at 60% of Worth before any Quartermaster brokerage. Commanded ships, hideout vessels and provisions stay with you.", 16, Ui.Faded);
         foreach (var line in Career.DivisionAssets())
             Write($"{line.Name} · {line.Disposition}{(line.Proceeds > 0 ? $" · {line.Proceeds:N0} pesos" : "")}", 17);
         Section("Time ashore");
@@ -698,6 +703,7 @@ public partial class DivideSheet(CareerStage stage) : CareerSheet(stage)
         Write(reachesDeadline
             ? $"A {refitDays:0}-day refit reaches your career deadline on {Career.NextVoyageDate:d MMMM yyyy}."
             : $"Refit for {refitDays:0} days. Sail again on {Career.NextVoyageDate:d MMMM yyyy} with a repaired flagship and at least three tons of provisions.", 17);
+        Write(Career.DeadlineSettlementRule, 16, Ui.Faded);
         if (Career.State.Equipment.Count > 0)
             Write($"Each item in your sea chest has a {Career.GearLossChance(true):P0} chance of going missing during refit.", 17, Ui.Red);
         Choice(sure ? "Yes, divide it\nThere is no going back" : "Divide the plunder", () =>

@@ -137,6 +137,7 @@ public sealed partial class Career
         var unlocksLegends = !IsHistoryWreck(hunt) && !LegendsAvailable;
         if (IsHistoryWreck(hunt)) hunt.SalvagedPesos = reward;
         hunt.Solved = true;
+        hunt.SolvedDay = Day;
         Company.Chest += reward;
         State.Deeds.Plunder += reward;
         var cache = CacheFor(hunt);
@@ -180,6 +181,7 @@ public sealed partial class Career
                 !marks.ContainsKey(hunt.Reference) || hunt.Options.Length != 3 || hunt.Options.Distinct().Count() != 3 ||
                 !hunt.Options.Contains(hunt.Mark) || hunt.Options.Any(k => k == hunt.Reference || !marks.ContainsKey(k)) ||
                 hunt.Bought && hunt.Price == 0 || hunt.Corrected && !hunt.Misprint || hunt.Solved && !hunt.Matched ||
+                hunt.SolvedDay is { } solvedDay && (!hunt.Solved || !double.IsFinite(solvedDay) || solvedDay < 0 || solvedDay > Day) ||
                 (hunt.Matched || hunt.Corrected) && !HasChart(hunt))
                 throw new InvalidDataException("A torn chart has lost its bearings or its history.");
             SetBearings(hunt);

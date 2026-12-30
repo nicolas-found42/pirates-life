@@ -95,7 +95,9 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         var company = Career.Company;
         Choice("Officers", () => Pile.Open(new FleetSheet(Stage, 1)));
         if (Career.WoundDays > 0)
-            Write($"You are wounded. Allow {Career.WoundDays} more {(Career.WoundDays == 1 ? "day" : "days")} to recover.", 18, Ui.Red);
+            Write(Career.PapersWoundText, 18, Ui.Red);
+        if (Career.Date.Year >= OnTheAccount.Sim.Career.LastDayFor(Career.StartYear).Year)
+            Write($"Final year · {Career.DeadlineSettlementRule}", 16, Ui.Red);
         Gauge("Morale", company.Morale / 100, $"{GovernorSheet.Capital(Career.Mood.ToString().ToLowerInvariant())}{(Career.MoraleTarget - company.Morale is > 4 ? ", and rising ▲" : Career.MoraleTarget - company.Morale < -4 ? ", and falling ▼" : ", and steady")}{(Figures ? $" ({company.Morale:0}, heading for {Career.MoraleTarget:0})" : "")}",
             company.Morale > 45 ? Ui.Green : Ui.Red);
         Write("What they are thinking", 22);

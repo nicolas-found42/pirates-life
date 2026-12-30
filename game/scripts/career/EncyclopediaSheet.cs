@@ -288,7 +288,7 @@ public partial class AchievementsIndexSheet(IReadOnlyList<AchievementRecap> reca
         foreach (var recap in recaps)
         {
             var dated = recap.Date is { } d ? $"  ·  {d:d MMM yyyy}" : "";
-            Choice($"{recap.Category} · {recap.Title}{dated}\n{recap.Detail}", () => Pile.Open(new AchievementRecapSheet(recap, stage)));
+            Choice($"{recap.Category} · {recap.Title}{dated}\n{recap.Detail}", () => Pile.Open(new AchievementRecapSheet(recap, stage, captain)));
         }
         Rule();
         Choice("Back", Back);
@@ -297,11 +297,11 @@ public partial class AchievementsIndexSheet(IReadOnlyList<AchievementRecap> reca
 }
 
 /// <summary>Individual achievement recap dialog with ceremony replay when available (END-08).</summary>
-public partial class AchievementRecapSheet(AchievementRecap recap, CareerStage? stage = null) : Sheet
+public partial class AchievementRecapSheet(AchievementRecap recap, CareerStage? stage = null, string? captain = null) : Sheet
 {
     protected override string Picture => "scenes/title.jpg";
     protected override string Title => recap.Title;
-    protected override string Subtitle => recap.Date is { } d ? $"{recap.Category}  ·  {d:d MMMM yyyy}" : recap.Category;
+    protected override string Subtitle => $"{(string.IsNullOrWhiteSpace(captain) ? "" : $"Captain {captain}  ·  ")}{(recap.Date is { } d ? $"{recap.Category}  ·  {d:d MMMM yyyy}" : recap.Category)}";
     protected override (float Left, float Right) Place => (0.26f, 0.74f);
 
     protected override void Fill()

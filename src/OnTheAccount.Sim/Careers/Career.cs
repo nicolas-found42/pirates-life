@@ -194,9 +194,9 @@ public sealed partial class Career
 
     private void Note(LogKind kind, string text, string? change = null)
     {
-        if (trackingFame) RecordFame();
         State.Log.Add(new LogLine(Day, kind, text, change));
         if (State.Log.Count > 400) State.Log.RemoveRange(0, 100);
+        if (trackingFame) RecordFame();
     }
 
     public static string Of(Nation nation) => nation switch { Nation.Pirates => "Pirates", _ => nation.ToString() };
@@ -576,6 +576,7 @@ public sealed partial class Career
         }
         UpgradeSilverConvoy();
         if (!ValidHistory() || !ValidSilverConvoy() || !ValidLegacy()) throw new InvalidDataException("The chronicle or captain’s record is invalid.");
+        if (EarnedFame > 0 && !State.Fame.FirstMilestoneNoted) State.Fame.FirstMilestoneNoted = true;
         ApplyCaptainEffects();
         trackingFame = true;
         FinishIfDue();

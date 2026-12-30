@@ -80,6 +80,8 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             Write(tier == 0 ? "No extra disguise. The limited supply counter charges a 25% premium."
                 : Career.GearEffect(Gear.Disguise, tier), 17);
         }
+        if (Career.State.Profile.Specialty == Specialty.Cunning)
+            Write("Cunning trims 8 percentage points from your exposure before caps.", 16, Ui.Green);
 
         foreach (var bribe in Enum.GetValues<ShoreBribe>())
         {

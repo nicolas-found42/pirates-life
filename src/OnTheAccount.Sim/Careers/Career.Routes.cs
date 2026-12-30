@@ -28,6 +28,7 @@ public sealed partial class Career
 
     public double PassageDays(string destination) => Plot(destination).Days;
 
+    public bool HasFineRouteSurvey => CanSurveyFine;
     private bool CanSurveyFine => Has(Job.Navigator) || HasSpecialty(Specialty.Navigation);
 
     // Compare the direct channel with a few alternatives around the islands. Waypoints

@@ -25,6 +25,8 @@ public sealed partial class TreasureHunt
     public string? CacheTitle { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? SalvagedPesos { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? SolvedDay { get; set; }
 
     private int Index => Id >= 0 && Id < Count ? Id : 0;
     [JsonIgnore] public int Legend => Index < Charts.Length ? -1 : (Index - Charts.Length) / Chapters;

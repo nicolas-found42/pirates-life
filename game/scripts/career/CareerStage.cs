@@ -637,7 +637,14 @@ public partial class CareerStage(Career career) : SeaStage
         var hungry = career.Company.Hungry > 0;
         if (heardOpeningState && hungry && !crewWasHungry) Sound.Play("encounter_loss", .79f, .72f);
         crewWasHungry = hungry;
-        if ((int)career.EarnedFame > fameMark)
+        if (!Sheets.Any && career.ConsumeFameMilestone() is { } firstFame)
+        {
+            fameMark = (int)career.EarnedFame;
+            hud?.Tell(firstFame.Message, 3);
+            if (heardOpeningState && career is { LatestCeremony: null, Spoils: null, LastTownVictory: null, Loss: null })
+                Sound.Play("ship_bell", .46f);
+        }
+        else if (career.PendingFameMilestone is null && (int)career.EarnedFame > fameMark)
         {
             fameMark = (int)career.EarnedFame;
             // The ceremony, prize or completed assault owns its own outcome sound.

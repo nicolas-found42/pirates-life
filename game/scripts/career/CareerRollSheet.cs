@@ -56,8 +56,7 @@ public partial class RetiredCaptainSheet(CareerRollEntry career) : Sheet
     protected override (float Left, float Right) Place => (.22f, .78f);
     protected override bool Compact => true;
 
-    internal static string FinalDifficultyOf(CareerRollEntry entry) => entry.FinalDifficulty is { } difficulty
-        && Enum.IsDefined(difficulty) ? DifficultySheet.NameOf(difficulty) : "Unrecorded in this entry";
+    internal static string FinalDifficultyOf(CareerRollEntry entry) => CareerRoll.DifficultyLabel(entry.FinalDifficulty);
 
     protected override void Fill()
     {
@@ -71,14 +70,14 @@ public partial class RetiredCaptainSheet(CareerRollEntry career) : Sheet
         if (career.LandAcres > 0 || career.ProtectedSavings > 0)
             Write($"Protected savings: {career.ProtectedSavings:N0} pesos  ·  Owned land: {career.LandAcres:N0} acres", 17, Ui.Green);
         Rule();
-        foreach (var line in career.Fame) LegacySheet.AddSource(Body, line);
+        foreach (var line in CareerRoll.NormalizedFame(career)) LegacySheet.AddSource(Body, line);
         if (career.Achievements is { Length: > 0 } achievements)
         {
             Section($"Individual achievements ({achievements.Length})");
             foreach (var recap in achievements)
             {
                 var dated = recap.Date is { } d ? $"  ·  {d:d MMM yyyy}" : "";
-                Choice($"{recap.Category} · {recap.Title}{dated}", () => Pile.Open(new AchievementRecapSheet(recap)));
+                Choice($"{recap.Category} · {recap.Title}{dated}", () => Pile.Open(new AchievementRecapSheet(recap, captain: career.Captain)));
             }
         }
         Choice("Back to the roll", Back);
@@ -88,20 +87,85 @@ public partial class RetiredCaptainSheet(CareerRollEntry career) : Sheet
 
 internal partial class RollComparisonSheet(IReadOnlyList<CareerRollEntry> entries) : Sheet
 {
+    private const int ColumnsPerPage = 3;
+    private int page;
+
     protected override string Title => "Compare completed careers";
-    protected override string Subtitle => "Each milestone keeps the difficulty at which it was earned.";
+    protected override string Subtitle => "All seven earned fame sources side by side in the same order. Each milestone keeps the difficulty at which it was earned.";
     protected override string Picture => "scenes/chart_paper.jpg";
+    protected override (float Left, float Right) Place => (.08f, .92f);
+
+    private int Pages => Math.Max(1, (entries.Count + ColumnsPerPage - 1) / ColumnsPerPage);
 
     protected override void Fill()
     {
-        foreach (var entry in entries)
+        page = Math.Clamp(page, 0, Pages - 1);
+        var shown = entries.Skip(page * ColumnsPerPage).Take(ColumnsPerPage).ToArray();
+        var normalized = shown.Select(CareerRoll.NormalizedFame).ToArray();
+
+        var grid = new GridContainer { Columns = 1 + shown.Length, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", 18);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        Body.AddChild(grid);
+
+        void Cell(string text, int size, Color? color = null, HorizontalAlignment align = HorizontalAlignment.Left, bool header = false)
         {
-            Section(entry.Captain);
-            Choice($"{entry.Score:0.##} fame · {entry.Occupation ?? entry.Title}\n{entry.Date:d MMM yyyy} · Final difficulty {RetiredCaptainSheet.FinalDifficultyOf(entry)}",
-                () => Pile.Open(new RetiredCaptainSheet(entry)));
-            Write(string.Join(" · ", entry.Fame.Select(line => $"{line.Source} {line.Earned:0.##}")), 17);
+            var label = grid.Text(text, size, color);
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            label.HorizontalAlignment = align;
+            if (header) label.AddThemeFontOverride("font", Ui.BodySemi);
         }
+
+        Cell("Source", 16, Ui.Red, header: true);
+        foreach (var entry in shown) Cell(entry.Captain, 17, Ui.Ink, HorizontalAlignment.Right, header: true);
+
+        Cell("Total fame", 16, Ui.Ink, header: true);
+        foreach (var entry in shown) Cell($"{entry.Score:0.##}", 17, Ui.Green, HorizontalAlignment.Right, header: true);
+
+        Cell("Final difficulty", 15, Ui.Faded);
+        foreach (var entry in shown) Cell(RetiredCaptainSheet.FinalDifficultyOf(entry), 15, Ui.Faded, HorizontalAlignment.Right);
+
+        Cell("Occupation", 15, Ui.Faded);
+        foreach (var entry in shown) Cell(entry.Occupation ?? entry.Title, 15, Ui.Faded, HorizontalAlignment.Right);
+
+        for (var row = 0; row < CareerRoll.CanonicalSources.Length; row++)
+        {
+            var (source, weight) = CareerRoll.CanonicalSources[row];
+            Cell($"{source} ({weight:0} base)", 16, Ui.Ink);
+            for (var col = 0; col < shown.Length; col++)
+                Cell($"{normalized[col][row].Earned:0.##}", 16, Ui.Ink, HorizontalAlignment.Right);
+        }
+
+        if (Pages > 1)
+        {
+            Rule();
+            var nav = Row(8);
+            var prev = nav.Button("Previous captains", () => Turn(-1), 16);
+            prev.Disabled = page == 0;
+            prev.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var next = nav.Button("Next captains", () => Turn(1), 16);
+            next.Disabled = page + 1 >= Pages;
+            next.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        }
+
+        Rule();
+        Section("Inspect individual captains");
+        foreach (var entry in shown)
+            Choice($"{entry.Captain} · {entry.Score:0.##} fame · {entry.Occupation ?? entry.Title}\n{entry.Date:d MMM yyyy} · Final difficulty {RetiredCaptainSheet.FinalDifficultyOf(entry)}",
+                () => Pile.Open(new RetiredCaptainSheet(entry)));
         Choice("Back to the roll", Back);
+        Foot.Say(Pages > 1 ? "[tab_left] [tab_right]  more captains     Esc  back" : "Esc  back",
+            Pages > 1 ? "[tab_left] [tab_right]  more captains     {B}  back" : "{B}  back");
+    }
+
+    public override void Turn(int by)
+    {
+        var next = Math.Clamp(page + by, 0, Pages - 1);
+        if (next == page) return;
+        page = next;
+        Hush();
+        RefreshPage();
     }
 }
 

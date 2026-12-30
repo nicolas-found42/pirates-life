@@ -116,6 +116,47 @@ internal static partial class Probe
         c.With(Nation.England).LandAcres = 50;
         yield return new("CAR-023.career.wealth-at-cap", 24, c.ExplainFame()[0].Line.Earned,
             "50 acres and 29,000 pesos above starting funds complete the current Wealth source. The reference 24 is the PC category's audited cap, with its independent 300,000 gold-equivalent threshold.", 20);
+
+        var landsman = Start(difficulty: Difficulty.Landsman);
+        var beforeFirst = landsman.State.Fame.FirstMilestoneNoted;
+        landsman.Company.Fortune += 1500;
+        _ = landsman.Fame;
+        var landsmanUnseenReloaded = Reopen(landsman);
+        var landsmanFirst = landsmanUnseenReloaded.ConsumeFameMilestone();
+        var landsmanReloaded = Reopen(landsmanUnseenReloaded);
+        var afterReloadPending = landsmanReloaded.PendingFameMilestone is not null;
+        var landsmanIntBefore = (int)landsmanReloaded.EarnedFame;
+        landsmanReloaded.Company.Fortune += 1500;
+        _ = landsmanReloaded.Fame;
+        var landsmanSecondPending = landsmanReloaded.PendingFameMilestone is not null;
+        var landsmanLogCount = landsmanReloaded.Log.Count(line => line.Text.StartsWith("First fame earned:", StringComparison.Ordinal));
+
+        var higher = Start(difficulty: Difficulty.AbleSeaman, home: true);
+        higher.State.Standing[Nation.England] = 10;
+        Done(higher.AcceptHonour());
+        var higherFirst = higher.ConsumeFameMilestone();
+        var higherIntBefore = (int)higher.EarnedFame;
+        higher.State.Standing[Nation.England] = 25;
+        Done(higher.AcceptHonour());
+        var higherSecondPending = higher.PendingFameMilestone is not null;
+        var higherLogCount = higher.Log.Count(line => line.Text.StartsWith("First fame earned:", StringComparison.Ordinal));
+        yield return new("CAR-045.career.first-fame-milestone", null,
+            new object[]
+            {
+                beforeFirst,
+                landsmanFirst is { Source: "Wealth" } && landsmanFirst.Message.Contains("Captain’s record", StringComparison.Ordinal),
+                landsmanReloaded.State.Fame.FirstMilestoneNoted,
+                afterReloadPending,
+                landsmanSecondPending,
+                landsmanLogCount,
+                (int)landsmanReloaded.EarnedFame > landsmanIntBefore,
+                higherFirst is { Source: "Rank" } && higherFirst.Message.Contains("Captain’s record", StringComparison.Ordinal),
+                higherSecondPending,
+                higherLogCount,
+                (int)higher.EarnedFame > higherIntBefore,
+            },
+            "Trigger the first positive fame gain on Landsman (fractional +0.75 from Wealth) and Able Seaman (+2.5 from Rank), reload, and trigger subsequent integer-crossing fame gains. The first-gain explanation fires once per career across presets, persists across reload, names the source and Captain's record, and never replays on later increases.",
+            new object[] { false, true, true, false, false, 1, true, true, false, 1, true });
     }
 
     private static bool CanDivideOnePeso(Career career)

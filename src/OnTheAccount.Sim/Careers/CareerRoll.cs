@@ -28,6 +28,33 @@ public sealed record CareerRollEntry(
 /// <summary>The best completed careers in a local directory. Each career leaves a single durable record.</summary>
 public sealed class CareerRoll(string path)
 {
+    public static readonly (string Source, double Weight)[] CanonicalSources =
+    [
+        ("Wealth", 20),
+        ("Main story", 20),
+        ("Rank", 15),
+        ("Rivals", 15),
+        ("Treasure and legends", 10),
+        ("Relationships and officers", 10),
+        ("Hideout", 10),
+    ];
+
+    public static IReadOnlyList<FameLine> NormalizedFame(CareerRollEntry entry)
+    {
+        var bySource = entry.Fame.ToDictionary(line => line.Source, StringComparer.Ordinal);
+        return CanonicalSources.Select(spec =>
+            bySource.TryGetValue(spec.Source, out var found) ? found : new FameLine(spec.Source, 0, spec.Weight)).ToArray();
+    }
+
+    public static string DifficultyLabel(Difficulty? difficulty) => difficulty switch
+    {
+        Difficulty.Landsman => "Landsman",
+        Difficulty.AbleSeaman => "Able Seaman",
+        Difficulty.SeaDog => "Sea Dog",
+        Difficulty.Terror => "Terror",
+        _ => "Unrecorded in this entry",
+    };
+
     public IReadOnlyList<CareerRollEntry> Top(int count = 12)
     {
         if (count <= 0 || !Directory.Exists(path)) return [];
