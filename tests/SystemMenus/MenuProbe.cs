@@ -23,6 +23,7 @@ public partial class MenuProbe : Node
             Check(saving.Contains("manual saves") && saving.Contains("quick-save") && saving.Contains("loading another slot"),
                 "Single-save restrictions missing before selection");
             await CheckArticle(title);
+            await CheckPortLessonAndStandaloneLabels(title);
             await CheckPause();
             await CheckPractice();
             await CheckBladeDrill();
@@ -53,6 +54,93 @@ public partial class MenuProbe : Node
             Check(before > range.MaxValue - range.Page, $"{link} needs a shorter destination");
             await Tap(Key.Escape);
             Check(scroll.ScrollVertical == before, $"Back via {link.Trim()} changed offset {before} to {scroll.ScrollVertical}");
+        }
+    }
+
+    private async Task CheckPortLessonAndStandaloneLabels(Sheets titlePile)
+    {
+        // Title menu visibly distinguishes standalone rehearsals from careers without requiring mouse hover (#239.4).
+        titlePile.CloseAll();
+        await Layout();
+        var tryShip = Button(Tree.CurrentScene, "Try a ship").Text;
+        var proto = Button(Tree.CurrentScene, "Prototypes & development trials").Text;
+        Check(tryShip.Contains("Standalone sailing rehearsal", StringComparison.Ordinal) && tryShip.Contains("never changes a career save", StringComparison.Ordinal),
+            $"Try a ship lacks visible standalone label: {tryShip}");
+        Check(proto.Contains("Standalone rehearsals", StringComparison.Ordinal) && proto.Contains("never changes a career save", StringComparison.Ordinal),
+            $"Prototypes lacks visible standalone label: {proto}");
+
+        // Port lesson must be visible alongside the harbour prompt in an open port's buoys,
+        // hidden at a closed harbour, and suppressed after entering port or disabling teaching (#239.1).
+        var priorTeaching = Options.Now.Teaching;
+        var priorLearnt = Options.Now.Learnt.ToArray();
+        var priorKeypad = Options.Now.CommandKeypad;
+        try
+        {
+            Options.Change(o => { o.Teaching = true; o.CommandKeypad = true; o.Learnt.Clear(); o.Learnt.Add("steer"); o.Learnt.Add("chart"); });
+            var career = new Career(Session.Rules, 7);
+            career.LeavePort();
+            career.Stand(career.Rules.Chart.Places["tortuga"], 0);
+            var stage = new CareerStage(career);
+            Prototypes.Show(Tree, stage);
+            await Layout();
+            var hud = stage.FindChildren("*", "Control", true, false).OfType<CareerHud>().Single();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var lessonPanel = (Control)typeof(CareerHud).GetField("lessonPanel", flags)!.GetValue(hud)!;
+            var promptPanel = (Control)typeof(CareerHud).GetField("promptPanel", flags)!.GetValue(hud)!;
+            var lessonLabel = (Label)typeof(CareerHud).GetField("lesson", flags)!.GetValue(hud)!;
+            var keypadPanel = (Control)typeof(CareerHud).GetField("keypadPanel", flags)!.GetValue(hud)!;
+
+            // Every compact keypad button must fit its rendered SemiBold label within its 10px side margins (#235.1/#237.3).
+            foreach (var btn in keypadPanel.FindChildren("*", "Button", true, false).OfType<Button>())
+            {
+                var pt = btn.GetThemeFontSize("font_size");
+                if (pt <= 0) pt = 15;
+                var drawnWidth = Ui.BodySemi.GetStringSize(btn.Text, HorizontalAlignment.Center, -1, pt).X;
+                Check(btn.Size.X - 20f >= drawnWidth,
+                    $"Keypad button '{btn.Text}' clips label: available={btn.Size.X - 20f:0.1} < drawn={drawnWidth:0.1}");
+            }
+
+            Check(promptPanel.Visible, "Expected harbour prompt to be visible in Tortuga buoys");
+            Check(lessonPanel.Visible && lessonLabel.Text.Contains("Between the buoys", StringComparison.Ordinal),
+                $"Port lesson conflicted with harbour prompt: visible={lessonPanel.Visible} text='{lessonLabel.Text}'");
+
+            // Negative control: at a closed hostile harbour, the port-entry lesson must not display.
+            var spanishPort = career.ActivePorts.First(p => career.RulerOf(p) == Nation.Spain);
+            career.State.Standing[Nation.Spain] = career.Rules.Data.Standing.Hostile - 20;
+            career.Stand(career.Rules.Chart.Places[spanishPort], 0);
+            await Layout();
+            Check(!lessonLabel.Text.Contains("Between the buoys", StringComparison.Ordinal) || !lessonPanel.Visible,
+                $"Port lesson appeared at closed harbour {spanishPort}: visible={lessonPanel.Visible} text='{lessonLabel.Text}'");
+
+            // Entering an open harbour completes the port lesson and suppresses it on revisit.
+            career.Stand(career.Rules.Chart.Places["tortuga"], 0);
+            await Layout();
+            stage.PutIntoPort();
+            await Layout();
+            Check(Options.Now.Learnt.Contains("port"), "Entering Tortuga did not mark port lesson learnt");
+            stage.Sheets.CloseAll();
+            career.LeavePort();
+            career.Stand(career.Rules.Chart.Places["tortuga"], 0);
+            await Layout();
+            Check(!lessonPanel.Visible || !lessonLabel.Text.Contains("Between the buoys", StringComparison.Ordinal),
+                "Port lesson reappeared after completion");
+
+            // Settlement lesson completes when leaving the settlement cleanly.
+            var settlement = career.Settlements.First();
+            career.Stand(career.Rules.Chart.Aim(settlement.Mark), 0);
+            var settSheet = new SettlementSheet(stage, settlement);
+            stage.Sheets.Open(settSheet);
+            await Layout();
+            Check(settSheet.FindChildren("*", "Label", true, false).OfType<Label>()
+                .Any(l => l.IsVisibleInTree() && l.Text.Contains("Small landings have local services", StringComparison.Ordinal)),
+                "Settlement lesson did not appear on fresh profile");
+            settSheet.Back();
+            await Layout();
+            Check(Options.Now.Learnt.Contains("shore-settlements"), "Leaving settlement did not mark shore-settlements learnt");
+        }
+        finally
+        {
+            Options.Change(o => { o.Teaching = priorTeaching; o.CommandKeypad = priorKeypad; o.Learnt.Clear(); o.Learnt.AddRange(priorLearnt); });
         }
     }
 

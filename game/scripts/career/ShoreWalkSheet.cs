@@ -103,7 +103,7 @@ public partial class ShoreWalkSheet(CareerStage stage) : CareerSheet(stage)
         Choice(party.AtBeach
             ? $"Board the boat\nReturns with {totalHours:0.#} hours charged"
             : $"Follow the trail back to the boat\nAdds {backtrackHours:0.#} hours backtracking ({totalHours:0.#} hours total)", Back);
-        Foot.Say("Arrows and Enter  choose a bearing      Esc  return", "D-pad, {A}  choose a bearing      {B}  return");
+        Foot.Say("Arrows and Enter  choose a bearing      [back]  return", "D-pad, {A}  choose a bearing      {B}  return");
     }
 
     public override void Back()

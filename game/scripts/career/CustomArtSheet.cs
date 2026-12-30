@@ -23,9 +23,9 @@ public partial class CustomArtSheet(string hull) : Sheet
     {
         var type = Session.Rules.Ships[hull];
         var row = Row();
-        row.Button("‹ Previous", () => Turn(-1), 17);
+        if (row.Button("‹ Previous", () => Turn(-1), 17) is InkButton prevBtn) prevBtn.SetCompact(104 * Ui.Scale);
         row.Text(type.Name, 21).SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.Button("Next ›", () => Turn(1), 17);
+        if (row.Button("Next ›", () => Turn(1), 17) is InkButton nextBtn) nextBtn.SetCompact(90 * Ui.Scale);
         var custom = Flags.ReadTexture(flag);
         var flagArt = custom ?? Flags.DefaultYours;
         var sailArt = Flags.ReadTexture(sail);
@@ -41,12 +41,26 @@ public partial class CustomArtSheet(string hull) : Sheet
         var ship = new Ship(0, type, default, 0) { Kind = hull };
         var model = new ShipView(ship, hull, new Livery(new Color("a8472c"), flagArt, sailArt));
         view.AddChild(model);
-        model.Show(1, 0, 0, 105, 0.9, 1);
+        model.Show(1, 0, 0, CustomArtPreviewFraming.PreviewWindFromDegrees, CustomArtPreviewFraming.PreviewWindStrength, 1);
         var length = (float)type.Length;
-        var camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = length * 1.2f };
+        var boundsPoints = VisibleBoundsPoints(model);
+        var camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal };
         view.AddChild(camera);
-        camera.LookAtFromPosition(new Vector3(2, 0.85f, 0.62f) * length, Vector3.Up * length * 0.37f, Vector3.Up);
-        view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-33, 62, 0), LightEnergy = 1.25f });
+        void FitCamera()
+        {
+            if (view.Size.X <= 0 || view.Size.Y <= 0) return;
+            var aspect = (float)view.Size.X / view.Size.Y;
+            var framed = CustomArtPreviewFraming.Fit(boundsPoints, aspect, length);
+            camera.Size = framed.OrthographicSize;
+            camera.LookAtFromPosition(
+                new Vector3(framed.Position.X, framed.Position.Y, framed.Position.Z),
+                new Vector3(framed.Target.X, framed.Target.Y, framed.Target.Z),
+                Vector3.Up);
+            view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        }
+        FitCamera();
+        view.SizeChanged += FitCamera;
+        view.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-30, 120, 0), LightEnergy = 1.25f });
         var cloth = Row();
         cloth.Icon(flagArt, 40);
         ClothName(Path.GetFileName(flag) ?? "Hourglass");
@@ -83,9 +97,26 @@ public partial class CustomArtSheet(string hull) : Sheet
             var name = choice.Text(Path.GetFileName(file), 17);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            choice.Button(flag == file ? "✓ Flag" : "Flag", () => Select(file, sail), 17);
-            choice.Button(sail == file ? "✓ Sail" : "Sail", () => Select(flag, file), 17);
+            if (choice.Button(flag == file ? "✓ Flag" : "Flag", () => Select(file, sail), 17) is InkButton flagBtn) flagBtn.SetCompact(78 * Ui.Scale);
+            if (choice.Button(sail == file ? "✓ Sail" : "Sail", () => Select(flag, file), 17) is InkButton sailBtn) sailBtn.SetCompact(78 * Ui.Scale);
         }
+    }
+
+    private static List<PreviewPoint> VisibleBoundsPoints(Node3D model)
+    {
+        var points = new List<PreviewPoint>();
+        foreach (var mesh in Art.Meshes(model))
+        {
+            if (!mesh.IsVisibleInTree() || mesh.Mesh is null || mesh.Mesh.GetSurfaceCount() == 0) continue;
+            var box = mesh.GetAabb();
+            var xform = mesh.GlobalTransform;
+            for (var i = 0; i < 8; i++)
+            {
+                var p = xform * box.GetEndpoint(i);
+                points.Add(new PreviewPoint(p.X, p.Y, p.Z));
+            }
+        }
+        return points;
     }
 
     private void Select(string? nextFlag, string? nextSail)

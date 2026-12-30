@@ -366,8 +366,8 @@ public partial class CareerHud(CareerStage stage) : Control
         ShowGuns();
         ShowKeypad();
         ShowOthers(delta);
-        ShowPrompt();
-        ShowLesson();
+        var canEnterPort = ShowPrompt();
+        ShowLesson(canEnterPort);
         mine.Show(Career.State.Flagship, Player, Career.BerthLimit);
 
         newsLeft -= delta;
@@ -483,6 +483,8 @@ public partial class CareerHud(CareerStage stage) : Control
     {
         keypadPanel.Visible = Options.Now.CommandKeypad;
         if (!keypadPanel.Visible) return;
+        helmPortBtn.TooltipText = $"Steer to port ({Controls.KeyName("helm_port")})";
+        helmStarboardBtn.TooltipText = $"Steer to starboard ({Controls.KeyName("helm_starboard")})";
         roundBtn.Disabled = !Player.CanLoad(Shot.Round);
         chainBtn.Disabled = !Player.CanLoad(Shot.Chain);
         grapeBtn.Disabled = !Player.CanLoad(Shot.Grape);
@@ -605,8 +607,9 @@ public partial class CareerHud(CareerStage stage) : Control
     public static string Opinion(double standing, Career career) =>
         standing <= career.Rules.Data.Standing.Hostile ? "wants you hanged" : standing < -10 ? "wary of you" : standing < 15 ? "has no opinion of you" : standing < 45 ? "thinks well of you" : "counts you a friend";
 
-    private void ShowPrompt()
+    private bool ShowPrompt()
     {
+        var canEnterPort = false;
         var text = "";
         if (Career.TreasureCourses.FirstOrDefault(Career.AtTreasure) is { } hunt)
             text = $"[port]  {hunt.Title} · {(hunt.AtSea ? "Search the wreck" : "Go ashore")}";
@@ -615,9 +618,15 @@ public partial class CareerHud(CareerStage stage) : Control
         else if (Career.Bombarding is null && Career.Offing is { } port)
         {
             var place = Career.DescribeHarbour(port, Options.Now.Figures);
-            text = Career.ClosedHarbour is not null ? $"[port]  Sneak into {Career.PlaceName(port)} ({place}) or smuggle goods"
-                : Career.Refusal(port) is { } why ? $"{why} ({place})"
-                : $"[port]  Put into {Career.PlaceName(port)} · {place}";
+            if (Career.ClosedHarbour is not null)
+                text = $"[port]  Sneak into {Career.PlaceName(port)} ({place}) or smuggle goods";
+            else if (Career.Refusal(port) is { } why)
+                text = $"{why} ({place})";
+            else
+            {
+                canEnterPort = true;
+                text = $"[port]  Put into {Career.PlaceName(port)} · {place}";
+            }
             if (Career.PursuitHint(stage.Target) is { } nearbyPursuit)
                 text += $"   ·   [attack]  {nearbyPursuit}";
         }
@@ -644,25 +653,28 @@ public partial class CareerHud(CareerStage stage) : Control
             text = $"[chart]  Open water · Nearest open harbour: {Career.PlaceName(guide.Harbour)} ({ChartSheet.TravelTime(Career, guide.Harbour)})";
         promptPanel.Visible = text != "";
         prompt.Say(text, text);
+        return canEnterPort;
     }
 
-    private void ShowLesson()
+    private void ShowLesson(bool canEnterPort)
     {
         var learnt = Options.Now.Learnt;
-        if (Mathf.Abs(Controls.Axis("helm_port", "helm_starboard")) > 0.5f && !learnt.Contains("steer") && World.Tick > 240) stage.Learn("steer");
+        if (Mathf.Abs(Controls.Axis("helm_port", "helm_starboard") + KeypadHelm) > 0.5f && !learnt.Contains("steer") && World.Tick > 240) stage.Learn("steer");
         if (Player.Sail == Sail.Reduced && !learnt.Contains("sail")) stage.Learn("sail");
-        var text = !Options.Now.Teaching ? ""
-            : Career.Bombarding is not null ? "Round shot breaks the battery. The dashed edge marks its reach. Keep clear of the shoals."
-            : World.Engagement is not null ? learnt.Contains("fight") ? "" : "[fire] fires a broadside. Fit chain for sails or grape for crew. Sail over swimmers and gold. Touch hulls to board."
-            : !learnt.Contains("steer") ? "[helm_port] and [helm_starboard] steer. The green lobe on the dial shows which headings are fast in this wind"
-            : !learnt.Contains("chart") ? "[chart] opens the chart. Choose somewhere to go, and the gold mark on the dial points the way"
-            : !learnt.Contains("sail") && World.Tick > 60 * 30 ? "[sail_reduced] takes in sail, for storms and tight corners. [sail_full] sets it again"
-            : World.Engagement is null && stage.InSight.Any() && !learnt.Contains("target") ? "[target] picks out a ship and tells you who she is"
-            : World.Engagement is null && stage.Target is not null && !learnt.Contains("attack") ? "[attack] goes after her once you are close. Attacking a nation's ships makes an enemy of it"
-            : World.Engagement is null && stage.Target is not null && !learnt.Contains("colours") ? "[colours] raises another flag. A false one lets you get close, and a black one frightens weak crews into giving up"
-            : Career.Offing is not null && !learnt.Contains("port") ? "Between the buoys, [port] puts into port" : "";
         if (World.Engagement is not null && Player.Tally.Broadsides > 2 && !learnt.Contains("fight")) stage.Learn("fight");
-        lessonPanel.Visible = text != "" && !promptPanel.Visible;
+        var hasTargetableInSight = Options.Now.Teaching && !learnt.Contains("target")
+            && World.Engagement is null && Career.Bombarding is null
+            && World.Ships.Any(s => Career.VisibleToLookout(s) && Career.PrizeOf(s) is null && Career.AwayPrize(s) is null);
+        var (_, text) = SeaLessonSelector.Select(
+            Options.Now.Teaching,
+            learnt,
+            Career.Bombarding is not null,
+            World.Engagement is not null,
+            World.Tick,
+            hasTargetableInSight,
+            stage.Target is not null,
+            canEnterPort);
+        lessonPanel.Visible = text != "";
         lesson.Say(text, text);
     }
 }
