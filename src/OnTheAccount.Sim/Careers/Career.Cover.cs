@@ -15,8 +15,18 @@ public sealed partial class Career
     private CoverVisit? cover;
     public bool UnderCover => cover is not null;
     public string? CoverPort => cover is { Arrest: null } visit ? visit.Harbour : null;
+    public ShoreCover? CoverGuise => cover?.Guise;
+    public int CoverProvisionsBought => cover?.Provisions ?? 0;
+    public double CoverProvisionsPremium => .25 - .10 * Tier(Gear.Disguise);
     public ShoreArrest? ArrestAshore => cover?.Arrest;
     public bool CanVisitContactsUnderCover => cover is { Arrest: null, Guise: ShoreCover.Fisherman };
+
+    public static double CoverBribeReduction(ShoreBribe bribe) => bribe switch
+    {
+        ShoreBribe.Discreet => .09,
+        ShoreBribe.Generous => .19,
+        _ => 0,
+    };
 
     public bool CanVisitUnderCover(Giver giver) => cover is { Arrest: null } visit && (visit.Guise, giver) switch
     {
@@ -66,8 +76,9 @@ public sealed partial class Career
         {
             town.Inspection += 3;
             var harsh = guise == ShoreCover.Envoy;
-            var escape = (watch == ShoreWatch.Night ? .70 : .48) - (harsh ? .20 : 0) - (WoundDays > 0 ? .16 : 0);
-            cover.Arrest = new(escape, harsh ? 420 : 180, harsh ? 56 : 28, harsh ? 240 : 90, false);
+            var wounded = WoundDays > 0;
+            var escape = (watch == ShoreWatch.Night ? .70 : .48) - (harsh ? .20 : 0) - (wounded ? .16 : 0);
+            cover.Arrest = new(escape, harsh ? 420 : 180, harsh ? 56 : 28, harsh ? 240 : 90, false, wounded);
             Offend(RulerOf(port), harsh ? 8 : 4, $"The watch saw through your disguise at {PlaceName(port)}", rewardEnemies: false);
         }
 

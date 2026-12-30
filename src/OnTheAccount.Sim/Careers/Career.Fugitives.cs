@@ -40,12 +40,59 @@ public sealed partial class Career
 
     public string FugitiveName(Fugitive f) => OfficerRules.Roster[f.Id].Name;
     public string FugitivePort(Fugitive f) => FugitiveRecords[f.Id].Port;
+    public string FugitiveRefuge(Fugitive f) => FugitiveRecords[f.Id].Refuge;
+    public Job FugitiveJob(Fugitive f) => OfficerRules.Roster[f.Id].Job;
     public string FugitiveCharge(Fugitive f) => f.Charge ?? FugitiveRecords[f.Id].Charge;
     public string FugitiveHidingPort(Fugitive f) => f.HidingPort ?? FugitivePort(f);
     public int FugitiveBounty(Fugitive f) => f.Bounty ?? FugitiveRecords[f.Id].Reward;
     public int FugitiveSupplyCredit(Fugitive f) => f.HidingPort != null && FugitiveHidingPort(f) != FugitivePort(f) ? 12 : 8;
+    public double FugitiveReleaseWordAfter => WordAfter(3);
     public string FugitiveAccount(Fugitive f) => FugitiveRecords[f.Id].Account;
+    public int FugitiveSpareHands => Math.Max(0, (int)Math.Floor(Player.Crew) - Flagship.MinCrew);
+    public int FreeOfficerPlaces => Math.Max(0, OfficerCapacity - State.Officers.Count);
     public DateOnly FugitiveWarrantExpires(Fugitive f) => ReportDay(f.Opened + FugitiveWarrantDays);
+
+    public static FugitiveExit[] FugitiveClueExits(FugitiveClue clue) =>
+        Enum.GetValues<FugitiveExit>()
+            .Where(exit => clue.Testimony.Contains(ExitName(exit), StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+    public string FugitiveCaseNextLead(Fugitive f)
+    {
+        if (f.Status == FugitiveStatus.Fled && FugitiveShip(f) is { } quarry)
+            return $"Pursuit active: intercept the {quarry.Name} before she reaches {PlaceName(quarry.To)}.";
+        if (f.Status == FugitiveStatus.Caught)
+        {
+            var issuer = PlaceName(FugitivePort(f));
+            return State.InPort == FugitivePort(f)
+                ? $"In custody at {issuer}. Hand in for {FugitiveBounty(f)} pesos, release for +3 Word and credit, or offer an officer place."
+                : $"In custody. Bounty of {FugitiveBounty(f)} pesos stays pending until you deliver to {issuer}, or settle the prisoner now.";
+        }
+
+        var nextOpen = FugitiveRecords
+            .Where(entry => !State.Fugitives.ContainsKey(entry.Key) &&
+                State.Officers.All(o => o.Id != entry.Key) &&
+                !State.DepartedOfficers.Contains(entry.Key) &&
+                IsActivePort(entry.Value.Port) && PortAllowsEntry(entry.Value.Port))
+            .Select(entry => (Name: OfficerRules.Roster[entry.Key].Name, Port: entry.Value.Port))
+            .FirstOrDefault();
+
+        var prefix = f.Status switch
+        {
+            FugitiveStatus.Escaped => $"Pursuit ended: {FugitiveName(f)} reached refuge at {PlaceName(FugitiveRefuge(f))}. Case closed.",
+            FugitiveStatus.Lost => $"Pursuit ended: {FugitiveName(f)}’s vessel was lost at sea. Case closed.",
+            FugitiveStatus.HandedIn => $"Case settled: handed in at {PlaceName(FugitivePort(f))} for {FugitiveBounty(f)} pesos.",
+            FugitiveStatus.Released => f.FavourUsed
+                ? "Case settled: released (+3 Word) and merchant credit redeemed."
+                : $"Released (+3 Word). Redeem the one-use credit for up to {FugitiveSupplyCredit(f)} tons of provisions at any merchant.",
+            FugitiveStatus.Recruited => $"Case settled: {FugitiveName(f)} signed on as your {Duty(FugitiveJob(f))}.",
+            _ => $"Warrant open at {PlaceName(FugitiveHidingPort(f))}.",
+        };
+        if (f.Status is FugitiveStatus.Investigating or FugitiveStatus.Released && !f.FavourUsed) return prefix;
+        return nextOpen.Name is not null
+            ? $"{prefix} Next available lead: ask for the warrant on {nextOpen.Name} at {PlaceName(nextOpen.Port)}."
+            : $"{prefix} No other open warrants remain.";
+    }
     private bool AtFugitivePort(FugitiveCase record) => !Retired && State.InPort == record.Port && Scene is null && Spoils is null;
     private bool OwnsFugitive(Fugitive f) => State.Fugitives.GetValueOrDefault(f.Id) == f;
     public bool CanInvestigate(Fugitive f) =>
@@ -195,7 +242,7 @@ public sealed partial class Career
             var profile = OfficerRules.Roster[f.Id];
             yield return new("hand-in", $"Hand over the prisoner · {FugitiveBounty(f)} pesos",
                 State.InPort == dossier.Port ? null : $"Bring the prisoner to {PlaceName(dossier.Port)}.");
-            yield return new("release", $"Free them for a letter of credit covering up to {FugitiveSupplyCredit(f)} tons of provisions");
+            yield return new("release", $"Free them · +3 Word ({State.Renown.Word:0.#} → {FugitiveReleaseWordAfter:0.#}) and one-use credit for up to {FugitiveSupplyCredit(f)} tons of provisions");
             yield return new("recruit", $"Offer a place as {Duty(profile.Job)}", NoOfficerPlace(profile.Job));
         }
         else if (f.Status == FugitiveStatus.Released && !f.FavourUsed)

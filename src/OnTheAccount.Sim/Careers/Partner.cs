@@ -1,7 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace OnTheAccount.Sim;
 
 public enum Relationship { Acquaintance, Confidant, Courtship, Crisis, Partners, Married, Friends, Estranged }
 public enum Confidence { Kept, Shared }
+public enum RehearsalGrade { Poor, Passing, Perfect }
+
+public sealed record RehearsalOutcome(
+    string Mode, int Score, int MaxScore, RehearsalGrade Grade, bool AwardedReport, double Day);
 
 public sealed record PartnerProfile(
     string Id, string Name, string Work, string Port, string Correspondent,
@@ -27,11 +33,15 @@ public sealed class Partner
     public bool WorkInvitation { get; set; }
     public bool DisputeHeard { get; set; }
     public bool ExpeditionLeadGiven { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RehearsalOutcome? LastRehearsal { get; set; }
 }
 
 public sealed partial class CareerState
 {
     public List<Partner> Partners { get; set; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CompletedTimedRehearsal { get; set; }
     public string? MarriedOnce { get; set; }
 }
 

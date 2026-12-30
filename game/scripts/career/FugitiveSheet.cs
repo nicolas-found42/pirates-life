@@ -50,16 +50,30 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
             var date = Career.FugitiveWarrantExpires(f);
             var hiding = Career.FugitiveHidingPort(f);
             var daysLeft = Math.Max(0, Math.Ceiling(f.Opened + OnTheAccount.Sim.Career.FugitiveWarrantDays - Career.Day));
+            var spare = Career.FugitiveSpareHands;
             Write($"Issued at {Career.PlaceName(Career.FugitivePort(f))} · Latest sighting at {Career.PlaceName(hiding)}. {Career.FugitiveBounty(f)} pesos on delivery. Expires {date:d MMM yyyy} ({daysLeft:0} days left).", 17);
             if (!Career.CanInvestigate(f))
                 Choice($"Plot course to {Career.PlaceName(hiding)}", () => Pile.Open(new ChartSheet(Stage, destination: hiding)));
-            else Write("Hear all three witnesses. Keep four hands free to cover two distinct exits.", 16, Ui.Faded);
+            else
+                Write($"Hear all three witnesses and compare their accounts. Spare hands aboard: {spare} of 4 needed (above your {Career.Flagship.MinCrew} sailing crew).", 16, spare >= 4 ? Ui.Faded : Ui.Red);
         }
-        if (f.Status == FugitiveStatus.Caught) Write(Career.FugitiveAccount(f), 19);
-        if (f.Status == FugitiveStatus.Released && f.FavourUsed) Write("The merchant has honoured the letter of credit.", 17, Ui.Faded);
+        if (f.Status == FugitiveStatus.Caught)
+        {
+            Write(Career.FugitiveAccount(f), 19);
+            var issuer = Career.FugitivePort(f);
+            var credit = Career.FugitiveSupplyCredit(f);
+            var moved = Career.FugitiveHidingPort(f) != issuer;
+            var duty = FleetSheet.OfficerTitle(Career.FugitiveJob(f));
+            Write(Career.FugitiveCaseNextLead(f), 17, Career.State.InPort == issuer ? Ui.Green : Ui.Ink);
+            if (Career.State.InPort != issuer)
+                Choice($"Plot course to {Career.PlaceName(issuer)}", () => Pile.Open(new ChartSheet(Stage, destination: issuer)));
+            Write($"Compare settlements · Delivery: {Career.FugitiveBounty(f)} pesos to chest at {Career.PlaceName(issuer)} · Release: +3 Word ({Career.State.Renown.Word:0.#} → {Career.FugitiveReleaseWordAfter:0.#}) & one-use credit up to {credit} t ({(moved ? "moved" : "local")} case, capped by stock & hold) · Recruit: {duty} ({Career.FreeOfficerPlaces} of {OnTheAccount.Sim.Career.OfficerCapacity} places free).", 16, Ui.Faded);
+        }
+        if (f.Status is FugitiveStatus.Escaped or FugitiveStatus.Lost or FugitiveStatus.HandedIn or FugitiveStatus.Recruited or FugitiveStatus.Released)
+            Write(Career.FugitiveCaseNextLead(f), 17, f.Status is FugitiveStatus.Escaped or FugitiveStatus.Lost ? Ui.Red : Ui.Faded);
         if (Career.FugitiveShip(f) is { } quarry)
         {
-            Write($"The {quarry.Name} fled from {Career.PlaceName(quarry.From)} towards {Career.PlaceName(quarry.To)}. Take her before she reaches shelter.", 19);
+            Write($"The {quarry.Name} (sloop · {quarry.Guns} guns · {quarry.Sails:P0} sails) fled from {Career.PlaceName(quarry.From)} towards {Career.PlaceName(quarry.To)}. Take her before she reaches shelter.", 19);
             Choice($"Show {Career.PlaceName(quarry.To)} on the chart", () => Pile.Open(new ChartSheet(Stage, destination: quarry.To)));
             if (Career.State.InPort is not null) Write("Return to the harbour menu and make sail to pursue her.", 17, Ui.Faded);
         }
@@ -70,7 +84,11 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
             var heard = Career.FugitiveClues(f).ToDictionary(c => c.Witness);
             foreach (var witness in Enum.GetValues<FugitiveWitness>())
             {
-                if (heard.TryGetValue(witness, out var clue)) Write($"{clue.Name} · {clue.Testimony}", 17);
+                if (heard.TryGetValue(witness, out var clue))
+                {
+                    var exits = string.Join(" / ", OnTheAccount.Sim.Career.FugitiveClueExits(clue).Select(OnTheAccount.Sim.Career.ExitName));
+                    Write($"{clue.Name} ({clue.Place} · {exits}) · {clue.Testimony}", 17);
+                }
                 else if (Career.CanInvestigate(f)) Choice($"Speak to {Career.FugitiveWitnessName(witness).ToLowerInvariant()}", () =>
                     Say(Career.QuestionFugitiveWitness(f, witness), "page"));
             }
@@ -92,7 +110,10 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
         {
             Write("Whose hiding place will you search?", 20);
             foreach (var clue in heard.Values)
-                Choice($"{clue.Place} · {clue.Name}", () => { trusted = clue.Witness; RefreshPage(); });
+            {
+                var exits = string.Join(", ", OnTheAccount.Sim.Career.FugitiveClueExits(clue).Select(OnTheAccount.Sim.Career.ExitName));
+                Choice($"{clue.Place} · {clue.Name}\nMentions {exits}", () => { trusted = clue.Witness; RefreshPage(); });
+            }
             return;
         }
 
@@ -111,15 +132,21 @@ public partial class FugitiveSheet(CareerStage stage) : CareerSheet(stage)
         }
         else
         {
+            var shortHanded = Career.FugitiveSpareHands < 4
+                ? "You need four hands beyond your sailing crew to watch both exits."
+                : null;
             Write($"Watch the {Career.ExitName(one).ToLowerInvariant()} and the {Career.ExitName(two).ToLowerInvariant()}.", 17);
-            Choice("Set both watches and search", () => Say(Career.SearchForFugitive(f, witness, one, two), "stamp"),
-                Career.Player.Crew < Career.Flagship.MinCrew + 4 ? "You need four hands beyond your sailing crew to watch both exits." : null);
+            Choice("Set both watches and search", () => Say(Career.SearchForFugitive(f, witness, one, two), "stamp"), shortHanded);
         }
         Choice("Change the plan", () => Open(f));
     }
 
-    protected override Control First(List<Control> all) =>
-        first.HasValue && second.HasValue ? all[^1] : base.First(all);
+    protected override Control First(List<Control> all)
+    {
+        if (first.HasValue && second.HasValue)
+            return all.FirstOrDefault(c => c is Button b && b.Text.StartsWith("Set both watches", StringComparison.Ordinal)) ?? base.First(all);
+        return base.First(all);
+    }
 
     private void Open(Fugitive? f)
     {

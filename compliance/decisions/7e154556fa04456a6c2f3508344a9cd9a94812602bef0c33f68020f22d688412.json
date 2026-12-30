@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified with ActionAudit254To257Tests (xUnit suite covering #254-#257 with targeted negative/fault controls), dotnet build game/OnTheAccount.csproj (0 warnings, 0 errors), tools/compliance validate, tools/compliance check --fast (0 regressions), and 3 muted headless Godot proof captures.",
+  "files": [
+    "actions.json",
+    "fixtures.json"
+  ],
+  "issue": 255,
+  "reason": "Add deterministic ActionAudit254To257 compliance probes covering #254-#257 (including DanceRehearsal beat-clock, cue-offset, directional-step, flourish, streak, and penalty probes for ACN-123..ACN-132) and retire only ACN-123..ACN-132 from compliance/outstanding.json while keeping all existing action assertions and exceptions intact."
+}
