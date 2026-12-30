@@ -11,7 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/compliance_lib"))
 
+import acceptance
 import engine
+import pre_merge
 import report
 import revisions
 from catalog import Catalog, load, require
@@ -20,6 +22,21 @@ from catalog import Catalog, load, require
 def parser():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(required=True, dest="command")
+    matrix = commands.add_parser("acceptance", help="generate audit criteria and check evidence eligibility")
+    matrix.add_argument("--issue", type=int)
+    matrix.add_argument("--require", choices=("pr", "closure"))
+    matrix.add_argument("--trusted", type=Path, help="external verifier receipts for live reconciliation")
+    matrix.add_argument("--output", type=Path, default=Path("TestResults/acceptance"))
+    merge_gate = commands.add_parser("pre-merge", help="verify live GitHub PR readiness before merging")
+    merge_gate.add_argument("pr", type=int)
+    merge_gate.add_argument("--head", help="pin the exact expected PR head SHA")
+    merge_gate.add_argument(
+        "--require-check",
+        action="append",
+        dest="required_checks",
+        help="override required check names (repeatable)",
+    )
+    merge_gate.add_argument("--skip-codex", action="store_true", help="ignore Codex review bot marker")
     comparison = commands.add_parser("compare", help="rerun the portable probes against their reviewed locks")
     comparison.add_argument("--baseline", action="store_true", required=True)
     comparison.add_argument("--output", type=Path, default=Path("TestResults/compliance"))
@@ -74,6 +91,7 @@ def parser():
 
 def run_checks(args, cat, output):
     locks, bindings = engine.locks_for(cat, ROOT)
+    acceptance.inventory(cat, bindings)
     selected = cat.select(args.target, args.issue, args.area)
     atom = args.target if args.target and "." in args.target else None
     relevant = {s for k, s in bindings.items() if k.split(".")[0] in selected and (not atom or atom == k)}
@@ -97,6 +115,8 @@ def run_checks(args, cat, output):
         errors.append("No executable check in this selection. See the catalog for remaining evidence.")
 
     # Build projects in separate artifact directories, including on a clean checkout.
+    contracts = {}
+
     def execute(name):
         evidence = {}
         obs, surface = engine.measure(name, ROOT, output, cat, evidence)
@@ -104,18 +124,19 @@ def run_checks(args, cat, output):
         for case in cases:
             if case["id"] in evidence:
                 case["evidence"] = evidence[case["id"]]
-        return cases
+        return cases, surface["assertions"]
 
     with ThreadPoolExecutor(max_workers=max(1, min(len(suites), os.cpu_count() or 1))) as pool:
         running = {name: pool.submit(execute, name) for name in suites}
         for suite, future in running.items():
             try:
-                cases = future.result()
+                cases, assertion_digest = future.result()
             except Exception as e:
                 errors.append(f"{suite} — {e}")
                 if isinstance(e, subprocess.CalledProcessError):
                     print(e.output or e.stderr or "", file=sys.stderr)
                 continue
+            contracts[suite] = assertion_digest
             for c in cases:
                 k = c["id"]
                 if k.split(".")[0] not in selected or (atom and atom != k):
@@ -134,7 +155,7 @@ def run_checks(args, cat, output):
             engine.dump(cat.base / "locks" / f"{name}.json", locks[name])
         print("Protected", sum(map(len, promotions.values())), "new matches. Review the lock diff.")
         return 0
-    data = report.summarize(ROOT, cat, selected, suites, results, bindings, errors)
+    data = report.summarize(ROOT, cat, selected, suites, results, bindings, errors, contracts=contracts)
     if args.command == "replay":
         for c in data["checks"]:
             print(
@@ -170,6 +191,18 @@ def main():
         return getattr(revisions, name)(ROOT)
     if name == "pre-push":
         return revisions.pre_push(ROOT, args.remote)
+    if name == "pre-merge":
+        import json as _json
+
+        required = tuple(args.required_checks) if args.required_checks else pre_merge.DEFAULT_REQUIRED_CHECKS
+        receipt = pre_merge.check_pr(
+            args.pr,
+            expected_head=args.head,
+            required_checks=required,
+            skip_codex=args.skip_codex,
+        )
+        print(_json.dumps(receipt, sort_keys=True, indent=2))
+        return 0
     output = args.output.resolve() if hasattr(args, "output") else None
     if name == "revisions":
         return revisions.revisions(ROOT, args.before, args.after, output, force_cold=args.force_cold)
@@ -203,7 +236,26 @@ def main():
     if name in ("check", "promote", "replay"):
         return run_checks(args, cat, output)
     locks, bindings = engine.locks_for(cat, ROOT)
+    if name in ("validate", "acceptance"):
+        rows = acceptance.inventory(cat, bindings)
+    if name == "acceptance":
+        require(not output.is_relative_to(cat.base), "write generated reports outside compliance")
+        if args.issue is not None:
+            rows = {k: r for k, r in rows.items() if r["issue"] == args.issue}
+            require(rows, "unknown audit issue")
+        if args.require or args.trusted:
+            require(args.issue is not None, "select one issue for an eligibility check")
+        if args.trusted:
+            from acceptance_live import reconcile
+
+            rows = reconcile(ROOT, rows, args.trusted, args.require == "closure", locks, catalog=cat)
+        acceptance.render(rows, output, args.issue)
+        if args.require:
+            field = "prReady" if args.require == "pr" else "closureEligible"
+            require(all(r[field] for r in rows.values()), f"{args.require} blocked by missing evidence")
+        return
     if name == "validate":
+        print(f"Validated {len(rows)} acceptance criteria. Eligibility requires trusted live receipts.")
         print(
             f"Verified 738 primary and 31 supporting records, 100 issues, 440 criteria, "
             f"{len(bindings)} executable checks across {len(locks)} suites."

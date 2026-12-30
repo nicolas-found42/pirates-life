@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified 68 compliance unit tests (including test_acceptance.py, test_pre_merge.py, and test_amnesty.py positive/negative controls) and full muted headless Godot candidate rendered run with 0 design violations and unchanged difference counts.",
+  "files": [
+    "fixtures.json",
+    "rendered.json"
+  ],
+  "issue": 158,
+  "reason": "Bind compliance/acceptance.json into fixtures.json (#265) and tighten WLD-101.ui.*.menu rendered assertions (#158) to require exact 220-peso voyage wording, valid enabled/visible one-day 180-peso local letters, and bound fixture standing/heat state."
+}

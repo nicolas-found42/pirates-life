@@ -27,5 +27,7 @@ done
 [ -n "$found" ] || { echo ".NET 10 SDK not found. See README.md." >&2; exit 1; }
 export DOTNET_ROOT="$found" PATH="$found:$PATH"
 
-dotnet build "$repo/game/OnTheAccount.csproj" --nologo -v quiet
+if [ "${OTA_GODOT_SKIP_BUILD:-0}" != "1" ]; then
+  dotnet build "$repo/game/OnTheAccount.csproj" --nologo -v quiet
+fi
 exec "$GODOT" --path "$repo/game" "$@"

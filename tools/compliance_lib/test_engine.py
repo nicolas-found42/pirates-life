@@ -118,7 +118,9 @@ class ComplianceTests(unittest.TestCase):
 
     def test_criterion_cannot_pass_on_a_filtered_subset(self):
         case = self.compare(self.case)
-        data = report.summarize(ROOT, self.catalog, {"NAV-002"}, ["unit"], [case], self.bindings, [])
+        data = report.summarize(
+            ROOT, self.catalog, {"NAV-002"}, ["unit"], [case], {**self.bindings, case["id"]: "unit"}, []
+        )
         issue = data["issues"]["200"]
         self.assertFalse(issue["readyForReview"])
         partial = [c for c in issue["outcomes"].values() if "NAV-002" in c["records"]]
@@ -172,3 +174,29 @@ class ComplianceTests(unittest.TestCase):
             self.assertNotIn(b"<script>bad()", (out / "index.html").read_bytes())
             self.assertEqual(1, len(load(out / "history.json")))
             self.assertEqual(data["checks"], json.loads((out / "results.json").read_text())["checks"])
+
+    def test_report_rejects_duplicate_and_unknown_rows_and_separates_research(self):
+        case = self.compare(self.case)
+        with self.assertRaisesRegex(ValueError, "duplicate check result"):
+            list(report.aggregate(self.catalog, {"NAV-002"}, [case, dict(case)], {case["id"]: "unit"}))
+        with self.assertRaisesRegex(ValueError, "unknown check result"):
+            report.summarize(ROOT, self.catalog, {"NAV-002"}, ["unit"], [case], {}, [])
+
+        # Research records (Unverified) must stay excluded from gameplay delivery denominators.
+        summary = report.summarize(
+            ROOT,
+            self.catalog,
+            set(self.catalog.records),
+            ["unit"],
+            [case],
+            {**self.bindings, case["id"]: "unit"},
+            [],
+        )
+        self.assertEqual(summary["totals"]["primary"], 738)
+        self.assertEqual(summary["totals"]["gameplay"]["total"], 733)
+        self.assertEqual(summary["totals"]["research"]["total"], 5)
+        self.assertEqual(summary["totals"]["automation"]["executed"], 1)
+        md = report.markdown(summary)
+        self.assertIn("Gameplay delivery scope (excluding research):", md)
+        self.assertIn("Research scope (tracked separately):", md)
+        self.assertIn("Automation:", md)

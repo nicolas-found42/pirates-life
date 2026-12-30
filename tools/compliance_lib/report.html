@@ -58,8 +58,10 @@ const github='https://github.com/nicolas-found42/pirates-life/issues/';
 const cases=new Map();
 for(const c of run.checks){const k=c.id.split('.')[0];if(!cases.has(k))cases.set(k,[]);cases.get(k).push(c)}
 $('head').innerHTML='<b>'+esc(run.gate)+'</b> &nbsp;·&nbsp; <code>'+esc(run.build)+'</code><p>'+esc(new Date(run.at).toUTCString())+' &nbsp;·&nbsp; '+esc(run.suites.join(', '))+'</p><p class="downloads"><a href="'+github+'157">Tracker #157</a> &nbsp;·&nbsp; <a href="coverage.csv" download>Coverage CSV</a> &nbsp;·&nbsp; <a href="criteria.csv" download>Acceptance CSV</a></p>';
+const gp=t.gameplay||{exercised:t.exercised,total:t.primary,complete:t.complete};
+const res=t.research||{exercised:0,total:0,complete:0};
 $('metrics').innerHTML=[
- ['Measurements',t.checks.toLocaleString('en-US')],['Primary exercised',t.exercised+' / '+t.primary],['Supporting exercised',t.supportingExercised+' / '+t.supporting],['PC matches',t.comparisons.MATCH||0],['PC differences',t.comparisons.DIFFERENT||0],['Regressions',t.failed]
+ ['Measurements',t.checks.toLocaleString('en-US')],['Gameplay exercised',gp.exercised+' / '+gp.total],['Research (separate)',res.exercised+' / '+res.total],['Supporting exercised',t.supportingExercised+' / '+t.supporting],['PC matches',t.comparisons.MATCH||0],['PC differences',t.comparisons.DIFFERENT||0],['Regressions',t.failed]
 ].map(([label,value])=>'<div><dd>'+value+'</dd><dt>'+label+'</dt></div>').join('');
 $('problems').textContent=run.errors.join(' · ');
 const criterionCount=Object.values(t.criteria).reduce((n,v)=>n+v,0);
