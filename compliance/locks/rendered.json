@@ -1,5 +1,5 @@
 {
-  "assertions": "0896fd3a0f043de39e595f899985aa0b05a6f9b3ffa28acc71a5f9966b20a575",
+  "assertions": "7e64b1d73678fb0b16948ccd86965cb720fe52ed472802c3d3611f60c89e3ccf",
   "differences": {
     "SYT-028.content.rendered-log-count": 80
   },
@@ -30,6 +30,7 @@
     "SYT-018.content.title-entries",
     "SYT-019.content.displayed-categories",
     "SYT-021.content.port-index-route",
+    "SYT-027.ui.sailing-guide",
     "SYT-028.content.rendered-log-count",
     "SYT-028.content.rendered-log-range",
     "SYT-028.ui.journal-window",

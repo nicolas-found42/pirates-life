@@ -1,5 +1,5 @@
 {
-  "assertions": "fa6b4ab410f6a72317ff0014813ffa41b946ac7a3a8f8d1e214bff6173d8c374",
+  "assertions": "a1ba82fd4e5964c51140a4f89bcc406d55edc529b0284028c207d01249fcd571",
   "differences": {
     "PRS-013.content.governor-score-files": {
       "durationRange": [
@@ -190,6 +190,11 @@
     "SYT-024.content.article-2389": "no indexed match",
     "SYT-024.content.article-2392": "no indexed match",
     "SYT-024.content.article-2395": "no indexed match",
+    "SYT-027.content.bonus-link-11": false,
+    "SYT-027.content.bonus-link-15": false,
+    "SYT-027.content.bonus-link-19": false,
+    "SYT-027.content.bonus-link-23": false,
+    "SYT-027.content.bonus-link-7": false,
     "SYT-028.content.append-401": 301,
     "SYT-028.content.first-retained-after-trim": "Journal fixture 101"
   },
@@ -490,6 +495,17 @@
     "SYT-027.content.article-19",
     "SYT-027.content.article-23",
     "SYT-027.content.article-7",
+    "SYT-027.content.barque-sailing-link",
+    "SYT-027.content.bonus-link-11",
+    "SYT-027.content.bonus-link-15",
+    "SYT-027.content.bonus-link-19",
+    "SYT-027.content.bonus-link-23",
+    "SYT-027.content.bonus-link-7",
+    "SYT-027.content.port-links-11",
+    "SYT-027.content.port-links-15",
+    "SYT-027.content.port-links-19",
+    "SYT-027.content.port-links-23",
+    "SYT-027.content.port-links-7",
     "SYT-028.content.append-400",
     "SYT-028.content.append-401",
     "SYT-028.content.append-80",

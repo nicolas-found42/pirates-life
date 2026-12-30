@@ -8,6 +8,15 @@ import subprocess
 from pathlib import Path
 
 REFERENCE = Path("compliance/reference")
+# English bonus heading line -> current source port and its ordinary link controls.
+# The PC links and the current port data were checked separately in book-links.md.
+BONUS_PORTS = {
+    7: ("port:campeche", "nation:spain", "good:logwood"),
+    11: ("port:keys", "nation:pirates", "good:provisions"),
+    15: ("port:maracaibo", "nation:spain", "good:cocoa"),
+    19: ("port:sanJuan", "nation:spain", "good:sugar"),
+    23: ("port:eustatius", "nation:netherlands", "good:sugar"),
+}
 ARTICLE_TOPICS = {
     "Bonus and diagrams": "SYT-025",
     "Ports": "SYT-021",
@@ -74,6 +83,33 @@ def normalized(text):
     return " ".join(re.findall(r"\w+", text.casefold()))
 
 
+def book_link_checks(articles, reference):
+    line = reference["line"]
+    port, nation, export = BONUS_PORTS[line]
+    page = articles.get(port)
+    links = set(page["links"]) if page and page["resolves"] and page["hasText"] else set()
+    destinations = {
+        key for key in links
+        if key in articles and articles[key]["resolves"] and articles[key]["hasText"]
+    }
+    title = reference["title"]
+    yield check(
+        f"SYT-027.content.bonus-link-{line}",
+        True,
+        any(normalized(articles[key]["title"]) == normalized(title) for key in destinations),
+        f"English GOG 30927 opened {title} from the port corresponding to {port} in three runs "
+        "(docs/research/book-links.md). Compare resolved outgoing links by title.",
+    )
+    required = {nation, export, "good:cloth", "term:divide-the-plunder"}
+    yield check(
+        f"SYT-027.content.port-links-{line}",
+        None,
+        sorted(required - destinations),
+        f"Missing ordinary links from {port} to its nation, trade goods and company shares.",
+        [],
+    )
+
+
 def article_checks(root, runtime):
     source, records = fixture(root, "articles.json", 285, "line")
     articles = {a["id"]: a for a in runtime["articles"]}
@@ -81,10 +117,9 @@ def article_checks(root, runtime):
         raise ValueError("The runtime encyclopedia returned duplicate article IDs.")
 
     rendered_titles = {normalized(a["title"]): a for a in runtime["articles"]}
-    bonus_lines = {7, 11, 15, 19, 23}
     for reference in records:
         line = reference["line"]
-        topic = "SYT-027" if line in bonus_lines else ARTICLE_TOPICS.get(reference["category"], "SYT-019")
+        topic = "SYT-027" if line in BONUS_PORTS else ARTICLE_TOPICS.get(reference["category"], "SYT-019")
         mapped = {key: articles.get(key) for key in reference["ids"]}
         if not mapped:
             title = rendered_titles.get(normalized(reference["title"]))
@@ -96,11 +131,12 @@ def article_checks(root, runtime):
         available = bool(mapped) and all(a and a["hasText"] and a["resolves"] for a in mapped.values())
         direct = available and (not reference["ids"] or reference["relation"] == "Direct topic")
         relation = "direct" if direct else "related" if available else "no indexed match"
-        expected = None if line in bonus_lines else "direct"
+        expected = "direct"
         design = None
-        if line in bonus_lines:
-            # Neither source establishes that the PC player can select this title.
-            design = "no indexed match"
+        if line in BONUS_PORTS:
+            # GOG filters these headings out of A–Z. Opening a link is a separate observation.
+            expected = design = "no indexed match"
+            yield from book_link_checks(articles, reference)
         elif reference["ids"]:
             design = "direct" if reference["relation"] == "Direct topic" else "related"
         yield check(
@@ -110,6 +146,17 @@ def article_checks(root, runtime):
             f"{source} Record {line}. Current: compiled EncyclopediaBook indexed lookup.",
             design,
         )
+
+    barque = articles.get("ship:barque")
+    points = articles.get("sea:points")
+    yield check(
+        "SYT-027.content.barque-sailing-link",
+        True,
+        bool(barque and points and "sea:points" in barque["links"]
+             and all(a["resolves"] and a["hasText"] for a in (barque, points))),
+        "Barque links to the sailing guide in English GOG 30927 and the generated book.",
+        True,
+    )
 
     # Check entry and link integrity separately from the comparison of topics.
     invalid = sorted(
@@ -431,6 +478,28 @@ def labels_present(frame, labels, in_view=True):
     return sorted(label for label in labels if any(normalized(label) in text for text in words))
 
 
+def book_route(frames):
+    # Index buttons include the destination name too. Only an in-view article
+    # heading counts as arrival. Check the source link before activating it.
+    def heading(frame, title):
+        return any(label["inView"] and label["text"] == title for label in frame["labels"])
+
+    barque, points, sloop, back = frames
+    return {
+        "barque": heading(barque, "Barque"),
+        "sailing_link": any(
+            button["inView"] and button["enabled"] and button["text"].partition("\n")[0] == "Points of sail"
+            for button in barque["buttons"]
+        ),
+        "sailing_guide": heading(points, "Points of sail"),
+        "beam_reach": any(
+            label["inView"] and "through a beam reach" in label["text"] for label in points["labels"]
+        ),
+        "sloop": heading(sloop, "Sloop"),
+        "back_to_guide": heading(back, "Points of sail"),
+    }
+
+
 def visual(root: Path, output: Path):
     services, cues = captures(
         root,
@@ -542,6 +611,24 @@ def visual(root: Path, output: Path):
         labels_present(title[2], ["Ports (53)"], in_view=False),
         "Follow the Ports category in the live encyclopedia. This is a view-tree check, independent of the compiled catalog count.",
         ["Ports (53)"],
+    )
+
+    guide, _ = captures(
+        root,
+        output,
+        "content-sailing-guide",
+        "3.7,4.6,5.8,6.7",
+        "focus.Pirate-o-pedia@.6,Enter@1,focus.Ship%20Classes@1.5,Enter@1.9,"
+        "focus.Barque%0A@2.4,Enter@2.8,focus.Points%20of%20sail%0A@3.25,Enter@4,"
+        "focus.Sloop%0A@4.9,Enter@5.3,Escape@6.1",
+    )
+    yield check(
+        "SYT-027.ui.sailing-guide",
+        None,
+        book_route(guide),
+        "From the title, follow Barque to the beam reach explanation, open Sloop and return with Escape.",
+        {"barque": True, "sailing_link": True, "sailing_guide": True,
+         "beam_reach": True, "sloop": True, "back_to_guide": True},
     )
 
     options, _ = captures(root, output, "content-options", ".5,1.6", "focus.Options@.65,Enter@1.1")

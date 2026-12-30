@@ -100,6 +100,8 @@ The PC core-radius divisor progresses through 3, 5 and 7, with a broader storm b
 
 ## Original practice and hidden references
 
+**Follow-up to the index trial.** [Issue #160 located and opened all five pages](book-links.md) through port links. The table and scans below record what was known during the earlier audit.
+
 The original encyclopedia menu is reachable through the normal sailing interface. See the local macOS capture `playthrough-batch3a/05-f8.jpg` and the pause menu registration at `resources/decomp/all.c:336568–336580`. Rendering entry at `004cb470` consumes existing article content. The audit located these records in the pre-category part of the English source text. A search for direct bonus name or asset use in the decompiled listing did not establish an unlock handler. A general F8 index capture does not identify the five records.
 
 | English record heading | Record line | Related archive asset | Normal input |

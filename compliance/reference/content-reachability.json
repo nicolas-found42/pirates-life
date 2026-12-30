@@ -11,11 +11,11 @@
     },
     {
       "id": "SYT-027",
-      "status": "unresolved",
-      "edition": "Offline English GOG 1.0.2.0 (30927)",
-      "observed": "Five bonus headings occupy the pre-category English asset. The prior fresh English Apprentice F8 route after casting off from St. Kitts and the route through Check Status after a zero-Fame San Jose retirement opened the regular book. Those index scans did not expose the bonus headings. The installed records and their art do not establish an unlock.",
-      "references": ["English help records 7, 11, 15, 19 and 23", "004cb470 article renderer", "docs/research/equipment-audit.md lines 101–113"],
-      "nextTest": "Find the parser input and index predicate for the pre-category records. Test any supported link or unlock with a normal article as a positive control. Existing scans cover ordinary opening and the one tested retirement outcome."
+      "status": "reachable_by_link",
+      "edition": "Offline English GOG Windows 1.0.2.0 (30927)",
+      "observed": "The A–Z filter hides all five bonus headings. From Campeche, Florida Keys, Maracaibo, San Juan and St. Eustatius, press Right 4, 6, 5, 4 and 3 times respectively, then Enter. All five illustrated articles and the Barque sailing control opened before retirement, after relaunch and in a separate profile after retirement. The bonus material contains no missing gameplay rule.",
+      "references": ["English headings 7, 11, 15, 19 and 23", "English links 71, 155, 239, 419 and 489", "004ca490 index filter", "004c3eb0 article lookup", "docs/research/book-links.md"],
+      "nextTest": "For another localization or release, recheck link order and repeat the five port routes and Barque control on that build. Direct mouse clicks on the punctuation were outside the keyboard trials."
     },
     {
       "id": "SYT-030",

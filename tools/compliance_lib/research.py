@@ -17,12 +17,13 @@ TEXT = 0x401000
 TEXT_SIZE = 2878602
 APPEND = 0x43A970
 FLEET_WRITE = 0x4088F4
+# Heading, artwork, source article, inline link line, one-based focus position, anchor.
 BOOK = (
-    ("Dread Pirate Chris", "pedia_bonus3.dds"),
-    ("Frank the Green Monkey", "pedia_bonus.dds"),
-    ("Dead Money", "pedia_bonus2.dds"),
-    ("The Sprinkler", "pedia_bonus4.dds"),
-    ("There Are No Easter Eggs", "pedia_bonus5.dds"),
+    ("Dread Pirate Chris", "pedia_bonus3.dds", "Campeche", 71, 4, "."),
+    ("Frank the Green Monkey", "pedia_bonus.dds", "Florida Keys", 155, 6, "."),
+    ("Dead Money", "pedia_bonus2.dds", "Maracaibo", 239, 5, "."),
+    ("The Sprinkler", "pedia_bonus4.dds", "San Juan", 419, 4, "."),
+    ("There Are No Easter Eggs", "pedia_bonus5.dds", "St. Eustatius", 489, 3, "Easter"),
 )
 VIDEO = Path("resources/captures/debian-native/fast-02-governor.mkv")
 VIDEO_SHA256 = "cd53b52d9496c2dc93d4ed4d9ddc8311433d3b65697e1773d6bed9bd7d7bf776"
@@ -201,27 +202,66 @@ def _archive_file(archive, wanted):
     raise ValueError(f"File absent in audited archive: {wanted.decode()}")
 
 
+def _book_route(lines, headings, parent, line, ordinal, anchor, target):
+    start = max(n for n in headings if n < line)
+    _require(headings[start] == parent, f"indexed book source {parent}")
+    links = [
+        (n, key.lower(), text)
+        for n in range(start + 1, line + 1)
+        for key, text in re.findall(r"<L:([^>]+)>(.*?)</L>", lines[n - 1])
+    ]
+    _require(len(links) >= ordinal, f"missing link {ordinal} on {parent}")
+    number, key, text = links[ordinal - 1]
+    # The reader tries the marked key first, then falls back to the ordinary title.
+    names = {value.lower() for value in headings.values()}
+    resolved = key + "%" if key + "%" in names else key
+    _require(
+        (number, text, resolved) == (line, anchor, target.lower()) and resolved in names,
+        f"link {ordinal} on {parent} to {target}",
+    )
+    return {"from": parent, "line": line, "ordinal": ordinal, "anchor": anchor, "key": resolved}
+
+
+def _book_articles(lines):
+    headings = {n: s[1:].strip() for n, s in enumerate(lines, 1) if s.startswith("%")}
+    groups = sum(s.startswith("%") for s in headings.values())
+    hidden = sum(s.endswith("%") for s in headings.values())
+    indexed = sum(not s.startswith("%") and not s.endswith("%") for s in headings.values())
+    _require((len(headings), groups, hidden, indexed) == (305, 20, 49, 236), "English A–Z filter")
+    records = []
+    for index, (title, art, parent, link, ordinal, anchor) in enumerate(BOOK):
+        line = 7 + 4 * index
+        artwork = lines[line].split(",", 1)[0].strip()
+        _require(headings.get(line) == title + "%" and artwork == f"#{art}", f"book bonus header {line}")
+        route = _book_route(lines, headings, parent, link, ordinal, anchor, title + "%")
+        records.append({"title": title, "line": line, "artwork": art, "route": route})
+    _require(headings.get(32) == "Points of Sailing", "ordinary book positive control header")
+    control = _book_route(lines, headings, "Barque", 890, 1, "Broad Beam Reach", "Points of Sailing")
+    return {"indexed": indexed, "link_only": hidden, "groups": groups, "records": records, "control": control}
+
+
 def _book(image, gog, listing, archive):
     lines = _archive_file(archive, b"opedia_enu.txt").decode("utf-16").splitlines()
-    records = []
-    for index, (title, art) in enumerate(BOOK):
-        line = 7 + 4 * index
-        heading = lines[line - 1].strip()
-        artwork = lines[line].split(",", 1)[0].strip()
-        _require(heading == f"%{title}%" and artwork == f"#{art}", f"book bonus header {line}")
-        records.append({"title": title, "line": line, "artwork": art})
-    _require(lines[31].strip() == "%Points of Sailing", "ordinary book positive control header")
     _require("s_MenuPedia_0070ce44" in _function(listing, 0x4B19E0), "pause-menu book binding")
     _require("FUN_004cb470(" in _function(listing, 0x4C9A10), "book render call")
     _matched_bytes(image, gog, 0x4C9A35, 5)
+    for site, code in (
+        (0x4CA4E6, "80 7d 00 25 0f 84"),  # Skip leading percent on registered headings.
+        (0x4CA54B, "80 7c 38 ff 25 74"),  # Skip trailing percent.
+        (0x4C7A5B, "e8 f0 e1 ff ff"),     # Link activation.
+        (0x4C3F9F, "e8 1c 80 05 00 84 c0 75 0e"),  # Marked lookup, branch on success.
+        (0x4C3FB1, "e8 0a 80 05 00"),     # Plain lookup.
+    ):
+        expected = bytes.fromhex(code)
+        _require(_matched_bytes(image, gog, site, len(expected)) == expected, f"book dispatch {site:#x}")
     return {
-        "status": "ordinary_index_negative_unlock_unverified",
+        **_book_articles(lines),
+        "status": "link_routes_verified_in_archive",
         "archive_member": "lang0.FPK/opedia_enu.txt",
-        "records": records,
         "menu_entry": "0x4b19e0",
         "render_entry": "0x4cb470",
-        "prior_runtime": "English GOG clean Apprentice and post-Pickpocket-retirement index checks, documented in equipment-audit.md",
-        "remaining_test": "Trace the double-percent heading path to the articles registered with the index. Try its supported trigger in a clean and completed English profile, confirm the ordinary sailing article opens, and check whether a successful unlock survives restart.",
+        "prior_runtime": "All five port links and the Barque control opened in clean, restarted and "
+                         "post-retirement English GOG trials. See book-links.md. This check reads files only.",
     }
 
 
