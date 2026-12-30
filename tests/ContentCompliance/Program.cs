@@ -30,6 +30,7 @@ var result = new
     EncyclopediaBook.Categories, Articles = articles, Journal = journal, Warrants = warrants,
     Conversation = Conversation(rules, Path.ChangeExtension(args[1], ".speech.career")),
     PortNews = PortNews(rules),
+    MarketNews = MarketNews.Measure(rules, args[1]),
     StoryJournal = StoryJournal(rules),
     PoliticalJournal = PoliticalJournal(rules),
     BattleJournal = BattleJournal(rules),

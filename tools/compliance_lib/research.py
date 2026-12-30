@@ -56,7 +56,7 @@ def _direct_references(text, target):
     ]
 
 
-def _silver_dispatches(image, gog, text, calls):
+def _silver_dispatches(image, gog, text, writers):
     """Recheck the reviewed x86 argument sites in build 30927, not arbitrary executable versions."""
     readers = {}
     for reader, push, address, sites in (
@@ -66,7 +66,12 @@ def _silver_dispatches(image, gog, text, calls):
         _require(_direct_references(text, reader) == sites, "Silver Train formatter callers")
         _require(_matched_bytes(image, gog, push, 5) == struct.pack("<BI", 0x68, address), "city format")
         readers[hex(reader)] = [hex(site) for site in sites]
+    _require(writers.get("0x40") == [hex(FLEET_WRITE)], "sea convoy control")
+    _require(not {"0x41", "0xc1"}.intersection(writers), "possible Silver Train dispatch")
+    return {"formatter_callers": readers, "direct_call_sites_by_raw_type": writers}
 
+
+def _journal_writers(image, gog, calls):
     # At most sites the type is a PUSH imm8 immediately before the call.
     # These 18 sites have other instructions between the push and the call.
     distance = {
@@ -95,9 +100,53 @@ def _silver_dispatches(image, gog, text, calls):
                 values.append(branch[1])
         for value in values:
             writers.setdefault(f"{value:#04x}", []).append(hex(site))
-    _require(writers.get("0x40") == [hex(FLEET_WRITE)], "sea convoy control")
-    _require(not {"0x41", "0xc1"}.intersection(writers), "possible Silver Train dispatch")
-    return {"formatter_callers": readers, "direct_call_sites_by_raw_type": writers}
+    return writers
+
+
+def _gold_reports(image, gog, writers):
+    # The log readers can clear bit 7. Account for the hidden form too.
+    _require(not {"0x0c", "0x8c"}.intersection(writers), "possible gold report writer")
+    _require(writers.get("0x03") == ["0x44d755", "0x460b6f"], "immigration writers")
+    _require(writers.get("0x05") == ["0x44db86", "0x44dc26", "0x460b25"], "governor writers")
+    cases = {}
+    for reader, selectors, targets, case, city, address in (
+        ("journal", 0x43C95C, 0x43C8AC, 0x43BB02, "8d 0c 7f 8d 14 8d", 0x700AA0),
+        ("news", 0x43B81C, 0x43B76C, 0x43AC2E, "8d 04 76 8d 0c 85", 0x7015FC),
+    ):
+        slot = _matched_bytes(image, gog, selectors + (0x0C - 3), 1)[0]
+        target = _matched_bytes(image, gog, targets + 4 * slot, 4)
+        _require(slot == 8 and target == struct.pack("<I", case), f"gold {reader} switch")
+        code = _matched_bytes(image, gog, case, 33)
+        _require(code[:10] == bytes.fromhex(city) + struct.pack("<I", 0x8DBD08)
+                 and code[28:] == struct.pack("<BI", 0x68, address), f"gold {reader} city and format")
+        cases[reader] = hex(case)
+
+    # Recheck the reviewed gates in 30927. These code sites cannot establish
+    # which route ran in a particular career. See gold-reports.md for trials.
+    for site, instructions, meaning in (
+        (0x407116, "80 b9 10 2d 86 00 23 75 01 4f", "skip one trailing town entry"),
+        (0x407247, "e8 c4 37 03 00", "tavern report reader"),
+        (0x460AB2, "b9 05 00 00 00", "monthly event upper index"),
+        (0x460AD4, "83 c0 fd 3b c1 0f 87 01 01 00 00", "monthly event range"),
+        (0x460BE0, "66 c7 45 00 ff ff", "clear out-of-range event"),
+        (0x44C951, "83 c0 fd 83 f8 08 0f 87 a3 04 00 00", "bartender reply range"),
+        (0x44D74A, "80 c3 0a 6a 03 88 98 75 0b 86 00", "immigration population and type"),
+        (0x44D75D, "be 01 00 00 00 8b c7 e8 57 7a fb ff", "favorable faction mark"),
+        (0x44DBFA, "99 2b c2 d1 f8 89 01", "halve prosperity on governor loss"),
+        (0x44DC0B, "85 c0 74 09 83 f8 03 0f 85 a5 0c 00 00", "governor loss report reasons"),
+    ):
+        expected = bytes.fromhex(instructions)
+        _require(_matched_bytes(image, gog, site, len(expected)) == expected, meaning)
+    return {
+        "status": "bounded_inconclusive",
+        "case_targets": cases,
+        "reviewed_gold_writers": {key: writers.get(key, []) for key in ("0x0c", "0x8c")},
+        "immigration_control": writers["0x03"],
+        "governor_control": writers["0x05"],
+        "tavern_call": "0x407247",
+        "remaining_test": "Watch the appender and active rows in fresh stock careers. Trace any natural "
+                          "0x0c or 0x8c to its caller and compare the named market before and after reading.",
+    }
 
 
 def _journal(image, gog, listing, text):
@@ -183,7 +232,9 @@ def _journal(image, gog, listing, text):
             "annual_fleet_control": {"routine": "0x406f60", "call": hex(FLEET_WRITE), "event": "0x40"},
             "remaining_test": followup,
         }
-    evidence["WLD-050"].update(_silver_dispatches(image, gog, text, calls))
+    writers = _journal_writers(image, gog, calls)
+    evidence["WLD-050"].update(_silver_dispatches(image, gog, text, writers))
+    evidence["SYT-048"].update(_gold_reports(image, gog, writers))
     return evidence
 
 
