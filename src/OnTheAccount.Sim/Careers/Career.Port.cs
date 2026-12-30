@@ -181,7 +181,9 @@ public sealed partial class Career
             : Day - landing.Day > 90 ? $"Nothing has come in for {(Day - landing.Day) / 30.4:0} months"
             : $"The {landing.Ship} landed {landing.Tons:0} tons {Math.Max(1, Day - landing.Day):0} days ago";
         if (port.StormUntil > Day && good == Good.Provisions) news += ". Storm damage";
-        if (port.RaidUntil.GetValueOrDefault(good) > Day) news += ". Raided shipping";
+        var raidUntil = port.RaidUntil.GetValueOrDefault(good);
+        if (raidUntil > Day) news += IsEarthquakeFoodDisruption(key, good, raidUntil) ? ". Earthquake food disruption" : ". Raided shipping";
+        if (HistoricalTradeWeight(key) < 0.999) news += $". Harbour rebuilding ({HistoricalTradeWeight(key):P0} normal traffic)";
         if (port.TreatyUntil > Day) news += ". Lower duties under treaty";
         if (good == Good.Munitions && AtWar(key)) news += ". Wartime demand";
         return new Quote(price, Bid(port, town, good, stock + 1), Rules.Data.Goods[good].Price, stock, store.Usual, $"{plenty}. {news}.");

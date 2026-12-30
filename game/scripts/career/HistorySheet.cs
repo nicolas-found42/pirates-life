@@ -162,7 +162,7 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false, 
         Write(report.Text, 19);
 
         if (report.Relief)
-            Choice("Land 10 tons of provisions for relief", BringRelief, Career.CannotBringEarthquakeRelief);
+            Choice($"Land 10 tons of provisions for relief · 400 pesos\nEarns ruler favour during the 180-day window (through {Career.PortRoyalReliefDeadline:d MMM yyyy})", BringRelief, Career.CannotBringEarthquakeRelief);
         if (report.Wreck is { } wreck)
             Choice(wreck.Solved ? "Read the recovered wreck’s chart" : "Open the wreck chart",
                 () => Pile.Open(new FieldChartSheet(Stage, wreck)));
@@ -177,7 +177,9 @@ public partial class HistorySheet(CareerStage stage, bool silverConvoy = false, 
     {
         if (accepting is not { } accept)
         {
+            var remaining = Math.Max(0, Career.RoyalPardonDeadline.DayNumber - Career.Date.DayNumber + 1);
             Write("England offers a pardon to pirates who give up attacking its ships.", 22);
+            Write($"Open through {Career.RoyalPardonDeadline:d MMMM yyyy} ({remaining} {(remaining == 1 ? "day" : "days")} remaining).", 17, Ui.Faded);
             Write("Accepting restores English standing and binds you to leave English ships alone. Refusing keeps you outside the pardon and gives England a reason to send another captain after you.", 19);
             Rule();
             Choice("Read the terms of acceptance", () => Review(true));

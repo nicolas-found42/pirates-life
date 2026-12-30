@@ -384,7 +384,7 @@ public sealed partial class Career
         var raised = Math.Min(10, Math.Max(before + 20, before <= Rules.Data.Standing.Hostile ? Rules.Data.Standing.Hostile + 6 : before + 20));
         var next = Math.Max(before, raised);
         if (next > before)
-            Settle(nation, next, $"{s.Leader} at {s.Name} interceded with the governors of {The(nation)}");
+            Settle(nation, next, $"{s.Leader} at {s.Name} interceded with the governors of {The(nation)}", coolPorts: false);
         var nearPort = NearestCrownHarbourTo(s.Mark, nation);
         State.Ports[nearPort].Heat = 0;
         s.IntercededUntil = Day + 90;
@@ -392,12 +392,19 @@ public sealed partial class Career
         return Reply.Yes($"{s.Leader} sends a letter of intercession to {PlaceName(nearPort)}. Standing with {The(nation)} rises to {State.Standing[nation]:0}.");
     }
 
+    public string? CannotTendAtSettlement(Settlement s) =>
+        VisitingSettlement != s || s.Kind is not (SettlementKind.Mission or SettlementKind.Village)
+            ? "There are no healers here."
+            : Math.Floor(s.HealedOnDay) == Math.Floor(Day)
+                ? "They have already tended your crew today."
+                : null;
+
     public Reply TendAtSettlement()
     {
         if (VisitingSettlement is not { Kind: SettlementKind.Mission or SettlementKind.Village } s)
             return Reply.No("There are no healers here.");
-        if (Math.Floor(s.HealedOnDay) == Math.Floor(Day))
-            return Reply.No("They have already tended your crew today.");
+        if (CannotTendAtSettlement(s) is { } why)
+            return Reply.No(why);
         s.HealedOnDay = Day;
         var healed = WoundDays > 0;
         if (healed) State.Wound = Math.Floor(State.Wound * 0.5);

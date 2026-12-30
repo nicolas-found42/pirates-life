@@ -279,8 +279,9 @@ public sealed partial class Career
         var nearby = targets.Where(h => h != from && !Blockaded(h))
             .OrderBy(h => (Rules.Chart.Places[h] - Rules.Chart.Places[from]).Length).ToArray();
         var preferred = kind == Consignment.Settlers ? nearby.DistinctBy(RulerOf).Concat(nearby).Distinct() : nearby;
-        foreach (var to in preferred.Take(4))
+        foreach (var to in preferred)
         {
+            if (offers.Count >= 4) break;
             var trade = kind == Consignment.Governor ? Trade.Warship : Trade.Merchant;
             var vessel = State.Vessels.FirstOrDefault(v => IdleEscort(v, to) && v.Trade == trade && v.From == from)
                 ?? State.Vessels.FirstOrDefault(v => IdleEscort(v, to) && v.From == from)
@@ -361,7 +362,9 @@ public sealed partial class Career
         if (VisitingSettlement != s) return "Visit this settlement first.";
         if (s.Kind != SettlementKind.European || !IsCrown(s.Nation)) return "Only a European settlement can supply sugar seedlings.";
         if (!IsActivePort(targetPort) || RulerOf(targetPort) != s.Nation) return "Seedlings must go to a friendly crown colony.";
-        if (HasActiveDispatch(Consignment.Seedlings, destination: targetPort)) return $"Seedlings are already on the way to {PlaceName(targetPort)}.";
+        if (State.Ports[targetPort].SugarBonus >= 1.8) return $"{PlaceName(targetPort)} already has flourishing sugar plantations.";
+        if (Blockaded(targetPort)) return $"{PlaceName(targetPort)} is under blockade.";
+        if (HasActiveDispatch(Consignment.Seedlings)) return "A sugar seedling coaster is already at sea.";
         if (Purse < 80) return "Hiring a seedling coaster costs 80 pesos.";
         return null;
     }

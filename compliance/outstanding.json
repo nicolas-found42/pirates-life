@@ -90,13 +90,6 @@
     "required": "Record adjacent merchant, departure or arrival states with a single changed condition. Verify the visible amounts, actions and warnings against the resulting ship, town and purse state, including cancellation."
   },
   {
-    "method": "Scene",
-    "records": [
-      "WLD-075"
-    ],
-    "required": "Render the same chart and zoom with independent changes to knowledge, population, recent events and target position. Compare symbols and labels with the detail panel and dated state after a revisit."
-  },
-  {
     "method": "Visual",
     "records": [
       "PRS-004",

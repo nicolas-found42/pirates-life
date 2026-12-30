@@ -99,8 +99,8 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             Write("The Abbot", 22);
             if (settlement.HasHolyRelic)
                 Write(settlement.RelicInTransit ? "This mission’s holy relic is currently at sea in transit." : "This mission safeguards a holy relic.", 17, Ui.Green);
-            Choice("Ask the brothers to tend your crew\nLifts morale and halves remaining wound recovery",
-                () => Say(Career.TendAtSettlement(), LeaderCue));
+            Choice("Ask the brothers to tend your crew\nLifts morale (+4, up to 100) and halves remaining wound days · once per day",
+                () => Say(Career.TendAtSettlement(), LeaderCue), Career.CannotTendAtSettlement(settlement));
             AddCivicEscorts();
             foreach (var nation in Career.Crowns)
             {
@@ -155,11 +155,11 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             }
             AddCivicEscorts();
             foreach (var target in Career.SettlementReinforcementTargets(settlement))
-                Choice($"Commission a naval reinforcement for {Career.PlaceName(target)} · 180 pesos",
-                    () => Say(Career.DispatchReinforcement(settlement, target), "stamp"));
-            var seedlingPort = Career.SeedlingTargets(settlement).FirstOrDefault();
-            if (seedlingPort is not null)
-                Choice($"Send sugar seedlings to {Career.PlaceName(seedlingPort)} · 80 pesos\nExpands local sugar production and prosperity on delivery",
+                Choice($"Commission a naval reinforcement for {Career.PlaceName(target)} · 180 pesos\nBolsters garrison and readiness, then patrols the harbour for 180 days",
+                    () => Say(Career.DispatchReinforcement(settlement, target), "stamp"),
+                    Career.Purse < 180 ? "The passage costs 180 pesos." : null);
+            foreach (var seedlingPort in Career.SeedlingTargets(settlement))
+                Choice($"Send sugar seedlings to {Career.PlaceName(seedlingPort)} · 80 pesos\nExpands local sugar production (+0.45 t/day) and prosperity on delivery",
                     () => Say(Career.DispatchSeedlings(settlement, seedlingPort), "stamp"), Career.CannotDispatchSeedlings(settlement, seedlingPort));
             if (settlement.Recruits > 0)
                 Choice($"Sign on up to {Math.Min(settlement.Recruits, Career.Berths)} local hands",
@@ -170,10 +170,10 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         else if (settlement.Kind == SettlementKind.Village)
         {
             Write($"The Chief · {settlement.Leader}", 22);
-            Choice("Seek herbalists for your crew\nLifts morale and halves remaining wound recovery",
-                () => Say(Career.TendAtSettlement(), LeaderCue));
+            Choice("Seek herbalists for your crew\nLifts morale (+4, up to 100) and halves remaining wound days · once per day",
+                () => Say(Career.TendAtSettlement(), LeaderCue), Career.CannotTendAtSettlement(settlement));
             foreach (var sick in Career.MalariaPorts.Take(2))
-                Choice($"Send a healer and medicines to {Career.PlaceName(sick)} · 120 pesos",
+                Choice($"Send a healer and medicines to {Career.PlaceName(sick)} · 120 pesos\nDispatches a medicine vessel to cure the malaria outbreak",
                     () => Say(Career.DispatchMedicine(sick), "stamp"), Career.CannotDispatchMedicine(sick));
             foreach (var target in Career.HavenRaidTargets(Career.Rules.Chart.Aim(settlement.Mark)).Take(2))
                 Choice($"Outfit a village war party against {Career.PlaceName(target)} · {Career.VillageRaidCost} pesos\n{Career.RaidBrief(target, villageCanoe: true)}",
@@ -246,6 +246,12 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             Write(refused, 17, Ui.Red);
         if (Career.CanRequestSettlementCharity(settlement))
             Choice("Ask for charity provisions · 2 tons so your crew does not starve", () => Say(Career.BuyAtSettlement(Good.Provisions, 1), LeaderCue));
+        else if (Career.Day < settlement.CharityUntil && Career.Company.Cargo[Good.Provisions] < 2)
+        {
+            var foodQuote = Career.QuoteSettlement(settlement, Good.Provisions);
+            if (Career.Purse < foodQuote.Buy && (foodQuote.Refusal is not null || settlement.Kind == SettlementKind.Mission))
+                Write($"Charity provisions · Next grant available {Career.ReportDay(settlement.CharityUntil):d MMM yyyy} ({Math.Ceiling(settlement.CharityUntil - Career.Day):0} days).", 16, Ui.Faded);
+        }
 
         foreach (var good in Career.SettlementGoods(settlement))
         {
@@ -277,7 +283,12 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
 
     private void AddCivicEscorts()
     {
-        foreach (var offer in Career.CivicEscortOffers(settlement).Take(3))
+        if (Career.Day < settlement.CivicEscortUntil)
+        {
+            Write($"Civic escorts · Next charter available {Career.ReportDay(settlement.CivicEscortUntil):d MMM yyyy} ({Math.Ceiling(settlement.CivicEscortUntil - Career.Day):0} days).", 16, Ui.Faded);
+            return;
+        }
+        foreach (var offer in Career.CivicEscortOffers(settlement))
             Choice($"Escort {offer.Summary} · {offer.Pay} pesos\nOrders will appear in the ship’s papers",
                 () => Say(Career.AcceptCivicEscort(settlement, offer.ToPort), "stamp"),
                 Career.CannotAcceptCivicEscort(settlement, offer.ToPort));

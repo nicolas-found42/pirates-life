@@ -158,7 +158,7 @@ public sealed partial class Career
         if (NextLostCityForInformant(settlement.Mark) is null)
             return $"{settlement.Leader} has already shared every ruin chart they know.";
         var cost = LostCityInformantCost(settlement.Kind == SettlementKind.Mission);
-        return Purse < cost ? $"A trade gift of {cost} pesos is needed (or carry an {(settlement.Kind == SettlementKind.Mission ? "holy relic" : "native artifact")})." : null;
+        return Purse < cost ? $"A trade gift of {cost} pesos is needed (or carry a {(settlement.Kind == SettlementKind.Mission ? "holy relic" : "native artifact")})." : null;
     }
 
     public Reply AskSettlementForLostCity(Settlement settlement)

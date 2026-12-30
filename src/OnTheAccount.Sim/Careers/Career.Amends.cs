@@ -125,14 +125,15 @@ public sealed partial class Career
         return Reply.Yes($"{Of(nation)} will let bygones be bygones, for {fine:0} pesos. {access}");
     }
 
-    private void Settle(Nation nation, double standing, string why)
+    private void Settle(Nation nation, double standing, string why, bool coolPorts = true)
     {
         var before = State.Standing[nation];
         State.Standing[nation] = standing;
         With(nation).Lawful = 0;
         With(nation).Why = $"Better. {why}.";
         if (standing > before + 1e-6) RecordServiceNote(With(nation), favorable: true, why, standing - before);
-        foreach (var port in Homes(nation)) State.Ports[port].Heat = Math.Min(State.Ports[port].Heat, Rules.Data.Hunters.Shut * 0.5);
+        if (coolPorts)
+            foreach (var port in Homes(nation)) State.Ports[port].Heat = Math.Min(State.Ports[port].Heat, Rules.Data.Hunters.Shut * 0.5);
         Note(LogKind.Nation, $"{Of(nation)}: better. {why}.", $"{before:0} to {standing:0} of 100");
     }
 
