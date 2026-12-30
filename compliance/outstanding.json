@@ -80,7 +80,6 @@
       "SYT-001",
       "SYT-002",
       "SYT-004",
-      "SYT-026",
       "SYT-032"
     ],
     "required": "Use a clean profile and a progressed save. Capture the enabled commands and actual navigation on both sides of the unlock, milestone or mode change. Verify what persists after restart. Keep external navigation disabled."
@@ -165,8 +164,7 @@
     "method": "Simulation",
     "records": [
       "PLT-014",
-      "PLT-027",
-      "SYT-045"
+      "PLT-027"
     ],
     "required": "Trace an actual scheduled launch or political transition, its preconditions and the dated report. Repeat without the triggering condition. A formatter or a direct injection alone cannot establish autonomous generation."
   },

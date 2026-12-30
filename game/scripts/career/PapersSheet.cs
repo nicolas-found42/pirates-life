@@ -8,12 +8,25 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
 {
     private static readonly string[] Pages = ["Ships", "Crew", "Orders", "Nations", "Log"];
     private static int page;
+    private static Career? lastCareer;
+    private static readonly int[] savedScroll = new int[5];
+    private static int logPage;
 
     internal static PapersSheet Logbook(CareerStage stage)
     {
+        EnsureCareerState(stage.Career);
         page = Pages.Length - 1;
         return new PapersSheet(stage);
     }
+
+    private static void EnsureCareerState(Career current)
+    {
+        if (ReferenceEquals(lastCareer, current)) return;
+        lastCareer = current;
+        Array.Clear(savedScroll);
+        logPage = 0;
+    }
+
     private int leaving = -1;
 
     protected override string Title => Pages[page];
@@ -21,12 +34,33 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
     protected override string Portrait => CaptainPortrait.Key(Career.State.Profile);
     protected override (float Left, float Right) Place => (0.18f, 0.82f);
 
+    public override void _Ready()
+    {
+        EnsureCareerState(Career);
+        base._Ready();
+        if (savedScroll[page] > 0) RestoreScroll(savedScroll[page]);
+    }
+
+    public override void Cover()
+    {
+        savedScroll[page] = ScrollPosition;
+        base.Cover();
+    }
+
+    public override void Back()
+    {
+        savedScroll[page] = ScrollPosition;
+        base.Back();
+    }
+
     public override void Turn(int by)
     {
+        savedScroll[page] = ScrollPosition;
         page = (page + by + Pages.Length) % Pages.Length;
         Sound.Play("page", 0.6f);
         Hush();
         Refresh();
+        if (savedScroll[page] > 0) RestoreScroll(savedScroll[page]);
     }
 
     protected override void Fill()
@@ -207,7 +241,10 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
     {
         foreach (var lead in Career.State.TavernReports.Where(lead => !Career.IsBarmaidLeadCurrent(lead)))
             Write($"Out of date · {lead.Ship} · Last sighting {Career.ReportDay(lead.Day):d MMM yyyy}.", 16, Ui.Faded);
-        foreach (var line in Career.Log.Reverse().Take(80))
+        var totalPages = Career.LogPageCount();
+        logPage = Math.Clamp(logPage, 0, totalPages - 1);
+        var entries = Career.LogPage(logPage);
+        foreach (var line in entries)
         {
             var row = Row(10);
             row.Glyph(CareerHud.LogIcon(line.Kind), 16f);
@@ -221,5 +258,34 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             row.FocusEntered += () => text.AddThemeColorOverride("font_color", Ui.Red);
             row.FocusExited += () => text.AddThemeColorOverride("font_color", Ui.Ink);
         }
+        if (totalPages > 1)
+        {
+            var start = logPage * OnTheAccount.Sim.Career.LogPageSize + 1;
+            var end = start + entries.Count - 1;
+            Write($"Showing {start}–{end} of {Career.Log.Count} retained entries (saves keep up to {OnTheAccount.Sim.Career.MaxRetainedLogEntries}; oldest {OnTheAccount.Sim.Career.LogTrimBatch} trim when full).", 16, Ui.Faded);
+            var nav = Row(8);
+            if (logPage > 0)
+            {
+                var newer = nav.Button("Newer entries", () =>
+                {
+                    logPage--;
+                    savedScroll[page] = 0;
+                    RefreshPage();
+                }, 17);
+                newer.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            }
+            if (logPage + 1 < totalPages)
+            {
+                var older = nav.Button("Older entries", () =>
+                {
+                    logPage++;
+                    savedScroll[page] = 0;
+                    RefreshPage();
+                }, 17);
+                older.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            }
+        }
+        else if (Career.Log.Count > 0)
+            Write($"Retains up to {OnTheAccount.Sim.Career.MaxRetainedLogEntries} log entries in the save ({Career.Log.Count} recorded).", 16, Ui.Faded);
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Godot;
 
 namespace OnTheAccount.Game;
@@ -26,6 +27,10 @@ public partial class Main : Control
         Playtest.Running = false;
         if (!started)
         {
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+            CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
             Options.Apply();
             Controls.Register();
             ThemeDB.Singleton.GetDefaultTheme().DefaultFont = Ui.Body;
@@ -93,10 +98,12 @@ public partial class Main : Control
         if (latest is not null) AddEntry(menuBox, $"Continue\n{latest.Name}", () => Continue(latest.Name));
         AddEntry(menuBox, "New career", () => sheets.Open(new NewCareerSheet()));
         if (latest is not null) AddEntry(menuBox, "Saved careers", () => sheets.Open(new SavesSheet()));
-        AddEntry(menuBox, "Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials()));
+        AddEntry(menuBox, "Try a ship", () => Prototypes.Show(GetTree(), new SeaTrials()),
+            "Standalone sailing rehearsal · never creates or changes a career save");
         AddEntry(menuBox, "Pirate-o-pedia", () => sheets.Open(new EncyclopediaSheet()));
         AddEntry(menuBox, "Options", () => sheets.Open(new OptionsSheet()));
-        AddEntry(menuBox, "Prototypes & development trials", () => sheets.Open(new PrototypesSheet()));
+        AddEntry(menuBox, "Prototypes & development trials", () => sheets.Open(new PrototypesSheet()),
+            "Standalone sailing, gunnery and boarding rehearsals · never changes a career save");
         AddEntry(menuBox, "Retirement roll", () => sheets.Open(new CareerRollSheet()));
         AddEntry(menuBox, "Credits", () => sheets.Open(new CreditsSheet()));
         AddEntry(menuBox, "Quit", () => Sound.Finish(GetTree()));
@@ -202,10 +209,11 @@ public partial class Main : Control
         covered = sheets.Any;
     }
 
-    private void AddEntry(Node parent, string text, Action pressed)
+    private void AddEntry(Node parent, string text, Action pressed, string? tooltip = null)
     {
         var entry = parent.Button(text, pressed, 25);
         entry.CustomMinimumSize = new Vector2(0, 42);
+        if (tooltip is not null) entry.TooltipText = tooltip;
         menu.Add(entry);
     }
 
@@ -232,7 +240,7 @@ public partial class Main : Control
         catch (Sim.DataFileException e)
         {
             GD.PushWarning(e.Message);
-            (problem.Text, problem.Visible) = ($"{name} can't be opened, because the file is damaged. Look under Saved careers for an earlier one.", true);
+            (problem.Text, problem.Visible) = ($"{name} could not be opened. {Session.DocumentProblem(e)} Look under Saved careers for an earlier backup.", true);
             Sound.Play("ui_refuse");
         }
     }

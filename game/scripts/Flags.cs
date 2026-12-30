@@ -29,11 +29,7 @@ public static class Flags
     {
         if (!Directory.Exists(CustomArtDirectory)) return [];
         return Directory.EnumerateFiles(CustomArtDirectory)
-            .Where(f => f.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
-                        f.EndsWith(".tga", StringComparison.OrdinalIgnoreCase) ||
-                        f.EndsWith(".dds", StringComparison.OrdinalIgnoreCase) ||
-                        f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                        f.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
+            .Where(CustomArtStaging.IsSupportedExtension)
             .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }

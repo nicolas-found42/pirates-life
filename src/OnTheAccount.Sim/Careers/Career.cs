@@ -82,7 +82,24 @@ public sealed partial class Career
     public ShipClass Flagship => Rules.Ships[Player.Kind];
     public double Day => World.Day;
     public DateOnly Date => World.CalendarDate ?? ReportDay(Day);
+    public const int MaxRetainedLogEntries = 400;
+    public const int LogTrimBatch = 100;
+    public const int LogPageSize = 80;
+
     public IReadOnlyList<LogLine> Log => State.Log;
+
+    public int LogPageCount(int pageSize = LogPageSize)
+    {
+        var size = Math.Max(1, pageSize);
+        return Math.Max(1, (State.Log.Count + size - 1) / size);
+    }
+
+    public IReadOnlyList<LogLine> LogPage(int pageIndex, int pageSize = LogPageSize)
+    {
+        var size = Math.Max(1, pageSize);
+        var clamped = Math.Clamp(pageIndex, 0, LogPageCount(size) - 1);
+        return State.Log.AsEnumerable().Reverse().Skip(clamped * size).Take(size).ToArray();
+    }
 
     public static Good[] Goods { get; } = Enum.GetValues<Good>();
 
@@ -197,7 +214,7 @@ public sealed partial class Career
     private void Note(LogKind kind, string text, string? change = null)
     {
         State.Log.Add(new LogLine(Day, kind, text, change));
-        if (State.Log.Count > 400) State.Log.RemoveRange(0, 100);
+        if (State.Log.Count > MaxRetainedLogEntries) State.Log.RemoveRange(0, LogTrimBatch);
         if (trackingFame) RecordFame();
     }
 

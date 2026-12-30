@@ -44,6 +44,31 @@ public sealed partial class EncyclopediaBook
     public IEnumerable<EncyclopediaArticle> InCategory(string category) =>
         All.Where(a => string.Equals(a.Category, category, StringComparison.OrdinalIgnoreCase));
 
+    public IReadOnlyList<EncyclopediaArticle> Search(string? query, string? category = null)
+    {
+        IEnumerable<EncyclopediaArticle> scope = string.IsNullOrWhiteSpace(category) ? All : InCategory(category);
+        if (string.IsNullOrWhiteSpace(query)) return scope.ToArray();
+        var needle = query.Trim();
+        return scope
+            .Select(article => (Article: article, Rank: MatchRank(article, needle)))
+            .Where(item => item.Rank < int.MaxValue)
+            .OrderBy(item => item.Rank)
+            .ThenBy(item => item.Article.Title, StringComparer.OrdinalIgnoreCase)
+            .Select(item => item.Article)
+            .ToArray();
+    }
+
+    private static int MatchRank(EncyclopediaArticle article, string needle)
+    {
+        if (string.Equals(article.Title, needle, StringComparison.OrdinalIgnoreCase)) return 0;
+        if (article.Title.StartsWith(needle, StringComparison.OrdinalIgnoreCase)) return 1;
+        if (article.Title.Contains(needle, StringComparison.OrdinalIgnoreCase)) return 2;
+        if (article.Summary.Contains(needle, StringComparison.OrdinalIgnoreCase)) return 3;
+        if (article.Category.Contains(needle, StringComparison.OrdinalIgnoreCase)) return 4;
+        if (article.Paragraphs.Any(p => p.Contains(needle, StringComparison.OrdinalIgnoreCase))) return 5;
+        return int.MaxValue;
+    }
+
     public static EncyclopediaBook Build(CareerRules rules)
     {
         var raw = new List<EncyclopediaArticle>();
@@ -105,6 +130,7 @@ public sealed partial class EncyclopediaBook
                     $"good:{export.ToString().ToLowerInvariant()}",
                     $"good:{import.ToString().ToLowerInvariant()}",
                     town.Independent ? "term:lost-cities" : "term:divide-the-plunder",
+                    "rank:services",
                 ],
                 town.Nation switch
                 {
@@ -187,19 +213,19 @@ public sealed partial class EncyclopediaBook
             ],
             ["weather:trade-winds", "weather:northers", "weather:shoals"], "scenes/chart_paper.jpg"));
         raw.Add(new EncyclopediaArticle("weather:northers", "Weather & Sea", "Winter Northers",
-            "Sudden cold northerly winds sweeping out of the Gulf",
+            "Sudden cold northerly winds sweeping out of the Gulf from December through February",
             [
-                "During winter months, strong northerly blows sweep south from the Gulf of Mexico across Cuba and the Yucatan Channel.",
-                "Plan northbound passages around the wind shift or take advantage of the beam reach toward the Spanish Main.",
+                "From December through February, repeating winter fronts sweep out of the Gulf of Mexico across Cuba, the Yucatan Channel and the western Caribbean.",
+                "During a norther, the wind swings toward the north and strengthens by up to 45% over the ordinary breeze. Northbound beats slow sharply while southbound passages and beam reaches toward the Spanish Main gain speed.",
             ],
-            ["weather:trade-winds", "weather:currents"], "scenes/chart_paper.jpg"));
+            ["weather:trade-winds", "weather:currents", "sea:points"], "scenes/chart_paper.jpg"));
         raw.Add(new EncyclopediaArticle("weather:currents", "Weather & Sea", "Caribbean Currents",
-            "Westward equatorial drift, Florida Channel, and the Panama countercurrent",
+            "Westward equatorial drift, Yucatan & Florida Channel stream, and Panama countercurrent",
             [
-                "The Caribbean Current sets steadily westward past the Lesser Antilles and north through the Yucatan Channel into the Gulf Stream.",
-                "Near the Isthmus of Panama, an eastward countercurrent helps captains beat back against the trades.",
+                "The Caribbean Current sets westward past the Lesser Antilles, accelerates northward through the Yucatan Channel, and turns east through the Florida Channel toward the Atlantic.",
+                "Near the Isthmus of Panama, an eastward countercurrent helps captains beat back against the trades. Currents weaken over shallow banks and inside sheltered bays, and chart route estimates factor both current set and winter wind shifts.",
             ],
-            ["weather:trade-winds", "weather:shoals", "port:havana", "port:portobelo"], "scenes/chart_paper.jpg"));
+            ["weather:trade-winds", "weather:northers", "weather:shoals", "port:havana", "port:portobelo"], "scenes/chart_paper.jpg"));
         raw.Add(new EncyclopediaArticle("weather:shoals", "Weather & Sea", "Shoals & Reefs",
             "Shallow banks that shelter light craft and snag deep-draught warships",
             [
@@ -252,12 +278,13 @@ public sealed partial class EncyclopediaBook
             ],
             ["term:protected-savings", "term:hideout", "term:prison-marooning"], "scenes/divide.jpg"));
         raw.Add(new EncyclopediaArticle("term:protected-savings", "Game Terms", "Protected Retirement Savings",
-            "Unspendable share locked away for retirement on every division",
+            "Unspendable share locked automatically on every division for retirement fame",
             [
-                "On each division, 75% of the captain’s share (above a 400-peso operating stake) is secured in protected retirement savings.",
-                "Protected savings cannot be spent at merchants, shipyards, or taverns and cannot be taken for prison ransom — they carry safely into your retirement score alongside owned land.",
+                "When you divide the plunder, the game sets aside 75% of your full share, rounded down. It saves less if needed to leave a 400-peso operating stake, counting the spendable cash you already have.",
+                "Suppose your share is 800 pesos. With 0 pesos on hand, you save 400 pesos. With 400 pesos on hand, you save 600 pesos. You cannot deposit into or withdraw from protected savings manually.",
+                "Protected savings cannot pay for hideout founding or upgrades, merchants, shipyards, taverns, or prison ransom — they remain untouchable and count directly toward Wealth fame alongside owned land at retirement.",
             ],
-            ["term:divide-the-plunder", "term:ranks-and-land"], "scenes/divide.jpg"));
+            ["term:divide-the-plunder", "term:hideout", "term:ranks-and-land"], "scenes/divide.jpg"));
         raw.Add(new EncyclopediaArticle("term:lost-cities", "Game Terms", "The Four Lost Cities",
             "Cíbola, El Dorado, Lost Aztec City, and Lost Incan City",
             [
@@ -268,10 +295,10 @@ public sealed partial class EncyclopediaBook
         raw.Add(new EncyclopediaArticle("term:hideout", "Game Terms", "Pirate Hideout",
             "Secret cove with dock, storehouse, tavern, lookout, and shore battery",
             [
-                "Found a secret base in one of four secluded coves to stash gold, cargo, and berthed prizes safe from ordinary division sales.",
-                "High exposure draws crown raids — build lookouts and coastal batteries to defend your anchorage.",
+                "Claim one of four secluded coves for 600 spendable pesos of your own and seven days of work. Upgrade a Storehouse (levels 1–3) to stash up to 4,000 pesos per level (12,000 max) from the undivided crew chest and 16 tons per level (48 tons max) of cargo — personal fortune and protected savings are kept separately.",
+                "Upgrade a Dock (levels 1–3) to lay up 1–3 uncaptained prizes safe from division sale. Empty the storehouse, bring out berthed ships and settle any active raid before moving to another cove; high exposure draws crown raids, countered by Lookouts and Batteries.",
             ],
-            ["term:divide-the-plunder", "nation:pirates"], "scenes/port_pirate.jpg"));
+            ["term:divide-the-plunder", "term:protected-savings", "nation:pirates"], "scenes/port_pirate.jpg"));
         raw.Add(new EncyclopediaArticle("term:prison-marooning", "Game Terms", "Prison, Escape & Crew Stashes",
             "Captivity, marooning, and property hidden by loyal shipmates",
             [

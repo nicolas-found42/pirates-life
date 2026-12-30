@@ -151,12 +151,14 @@ public static class Options
         return true;
     }
 
-    private static void Save()
+    private static void Save() => SaveFile(Now);
+
+    private static void SaveFile(OptionsFile fileData)
     {
         if (Path is null) return;
         using (var file = FileAccess.Open($"{Path}.new", FileAccess.ModeFlags.Write))
         {
-            if (file is null || !file.StoreString(DataFile.Write(Now)))
+            if (file is null || !file.StoreString(DataFile.Write(fileData)))
             {
                 GD.PushWarning($"Could not save your options: {FileAccess.GetOpenError()}");
                 return;
@@ -168,17 +170,36 @@ public static class Options
 
     private static OptionsFile Load()
     {
-        if (DevCapture.Argument("options") is { } given) return DataFile.Parse<OptionsFile>(given, "--options");
-        if (Path is null || !FileAccess.FileExists(Path)) return new OptionsFile { Teaching = Path is not null };
-        try
+        OptionsFile loaded;
+        if (DevCapture.Argument("options") is { } given)
+            loaded = DataFile.Parse<OptionsFile>(given, "--options");
+        else if (Path is null || !FileAccess.FileExists(Path))
+            loaded = new OptionsFile { Teaching = Path is not null };
+        else
         {
-            return DataFile.Parse<OptionsFile>(FileAccess.GetFileAsString(Path), Path);
+            try
+            {
+                loaded = DataFile.Parse<OptionsFile>(FileAccess.GetFileAsString(Path), Path);
+            }
+            catch (DataFileException e)
+            {
+                DirAccess.RenameAbsolute(Path, $"{Path}.unreadable");
+                GD.PushWarning($"Using the ordinary options. {e.Message}");
+                loaded = new OptionsFile();
+            }
         }
-        catch (DataFileException e)
+
+        var recovery = WindowSizing.InspectRecoveryArgs(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
+        if (recovery.Active)
         {
-            DirAccess.RenameAbsolute(Path, $"{Path}.unreadable");
-            GD.PushWarning($"Using the ordinary options. {e.Message}");
-            return new OptionsFile();
+            loaded.FullScreen = false;
+            loaded.ResolutionWidth = WindowSizing.SafeWidth;
+            loaded.ResolutionHeight = WindowSizing.SafeHeight;
+            loaded.TextSize = 1;
+            if (recovery.LowCost) loaded.SlowMachine = true;
+            SaveFile(loaded);
         }
+
+        return loaded;
     }
 }

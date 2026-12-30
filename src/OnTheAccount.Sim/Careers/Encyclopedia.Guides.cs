@@ -109,7 +109,41 @@ public sealed partial class EncyclopediaBook
         Add("sea:points", "Seamanship", "Points of sail", "Choose a heading that gives the canvas useful wind",
             ["Port is the ship’s left side looking forward and starboard is the right. Windward is toward the source of the wind. Leeward is away from it.",
              "The points of sail run from close to the wind through a beam reach to a run. Read the wind dial for the ship you command. The green part shows the best headings available now.",
-             "Full canvas gives speed in a fair wind. Reduce sail for difficult turns, storm margins and control in a fight."], "ship:pinnace", "ship:sloop", "ship:frigate", "weather:trade-winds");
+             "Full canvas gives speed in a fair wind. Reduce sail for difficult turns, storm margins and control in a fight."],
+            "ship:pinnace", "ship:sloop", "ship:frigate", "weather:trade-winds",
+            "sea:fore", "sea:aft", "sea:abaft", "sea:bow", "sea:stern",
+            "sea:port", "sea:starboard", "sea:windward", "sea:leeward", "sea:anchor");
+        Add("sea:anchor", "Seamanship", "Anchor", "Holding station off a port, reef or landing cove",
+            ["Dropping anchor brings a ship to rest off a harbour, settlement or coastal landing so boats can row ashore.",
+             "Watch the draught of your hull near coastal banks and reefs before approaching an anchorage."],
+            "sea:points", "sea:ship-damage", "weather:shoals", "rank:services");
+        Add("sea:fore", "Seamanship", "Fore", "Toward the front half of the ship",
+            ["Fore refers to the forward part of a vessel, toward the bow. Fore-and-aft sails align along the hull and point closer into the wind."],
+            "sea:aft", "sea:bow", "sea:points");
+        Add("sea:aft", "Seamanship", "Aft", "Toward the rear half of the ship",
+            ["Aft refers to the rear part of a vessel, toward the stern and quarterdeck."],
+            "sea:fore", "sea:abaft", "sea:stern", "sea:points");
+        Add("sea:abaft", "Seamanship", "Abaft", "Behind a reference point or behind the beam",
+            ["Abaft describes a direction farther toward the stern than another part of the ship, or a bearing behind the vessel’s beam."],
+            "sea:aft", "sea:stern", "sea:points");
+        Add("sea:bow", "Seamanship", "Bow", "The forward end of the hull that parts the sea",
+            ["The bow is the front of the ship. Bow chasers and head-on approaches expose a narrow target but prevent full broadsides from bearing."],
+            "sea:fore", "sea:stern", "sea:ship-damage", "sea:shot");
+        Add("sea:stern", "Seamanship", "Stern", "The rear end of the hull housing the rudder and cabin",
+            ["The stern is the back of the ship. Raking fire across an enemy’s stern damages hull and crew while keeping clear of her broadside."],
+            "sea:aft", "sea:abaft", "sea:bow", "sea:ship-damage");
+        Add("sea:port", "Seamanship", "Port", "The left-hand side of the ship when facing forward",
+            ["Port is the ship’s left side looking toward the bow. Keep track of which broadside faces your target as you turn."],
+            "sea:starboard", "sea:points", "sea:bow");
+        Add("sea:starboard", "Seamanship", "Starboard", "The right-hand side of the ship when facing forward",
+            ["Starboard is the ship’s right side looking toward the bow. Turning the helm to starboard swings the bow right."],
+            "sea:port", "sea:points", "sea:bow");
+        Add("sea:windward", "Seamanship", "Windward", "The weather side facing the oncoming wind",
+            ["Windward (or the weather gauge) lies toward the source of the wind. Holding the windward position lets a captain choose when to close or break off."],
+            "sea:leeward", "sea:points", "weather:trade-winds");
+        Add("sea:leeward", "Seamanship", "Leeward", "The sheltered side away from the wind",
+            ["Leeward lies downwind of the ship. Sailing onto a lee shore leaves little sea room if the wind strengthens."],
+            "sea:windward", "sea:points", "weather:shoals");
         Add("sea:ship-damage", "Seamanship", "Damage and recovery", "Read the ship’s hull, sails, crew and guns",
             ["Hull damage can make a ship strike, founder or need a yard. Damage to sails reduces manoeuvring before the ship dismasts. Missing guns and hands reduce firepower.",
              "Seek a shipwright for full repair. A carpenter or sailmaker aboard can patch the relevant damage at sea under limited conditions."],
@@ -172,7 +206,8 @@ public sealed partial class EncyclopediaBook
             "guide:shore", "term:lost-cities");
         Add("guide:courtship", "Field Guides", "A first visit ashore", "Make an introduction and let a relationship grow at its own pace",
             ["Meet a contact at their home port after an introduction through local standing, work, a return visit or suitable dress.",
-             "Listen before advising. Choose a favor that advances their own work and check whether they want a personal gift or will accept jewelry.",
+             "When a contact shares a confidence, choose whether to keep it private or speak up. Practise your answer first to try both replies without spending time. The contact remembers only the answer you give in the conversation.",
+             "Conversations and optional introduction rehearsals are deliberate, untimed choices with no reflex test. Listen before advising, choose a favor that advances their own work, and check whether they want a personal gift or will accept jewelry.",
              "Write from the correspondent’s port when both are ready. Read the reply and return when asked. Friendship remains available if circumstances change."], "term:hostage-rescue", "gear:jewelry:1", "gear:shoes:1", "gear:hat:1");
     }
 }

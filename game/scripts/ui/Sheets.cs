@@ -78,6 +78,7 @@ public partial class Sheets : CanvasLayer
         else if (Controls.JustPressed("tab_right")) top.Turn(1);
         else if (Controls.JustPressed("detail") && !top.Typing)
             top.Detail();
+        else if (top is PauseSheet pause) pause.ReadShortcuts();
     }
 }
 
@@ -91,7 +92,8 @@ public abstract partial class Sheet : Control
     private PaperPanel paper = null!;
     private string? said;
     private bool refused;
-    private int kept = -1;
+    private int kept = -1, keptScroll;
+    private int layoutVersion;
 
     public Sheets Pile { get; set; } = null!;
     protected VBoxContainer Body { get; private set; } = null!;
@@ -242,10 +244,24 @@ public abstract partial class Sheet : Control
 
     protected void Hush() => said = null;
 
-    /// <summary>Another sheet goes on top. This one remembers where the focus was.</summary>
-    public void Cover()
+    protected int ScrollPosition => scroll.ScrollVertical;
+
+    protected async void RestoreScroll(int y)
     {
-        kept = GetViewport().GuiGetFocusOwner() is { } held ? Focusable(Body).ToList().IndexOf(held) : -1;
+        // Wrapped text can still be growing the scroll range during deferred layout.
+        // Applying the offset earlier clamps it to the page we just left.
+        var version = layoutVersion;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (IsInstanceValid(this) && IsVisibleInTree() && layoutVersion == version)
+            scroll.ScrollVertical = Math.Max(0, y);
+    }
+
+    /// <summary>Another sheet goes on top. This one remembers where the focus and scroll were.</summary>
+    public virtual void Cover()
+    {
+        var all = Focusable(Body).Concat(Focusable(Footer)).ToList();
+        kept = GetViewport().GuiGetFocusOwner() is { } held ? all.IndexOf(held) : -1;
+        keptScroll = scroll.ScrollVertical;
         Visible = false;
     }
 
@@ -258,12 +274,15 @@ public abstract partial class Sheet : Control
     private void Rebuild(bool keepFocus)
     {
         if (!IsInsideTree()) return;
+        layoutVersion++;
         var held = GetViewport().GuiGetFocusOwner();
-        var before = Focusable(Body).ToList();
+        var before = Focusable(Body).Concat(Focusable(Footer)).ToList();
         var place = held is null ? -1 : before.IndexOf(held);
+        var priorScroll = place >= 0 ? scroll.ScrollVertical : keptScroll;
         if (place < 0) place = kept;
-        if (!keepFocus) place = -1;
+        if (!keepFocus) (place, priorScroll) = (-1, 0);
         kept = -1;
+        keptScroll = 0;
         foreach (var old in Body.GetChildren())
         {
             Body.RemoveChild(old);
@@ -293,6 +312,16 @@ public abstract partial class Sheet : Control
         var next = place < 0 ? First(now) : now[Mathf.Clamp(place, 0, now.Count - 1)];
         next.GrabFocus();
         if (place < 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, 0);
+        else
+        {
+            var restoreY = priorScroll;
+            Callable.From(() =>
+            {
+                if (!IsInsideTree() || !IsInstanceValid(next)) return;
+                if (restoreY > 0) scroll.ScrollVertical = restoreY;
+                if (Body.IsAncestorOf(next)) scroll.EnsureControlVisible(next);
+            }).CallDeferred();
+        }
     }
 
     private void FitVertical()

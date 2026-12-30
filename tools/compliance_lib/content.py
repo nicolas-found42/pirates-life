@@ -5,6 +5,7 @@ import json
 import re
 import struct
 import subprocess
+from functools import partial
 from pathlib import Path
 
 import build_cache
@@ -502,7 +503,19 @@ def book_route(frames):
     }
 
 
-def visual(root: Path, output: Path):
+def visual_groups(root: Path, output: Path):
+    # The speech, market and journal flows read the same generated careers.
+    # Prepare them once before any readers start. Each group owns its saves.
+    simulation(root, output)
+    return (
+        partial(signup.visual, root, output, captures),
+        partial(market_news.visual, root, output, captures),
+        partial(speech.visual, root, output, captures),
+        partial(_menus, root, output),
+    )
+
+
+def _menus(root: Path, output: Path):
     services, cues = captures(
         root,
         output,
@@ -561,11 +574,6 @@ def visual(root: Path, output: Path):
     )
 
     saved = output / "content-runtime.career"
-    if not saved.exists():
-        simulation(root, output)
-    yield from speech.visual(root, output, captures)
-    yield from market_news.visual(root, output, captures)
-    yield from signup.visual(root, output, captures)
     log, _ = captures(
         root, output, "content-log", "2.2", "J@.65,focus.Log@1.3,Enter@1.75", (f"--open-file={saved}",)
     )
@@ -709,5 +717,21 @@ def observe(root: Path, output: Path):
     yield from journal_checks(runtime)
     yield from port_news_checks(runtime)
     yield from event_journal_checks(runtime)
+    orig = runtime["originalMechanics"]
+    yield check(
+        "SYT-026.content.original-mechanics",
+        None,
+        orig,
+        "Original mechanics encyclopedia articles cover operational limits for hideouts, protected savings, northers, currents, lost cities, prison/marooning, hostage rescue, and direct seamanship glossary terms.",
+        {k: True for k in orig},
+    )
+    smug = runtime["smugglingJournal"]
+    yield check(
+        "SYT-045.content.smuggling-journal",
+        None,
+        smug,
+        "Closed-harbour boatload smuggling is traceable in the ship's log across reload alongside autonomous Consignment.Smuggler dispatch support.",
+        {k: True for k in smug},
+    )
     yield from audio_checks(root)
     fixture(root, "formats.json", 145, "address")

@@ -251,7 +251,7 @@ internal static class RivalsLedger
     private const double ChartDays = Career.RivalChartSightingDays;
 
     public static IEnumerable<Rival> Known(Career career) => career.State.Rivals.Where(r => career.RivalIntel(r) is not null)
-        .OrderByDescending(r => career.RivalIntel(r)!.Day).ThenBy(r => career.Profile(r).Name, StringComparer.CurrentCulture);
+        .OrderByDescending(r => career.RivalIntel(r)!.Day).ThenBy(r => career.Profile(r).Name, StringComparer.OrdinalIgnoreCase);
 
     public static string SightingLine(Career career, Rival rival)
     {

@@ -1,8 +1,31 @@
 namespace OnTheAccount.Sim;
 
+public readonly record struct SafeRecoveryRequest(bool Active, bool LowCost);
+
 public static class WindowSizing
 {
+    public const int SafeWidth = 1280;
+    public const int SafeHeight = 720;
+
     public static bool IsExplicit(int width, int height) => width >= 800 && height >= 600;
+
+    /// <summary>Detects startup display-recovery switches (--safe-window, --safe-mode, /SAFEMODE).</summary>
+    public static SafeRecoveryRequest InspectRecoveryArgs(IEnumerable<string> args)
+    {
+        var active = false;
+        var lowCost = false;
+        foreach (var raw in args)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var trimmed = raw.Trim();
+            if (trimmed.Equals("--safe-window", StringComparison.OrdinalIgnoreCase))
+                active = true;
+            else if (trimmed.Equals("--safe-mode", StringComparison.OrdinalIgnoreCase) ||
+                     trimmed.Equals("/SAFEMODE", StringComparison.OrdinalIgnoreCase))
+                (active, lowCost) = (true, true);
+        }
+        return new SafeRecoveryRequest(active, lowCost);
+    }
 
     /// <summary>Fits a preferred window to a display's working area at its requested aspect ratio.</summary>
     public static (int Width, int Height) Fit(

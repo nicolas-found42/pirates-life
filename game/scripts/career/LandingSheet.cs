@@ -40,5 +40,6 @@ public partial class LandingSheet(CareerStage stage, TreasureHunt[] hunts, Cove?
                 Stage.PutIntoPort();
             });
         Choice("Stay at sea", Back);
+        Foot.Say("Arrows and Enter  choose      [back]  stay at sea", "D-pad and {A}  choose      {B}  stay at sea");
     }
 }

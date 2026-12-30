@@ -76,6 +76,9 @@ public static class Controls
         new("chart", ["M"], [JoyButton.Back], []),
         new("passage", ["H"], [JoyButton.Y], []),
         new("papers", ["J"], [JoyButton.DpadLeft], []),
+        new("logbook", ["F4"], [], []),
+        new("treasure", ["F5"], [], []),
+        new("encyclopedia", ["F8"], [], []),
         new("quest_log", ["F11"], [], []),
         new("quick_save", ["Shift+S"], [], []),
         new("quick_load", ["Shift+L"], [], []),
@@ -98,7 +101,9 @@ public static class Controls
         ("fire", "Fire", "sailing and fighting"), ("shot_round", "Load round shot", "fighting"), ("shot_chain", "Load chain shot", "fighting"), ("shot_grape", "Load grape shot", "fighting"),
         ("target", "Next ship", "sailing and fighting"), ("attack", "Go after her", "sailing"), ("port", "Put into port", "sailing and fighting"),
         ("passage", "Follow chart course", "sailing"),
-        ("chart", "Chart", "sailing and fighting"), ("papers", "Ship's papers", "sailing and fighting"), ("quest_log", "Quest log", "sailing"),
+        ("chart", "Chart", "sailing and fighting"), ("papers", "Ship's papers", "sailing and fighting"),
+        ("logbook", "Captain's log", "sailing"), ("treasure", "Active treasure", "sailing"),
+        ("encyclopedia", "Pirate-o-pedia", "sailing and fighting"), ("quest_log", "Quest log", "sailing"),
         ("quick_save", "Quick-save", "sailing"), ("quick_load", "Quick-load", "sailing"),
         ("fleet", "Fleet", "sailing and fighting"), ("rivals", "Rival captains", "sailing and fighting"), ("fort", "Harbour defences", "sailing"),
         ("colours", "Colours", "sailing and fighting"), ("chase_camera", "Chase camera", "sailing and fighting"),
@@ -155,32 +160,38 @@ public static class Controls
         Version++;
     }
 
+    private static string[] LayoutDefaults(Act act, bool compact) => compact ? act.Action switch
+    {
+        "logbook" => ["Shift+O"],
+        "treasure" => ["Shift+T"],
+        "encyclopedia" => ["Shift+P"],
+        "quest_log" => ["Shift+J"],
+        "port" => ["B"],
+        "shot_round" => ["R"],
+        "shot_chain" => ["C"],
+        "shot_grape" => ["G"],
+        _ => act.Keys,
+    } : act.Keys;
+
     private static string[] KeysFor(Act act, bool compact)
     {
         if (Options.Now.Controls.GetValueOrDefault(act.Action)?.Key is { } key && ParseKeyEvent(key) is not null) return [key];
-        return compact ? act.Action switch
-        {
-            "quest_log" => ["Shift+J"],
-            "port" => ["B"],
-            "shot_round" => ["R"],
-            "shot_chain" => ["C"],
-            "shot_grape" => ["G"],
-            _ => act.Keys,
-        } : act.Keys;
+        return LayoutDefaults(act, compact);
     }
 
     public static IEnumerable<string> KeyboardPreview(bool compact)
     {
-        foreach (var act in Map)
-        {
-            var keys = KeysFor(act, compact);
-            if (keys.SequenceEqual(KeysFor(act, !compact))) continue;
-            var label = Changeable.First(c => c.Action == act.Action).Title;
-            var others = Map.Where(a => Overlap(act.Action, a.Action) && KeysFor(a, compact).Intersect(keys).Any())
-                .Select(a => Changeable.First(c => c.Action == a.Action).Title).ToArray();
-            yield return $"{label}   ·   {string.Join(" / ", keys)}" +
-                (others.Length == 0 ? "" : $"   ·   shared with {string.Join(", ", others)}");
-        }
+        var entries = Changeable
+            .Select(c =>
+            {
+                var act = Map.First(a => a.Action == c.Action);
+                return new ControlLayoutEntry(c.Action, c.Title, c.When, LayoutDefaults(act, false), LayoutDefaults(act, true));
+            })
+            .ToArray();
+        var custom = Options.Now.Controls
+            .Where(kv => kv.Value.Key is { } key && ParseKeyEvent(key) is not null)
+            .ToDictionary(kv => kv.Key, kv => kv.Value.Key);
+        return ControlLayoutPreview.Build(compact, entries, custom).Select(line => line.Format());
     }
 
     private static bool Overlap(string a, string b)

@@ -36,7 +36,7 @@ public partial class SeaTrials : SeaStage
         sailing = instruments.Text(size: 17);
         sailing.VerticalAlignment = VerticalAlignment.Center;
         const string help = "[tab_left]  [tab_right]   Change ship\n[helm_port]  [helm_starboard]   Steer\n[sail_full]  [sail_reduced]   Set or reef sails\n[camera_left]  [camera_right]   Turn camera\n[camera_in]  [camera_out]   Zoom\n[back]   Menu";
-        Hud.Panel(Control.LayoutPreset.BottomRight).Hint(help, "[tab_left]  [tab_right]   Change ship\nLeft stick   Steer\nD-pad up / down   Set or reef sails\nRight stick   Camera and zoom\n[back]   Menu", 16);
+        Hud.Panel(Control.LayoutPreset.BottomRight).Hint(help, help, 16);
         Rig.Tilt = 26;
         Rig.Yaw = 55;
         Rig.DistanceLimits = new Vector2(45, 600);
@@ -56,7 +56,7 @@ public partial class SeaTrials : SeaStage
         Open(world, (key, "a8472c"));
         Rig.Distance = (float)type.Length * 2.6f + 22;
         Rig.FocusHeight = (float)type.Length * 0.26f;
-        progress.Text = $"Sea trials     {choice + 1} of {ships.Length}";
+        progress.Text = $"Sea trials  ·  Standalone rehearsal (never changes a career save)  ·  {choice + 1} of {ships.Length}";
         title.Text = type.Name;
         figures.Text = $"{type.Length:0} m long   •   {type.Draught} draught\n{type.Guns} guns   •   {type.Hold:0} tons   •   {type.MinCrew}–{type.Crew} crew";
     }

@@ -30,6 +30,13 @@ Choose your captain’s specialty and national ties when you start. Read the **C
 
 Choose **Treasure and legends** under **Contacts and leads** to compare a torn chart with the coast. Match a landmark, plot a course and press **Enter** when you reach it. Try matching a rival’s cache with just one fragment, or visit the other sellers to assemble the chart. Your first recovery from a regular or rival chart opens the four sea legends. Under **Hideout**, compare four coves and sail to the one you want to claim. Set aside 600 pesos of your own for the camp.
 
+## Platform and language support
+
+- **Supported release target:** macOS 13.0 or later on Apple Silicon (`arm64`), built and verified as a self-contained app bundle.
+- **Additional operating systems or architectures:** Not claimed or published as supported until they pass a clean-install and first-career verification on that target.
+- **Language coverage:** English only. The game pins invariant English formatting at startup so dates, numbers, menus and logs stay consistently in English even on non-English host profiles, with no partial or mixed-language UI.
+- **Safe display recovery:** If a display setting prevents reaching **Options**, launch with `-- --safe-window` (restores a 1280×720 window at ordinary text size) or `-- --safe-mode` (also enables the low-cost graphics preset).
+
 ## Set up (macOS, Apple Silicon)
 
 1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download).
@@ -70,7 +77,7 @@ tools/mac/verify "$HOME/Applications/On the Account.app"
 
 The arm64 bundle carries its own runtime, rules, illustrations and audio. It is signed locally. The verifier runs a muted session in a disposable directory, saves and quits, then opens a copy with an accented filename in a second process. Opening a `.career` document imports a private copy. You can also launch the executable in the bundle with `-- --open-file="/path/to/Captain.career"`.
 
-At sea, **Tab** chooses a target, **F** pursues and **Space** fires. **V** or the right shoulder changes camera. **I** or right-stick click toggles the figures. Press **F11** for the quest log, or **Shift+J** on the compact keyboard. Options includes a command keypad, control previews, a flag and sail fitting room and a reversible low-cost preset.
+At sea, **Tab** chooses a target, **F** pursues and **Space** fires. **V** or the right shoulder changes camera. **I** or right-stick click toggles the figures. Direct career-record shortcuts: **F4** for the captain’s log, **F5** for active treasures, **F8** for Pirate-o-pedia and **F11** for the quest log (**Shift+O**, **Shift+T**, **Shift+P** and **Shift+J** on the compact keyboard). Options includes a command keypad, full/compact control previews, a flag and sail fitting room and a reversible low-cost preset.
 
 ## Layout
 

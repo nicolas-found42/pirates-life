@@ -81,7 +81,8 @@ def measure(name, root, output, catalog, evidence=None):
     if name == "rendered":
         from concurrent.futures import ThreadPoolExecutor
         import subprocess
-        from content import visual
+        from functools import partial
+        from content import visual_groups
         from encounters import visual as encounters
         from presentation import visual as scenes
 
@@ -97,11 +98,16 @@ def measure(name, root, output, catalog, evidence=None):
         try:
             with TemporaryDirectory(dir=output, prefix="captures-") as td:
                 folder = Path(td)
-                tasks = (runner, visual, scenes, encounters)
-                workers = max(1, min(len(tasks), os.cpu_count() or 1))
-                with ThreadPoolExecutor(max_workers=workers) as pool:
-                    futures = [pool.submit(lambda fn=fn: list(fn(root, folder))) for fn in tasks]
-                    obs = [item for fut in futures for item in fut.result()]
+                # Keep dependent steps together (for example, seedling delivery
+                # and reload) while idle workers pick up independent captures.
+                tasks = (
+                    partial(runner, root, folder),
+                    *visual_groups(root, folder),
+                    partial(encounters, root, folder),
+                    partial(scenes, root, folder),
+                )
+                with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+                    obs = [item for group in pool.map(lambda fn: list(fn()), tasks) for item in group]
                 from footage import collect
 
                 frames = collect(folder, output, obs)

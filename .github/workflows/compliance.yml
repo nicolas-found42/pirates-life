@@ -80,6 +80,8 @@ jobs:
           echo "GODOT=$editor" >> "$GITHUB_ENV"
       - name: Check Godot shutdown with pending managed objects
         run: python3 tests/CaptureShutdown/verify.py
+      - name: Check Pause shortcuts, reading position and signup choices
+        run: python3 tests/SystemMenus/verify.py
       - name: Import, exercise real menus and capture frames
         env:
           COMPLIANCE_REVISION: ${{ github.sha }}

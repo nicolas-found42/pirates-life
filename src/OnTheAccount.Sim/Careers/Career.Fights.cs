@@ -348,7 +348,10 @@ public sealed partial class Career
         State.Deeds.Prizes++;
         State.Deeds.Plunder += gold;
         var place = Nearest(ship.Position);
-        Note(LogKind.Battle, $"You have taken the {vessel.Name} off {place}: {gold:0} pesos and {vessel.Laden:0} tons of cargo.");
+        var role = vessel.Dispatch is { Purpose: not Consignment.None } || IsSilverConvoyShip(vessel)
+            ? $" ({Purpose(vessel)})"
+            : "";
+        Note(LogKind.Battle, $"You have taken the {vessel.Name}{role} off {place}: {gold:0} pesos and {vessel.Laden:0} tons of cargo.");
         Offend(vessel, Rules.Data.Standing.Capture, $"You took the {vessel.Name} off {place}", stale: vessel.Spared);
         RescueFromMendoza(vessel, byPlayer: true);
         if (Concerning(vessel) is { Kind: Errand.Escort } promise) Fail(promise, $"You took the {vessel.Name} yourself", 3);

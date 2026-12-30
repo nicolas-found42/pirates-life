@@ -34,6 +34,8 @@ var result = new
     StoryJournal = StoryJournal(rules),
     PoliticalJournal = PoliticalJournal(rules),
     BattleJournal = BattleJournal(rules),
+    OriginalMechanics = OriginalMechanics(book),
+    SmugglingJournal = SmugglingJournal(rules),
 };
 File.WriteAllText(args[1], JsonSerializer.Serialize(result, new JsonSerializerOptions
 {
@@ -452,6 +454,54 @@ static object BattleJournal(CareerRules rules)
         HasEntry(career, afterCapture, LogKind.Battle, flagship, ship.Name, "largest prize");
 
     return new { Captured = captured, Offense = offense, Hunting = hunting, Encouragement = encouragement, Command = command };
+}
+
+static object OriginalMechanics(EncyclopediaBook book)
+{
+    bool HasWords(string id, params string[] words)
+    {
+        if (book.Find(id) is not { } article) return false;
+        var text = string.Join(" ", article.Paragraphs.Prepend(article.Summary));
+        return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
+    }
+
+    return new
+    {
+        Hideout = HasWords("term:hideout", "600", "4,000", "16 tons", "1–3", "undivided crew chest"),
+        ProtectedSavings = HasWords("term:protected-savings", "75%", "400-peso", "cannot pay", "Wealth fame"),
+        Northers = HasWords("weather:northers", "December", "February", "45%"),
+        Currents = HasWords("weather:currents", "Caribbean Current", "Yucatan Channel", "Florida Channel", "Panama"),
+        LostCities = HasWords("term:lost-cities", "150 pesos", "four pieces"),
+        PrisonMarooning = HasWords("term:prison-marooning", "ransom", "escape", "salvage"),
+        HostageRescue = HasWords("term:hostage-rescue", "Colonel Mendoza", "La Venganza"),
+        GlossaryDirect = new[] { "sea:anchor", "sea:fore", "sea:aft", "sea:abaft", "sea:bow", "sea:stern", "sea:port", "sea:starboard", "sea:windward", "sea:leeward" }
+            .All(id => book.Find(id) is { Paragraphs.Length: > 0 }),
+    };
+}
+
+static object SmugglingJournal(CareerRules rules)
+{
+    var career = NewAtSea(rules);
+    var closed = career.ActivePorts.First(port => career.RulerOf(port) == Nation.Spain && career.Town(port).Purse >= 500);
+    career.State.Standing[Nation.Spain] = rules.Data.Standing.Hostile - 10;
+    career.Company.Cargo[Good.Sugar] = 8;
+    career.Player.MoveTo(rules.Chart.Places[closed], 0, 0);
+    var before = career.Log.Count;
+    var lot = career.Boatload(Good.Sugar, 4);
+    var reply = lot is not null ? career.Smuggle(Good.Sugar, 4) : Reply.No("No boatload.");
+    var traced = reply.Done
+        ? HasEntry(career, before, LogKind.Trade, "ran", career.PlaceName(closed), "pesos")
+        : HasEntry(career, before, LogKind.Nation, "Customs seized", career.PlaceName(closed));
+    var reopened = Career.Load(rules, career.Save(), "Smuggling probe");
+    var hasAutonomousSmuggler = Enum.IsDefined(Consignment.Smuggler);
+    return new
+    {
+        ClosedHarbourRecognized = career.ClosedHarbour == closed,
+        BoatloadQuoted = lot is { Tons: > 0, Pesos: > 0 },
+        TraceableInLog = traced,
+        RoundTrip = career.Log.SequenceEqual(reopened.Log),
+        AutonomousSmugglerDispatchSupported = hasAutonomousSmuggler,
+    };
 }
 
 static Ship BringShipIntoView(Career career, Vessel vessel)

@@ -91,6 +91,7 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
             !before.Choices.Any(choice => choice.Key == key && choice.Closed is null)) return;
         var subscriber = Career.FacingSubscriber;
         var edge = Edge;
+        if (OnDeck) Stage.Learn("shore-boarding");
         Career.Choose(key);
         if (CueAfterChoice(key, before, edge) is { } cue) Sound.Play(cue, .62f);
         if (Career.Scene == scene)

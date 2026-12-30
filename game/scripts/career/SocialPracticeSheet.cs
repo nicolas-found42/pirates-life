@@ -30,6 +30,7 @@ public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile conta
             Write("“Let me finish introducing myself. When I set down the glass, tell them why you came.” The glass is still in their hand.", 20);
             Choice("Wait for the glass to come down", () => Answer(true, "You leave room for the introduction, then take up the conversation."));
             Choice("Step in with your story now", () => Answer(false, "Your first words land on top of theirs."));
+            Choice("Practise your answer to a confidence", () => Pile.Open(new ConfidencePracticeSheet(contact)));
         }
         else if (beat == 1)
         {
@@ -68,5 +69,31 @@ public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile conta
             feedback = note;
         }
         RefreshPage();
+    }
+}
+
+/// <summary>Repeat the contact's real choices without recording an answer or advancing the clock.</summary>
+public partial class ConfidencePracticeSheet(PartnerProfile contact) : Sheet
+{
+    private string? feedback;
+    protected override string Title => "Practise your answer";
+    protected override string Subtitle => contact.Name;
+    protected override string Picture => "scenes/tavern.jpg";
+
+    protected override void Fill()
+    {
+        Write(contact.Confidence, 18);
+        Write("There is no time limit. Try either reply as often as you like. Only your answer in the conversation counts.", 17, Ui.Faded);
+        if (feedback is not null) Write(feedback, 18, Ui.Green);
+        Choice(contact.KeepLabel, () => Preview("You keep the matter private. The people involved can settle it among themselves."));
+        Choice(contact.ShareLabel, () => Preview("You speak up. Others can now act on what you tell them."));
+        Choice("Return without answering", Back);
+        Foot.Say("Enter  try reply     Esc  return", "{A}  try reply     {B}  return");
+    }
+
+    private void Preview(string answer)
+    {
+        feedback = answer;
+        Refresh();
     }
 }

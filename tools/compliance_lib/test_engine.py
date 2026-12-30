@@ -143,6 +143,48 @@ class ComplianceTests(unittest.TestCase):
         self.assertIn("nearest", summary)
         self.assertIn("timeout waiting for fence", summary)
 
+    def test_render_groups_share_prepared_fixtures_and_fail_on_a_worker_error(self):
+        import threading
+
+        ready = threading.Event()
+        overlap = threading.Barrier(2, timeout=5)
+
+        def scene(name, concurrent=False):
+            def capture(root, output, *args):
+                self.assertTrue(ready.is_set())
+                if concurrent:
+                    overlap.wait()
+                yield name
+            return capture
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("subprocess.run"),
+            patch("os.cpu_count", return_value=2),
+            patch("content.simulation", side_effect=lambda *_: ready.set()) as setup,
+            patch("rendered.observe", scene("helm")),
+            patch("signup.visual", scene("signup", concurrent=True)),
+            patch("market_news.visual", scene("market", concurrent=True)),
+            patch("speech.visual", scene("speech")) as speech_capture,
+            patch("content._menus", scene("menus")),
+            patch("encounters.visual", scene("encounters")),
+            patch("presentation.visual", scene("presentation")),
+            patch("footage.collect", return_value={}) as collect,
+            patch.object(engine, "contract", return_value={}),
+        ):
+            observations, _ = engine.measure("rendered", ROOT, Path(tmp), self.catalog)
+            self.assertCountEqual(observations, ["helm", "signup", "market", "speech", "menus", "encounters", "presentation"])
+            setup.assert_called_once()
+            collect.assert_called_once()
+
+            def fail(*args):
+                yield from speech_capture(*args)
+                raise RuntimeError("speech capture failed at exit")
+
+            with patch("speech.visual", fail), self.assertRaisesRegex(RuntimeError, "failed at exit"):
+                engine.measure("rendered", ROOT, Path(tmp), self.catalog)
+            collect.assert_called_once()
+
     def test_every_rendered_check_has_current_frame_and_trace_links(self):
         from footage import SCENES, collect
 

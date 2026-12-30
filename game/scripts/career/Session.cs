@@ -45,6 +45,8 @@ public static class Session
     public static string? Save(Career career, string name)
     {
         if (!career.CanSave) return "You can't save in the middle of a fight or a scene.";
+        if (career.State.SingleSave && !string.Equals(name, AutomaticName(career), StringComparison.Ordinal))
+            return "This career keeps one save, which updates by itself.";
         try
         {
             career.AssignCareerRecord();
@@ -82,12 +84,7 @@ public static class Session
         return Career.Load(Rules, SaveFolder.ReadFile(path), Path.GetFileName(path));
     }
 
-    internal static string DocumentProblem(DataFileException error) => error.Field switch
-    {
-        "version" => $"The save version {error.Problem.TrimEnd('.')}.",
-        "(whole file)" when error.Problem.StartsWith("The original PC game", StringComparison.Ordinal) => error.Problem,
-        _ => "The document is damaged, unreadable, or is not an On the Account career.",
-    };
+    internal static string DocumentProblem(DataFileException error) => SaveFile.ExplainProblem(error);
 
     internal static void AdoptOpenedCareer(Career incoming)
     {
