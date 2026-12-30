@@ -28,7 +28,9 @@ public sealed partial class Career
 
     public IReadOnlyList<LostCity> LostCities => State.LostCities;
     public IEnumerable<LostCity> LostCityCourses => State.LostCities.Where(c => c.Complete && !c.Discovered);
-    public IEnumerable<LostCity> NearbyLostCities => State.LostCities.Where(city => city.Complete && AtLostCity(city));
+    public IEnumerable<LostCity> NearbyLostCities => State.LostCities.Where(city =>
+        city.Pieces.Count >= 2 && !city.Discovered &&
+        (AtLostCity(city) || CitySearchSites(city).Any(site => !city.SearchedApproaches.Contains(site) && AtCitySearchSite(site))));
 
     public KidnappingCase? ActiveKidnapping => State.Kidnapping is { Rescued: false } k ? k : null;
     public Vessel? MendozaVessel => ActiveKidnapping is { } k ? State.Vessels.Find(v => v.Id == k.VesselId) : null;
@@ -386,6 +388,7 @@ public sealed partial class Career
         BeginVoyage(vessel);
         k.FromPort = current;
         k.ToPort = next;
+        k.LeadGiven = true;
         Note(LogKind.Name, $"{MendozaName} sailed from {PlaceName(current)} for {PlaceName(next)}.");
     }
 

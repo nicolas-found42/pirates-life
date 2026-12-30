@@ -163,8 +163,9 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt, RivalCache
     private void DrawFragments(RivalCache stitched)
     {
         var assembled = stitched.Fragments.Count == 4;
+        var hasBearing = stitched.Fragments.Contains(3);
         var start = ToPage(reference);
-        if (assembled)
+        if (hasBearing)
         {
             var angle = Mathf.DegToRad((float)hunt.ShownBearing);
             DrawBearing(start, new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)), BearingInk);
@@ -280,7 +281,7 @@ public partial class TreasureSketch(Career career, TreasureHunt hunt, RivalCache
             CenteredText(((char)('A' + i)).ToString(), badge - new Vector2(0, 1), 15, colour, Ui.Heading);
         }
 
-        if (cache is null || cache.Fragments.Count == 4) DrawReference(start, 6);
+        if (cache is null || cache.Fragments.Contains(3)) DrawReference(start, 6);
     }
 
     private void DrawReference(Vector2 spot, float radius)

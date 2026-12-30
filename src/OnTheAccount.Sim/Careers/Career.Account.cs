@@ -37,7 +37,7 @@ public sealed partial class Career
             _ => "keys",
         };
         if (id == Subscriber.Insurer && hunt.Attempts > 0)
-            return WherePellowWaits(AccessibleAccountPort(port));
+            return WherePellowWaits(PellowBasePort());
         if (id != Subscriber.Paymaster) return AccessibleAccountPort(port);
         port = AccessibleAccountPort(port);
         if (PayShip is { } ship) return IsPort(ship.To) ? ship.To : ship.From;
@@ -59,7 +59,7 @@ public sealed partial class Career
         var place = PlaceName(AccountDestination(id)!);
         if (!hunt.Witness) return $"Question the witness at {place}.";
         var moved = hunt.WhereaboutsBought && id == Subscriber.Insurer
-            ? $"The itinerary lists {string.Join(", ", PellowRoute(Rules.Data.Subscribers[id].Harbour).Select(PlaceName))}. Allow 15 days between moves after a missed confrontation. "
+            ? $"The itinerary lists {string.Join(", ", PellowRoute(PellowBasePort()).Select(PlaceName))}. Allow 15 days between moves after a missed confrontation. "
             : Book.Fled == id ? "Fled after another Subscriber fell. " : "";
         return moved + (id switch
         {
@@ -156,7 +156,7 @@ public sealed partial class Career
 
         if (id == Subscriber.Signature && Book.FinalApproach is null)
         {
-            actions.Add(new("front", "Wait for the gate watch to change", "Costs two days. You keep all your stores.", Closed: blocked));
+            actions.Add(new("front", "Wait for the gate watch to change", "Costs two days and no pesos. You keep your purse and stores.", Closed: blocked));
             actions.Add(new("landing", "Buy a boatman’s passage past the guard · 120 pesos", "Costs half a day and 120 pesos. You approach through the service landing.",
                 Closed: blocked ?? (Purse < 120 ? "The boatman insists on payment up front." : null)));
         }
@@ -248,9 +248,44 @@ public sealed partial class Career
             yield return $"The pension's remittance names a holding house in {PlaceName(refuge)}. The agent sends it by boat to the service landing.";
     }
 
+    private string PellowBasePort() => AccessibleAccountPort(
+        Book.Fled == Subscriber.Insurer ? "barbados" : Rules.Data.Subscribers[Subscriber.Insurer].Harbour);
+
     private string[] PellowRoute(string harbour) => new[] { harbour, "antigua", "barbados" }.Distinct().Where(IsActivePort).ToArray();
     public IEnumerable<string> AccountWitnessOutcomes => Book.Hunts
         .Where(x => x.Value.WitnessSafeguarded).Select(x => WitnessOutcome(x.Key));
+
+    public IEnumerable<string> AccountUnresolvedWitnessOutcomes
+    {
+        get
+        {
+            if (!Investigating) yield break;
+            foreach (var id in new[] { Subscriber.Insurer, Subscriber.Banker })
+            {
+                if (!Book.Hunts.TryGetValue(id, out var hunt) || hunt.WitnessSafeguarded) continue;
+                yield return id == Subscriber.Insurer
+                    ? hunt.Witness
+                        ? "Mara Bell, the insurer’s clerk, was left without safe keeping for her signed copy of the receipt."
+                        : $"The insurer’s witness at {PlaceName(AccessibleAccountPort(Rules.Data.Subscribers[id].Source))} was never questioned or brought to safe keeping."
+                    : hunt.Witness
+                        ? "The counting-house lookout was left on the quay without safe passage back to his family."
+                        : $"The counting-house lookout at {PlaceName(AccessibleAccountPort(Rules.Data.Subscribers[id].Source))} was never questioned or helped off the quay.";
+            }
+        }
+    }
+
+    public string? AccountDossierSummary => !Investigating ? null
+        : "Good Intent dossiers: " + string.Join(", ", Signatories.Select(id =>
+            $"{SubscriberName(id)} ({DossierOutcomeLabel(Book.Hunts[id])})")) + ".";
+
+    private static string DossierOutcomeLabel(SubscriberHunt hunt) => hunt.Verdict switch
+    {
+        SubscriberVerdict.Expose => "exposed",
+        SubscriberVerdict.Blackmail => "blackmailed",
+        SubscriberVerdict.Settle => "settled",
+        _ when hunt.Attempts >= 2 => "escaped twice — case closed",
+        _ => "unfinished",
+    };
 
     private static string WitnessOutcome(Subscriber id) => id == Subscriber.Insurer
         ? "Mara Bell, the clerk who copied the return receipt, went into safe keeping with her signed copy."

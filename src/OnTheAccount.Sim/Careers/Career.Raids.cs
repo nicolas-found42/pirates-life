@@ -26,6 +26,7 @@ public sealed partial class Career
         CoveDefences.Exposure = 0;
         CoveDefences.Raid = null;
         CoveDefences.RaidRest = 0;
+        CoveDefences.LastRaidOutcome = null;
     }
 
     public string? HideoutGuardRefusal(Prize prize)
@@ -124,7 +125,7 @@ public sealed partial class Career
         ? 8 + 3 * cove.Shelter + 24 * CoveDefences.Battery + HideoutGuards.Sum(StationedMight)
         : 0;
 
-    private double HereDefence => HideoutDefence + (.55 * Player.FightingCrew + 1.8 * Player.Guns) * Player.Hull
+    public double HereDefence => HideoutDefence + (.55 * Player.FightingCrew + 1.8 * Player.Guns) * Player.Hull
         + State.Prizes.Where(p => Skipper(p) is not null).Sum(StationedMight);
 
     public IReadOnlyList<string> HideoutLookout()
@@ -201,6 +202,7 @@ public sealed partial class Career
             : $"{attacker.Name}'s boat crews broke through at {HomeCove!.Name}. {RaidDamage()}";
         HurtAttacker(attacker, held ? .18 : .06);
         var text = withdrawal + outcome;
+        home.LastRaidOutcome = $"{Date:d MMM yyyy} · {text}";
         Note(LogKind.Battle, text, $"Defence {strength:0.#} against raid strength {raid.Strength:0.#}.");
         return text;
     }
@@ -262,7 +264,8 @@ public sealed partial class Career
         var home = CoveDefences;
         if (!double.IsFinite(home.Exposure) || home.Exposure is < 0 or > 100 ||
             !double.IsFinite(home.RaidRest) || home.RaidRest < 0 ||
-            HomeCove is null && (home.Guards.Count != 0 || home.Exposure > 0 || home.Raid is not null) ||
+            HomeCove is null && (home.Guards.Count != 0 || home.Exposure > 0 || home.Raid is not null || home.LastRaidOutcome is not null) ||
+            home.LastRaidOutcome is not null && string.IsNullOrWhiteSpace(home.LastRaidOutcome) ||
             home.Guards.Any(g => Skipper(g) is null || PrizeCrew(g) < Rules.Ships[g.Kind].MinCrew) ||
             home.Raid is { } raid && (raid.Vessel < 1 || string.IsNullOrWhiteSpace(raid.Attacker) ||
                 !double.IsFinite(raid.Due) || raid.Due < 0 || !double.IsFinite(raid.Strength) || raid.Strength < 1))

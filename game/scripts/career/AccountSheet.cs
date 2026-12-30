@@ -122,7 +122,10 @@ public partial class AccountSheet(CareerStage stage, Subscriber? opened = null) 
     {
         var hunt = Book.Hunts[id];
         var profile = Career.Rules.Data.Subscribers[id];
-        Write(Career.AccountLead(id), 20, hunt.Verdict is not null ? Ui.Green : Ui.Ink);
+        var closed = hunt.Attempts >= 2 && hunt.Verdict is null;
+        Write(Career.AccountLead(id), 20, hunt.Verdict is not null ? Ui.Green : closed ? Ui.Red : Ui.Ink);
+        if (closed)
+            Write("This dossier is closed. Your ship and the rest of the inquiry remain open.", 17, Ui.Faded);
         if (id == Subscriber.Signature && !Book.Identified)
         {
             foreach (var (other, record) in Book.Hunts.Where(p => p.Value.Verdict is not null))

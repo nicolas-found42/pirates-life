@@ -260,7 +260,9 @@ public sealed partial class Career
             items.Add(new AchievementRecap(
                 "Lost Cities",
                 city.Name,
-                $"Assembled all four local-informant map pieces and uncovered {city.Name} at {PlaceName(city.Mark)} for {city.Reward:N0} pesos.",
+                city.Pieces.Count == LostCityPieceCount
+                    ? $"Assembled all four local-informant map pieces and uncovered {city.Name} at {PlaceName(city.Mark)} for {city.Reward:N0} pesos."
+                    : $"Followed {city.Pieces.Count} local-informant map pieces and uncovered {city.Name} at {PlaceName(city.Mark)} for {city.Reward:N0} pesos.",
                 ReportDay(city.DiscoveredDay),
                 ceremony?.Id));
         }
@@ -344,6 +346,8 @@ public sealed partial class Career
             accountLine,
         };
         lines.AddRange(AccountWitnessOutcomes);
+        if (AccountDossierSummary is { } dossiers) lines.Add(dossiers);
+        lines.AddRange(AccountUnresolvedWitnessOutcomes);
         if (proceeds >= 1)
             lines.Add(ashore ? $"Your final share came to {share:N0} pesos."
                 : $"Your share of the company’s gold came to {share:N0} pesos. At sea, cargo and ships went unsold.");

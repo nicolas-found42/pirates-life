@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 43 new QuestAudit179To187Tests, and tools/compliance check --fast with 0 regressions closing COM-102 and QST-058.",
+  "files": [
+    "commerce.json",
+    "fixtures.json"
+  ],
+  "issue": 179,
+  "reason": "Close unmeasured COM-102 and QST-058 with deterministic CommerceCompliance probes and resolve quest, relationship, hideout, and equipment audit issues #179-#187."
+}
