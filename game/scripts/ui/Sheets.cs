@@ -91,7 +91,7 @@ public abstract partial class Sheet : Control
     private PaperPanel paper = null!;
     private string? said;
     private bool refused;
-    private int kept = -1;
+    private int kept = -1, keptScroll;
 
     public Sheets Pile { get; set; } = null!;
     protected VBoxContainer Body { get; private set; } = null!;
@@ -242,10 +242,19 @@ public abstract partial class Sheet : Control
 
     protected void Hush() => said = null;
 
-    /// <summary>Another sheet goes on top. This one remembers where the focus was.</summary>
-    public void Cover()
+    protected int ScrollPosition => scroll.ScrollVertical;
+
+    protected void RestoreScroll(int y) => Callable.From(() =>
     {
-        kept = GetViewport().GuiGetFocusOwner() is { } held ? Focusable(Body).ToList().IndexOf(held) : -1;
+        if (IsInsideTree()) scroll.ScrollVertical = Math.Max(0, y);
+    }).CallDeferred();
+
+    /// <summary>Another sheet goes on top. This one remembers where the focus and scroll were.</summary>
+    public virtual void Cover()
+    {
+        var all = Focusable(Body).Concat(Focusable(Footer)).ToList();
+        kept = GetViewport().GuiGetFocusOwner() is { } held ? all.IndexOf(held) : -1;
+        keptScroll = scroll.ScrollVertical;
         Visible = false;
     }
 
@@ -259,11 +268,13 @@ public abstract partial class Sheet : Control
     {
         if (!IsInsideTree()) return;
         var held = GetViewport().GuiGetFocusOwner();
-        var before = Focusable(Body).ToList();
+        var before = Focusable(Body).Concat(Focusable(Footer)).ToList();
         var place = held is null ? -1 : before.IndexOf(held);
+        var priorScroll = place >= 0 ? scroll.ScrollVertical : keptScroll;
         if (place < 0) place = kept;
-        if (!keepFocus) place = -1;
+        if (!keepFocus) (place, priorScroll) = (-1, 0);
         kept = -1;
+        keptScroll = 0;
         foreach (var old in Body.GetChildren())
         {
             Body.RemoveChild(old);
@@ -293,6 +304,16 @@ public abstract partial class Sheet : Control
         var next = place < 0 ? First(now) : now[Mathf.Clamp(place, 0, now.Count - 1)];
         next.GrabFocus();
         if (place < 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, 0);
+        else
+        {
+            var restoreY = priorScroll;
+            Callable.From(() =>
+            {
+                if (!IsInsideTree() || !IsInstanceValid(next)) return;
+                if (restoreY > 0) scroll.ScrollVertical = restoreY;
+                if (Body.IsAncestorOf(next)) scroll.EnsureControlVisible(next);
+            }).CallDeferred();
+        }
     }
 
     private void FitVertical()

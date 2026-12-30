@@ -39,7 +39,7 @@ public partial class PauseSheet(CareerStage stage) : CareerSheet(stage)
         {
             if (Stage.Quit() is { } problem) Say(Reply.No(problem));
         });
-        Foot.Say("Esc  go on", "{B}  go on");
+        Foot.Say("[logbook] log   [treasure] treasure   [encyclopedia] encyclopedia   [quest_log] quests   Esc  go on", "{B}  go on");
     }
 }
 
@@ -48,18 +48,22 @@ public partial class SavesSheet : Sheet
     private string? doubted, damaged;
 
     protected override string Title => "Saved careers";
+    protected override string Subtitle => "Autosaves record your port calls, before-battle checkpoints and post-battle progress; manual and quick-saves keep separate slots. Earlier backups remain recoverable if a latest record cannot open.";
     protected override (float Left, float Right) Place => (0.25f, 0.75f);
+
+    private static string HarbourLabel(string key) =>
+        Session.Rules.Chart.Map.Harbours.TryGetValue(key, out var harbour) ? harbour.Name : key;
 
     protected override void Fill()
     {
         var all = Session.Saves.All;
         if (all.Count == 0) Write("There are none yet.", 18, Ui.Faded);
         if (damaged is { } broken)
-            Choice($"Recover the earlier {broken}\n{Session.Saves.Describe(broken, Session.Rules.Data.Start.Year, previous: true)}", () => Open(broken, previous: true));
+            Choice($"Recover the earlier {broken}\n{Session.Saves.DescribeProgress(broken, Session.Rules.Data.Start.Year, previous: true, HarbourLabel)}", () => Open(broken, previous: true));
         foreach (var save in all)
         {
             var row = Row();
-            var button = row.Button($"{save.Name}\n{Session.Saves.Describe(save.Name, Session.Rules.Data.Start.Year)} · {save.Written:HH:mm}", () => Open(save.Name, previous: false), 19);
+            var button = row.Button($"{save.Name}\n{Session.Saves.DescribeProgress(save.Name, Session.Rules.Data.Start.Year, previous: false, HarbourLabel)} · {save.Written:HH:mm}", () => Open(save.Name, previous: false), 19);
             button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             row.Button(doubted == save.Name ? "Press again" : "Delete", () =>
@@ -85,7 +89,7 @@ public partial class SavesSheet : Sheet
         {
             damaged = !previous && Session.Saves.All.Any(s => s.Name == name && s.HasPrevious) ? name : null;
             GD.PushWarning(e.Message);
-            Say(Reply.No($"{name} can't be opened: {(e.Problem.Contains("newer version") ? "it comes from a newer version of the game" : "the file is damaged")}. {(damaged is null ? "Nothing else was touched." : "The save before it is still there.")}"));
+            Say(Reply.No($"{name} could not be opened. {Session.DocumentProblem(e)} {(damaged is null ? "Nothing else was touched." : "An earlier backup of this slot is ready to recover above.")}"));
         }
     }
 }
@@ -95,7 +99,7 @@ public partial class PrototypesSheet : Sheet
     private bool sure;
 
     protected override string Title => "Stage 0 prototypes";
-    protected override string Subtitle => "The four small games that came first, with their tuning sliders. What you set there also applies to a career.";
+    protected override string Subtitle => "Standalone sailing, gunnery and boarding rehearsals — never creates or alters a career save. Tuning slider adjustments carry over only if you save them.";
     protected override (float Left, float Right) Place => (0.28f, 0.72f);
 
     protected override void Fill()
@@ -190,12 +194,11 @@ public partial class OptionsSheet(string hull = "sloop") : Sheet
         Set($"Flags: {(now.ClearFlags ? "easy to tell apart" : "ordinary")}", "Colours that everyone can tell apart, and bolder patterns", o => o.ClearFlags = !o.ClearFlags);
         Set($"Camera: {(now.CalmCamera ? "calm" : "lively")}", "Calm means no shaking, no lightning flashes and slower moves", o => o.CalmCamera = !o.CalmCamera);
         Set($"Figures: {(now.Figures ? "shown" : "hidden")}", "The numbers behind prices, odds, morale and opinions", o => o.Figures = !o.Figures);
-        Set($"First voyage prompts: {(now.Teaching ? "on" : "off")}", "One idea at a time, each gone once you have used it", o =>
+        Set($"First voyage prompts: {(now.Teaching ? "on" : "off")}", "In-career coaching once per activity; switching off and back on preserves completed lessons", o =>
         {
             o.Teaching = !o.Teaching;
-            if (o.Teaching) o.Learnt.Clear();
         });
-        Choice("Replay first-voyage lessons", () =>
+        Choice("Replay first-voyage lessons\nClears completed in-career lessons so they appear again; standalone rehearsals remain under Try a ship", () =>
         {
             Options.Change(o =>
             {
@@ -204,6 +207,7 @@ public partial class OptionsSheet(string hull = "sloop") : Sheet
             });
             Refresh();
         });
+        Write("Language: English only (this build displays complete English regardless of host system locale).", 17, Ui.Faded);
         var customSummary = now.CustomFlagPath is not null || now.CustomSailPath is not null ? "Custom artwork active" : "Import PNG, TGA, DDS, JPG or WebP images";
         Choice($"Custom flag & sail artwork\n{customSummary}", () => Pile.Open(new CustomArtSheet(hull)));
         Choice("Controls\nChange any key or button (including Shift shortcuts)", () => Pile.Open(new ControlsSheet()));
@@ -274,8 +278,12 @@ public partial class ControlsSheet : Sheet
     {
         var compact = Options.Now.CompactKeyboard;
         Section(compact ? "Compact keyboard" : "Full keyboard");
-        Write("Full uses F11 for the journal and Enter to land. Compact puts these on Shift+J and B, with R, C and G for ammunition. Your own bindings take priority.", 17);
-        Choice($"Preview {(compact ? "full" : "compact")} keyboard", () => Pile.Open(new LayoutSheet(!compact)));
+        Write("Full uses F4 (Log), F5 (Treasure), F8 (Pirate-o-pedia), F11 (Quest log) and Enter to land. Compact puts these on Shift+O, Shift+T, Shift+P, Shift+J and B, with R, C and G for ammunition. Your own bindings take priority.", 17);
+        var layoutRow = Row(8);
+        var fullBtn = layoutRow.Button(compact ? "Preview full keyboard" : "Preview full keyboard (active)", () => Pile.Open(new LayoutSheet(false)), 18);
+        fullBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var compactBtn = layoutRow.Button(compact ? "Preview compact keyboard (active)" : "Preview compact keyboard", () => Pile.Open(new LayoutSheet(true)), 18);
+        compactBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foreach (var (action, title, when) in Controls.Changeable)
         {
             var row = Row();
@@ -350,18 +358,19 @@ public partial class CreditsSheet : Sheet
 internal partial class LayoutSheet(bool compact) : Sheet
 {
     protected override string Title => compact ? "Compact keyboard" : "Full keyboard";
-    protected override string Subtitle => "Only these defaults change. Your custom keys and controller stay as they are.";
+    protected override string Subtitle => "Effective keys under this layout, including any custom bindings. Reset controls to restore layout defaults.";
 
     protected override void Fill()
     {
         var changes = Controls.KeyboardPreview(compact).ToArray();
         foreach (var change in changes) Write(change, 18);
-        if (changes.Length == 0) Write("Your own bindings already cover these keys.", 18);
+        if (changes.Length == 0) Write("No layout differences or custom overrides.", 18);
         Choice("Apply this layout", () =>
         {
             Controls.UseKeyboard(compact);
             Back();
         });
         Choice("Cancel", Back);
+        Foot.Say("Esc  cancel", "{B}  cancel");
     }
 }

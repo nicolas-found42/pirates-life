@@ -48,6 +48,7 @@ public partial class BoardingScene : Control
 
         var top = new VBoxContainer();
         this.Panel(LayoutPreset.TopRight).AddChild(top);
+        top.Text("Standalone boarding rehearsal · never changes a career save", 14, Ui.Faded);
         title = top.Text(size: 24);
         tally = top.Text(size: 18);
         clock = top.Text(size: 16, colour: Ui.Faded);

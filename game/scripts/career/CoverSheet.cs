@@ -29,6 +29,7 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
 
     private void FillApproach()
     {
+        Coach("cover", "Pick a disguise, crossing time and route to slip into a closed harbour. Compare recognition risk before committing, or stay at sea.");
         Write(Career.HarbourTerms(harbour), 19);
         if (Career.ClosedHarbour is not null)
         {
@@ -95,6 +96,7 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
 
     private void Enter(ShoreCover picked, ShoreBribe bribe)
     {
+        Stage.Learn("shore-cover");
         var entry = Career.EnterUnderCover(picked, watch, bribe, passage);
         if (Career.ArrestAshore is not null) Say(entry, "watch_alarm", "watch_alarm");
         else Say(entry, "sail_reef");

@@ -166,7 +166,7 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
                 else Act(contact, source.Key);
             }, source.Closed);
         if (Career.CanRehearseWith(contact))
-            Choice("Practise an introduction together\nAn optional conversation rehearsal. Finishing it takes six hours.",
+            Choice("Practise an introduction together\nOptional untimed in-career rehearsal with this contact · finishing takes six hours.",
                 () => Pile.Open(new SocialPracticeSheet(Stage, contact)));
         if (status == Relationship.Married && Career.WeddingCeremony is { } wedding && wedding.PartnerId == contact.Id)
             Choice("Replay wedding ceremony\nRevisit your vows and officiant’s blessing",
@@ -197,6 +197,7 @@ public partial class PartnerSheet(CareerStage stage, PartnerProfile? initial = n
     private void Act(PartnerProfile profile, string key)
     {
         confirm = null;
+        Stage.Learn("shore-courtship");
         var reply = Career.ChoosePartner(profile, key);
         if (reply.Done && key == "marry" && Career.LatestCeremony is { Kind: CeremonyKind.Wedding } wedding)
         {

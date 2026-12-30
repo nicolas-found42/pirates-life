@@ -27,6 +27,7 @@ public partial class ShoreWalkSheet(CareerStage stage) : CareerSheet(stage)
                 }, Career.CannotSendScouts(offset));
             }
             Choice("Stay with the ship", Back);
+            Foot.Say("Arrows and Enter  choose a landing      [back]  return", "D-pad and {A}  choose a landing      {B}  return");
             return;
         }
 

@@ -12,6 +12,17 @@ public partial class TreasureSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
+        var activeCharts = Career.State.Treasures.Where(h => !h.Solved && Career.HasChart(h)).ToArray();
+        if (activeCharts.Length == 0)
+            Write("Active treasure: none yet. Buy a pilot’s copy in port to start a treasure chart.", 18, Ui.Faded);
+        else
+        {
+            var matched = activeCharts.Where(h => h.Matched).ToArray();
+            var summary = matched.Length > 0
+                ? string.Join(", ", matched.Select(h => $"{h.Title} ({Career.PlaceName(h.Mark)})"))
+                : $"{activeCharts.Length} torn {(activeCharts.Length == 1 ? "chart" : "charts")} waiting to be matched to the coast";
+            Write($"Active treasure: {summary}.", 18, Ui.Green);
+        }
         Write("Match each torn chart to the coast. Follow the course to its anchorage, then send a party ashore or lower the diving boat.", 18);
         Rule();
         foreach (var hunt in Career.State.Treasures.Where(h => h.Legend < 0))

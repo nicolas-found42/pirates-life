@@ -252,6 +252,9 @@ public partial class CareerStage(Career career) : SeaStage
             return;
         }
         if (Controls.JustPressed("back")) Sheets.Open(new PauseSheet(this));
+        else if (Controls.JustPressed("logbook")) Sheets.Open(PapersSheet.Logbook(this));
+        else if (Controls.JustPressed("treasure")) Sheets.Open(new TreasureSheet(this));
+        else if (Controls.JustPressed("encyclopedia")) Sheets.Open(new EncyclopediaSheet(career: career));
         else if (Controls.JustPressed("quest_log")) Sheets.Open(new QuestLogSheet(this));
         else if (Controls.JustPressed("chase_camera")) ToggleChaseCamera();
         else if (Controls.JustPressed("chart")) Sheets.Open(new ChartSheet(this));
@@ -341,7 +344,7 @@ public partial class CareerStage(Career career) : SeaStage
             if (Session.QuickLoad(career) is not { } loaded)
             {
                 Sound.Play("ui_refuse", 0.7f);
-                hud?.Tell("No quick-save recorded yet (Shift+S to save)", 2);
+                hud?.Tell($"No quick-save recorded yet ({Controls.KeyName("quick_save")} to save)", 2);
                 return;
             }
             Sound.Play("page", 0.7f);

@@ -13,12 +13,11 @@ public partial class CustomArtSheet(string hull) : Sheet
     protected override string Subtitle => "Try both designs before fitting them. Only your personal ensign changes.";
     protected override (float Left, float Right) Place => (0.16f, 0.84f);
 
-    private string? Problem(Texture2D? flagArt, Texture2D? sailArt)
-    {
-        var bad = flagArt is null ? flag : null;
-        if (bad is null && sailArt is null) bad = sail;
-        return bad is null ? null : $"Cannot read {Path.GetFileName(bad)}. Replace the file or choose another image.";
-    }
+    private string? Problem(Texture2D? flagArt, Texture2D? sailArt) =>
+        CustomArtStaging.ValidatePair(flag, sail, path =>
+            string.Equals(path, flag, StringComparison.Ordinal) ? flagArt is not null
+            : string.Equals(path, sail, StringComparison.Ordinal) ? sailArt is not null
+            : Flags.ReadTexture(path) is not null);
 
     protected override void Fill()
     {

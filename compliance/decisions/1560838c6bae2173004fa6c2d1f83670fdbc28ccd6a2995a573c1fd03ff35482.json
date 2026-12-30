@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 22 new SystemsAudit233To241Tests, and tools/compliance check --fast with 0 regressions upgrading 6 SYT-022 glossary articles to direct and closing SYT-026 and SYT-045.",
+  "files": [
+    "content.json",
+    "fixtures.json"
+  ],
+  "issue": 233,
+  "reason": "Add 10 direct Seamanship glossary articles (207 -> 217), wire deterministic ContentCompliance probes for SYT-026 and SYT-045, and resolve systems audit issues #233-#241."
+}

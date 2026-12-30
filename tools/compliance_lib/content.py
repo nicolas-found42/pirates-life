@@ -709,5 +709,21 @@ def observe(root: Path, output: Path):
     yield from journal_checks(runtime)
     yield from port_news_checks(runtime)
     yield from event_journal_checks(runtime)
+    orig = runtime["originalMechanics"]
+    yield check(
+        "SYT-026.content.original-mechanics",
+        None,
+        orig,
+        "Original mechanics encyclopedia articles cover operational limits for hideouts, protected savings, northers, currents, lost cities, prison/marooning, hostage rescue, and direct seamanship glossary terms.",
+        {k: True for k in orig},
+    )
+    smug = runtime["smugglingJournal"]
+    yield check(
+        "SYT-045.content.smuggling-journal",
+        None,
+        smug,
+        "Closed-harbour boatload smuggling is traceable in the ship's log across reload alongside autonomous Consignment.Smuggler dispatch support.",
+        {k: True for k in smug},
+    )
     yield from audio_checks(root)
     fixture(root, "formats.json", 145, "address")

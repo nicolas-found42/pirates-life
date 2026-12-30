@@ -13,8 +13,15 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
     private ScrollContainer ArticleScroll => (ScrollContainer)Body.GetParent().GetParent();
     private string? activeCategory;
     private string? currentId = initialArticleId;
+    private string searchQuery = "";
+    private LineEdit? searchBox;
+    private Button? clearSearchBtn;
+    private Label? listHeader;
+    private VBoxContainer? articleListBox;
 
     private EncyclopediaArticle? Current => currentId is null ? null : Book.Find(currentId);
+
+    public override bool Typing => searchBox is not null && GodotObject.IsInstanceValid(searchBox) && searchBox.HasFocus();
 
     protected override string Picture => "scenes/chart_paper.jpg";
     protected override string Title => Current?.Title ?? "Pirate-o-pedia";
@@ -26,6 +33,10 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
 
     protected override void Fill()
     {
+        searchBox = null;
+        clearSearchBtn = null;
+        listHeader = null;
+        articleListBox = null;
         if (Current is { } article)
         {
             if (article.Picture is { } pic && Art.Illustration(pic) is { } illustration)
@@ -65,11 +76,18 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
                 {
                     Write($"{career.ReportDate(report):d MMM yyyy} · {report.Source}{(career.Stale(report) ? " · old report" : "")}", 17, Ui.Faded);
                     Write($"{report.Governor} · {report.Population:N0} people · {report.Garrison:N0} in garrison", 17);
+                    if (!string.IsNullOrWhiteSpace(report.Event))
+                        Write($"Latest news · {report.Event}", 17, Ui.Soft);
                     if (report.Prices.TryGetValue(Good.Provisions, out var food))
                         Write($"Provisions quoted at {(report.Approximate ? "about " : "")}{food:N0} pesos per ton.", 17);
                 }
                 else
                     Write("Call at the port or read the dated news for its latest governor, population and prices. The entry below describes the starting port.", 17);
+                var town = career.Rules.Data.Towns[key];
+                var services = town.Independent ? "Chief or community leader, local trade and news."
+                    : town.Haven ? $"Tavern, merchant{(town.Yard > 0 ? ", shipwright" : "")} and pirate lookout."
+                    : $"Governor, tavern, merchant{(town.Yard > 0 ? " and shipwright" : "")}.";
+                Write($"Port services · {services}", 16, Ui.Faded);
                 Section("Starting port");
             }
             if (career is not null && article.Id.StartsWith("nation:", StringComparison.Ordinal)
@@ -119,6 +137,11 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
             return;
         }
 
+        searchBox = null;
+        clearSearchBtn = null;
+        listHeader = null;
+        articleListBox = null;
+
         Section("Categories");
         var catRow1 = Row(6);
         var row1Btns = new List<Button> { AddCategoryButton(catRow1, null, "All") };
@@ -138,14 +161,75 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
             LinkHorizontal(buttons);
         }
 
-        var list = activeCategory is null ? Book.All : Book.InCategory(activeCategory).ToArray();
-        Section(activeCategory is null ? $"All articles ({list.Count})" : $"{activeCategory} ({list.Count})");
-        foreach (var entry in list)
-            Choice($"{entry.Title}{(activeCategory is null ? $"  ·  {entry.Category}" : "")}\n{entry.Summary}", () => OpenArticle(entry.Id));
+        var searchRow = Row(8);
+        searchRow.Text("Find:", 17, Ui.Faded);
+        searchBox = new LineEdit
+        {
+            Text = searchQuery,
+            PlaceholderText = "Search terms, ships, ports or rules…",
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(0, 36),
+        };
+        searchBox.AddThemeFontSizeOverride("font_size", Ui.Points(18));
+        Ui.StyleInput(searchBox);
+        searchRow.AddChild(searchBox);
+        clearSearchBtn = searchRow.Button("Clear", () =>
+        {
+            searchQuery = "";
+            if (searchBox is not null) searchBox.Text = "";
+            PopulateArticles();
+        }, 16);
+        clearSearchBtn.Visible = !string.IsNullOrWhiteSpace(searchQuery);
+        searchBox.TextChanged += text =>
+        {
+            searchQuery = text;
+            PopulateArticles();
+        };
+        searchBox.TextSubmitted += _ =>
+        {
+            var match = Book.Search(searchQuery, activeCategory).FirstOrDefault();
+            if (match is not null) OpenArticle(match.Id);
+        };
+
+        listHeader = Write("", 16, Ui.Red);
+        listHeader.AddThemeFontOverride("font", Ui.SmallCaps);
+        articleListBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        articleListBox.AddThemeConstantOverride("separation", 1);
+        Body.AddChild(articleListBox);
+        PopulateArticles();
 
         Rule();
         Choice("Close", () => Pile.Close(this));
         Foot.Say("Arrows and Enter  read article     Esc  close", "D-pad  browse     {A}  read     {B}  close");
+    }
+
+    protected override Control First(List<Control> all) => all.OfType<Button>().FirstOrDefault() ?? all[0];
+
+    private void PopulateArticles()
+    {
+        if (articleListBox is null || listHeader is null) return;
+        foreach (var child in articleListBox.GetChildren())
+        {
+            articleListBox.RemoveChild(child);
+            child.QueueFree();
+        }
+        var filtered = Book.Search(searchQuery, activeCategory);
+        if (clearSearchBtn is not null) clearSearchBtn.Visible = !string.IsNullOrWhiteSpace(searchQuery);
+        var scope = activeCategory ?? "All articles";
+        listHeader.Text = string.IsNullOrWhiteSpace(searchQuery)
+            ? $"{scope} ({filtered.Count})"
+            : $"{scope} matching “{searchQuery.Trim()}” ({filtered.Count})";
+        if (filtered.Count == 0)
+        {
+            var empty = articleListBox.Text("No articles match that search. Clear the filter or choose another category.", 17, Ui.Faded);
+            empty.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            return;
+        }
+        foreach (var entry in filtered)
+        {
+            var button = articleListBox.Button($"{entry.Title}{(activeCategory is null ? $"  ·  {entry.Category}" : "")}\n{entry.Summary}", () => OpenArticle(entry.Id), 20);
+            button.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        }
     }
 
     private Button AddCategoryButton(HBoxContainer row, string? category, string label)
@@ -196,6 +280,13 @@ public partial class EncyclopediaSheet(string? initialArticleId = null, Career? 
             currentId = null;
             Sound.Play("ui_back", 0.5f);
             RefreshPage();
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            searchQuery = "";
+            if (searchBox is not null) searchBox.Text = "";
+            PopulateArticles();
             return;
         }
         base.Back();

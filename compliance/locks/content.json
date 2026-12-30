@@ -1,5 +1,5 @@
 {
-  "assertions": "863178cfebc1a254a6bd33e2ccd0db85f7689e8bd3452ff28af6537de8e528d6",
+  "assertions": "05313a401b9efc1403feaa88ffc5b963fe8af1db92da97def28f2ee3f99b4326",
   "differences": {
     "PRS-013.content.governor-score-files": {
       "durationRange": [
@@ -73,7 +73,7 @@
     "SYT-019.content.article-574": "related",
     "SYT-019.content.article-615": "related",
     "SYT-019.content.article-634": "related",
-    "SYT-019.content.article-count": 207,
+    "SYT-019.content.article-count": 217,
     "SYT-020.content.article-1214": "related",
     "SYT-020.content.article-1292": "related",
     "SYT-020.content.article-1298": "related",
@@ -151,12 +151,6 @@
     "SYT-022.content.article-1880": "related",
     "SYT-022.content.article-1883": "related",
     "SYT-022.content.article-1888": "related",
-    "SYT-022.content.article-1893": "no indexed match",
-    "SYT-022.content.article-1903": "no indexed match",
-    "SYT-022.content.article-1906": "no indexed match",
-    "SYT-022.content.article-1909": "no indexed match",
-    "SYT-022.content.article-1912": "no indexed match",
-    "SYT-022.content.article-1915": "no indexed match",
     "SYT-022.content.article-1918": "related",
     "SYT-022.content.article-1921": "related",
     "SYT-022.content.article-1924": "related",
@@ -490,6 +484,7 @@
     "SYT-024.content.article-2395",
     "SYT-025.content.article-32",
     "SYT-025.content.broken-book-links",
+    "SYT-026.content.original-mechanics",
     "SYT-027.content.article-11",
     "SYT-027.content.article-15",
     "SYT-027.content.article-19",
@@ -528,6 +523,7 @@
     "SYT-042.content.merchant-capture-entry",
     "SYT-043.content.priest-delivery-news",
     "SYT-044.content.war-and-peace-entries",
+    "SYT-045.content.smuggling-journal",
     "SYT-046.content.dated-silver-convoy-log",
     "SYT-047.content.hunted-offense-entry",
     "SYT-048.content.governor.market",

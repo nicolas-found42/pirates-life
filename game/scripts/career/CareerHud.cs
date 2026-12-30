@@ -27,7 +27,7 @@ public partial class CareerHud(CareerStage stage) : Control
     private TextureRect moraleIcon = null!, ordersIcon = null!;
     private Control helm = null!;
     private Control ordersRow = null!;
-    private HintLabel prompt = null!, lesson = null!, fleet = null!;
+    private HintLabel prompt = null!, lesson = null!, fleet = null!, gunHints = null!;
     private Control guns = null!, sightPanel = null!, herPanel = null!, lessonPanel = null!, promptPanel = null!, feedPanel = null!, keypadPanel = null!;
     private Button pursueBtn = null!, fireBtn = null!, helmPortBtn = null!, helmStarboardBtn = null!, roundBtn = null!, chainBtn = null!, grapeBtn = null!, chaseBtn = null!;
     private VBoxContainer sights = null!, feed = null!;
@@ -136,6 +136,9 @@ public partial class CareerHud(CareerStage stage) : Control
         loaded = gunColumn.Text(size: 16, colour: Ui.Soft);
         Wrap(loaded, CentreWidth);
         gunColumn.AddChild(load);
+        gunHints = gunColumn.Hint("[fire] Fire   ·   [target] Target   ·   [chase_camera] View", "[fire] Fire   ·   [target] Target   ·   [chase_camera] View", 15, Ui.Faded);
+        Wrap(gunHints, CentreWidth);
+        gunHints.HorizontalAlignment = HorizontalAlignment.Center;
 
         keypadPanel = Boxed(middle, out var keypadColumn, style: PaperStyle.Slip, padding: 6);
         keypadPanel.MouseFilter = MouseFilterEnum.Stop;
@@ -465,16 +468,18 @@ public partial class CareerHud(CareerStage stage) : Control
         roundBtn.Disabled = !Player.CanLoad(Shot.Round);
         chainBtn.Disabled = !Player.CanLoad(Shot.Chain);
         grapeBtn.Disabled = !Player.CanLoad(Shot.Grape);
-        chainBtn.TooltipText = chainBtn.Disabled ? "Fit chain shot at a shipwright first" : "Aim for the rigging";
-        grapeBtn.TooltipText = grapeBtn.Disabled ? "Fit grape shot at a shipwright first" : "Aim for the crew";
+        roundBtn.TooltipText = $"Load round shot ({Controls.KeyName("shot_round")})";
+        chainBtn.TooltipText = chainBtn.Disabled ? "Fit chain shot at a shipwright first" : $"Aim for the rigging ({Controls.KeyName("shot_chain")})";
+        grapeBtn.TooltipText = grapeBtn.Disabled ? "Fit grape shot at a shipwright first" : $"Aim for the crew ({Controls.KeyName("shot_grape")})";
         chaseBtn.Text = stage.ChaseCamera ? "Orbit" : "Chase";
+        chaseBtn.TooltipText = $"Switch camera ({Controls.KeyName("chase_camera")})";
         pursueBtn.Disabled = stage.Target is null || World.Engagement is not null;
         pursueBtn.TooltipText = World.Engagement is not null ? "Already engaged" :
-            stage.Target is null ? "Select a target first" : "Engage the selected ship without firing";
+            stage.Target is null ? "Select a target first" : $"Engage the selected ship without firing ({Controls.KeyName("attack")})";
         fireBtn.Disabled = Player.Guns == 0 || World.Firing(Player) || Player.Broadside == 0
             || (World.Engagement is null && stage.Target is null);
         fireBtn.TooltipText = Player.Guns == 0 ? "No cannon aboard" : Player.Broadside == 0 ? "Still loading"
-            : stage.Target is null && World.Engagement is null ? "Choose a target first" : "Order a broadside";
+            : stage.Target is null && World.Engagement is null ? "Choose a target first" : $"Order a broadside ({Controls.KeyName("fire")})";
     }
 
     private void ShowGuns()
@@ -538,7 +543,7 @@ public partial class CareerHud(CareerStage stage) : Control
             if (vessel is not null && stage.Gap(her) < 350 && World.Engagement is null)
                 herWhat.Text += $"\n{Career.PlaceName(vessel.From)} → {Career.PlaceName(vessel.To)}";
             if (stage.TargetRival is { } rival)
-                herWhat.Text = $"{Career.Profile(rival).Name} · {her.Class.Called}\n{stage.Gap(her):0}\u00a0m\u00a0off · {(Controls.Pad ? "Papers › Rivals" : "N for the dossier")}";
+                herWhat.Text = $"{Career.Profile(rival).Name} · {her.Class.Called}\n{stage.Gap(her):0}\u00a0m\u00a0off · {(Controls.Pad ? "Papers › Rivals" : $"{Controls.KeyName("rivals")} for the dossier")}";
             var metrics = NavalHud.OpponentReadout(Career, her, Options.Now.Figures);
             if (metrics.FittingsLine is { } fittingsLine) herWhat.Text += $"\n{fittingsLine}";
             ShowView(vessel, her);

@@ -303,6 +303,8 @@ public sealed partial class Career
                     var next = Math.Min(10, Math.Max(0, before + 25));
                     if (next > before)
                         Settle(town.Nation, next, $"A Jesuit priest aboard the {vessel.Name} reached {PlaceName(vessel.To)} and secured church amnesty");
+                    else
+                        Note(LogKind.Nation, $"A Jesuit priest aboard the {vessel.Name} reached {PlaceName(vessel.To)} and cleared local heat across {The(town.Nation)}.");
                     foreach (var home in Homes(town.Nation)) State.Ports[home].Heat = 0;
                     Record(port, $"A priest aboard {vessel.Name} secured church amnesty for your crew");
                     port.Deliveries++;
@@ -353,7 +355,11 @@ public sealed partial class Career
         var metres = Rules.Chart.StillToSail(VoyageEnd(ship), ship.Position);
         var speed = Passage.MetresPerDay(Rules.Chart, Rules.Tuning, Rules.Ships[ship.Kind], ship.Position,
             Heading(ship), ship.Sails, Date, World.Wind.From, World.Wind.Strength, World.Wind.Held);
-        var what = errand ? Purpose(ship) : "cargo";
+        var what = errand
+            ? ship.Dispatch?.Decree is { } dispatchDecree
+                ? $"{Purpose(ship)} between {Of(dispatchDecree.By)} and {The(dispatchDecree.With)}"
+                : Purpose(ship)
+            : "cargo";
         var dueIn = Math.Clamp(metres / speed, 2, 365);
         var defence = ship.Dispatch?.Purpose is { } purpose && DefenceWeight(purpose) > 0 ? purpose : Consignment.None;
         var lostKind = ship.Dispatch?.Purpose ?? Consignment.None;
