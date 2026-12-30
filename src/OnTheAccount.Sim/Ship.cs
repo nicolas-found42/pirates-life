@@ -156,6 +156,9 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     /// <summary>True while the shore is holding her.</summary>
     public bool Ashore { get; private set; }
 
+    /// <summary>True while the ship is pressed against the edge of the chart.</summary>
+    public bool AtChartEdge { get; private set; }
+
     /// <summary>True while the bow is too close to the wind for the sails to fill.</summary>
     public bool InIrons { get; private set; }
 
@@ -252,7 +255,7 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
     /// <summary>Slides along the shore instead of crossing it, and turns back at the edge of the sea.</summary>
     private void StayAfloat(SeaData sea)
     {
-        InShoals = Ashore = false;
+        InShoals = Ashore = AtChartEdge = false;
         if (sea.Chart is { } chart)
         {
             InShoals = chart.FromShoal(Position) < 0;
@@ -265,7 +268,11 @@ public sealed partial class Ship(int id, ShipClass shipClass, Vec2 position, dou
                 Speed = Math.Min(Speed, Class.Speed * 0.25);
             }
 
-            Position = chart.Inside(Position);
+            if (chart.Outside(Position))
+            {
+                AtChartEdge = true;
+                Position = chart.Inside(Position);
+            }
             return;
         }
 

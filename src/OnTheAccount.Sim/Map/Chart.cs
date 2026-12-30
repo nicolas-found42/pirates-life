@@ -2,12 +2,33 @@ using System.Buffers;
 
 namespace OnTheAccount.Sim;
 
+/// <summary>A named sea gap or strait drawn on the chart. Distinct from navigable exits and plotting waypoints.</summary>
+public sealed record WaterwayLabel(string Key, string Name, Vec2 Position);
+
 /// <summary>
 /// The map turned into something quick to ask: how far a point is from land and from shallow water, and how to sail
 /// from one place to another. Ships, the display and the sea's colours all read the same grid.
 /// </summary>
 public sealed partial class Chart
 {
+    /// <summary>Eleven named Caribbean sea passages and channels for chart orientation, distinct from passages and waypoints.</summary>
+    public static readonly WaterwayLabel[] NamedWaterways =
+    [
+        new("mona_passage", "Mona Passage", new Vec2(4360, 460)),
+        new("windward_passage", "Windward Passage", new Vec2(1380, -640)),
+        new("yucatan_channel", "Yucatán Channel", new Vec2(-5100, -1400)),
+        new("straits_of_florida", "Straits of Florida", new Vec2(-2350, -2750)),
+        new("jamaica_channel", "Jamaica Channel", new Vec2(560, 560)),
+        new("old_bahama_channel", "Old Bahama Channel", new Vec2(-950, -2250)),
+        new("anegada_passage", "Anegada Passage", new Vec2(6060, 180)),
+        new("dominica_passage", "Dominica Passage", new Vec2(7380, 1740)),
+        new("martinique_passage", "Martinique Passage", new Vec2(7620, 2240)),
+        new("gulf_of_honduras", "Gulf of Honduras", new Vec2(-5620, 1080)),
+        new("gulf_of_venezuela", "Gulf of Venezuela", new Vec2(2720, 3540)),
+    ];
+
+    public IReadOnlyList<WaterwayLabel> Waterways => NamedWaterways;
+
     /// <summary>Metres between grid points, and how far the grid runs past the edge of the sea.</summary>
     public const double Cell = 8;
     private const double Margin = 160;

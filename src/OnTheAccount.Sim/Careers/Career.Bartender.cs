@@ -48,9 +48,73 @@ public sealed partial class Career
         if (town.Yard > 0 && (Player.Hull < 1 || Player.Sails < 1 || Player.Guns < Flagship.Guns))
             return new("Show your damage to the shipwright before you sail.", here);
         var food = Ask(here, Good.Provisions);
-        return new(food.Store >= 1
-            ? $"The merchant has provisions at {food.Buy:N0} pesos a ton. Ask after his cargo orders while you're there."
-            : "The merchant's store is short of provisions. Check the chart for another harbour's market report before you sail.", here);
+        if (food.Store < 1)
+            return new("The merchant's store is short of provisions. Check the chart for another harbour's market report before you sail.", here);
+        if (MonthsOfFood < 1.5)
+            return new($"Your larder is low. The merchant has provisions at {food.Buy:N0} pesos a ton before you put to sea.", here);
+        if (BartenderRegionalOpportunity() is { } regional)
+            return regional;
+        return new($"The merchant has provisions at {food.Buy:N0} pesos a ton. Ask after his cargo orders while you're there.", here);
+    }
+
+    /// <summary>
+    /// Regional demographic and raid hints in non-pirate crown towns when no urgent supplies problem dominates (WLD-083).
+    /// Points only to an actual available sponsor (pirate haven, settler mayor/abbot, or nearby village chief).
+    /// </summary>
+    public TavernAdvice? BartenderRegionalOpportunity()
+    {
+        if (BartenderPort is not { } here || UnderCover) return null;
+        var town = Town(here);
+        if (town.Haven || !IsCrown(town.Nation)) return null;
+        var port = State.Ports[here];
+        var active = ActivePorts.ToArray();
+        if (active.Length == 0) return null;
+        var meanPop = active.Average(k => (double)State.Ports[k].Population);
+        var herePos = Rules.Chart.Places[here];
+
+        // 1. Wealthy town -> suggest a pirate haven sponsor that can actually commission a raid on this harbour.
+        if (port.Wealth >= 4500)
+        {
+            var minorHaven = State.Settlements
+                .Where(s => s.Kind == SettlementKind.Haven && Day >= s.RaidCooldownUntil &&
+                            HavenRaidTargets(Rules.Chart.Aim(s.Mark)).Contains(here))
+                .OrderBy(s => (Rules.Chart.Aim(s.Mark) - herePos).Length)
+                .FirstOrDefault();
+            if (minorHaven is not null)
+                return new($"Trade has filled {PlaceName(here)}’s vaults ({port.Wealth:N0} pesos). {minorHaven.Leader} at {minorHaven.Name} will outfit raiders against this port for {HavenRaidCost(here):N0} pesos.", minorHaven.Mark);
+
+            var majorHaven = active
+                .Where(k => Town(k).Haven && HavenRaidTargets(Rules.Chart.Places[k]).Contains(here))
+                .OrderBy(k => (Rules.Chart.Places[k] - herePos).Length)
+                .FirstOrDefault();
+            if (majorHaven is not null)
+                return new($"Trade has filled {PlaceName(here)}’s vaults ({port.Wealth:N0} pesos). The haven keeper at {PlaceName(majorHaven)} outfits raiders against this port for {HavenRaidCost(here):N0} pesos.", majorHaven);
+        }
+
+        // 2. Underpopulated town (below regional active mean) -> suggest a nearby European mayor or mission abbot sponsoring settlers.
+        if (port.Population < meanPop)
+        {
+            var sponsor = State.Settlements
+                .Where(s => s.Kind is SettlementKind.European or SettlementKind.Mission &&
+                            IsCrown(s.Nation) && !Hostile(s.Nation) && !AtWar(s.Nation, town.Nation) &&
+                            Day >= s.CivicEscortUntil)
+                .OrderByDescending(s => CivicEscortOffers(s).Any(o => o.Kind == Consignment.Settlers && o.ToPort == here))
+                .ThenBy(s => (Rules.Chart.Aim(s.Mark) - herePos).Length)
+                .FirstOrDefault();
+            if (sponsor is not null)
+                return new($"{PlaceName(here)} is short of people ({port.Population:N0} against a regional average of {meanPop:N0}). Speak to {sponsor.Leader} at {sponsor.Name} about bringing settlers to bolster the town.", sponsor.Mark);
+        }
+
+        // 3. Well-defended / remaining crown town -> suggest a nearby Indigenous village chief within canoe reach.
+        var village = State.Settlements
+            .Where(s => s.Kind == SettlementKind.Village && Day >= s.RaidCooldownUntil &&
+                        HavenRaidTargets(Rules.Chart.Aim(s.Mark)).Contains(here))
+            .OrderBy(s => (Rules.Chart.Aim(s.Mark) - herePos).Length)
+            .FirstOrDefault();
+        if (village is not null)
+            return new($"{PlaceName(here)} holds {port.Garrison} soldiers in garrison. {village.Leader} at {village.Name} can outfit a war canoe sortie against this coast for {VillageRaidCost} pesos.", village.Mark);
+
+        return null;
     }
 
     public TavernAdvice? BartenderCourtship()

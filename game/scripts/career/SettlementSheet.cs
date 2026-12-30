@@ -176,7 +176,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 Choice($"Send a healer and medicines to {Career.PlaceName(sick)} · 120 pesos",
                     () => Say(Career.DispatchMedicine(sick), "stamp"), Career.CannotDispatchMedicine(sick));
             foreach (var target in Career.HavenRaidTargets(Career.Rules.Chart.Aim(settlement.Mark)).Take(2))
-                Choice($"Outfit a village war party against {Career.PlaceName(target)} · {Career.VillageRaidCost} pesos",
+                Choice($"Outfit a village war party against {Career.PlaceName(target)} · {Career.VillageRaidCost} pesos\n{Career.RaidBrief(target, villageCanoe: true)}",
                     () => Say(Career.CommissionVillageRaid(settlement, target), LeaderCue),
                     Career.CannotCommissionVillageRaid(settlement, target));
             var villageLcCost = Career.LostCityInformantCost(mission: false);
@@ -204,11 +204,11 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
                 Choice($"Sign on up to {Math.Min(settlement.Recruits, Career.Berths)} hands",
                     () => Say(Career.RecruitAtSettlement(settlement.Recruits), LeaderCue),
                     Career.Berths == 0 ? "Your ship has all the men she can hold." : null);
-            var origin = Career.Rules.Chart.Marks[settlement.Mark].Spot();
+            var origin = Career.Rules.Chart.Aim(settlement.Mark);
             foreach (var target in Career.HavenRaidTargets(origin).Take(2))
             {
                 var cost = Career.HavenRaidCost(target);
-                Choice($"Ask {settlement.Leader} to raid {Career.PlaceName(target)} · {cost} pesos\nDispatches an independent raider. Up to {Career.RaidSortieLimit} commissions can be at sea at once.",
+                Choice($"Ask {settlement.Leader} to raid {Career.PlaceName(target)} · {cost} pesos\n{Career.RaidBrief(target, villageCanoe: false)}",
                     () => Say(Career.CommissionHavenRaid(target), LeaderCue), Career.CannotCommissionHavenRaid(target));
             }
             Rule();

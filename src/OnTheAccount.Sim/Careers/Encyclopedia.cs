@@ -363,6 +363,11 @@ public sealed class ChartFilterState
     public bool Soldiers { get; set; } = true;
     public bool Wealth { get; set; } = true;
 
+    /// <summary>Military sightings follow the Soldiers layer; merchant and other traffic follow the Wealth layer.</summary>
+    public bool ShowsVessel(bool isMilitary) => isMilitary ? Soldiers : Wealth;
+
+    public string LayerLegend => "Soldiers: garrisons & warships · Wealth: town rings, merchants & treasure";
+
     public double Zoom { get; private set; } = 1.0;
     public double PanX { get; private set; }
     public double PanY { get; private set; }

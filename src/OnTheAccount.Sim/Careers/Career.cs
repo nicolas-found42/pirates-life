@@ -67,6 +67,7 @@ public sealed partial class Career
         OfficersInPort(departure);
         CallOnContacts(departure);
         FindWork(departure);
+        State.Luck = luck.State;
         trackingFame = true;
         if (profile is not null) Note(LogKind.Port, $"Your name still carries some weight in {The(profile.Nation)}.", "standing +5");
         Note(LogKind.Port, $"{era.Year} ({era.Name}). You have the {start.ShipName}, {kit.Crew} men, {kit.Guns} guns and {kit.Fortune:0} pesos.");

@@ -310,15 +310,18 @@ public sealed partial class Career
             GotIn(vessel);
             if (!specialHostile)
             {
+                var smuggler = vessel.Dispatch?.Purpose == Consignment.Smuggler;
+                var marketTown = Rules.Data.Towns[vessel.To];
                 List<string> landed = [];
                 foreach (var (good, tons) in vessel.Cargo)
                 {
                     if (reliefInTransit && good is Good.Provisions or Good.Munitions) continue;
-                    if (tons < 0.5) continue;
+                    var unload = smuggler ? Math.Min(tons, Math.Max(0, marketTown.Stores[good].Usual * 5 - port.Stores[good])) : tons;
+                    if (unload < 0.5) continue;
                     var before = seen ? PriceAt(vessel.To, good, port.Stores[good]) : 0;
-                    port.Stores[good] += tons;
-                    port.Landings[good] = new Landing(Day, vessel.Name, Math.Round(tons));
-                    if (seen) landed.Add($"{tons:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
+                    port.Stores[good] += unload;
+                    port.Landings[good] = new Landing(Day, vessel.Name, Math.Round(unload));
+                    if (seen) landed.Add($"{unload:0} tons of {Rules.Data.Goods[good].Name.ToLowerInvariant()} ({before:0} to {PriceAt(vessel.To, good, port.Stores[good]):0} pesos a ton)");
                 }
 
                 if (seen && landed.Count > 0) Note(LogKind.Trade, $"The {vessel.Name} unloads at {PlaceName(vessel.To)}: {string.Join(", ", landed)}.");
@@ -345,8 +348,8 @@ public sealed partial class Career
             return;
         }
 
-        // Hostile raiders, repelled invaders, and foreign expeditions sail straight home rather than lying in an enemy harbour.
-        if (specialHostile && IsPort(vessel.To) &&
+        // Hostile raiders, repelled invaders, blockade-running smugglers, and foreign expeditions sail straight home rather than lying in an enemy harbour.
+        if ((specialHostile || vessel.Dispatch?.Purpose == Consignment.Smuggler) && IsPort(vessel.To) &&
             (vessel.Dispatch?.Purpose == Consignment.PirateRaid || !Welcome(vessel.Nation, vessel.To)))
         {
             vessel.Dispatch = null;

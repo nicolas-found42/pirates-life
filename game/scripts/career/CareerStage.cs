@@ -795,7 +795,7 @@ public partial class CareerStage(Career career) : SeaStage
             if (Player.Class.Draught != Draught.Shallow && chart.FromShoal(spot) < 0) return "Shoals ahead!";
         }
 
-        return Player.InShoals && Player.Class.Draught != Draught.Shallow ? "In the shallows!" : null;
+        return Player.InShoals && Player.Class.Draught != Draught.Shallow ? "In the shallows!" : career.ChartEdgeWarning();
     }
 
     public void Learn(string lesson) => Options.Learn(lesson);

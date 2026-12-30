@@ -173,6 +173,8 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
                 () => Pile.Open(new ChartSheet(Stage, destination: destination)));
         if (port.MalariaUntil > Career.Day) Write("Malaria outbreak in the town — vital medicines needed.", 17, Ui.Red);
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 18, Ui.Green);
+        var assessment = Career.AssessPort(key);
+        Write($"{assessment.SettlementClass} · {assessment.WealthLabel} · {assessment.ArrivalNote}", 17, Ui.Ink);
         Write(Town.Story, 17, Ui.Faded);
         if (Career.HasCrewStashHere)
             Choice("Reunite with crew's saved property\nLoyal hands hid gold, fittings, cargo or a ship while you were imprisoned",
@@ -465,8 +467,11 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
     {
         HarbourSeal(Town.Nation);
         var port = Career.State.Ports[Career.State.InPort!];
+        var assessment = Career.AssessPort(Career.State.InPort!);
         Write($"{port.Population:N0} people   ·   Wealth {port.Wealth:N0} pesos", 19);
         if (!Town.Independent) Write($"Garrison {port.Garrison}   ·   Fort {port.Fort}/100", 18);
+        Write($"{assessment.SettlementClass} · {assessment.Inhabitants} inhabitants · {assessment.WealthLabel} economy", 17, Ui.Soft);
+        Write(assessment.Drivers + ".", 16, Ui.Faded);
         if (Career.Day < port.TidingsUntil) Write(port.Tidings + ".", 17, Ui.Green);
         if (Career.Day < port.MalariaUntil) Write("Malaria outbreak — population and trade suffer until vital medicines arrive.", 17, Ui.Red);
         if (port.SugarBonus > 0.01) Write($"Expanded sugar plantations (+{port.SugarBonus:0.##} t/day).", 17, Ui.Green);
@@ -529,7 +534,7 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
             foreach (var target in Career.HavenRaidTargets(herePos).Take(3))
             {
                 var cost = Career.HavenRaidCost(target);
-                Choice($"Send raiders against {Career.PlaceName(target)} · {cost} pesos\nDispatches an independent pirate ship to weaken the city’s garrison and treasury",
+                Choice($"Send raiders against {Career.PlaceName(target)} · {cost} pesos\n{Career.RaidBrief(target, villageCanoe: false)}",
                     () => Say(Career.CommissionHavenRaid(target), "stamp"), Career.CannotCommissionHavenRaid(target));
             }
         }

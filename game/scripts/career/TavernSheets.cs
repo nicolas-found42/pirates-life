@@ -33,6 +33,7 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
         Advice("A buyer for your cargo", Career.CargoBuyer());
         Advice("Introductions", Career.BartenderCourtship());
         Advice("Wanted ashore", Career.BartenderWanted());
+        Advice("Regional word", Career.BartenderRegionalOpportunity());
         Rule();
         Write("Where can I improve my ship?", 22);
         foreach (var kind in Enum.GetValues<Fitting>())

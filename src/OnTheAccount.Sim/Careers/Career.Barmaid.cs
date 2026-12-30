@@ -37,7 +37,16 @@ public sealed partial class Career
 
         var transport = local.FirstOrDefault(v => TransportOrder(v) != Consignment.None && CanReach(v, port));
         if (transport is not null)
-            leads.Add(Describe(transport, BarmaidLeadKind.Transport, $"Carrying {Purpose(transport)}.", transport: TransportOrder(transport)));
+        {
+            var order = TransportOrder(transport);
+            var detail = order switch
+            {
+                Consignment.Treasure => $"Sailing as an independent treasure ship (~{Math.Max(50, (int)Math.Round(transport.Gold / 50.0) * 50):N0} pesos aboard).",
+                Consignment.Smuggler => "Running a wartime blockade as a smuggler.",
+                _ => $"Carrying {Purpose(transport)}.",
+            };
+            leads.Add(Describe(transport, BarmaidLeadKind.Transport, detail, transport: order));
+        }
 
         var pirate = local.FirstOrDefault(v => v.Trade == Trade.Pirate);
         if (pirate is not null)
@@ -126,7 +135,7 @@ public sealed partial class Career
         .FirstOrDefault();
 
     private static Consignment TransportOrder(Vessel vessel) => vessel.Dispatch is { } orders
-        && orders.Destination == vessel.To && orders.Purpose is Consignment.Soldiers or Consignment.Settlers or Consignment.Payroll
+        && orders.Destination == vessel.To && orders.Purpose is Consignment.Soldiers or Consignment.Settlers or Consignment.Payroll or Consignment.Treasure or Consignment.Smuggler
         ? orders.Purpose : Consignment.None;
 
     private BarmaidLead Describe(Vessel vessel, BarmaidLeadKind kind, string detail, string? passenger = null,

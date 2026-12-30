@@ -31,7 +31,8 @@ public partial class ShoreWalkSheet(CareerStage stage) : CareerSheet(stage)
         }
 
         var map = Career.Rules.Chart;
-        Write($"{(party.Party - party.Beach).Length:0} m from the landing · {party.TimeAshore * 24:0.##} hours ashore", 18);
+        var toShip = party.Ship - party.Party;
+        Write($"Flagship anchored {toShip.Length:0} m {CareerStage.Compass(toShip.Bearing)} · {(party.Party - party.Beach).Length:0} m from the landing · {party.TimeAshore * 24:0.##} hours ashore", 18);
         foreach (var mark in map.Map.Landmarks.Where(m => !m.Offshore()).OrderBy(m => (m.Spot() - party.Party).Length).Take(2))
         {
             var offset = mark.Spot() - party.Party;
@@ -100,6 +101,6 @@ public partial class ShoreSketch(Chart map, ShoreWalk party) : Control
         DrawCircle(Plot(party.Beach), 4, Ui.Paper);
         DrawCircle(Plot(party.Ship), 5, new Color("265d73"));
         DrawCircle(Plot(party.Party), 5, new Color("a55539"));
-        DrawString(Ui.Heading, new Vector2(12, 20), "↑ N   White · boat landing     Red · party", fontSize: 15, modulate: Ui.Ink);
+        DrawString(Ui.Heading, new Vector2(12, 20), "↑ N   Blue · flagship     White · boat landing     Red · party", fontSize: 15, modulate: Ui.Ink);
     }
 }
