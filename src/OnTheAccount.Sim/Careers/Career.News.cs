@@ -248,6 +248,11 @@ public sealed partial class Career
                 break;
             case Consignment.Treasure:
                 var bullionDelivered = Math.Min(mail.Payroll, vessel.Gold);
+                if (bullionDelivered <= 0)
+                {
+                    Record(port, $"The {vessel.Name} arrived without its bullion");
+                    return;
+                }
                 port.Wealth = Math.Min(town.Purse * 2, port.Wealth + bullionDelivered * 0.12);
                 port.Purse += Math.Min(bullionDelivered * 0.25, Math.Max(0, town.Purse * 2 - port.Purse));
                 Record(port, $"{vessel.Name} delivered merchant bullion from {PlaceName(mail.Letter?.Origin ?? vessel.From)}");

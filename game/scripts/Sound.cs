@@ -92,6 +92,11 @@ public partial class Sound : Node
         // The frame that saved a screenshot can itself take longer than a mix cycle.
         // Use real time so even a long final frame cannot skip the drain.
         await Task.Delay(100);
+        // Collect discarded UI and input wrappers while Godot's native bindings
+        // are still alive. Once shutdown starts, its weak tracker can miss
+        // objects already queued for finalization.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
         tree.Quit(code);
     }
 

@@ -620,23 +620,44 @@ public sealed class WorldAudit213To218Tests
             var c = Start(seed: seed, year: 1660);
             Assert.True(c.LeavePort().Done);
             var havana = c.Rules.Chart.Aim("havana");
-            var quiet = new Vec2(-8100, -4070);
-            var havanaCounts = new List<int>();
-            for (var step = 0; step < 6; step++)
+            var veracruz = c.Rules.Chart.Aim("veracruz");
+            var havanaShips = new HashSet<int>();
+            var veracruzShips = new HashSet<int>();
+            var havanaArrivals = 0;
+            var veracruzArrivals = 0;
+            // Sample the same year on both coasts. Count a dispatch only on actual landfall.
+            for (var step = 0; step < 365 * 4; step++)
             {
-                c.Pass(10);
+                var inbound = c.State.Vessels
+                    .Where(v => !v.Lying && v.Dispatch is { Purpose: not Consignment.None } mail && v.To == mail.Destination)
+                    .Select(v => (Ship: v, Destination: v.To)).ToArray();
+                c.Pass(.25);
                 var underway = c.State.Vessels.Where(v => !v.Lying).ToArray();
                 Assert.Equal(underway.Length, underway.Select(v => v.Id).Distinct().Count());
-                havanaCounts.Add(underway.Count(v => (v.Position - havana).Length < 1800));
-                foreach (var v in underway.Where(v => v.Trade == Trade.Warship && v.Dispatch is { Purpose: not Consignment.None }))
-                    officialSeen.Add(v.Dispatch!.Purpose);
+                foreach (var v in underway)
+                {
+                    if ((v.Position - havana).Length < 1800) havanaShips.Add(v.Id);
+                    if ((v.Position - veracruz).Length < 1800) veracruzShips.Add(v.Id);
+                    if (v.Trade == Trade.Warship && v.Dispatch is { Purpose: not Consignment.None } mail)
+                        officialSeen.Add(mail.Purpose);
+                }
+                foreach (var (ship, destination) in inbound)
+                {
+                    if (!ship.Lying || ship.From != destination) continue;
+                    if ((ship.Position - havana).Length < 1800) havanaArrivals++;
+                    if ((ship.Position - veracruz).Length < 1800) veracruzArrivals++;
+                }
             }
-            Assert.True(havanaCounts.Max() > 0);
-            Assert.NotEqual(havana, quiet);
+            Assert.NotEmpty(veracruzShips);
+            Assert.True(havanaShips.Count > veracruzShips.Count, $"Seed {seed}: Havana {havanaShips.Count}, Veracruz {veracruzShips.Count}");
+            Assert.True(havanaArrivals > 0);
+            Assert.True(veracruzArrivals > 0);
         }
         Assert.Contains(Consignment.Soldiers, officialSeen);
         Assert.Contains(Consignment.Settlers, officialSeen);
         Assert.Contains(Consignment.Governor, officialSeen);
+        Assert.Contains(Consignment.Payroll, officialSeen);
+        Assert.Contains(Consignment.Treaty, officialSeen);
     }
 
     [Fact]
