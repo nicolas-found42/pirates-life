@@ -17,10 +17,14 @@ public partial class ShoreWalkSheet(CareerStage stage) : CareerSheet(stage)
     {
         if (walk is not { } party)
         {
+            Write($"Flagship {Career.State.Flagship} ({Career.Flagship.Called}): {(int)Career.Player.Crew} hands aboard · {Career.Flagship.MinCrew} needed to sail · {Career.SpareShoreHands} spare ({OnTheAccount.Sim.Career.ShoreScouts} spare / {Career.MinimumShoreCrew} total hands required).", 17, Ui.Faded);
+            var inward = (Career.Rules.Chart.Seaward(Career.Player.Position) * -1).Bearing;
             foreach (var (offset, direction) in new[] { (0, "Straight in"), (-42, "Bear to port"), (42, "Bear to starboard") })
             {
                 var landing = Career.ShoreBeach(offset);
-                Choice(landing is { } at ? $"{direction} · Beach {(at - Career.Player.Position).Length:0} m away" : direction, () =>
+                var bearing = Angles.Wrap360(inward + offset);
+                var headingText = $"{CareerStage.Compass(bearing)} ({bearing:000}°)";
+                Choice(landing is { } at ? $"{direction} · {headingText} · Beach {(at - Career.Player.Position).Length:0} m away" : $"{direction} · {headingText}", () =>
                 {
                     walk = Career.SendScouts(offset);
                     RefreshPage();
@@ -33,20 +37,51 @@ public partial class ShoreWalkSheet(CareerStage stage) : CareerSheet(stage)
 
         var map = Career.Rules.Chart;
         var toShip = party.Ship - party.Party;
-        Write($"Flagship anchored {toShip.Length:0} m {CareerStage.Compass(toShip.Bearing)} · {(party.Party - party.Beach).Length:0} m from the landing · {party.TimeAshore * 24:0.##} hours ashore", 18);
-        foreach (var mark in map.Map.Landmarks.Where(m => !m.Offshore()).OrderBy(m => (m.Spot() - party.Party).Length).Take(2))
+        Write($"{(party.Party - party.Beach).Length:0}/{OnTheAccount.Sim.Career.ShoreWalkRange:0} m from landing · {party.Trail.Count}/{OnTheAccount.Sim.Career.ShoreWalkMaxTrail} trail points · {party.TimeAshore * 24:0.##} hours ashore", 18);
+        Write($"Ship {Career.State.Flagship}: {CareerStage.Compass(toShip.Bearing)} {toShip.Length:0} m · {(int)Career.Player.Crew} hands, {Career.Company.Cargo[Good.Provisions]:0.#} t provisions{(Career.State.Prizes.Count > 0 ? $", {Career.State.Prizes.Count} prize(s)" : "")}. Return aboard for fleet orders.", 16, Ui.Faded);
+        var marks = Career.NearbyShoreMarks(party, 2);
+        if (marks.Count == 0)
+            Write("No inland landmark within 450 m (scouting uses compass bearings and the local chart rather than a spyglass).", 16, Ui.Faded);
+        else
+            foreach (var mark in marks)
+                Write(mark.Reached
+                    ? $"You have reached {mark.Name}."
+                    : $"{mark.Name} · {CareerStage.Compass(mark.Bearing)} ({mark.Bearing:000}°) · {mark.Distance:0} m", 17);
+        foreach (var lead in Career.ShoreTreasureLeads(party))
         {
-            var offset = mark.Spot() - party.Party;
-            if (offset.Length <= 450)
-                Write(offset.Length < 24 ? $"You have reached {mark.Name}." : $"{mark.Name} · {CareerStage.Compass(offset.Bearing)} · {offset.Length:0} m", 17);
+            if (lead.Reached && lead.ShipInRange)
+            {
+                Write($"Matched chart: {lead.Hunt.Title} at {lead.MarkName}. Your ship is within the 90 m search anchorage ({lead.ShipToAnchorageDistance:0} m).", 17, Ui.Green);
+                Choice($"Return to ship and begin {lead.Hunt.Title} expedition\nConsumes this chart via the shore expedition from anchor.", () =>
+                {
+                    var returned = Career.ReturnScouts(party);
+                    walk = null;
+                    Pile.Close(this);
+                    if (returned.Done && Career.AtTreasure(lead.Hunt))
+                        Pile.Open(FieldChartSheet.Activity(Stage, lead.Hunt));
+                });
+            }
+            else if (lead.Reached)
+            {
+                Write($"Matched chart: {lead.Hunt.Title} at {lead.MarkName}. Recovery launches from anchor within 90 m — return to the ship and sail {CareerStage.Compass(lead.ShipToAnchorageBearing)} ({lead.ShipToAnchorageBearing:000}°) {lead.ShipToAnchorageDistance:0} m to the approach.", 17, Ui.Green);
+            }
+            else
+            {
+                Write($"Chart lead nearby: {lead.Hunt.Title} ({lead.MarkName}, {lead.PartyDistance:0} m from party; ship {lead.ShipToAnchorageDistance:0} m from 90 m approach).", 16, Ui.Faded);
+            }
         }
         if (chart) Body.AddChild(new ShoreSketch(map, party));
         Choice(chart ? "Fold the local chart" : "Consult the local chart", () => { chart = !chart; Refresh(); });
         if (Career.ShoreTownTarget(party) is { } port)
         {
             var brief = Career.AssaultAt(port)!;
-            var obstacle = brief.Fort > 0 ? "The fort remains active and raises resistance inland." : "The fort is silent.";
-            Choice($"March on {Career.PlaceName(port)}\n{brief.LandableCrew} hands available, {brief.Garrison} in the garrison. Six additional hours. {obstacle}", () =>
+            if (Career.Refusal(port) is null)
+                Write($"{Career.PlaceName(port)} is open to your flag, but walking to the gate does not open port services. Return to the boat and anchor among the buoys for ordinary entry — marching attacks the town.", 16, Ui.Faded);
+            var obstacle = brief.Fort > 0
+                ? "Bypasses sea bombardment, but adds +6 hours and +18% defender resistance while the fort stands."
+                : "Battery silent (no overland resistance penalty). Adds +6 hours.";
+            var shortcut = brief.Garrison <= 12 ? " Small garrison (≤12): can demand keys at the gate." : "";
+            Choice($"March on {Career.PlaceName(port)}\n{brief.LandableCrew} hands available (18 needed), {brief.Garrison} in the garrison. {obstacle}{shortcut}", () =>
             {
                 var result = Career.MarchOnTown(party, port);
                 if (result.Done)
@@ -57,6 +92,7 @@ public partial class ShoreWalkSheet(CareerStage stage) : CareerSheet(stage)
                 else Say(result);
             }, Career.CannotMarchOnTown(party, port));
         }
+        Write($"Compass orders move {OnTheAccount.Sim.Career.ShoreWalkStep:0} m per step. Blocked steps keep your party in place.", 15, Ui.Faded);
         for (var i = 0; i < Directions.Length; i++)
         {
             var at = Career.ShoreStep(party, i * 45);

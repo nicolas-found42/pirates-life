@@ -288,6 +288,38 @@ public sealed partial class Career
         Lower(nation, loss, why, friend: true, aside: thanks, figures: string.Join(", ", figures), baseOffense: points, pardonBroken: pardonBroken);
     }
 
+    private double LowerDelta(Nation nation, double points, bool friend = true)
+    {
+        if (!IsCrown(nation)) return 0;
+        var before = State.Standing[nation];
+        var twice = friend ? Rules.Data.Standing.Betrayal : 1;
+        var goodwill = Math.Min(Math.Max(0, before), points * twice);
+        var now = Math.Max(-100, before - goodwill - (points - goodwill / twice));
+        return now - before;
+    }
+
+    private double TransferPatronDelta(Nation previous, Nation crown, double capture)
+    {
+        if (!IsCrown(crown)) return 0;
+        var before = State.Standing[crown];
+        var now = before;
+        var offence = capture * 3;
+        var sworn = With(crown).Rank > 0;
+        if (AtWar(crown, previous))
+        {
+            if (!Outlawed)
+            {
+                var enemy = offence * (sworn && Lawful(previous) ? Rules.Data.Service.LawfulThanks : Rules.Data.Standing.EnemyThanks);
+                if (now > 0) enemy *= 1 - now / 150;
+                now = Math.Min(100, now + enemy);
+            }
+            else if (sworn)
+                now = Math.Max(-100, now - offence * Rules.Data.Standing.EnemyThanks);
+        }
+        now = Math.Min(100, now + capture * 1.25);
+        return now - before;
+    }
+
     /// <param name="friend">True for real harm, which counts double against as much goodwill as there was.</param>
     private void Lower(Nation nation, double points, string why, bool quiet = false, bool friend = false, string aside = "", string figures = "", double? baseOffense = null, bool pardonBroken = false)
     {

@@ -22,13 +22,22 @@ public sealed class ShoreWalk
     public bool AtBeach => (Party - Beach).Length <= 10;
 }
 
+public sealed record ShoreLandmarkSight(string Key, string Name, double Bearing, double Distance, bool Reached);
+
+public sealed record ShoreTreasureLead(
+    TreasureHunt Hunt, string MarkName, double PartyDistance, bool Reached,
+    double ShipToAnchorageDistance, double ShipToAnchorageBearing, bool ShipInRange);
+
 public sealed partial class Career
 {
     private const double BoatRange = 220;
-    private const double WalkRange = 450;
-    private const double WalkStep = 32;
-    private const int ShoreScouts = 6;
+    public const double ShoreWalkRange = 450;
+    public const double ShoreWalkStep = 32;
+    public const int ShoreWalkMaxTrail = 97;
+    public const int ShoreScouts = 6;
 
+    public int MinimumShoreCrew => Flagship.MinCrew + ShoreScouts;
+    public int SpareShoreHands => Math.Max(0, (int)Player.Crew - Flagship.MinCrew);
     public bool ShoreNearby => Rules.Chart.FromShore(Player.Position) <= BoatRange - 8;
 
     public Vec2? ShoreBeach(int offset = 0)
@@ -48,7 +57,8 @@ public sealed partial class Career
     public string? CannotSendScouts(int offset)
     {
         if (ShoreBeach(offset) is null) return "Your boat cannot reach firm shore in that direction.";
-        if (Player.Crew < Flagship.MinCrew + ShoreScouts) return $"Keep a sailing crew aboard and spare {ShoreScouts} scouts.";
+        if (Player.Crew < MinimumShoreCrew)
+            return $"Need {ShoreScouts} spare scouts beyond the {Flagship.MinCrew}-hand sailing crew ({MinimumShoreCrew} total hands on this {Flagship.Called}; you have {(int)Player.Crew}).";
         return null;
     }
 
@@ -56,18 +66,18 @@ public sealed partial class Career
         CannotSendScouts(offset) is null && ShoreBeach(offset) is { } beach ? new(Player.Position, beach) : null;
 
     private bool ShorePartyReady(ShoreWalk walk) => !walk.Returned && AtSea && CanSave &&
-        (Player.Position - walk.Ship).Length < 2 && Player.Crew >= Flagship.MinCrew + ShoreScouts;
+        (Player.Position - walk.Ship).Length < 2 && Player.Crew >= MinimumShoreCrew;
 
-    public Vec2 ShoreStep(ShoreWalk walk, int heading) => walk.Party + Vec2.FromBearing(heading, WalkStep);
+    public Vec2 ShoreStep(ShoreWalk walk, int heading) => walk.Party + Vec2.FromBearing(heading, ShoreWalkStep);
 
     public string? CannotWalkAshore(ShoreWalk walk, Vec2 at)
     {
         var chart = Rules.Chart;
         if (!ShorePartyReady(walk)) return "Return to the boat.";
-        if (walk.Trail.Count > 96) return "It is too late to go farther. Follow your tracks back.";
-        if (chart.Inside(at) != at || (at - walk.Beach).Length > WalkRange) return "Stay within reach of the boat.";
+        if (walk.Trail.Count >= ShoreWalkMaxTrail) return $"Trail limit ({ShoreWalkMaxTrail} points) reached. Follow your tracks back to the boat.";
+        if (chart.Inside(at) != at || (at - walk.Beach).Length > ShoreWalkRange) return $"Beyond the {ShoreWalkRange:0} m excursion range or chart edge. Stay within reach of the boat.";
         var gap = at - walk.Party;
-        if (gap.Length > WalkStep + 1) return "That is too far to walk in one step.";
+        if (gap.Length > ShoreWalkStep + 1) return "That is too far to walk in one step.";
         for (var point = 1; point <= 6; point++)
             if (chart.FromShore(walk.Party + gap * (point / 6.0)) >= -3)
                 return "Water or broken shore closes that way.";
@@ -83,11 +93,40 @@ public sealed partial class Career
 
     public double ReturnDays(ShoreWalk walk) => walk.TimeAshore + (walk.AtBeach ? 0 : (walk.Trail.Count - 1) / 96.0);
 
+    public IReadOnlyList<ShoreLandmarkSight> NearbyShoreMarks(ShoreWalk walk, int limit = 2) =>
+        Rules.Chart.Marks
+            .Where(pair => !pair.Value.Offshore())
+            .Select(pair => (pair.Key, Mark: pair.Value, Offset: pair.Value.Spot() - walk.Party))
+            .Where(item => item.Offset.Length <= ShoreWalkRange)
+            .OrderBy(item => item.Offset.Length)
+            .Take(limit)
+            .Select(item => new ShoreLandmarkSight(item.Key, item.Mark.Name, item.Offset.Bearing, item.Offset.Length, item.Offset.Length < 24))
+            .ToArray();
+
+    public IReadOnlyList<ShoreTreasureLead> ShoreTreasureLeads(ShoreWalk walk) =>
+        TreasureCourses
+            .Where(hunt => !hunt.AtSea && Rules.Chart.Marks.TryGetValue(hunt.Mark, out _))
+            .Select(hunt =>
+            {
+                var mark = Rules.Chart.Marks[hunt.Mark];
+                var partyDist = (mark.Spot() - walk.Party).Length;
+                var toAnchorage = Rules.Chart.Aim(hunt.Mark) - walk.Ship;
+                return new ShoreTreasureLead(hunt, mark.Name, partyDist, partyDist < 40, toAnchorage.Length, toAnchorage.Bearing, AtTreasure(hunt));
+            })
+            .Where(lead => lead.PartyDistance <= ShoreWalkRange)
+            .OrderBy(lead => lead.PartyDistance)
+            .ToArray();
+
     public Reply ReturnScouts(ShoreWalk walk)
     {
         if (walk.Returned || !AtSea || (Player.Position - walk.Ship).Length >= 2) return Reply.No("The boat cannot return right now.");
+        var reached = ShoreTreasureLeads(walk).Where(lead => lead.Reached).ToArray();
         walk.Returned = true;
         Pass(ReturnDays(walk));
+        foreach (var lead in reached)
+            Note(LogKind.Sea, lead.ShipInRange
+                ? $"Scouts reached {lead.MarkName} ({lead.Hunt.Title}). Your ship is already within the 90 m search anchorage ({lead.ShipToAnchorageDistance:0} m) — put in to launch the treasure expedition."
+                : $"Scouts reached {lead.MarkName} ({lead.Hunt.Title}). Steer {lead.ShipToAnchorageBearing:000}° for {lead.ShipToAnchorageDistance:0} m to bring your ship within 90 m of the shore approach to start the expedition.");
         return Reply.Yes("Your party follows its tracks to the boat. The ship has not moved.");
     }
 

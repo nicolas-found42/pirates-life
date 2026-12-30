@@ -22,7 +22,8 @@ internal readonly record struct LandingReaction(string Key, string Label, string
 /// <summary>Chooses where the hands go, then makes one decision after coming ashore.</summary>
 internal sealed class TownLanding(
     string town, int garrison, double readiness, int hands, double strength, bool plans, SimRandom random, Action landed,
-    Func<LandingResult, double, SceneStep> terms, Func<string, TownTerms> pickTerms, Action<LandingResult, TownTerms, string, double> finish, bool byLand = false)
+    Func<LandingResult, double, SceneStep> terms, Func<string, TownTerms> pickTerms, Action<LandingResult, TownTerms, string, double> finish,
+    bool byLand = false, bool liveFort = false)
 {
     private LandingParty party;
     private LandingEvent eventAtShore;
@@ -30,39 +31,60 @@ internal sealed class TownLanding(
 
     internal Decision Open() => new("Taking the town", byLand && garrison <= 12 ? WeakWatch() : AssignWalls(), Choose);
 
-    private SceneStep WeakWatch() => new("The keeper at the gate",
-        $"Only {garrison} watch the landward gate. You can demand terms here without deploying the whole party.",
-        [
-            new("demand-watch", "Demand the keys", "Put your party in sight and offer safe conduct to the watch."),
-            new(Leave, "Leave the keeper and return to the ship", "The garrison keeps its post.")
-        ]);
+    private SceneStep WeakWatch()
+    {
+        var walls = hands * 2 / 3;
+        var stores = (hands - walls) / 2;
+        var retreat = hands - walls - stores;
+        var shortcut = new LandingParty(walls, stores, retreat);
+        var winLoss = Resolve(shortcut, true, .58, false).Casualties;
+        var failLoss = Resolve(shortcut, false, .58, false).Casualties;
+        var rec = Math.Clamp(.72 * stores / Math.Max(6, garrison * 0.27), 0, 1);
+        var fortNote = byLand && liveFort ? " (includes +18% overland resistance while the battery stands)" : "";
+        return current = new("The keeper at the gate",
+            $"Only {garrison} watch the landward gate at {readiness:P0} readiness{fortNote}. You can demand terms here without deploying the whole party: {walls} forward (×1.30 attack), {stores} for stores, {retreat} guarding the retreat.",
+            [
+                new("demand-watch", "Demand the keys",
+                    $"Put your party in sight and offer safe conduct to the watch. Expected losses: {(garrison == 0 ? "0" : $"{winLoss} on victory / {failLoss} on rout")} · Treasury recovery {rec:P0}.",
+                    Chance(walls, 1.3), Workings(walls, 1.3)),
+                new(Leave, "Leave the keeper and return to the ship", "The garrison keeps its post. Funds, hands, standing and cooldown remain untouched.")
+            ]);
+    }
     private SceneStep current = null!;
 
     private SceneStep AssignWalls()
     {
-        var options = new[] { 0.4, 0.6, 0.8 }.Select(share => (int)Math.Round(hands * share)).Distinct().Select(walls =>
-            new SceneChoice($"walls-{walls}", $"{walls} to the walls", $"{hands - walls} left to secure the treasury and the way back.",
-                Chance(walls, 1), Workings(walls, 1))).ToList();
-        options.Add(new(Leave, "Stay aboard", "The men keep to the ships."));
-        return current = new("Take the walls", $"{(byLand ? "You have reached the town on foot." : "The harbour guns are silent.")} {hands} hands can land at {town}. The garrison numbers {garrison} and is at {readiness:P0} readiness. How many go to the walls?", options);
+        var options = new[] { 0.4, 0.6, 0.8 }.Select(share => (Share: share, Walls: (int)Math.Round(hands * share)))
+            .DistinctBy(item => item.Walls).Select(item =>
+            new SceneChoice($"walls-{item.Walls}", $"{item.Walls} to the walls ({item.Share:P0})",
+                $"{hands - item.Walls} left to secure the treasury and the way back. Nothing is committed until you send the boats.",
+                Chance(item.Walls, 1), Workings(item.Walls, 1))).ToList();
+        options.Add(new(Leave, "Stay aboard", "The men keep to the ships. Funds, hands, standing and cooldown remain untouched."));
+        var approach = byLand
+            ? liveFort
+                ? "You have reached the town on foot past a live harbour battery (+18% defender resistance)."
+                : "You have reached the town on foot."
+            : "The harbour guns are silent.";
+        return current = new("Take the walls", $"{approach} {hands} hands can land at {town}. The garrison numbers {garrison} and is at {readiness:P0} readiness. How many go to the walls?", options);
     }
 
     private SceneStep AssignTreasury(int walls)
     {
         var remaining = hands - walls;
-        var options = new[] { 0.25, 0.5, 0.75 }.Select(share => (int)Math.Round(remaining * share)).Distinct().Select(treasury =>
-            new SceneChoice($"treasury-{treasury}", $"{treasury} for the treasury · {remaining - treasury} to guard the retreat",
-                $"{walls} keep to the walls. {GuardDescription(remaining - treasury)}")).ToList();
-        options.Add(new("back-walls", "Change the party at the walls", ""));
-        options.Add(new(Leave, "Stay aboard", "The men keep to the ships."));
+        var options = new[] { 0.25, 0.5, 0.75 }.Select(share => (Share: share, Treasury: (int)Math.Round(remaining * share)))
+            .DistinctBy(item => item.Treasury).Select(item =>
+            new SceneChoice($"treasury-{item.Treasury}", $"{item.Treasury} for the treasury ({item.Share:P0}) · {remaining - item.Treasury} to guard the retreat",
+                $"{walls} keep to the walls. {GuardDescription(remaining - item.Treasury)}")).ToList();
+        options.Add(new("back-walls", "Change the party at the walls", "Go back to wall shares with funds and hands untouched."));
+        options.Add(new(Leave, "Stay aboard", "The men keep to the ships. Funds, hands, standing and cooldown remain untouched."));
         return current = new("Secure the treasury and the boats", "More hands at the treasury can carry out more money and cargo. More hands at the boats will bring more of your people back should the assault go wrong.", options);
     }
 
     private SceneStep Confirm(LandingParty division) => current = new("Give the order", $"{division.Walls} to the walls, {division.Treasury} to the treasury and {division.Retreat} guarding the retreat. {GuardDescription(division.Retreat)}",
     [
-        new("land", "Send the boats", "You can respond once when you see what waits ashore.", Chance(division.Walls, 1), Workings(division.Walls, 1)),
-        new("back-treasury", "Change the assignments", ""),
-        new(Leave, "Stay aboard", "The men keep to the ships."),
+        new("land", "Send the boats", "Commits the landing and alerts the crown. You can respond once when you see what waits ashore.", Chance(division.Walls, 1), Workings(division.Walls, 1)),
+        new("back-treasury", "Change the assignments", "Go back to treasury and retreat shares without committing."),
+        new(Leave, "Stay aboard", "The men keep to the ships. Funds, hands, standing and cooldown remain untouched."),
     ]);
 
     private SceneStep Event()
@@ -76,8 +98,22 @@ internal sealed class TownLanding(
             _ => ("A white cloth at the gate", "The garrison offers to open the gate if your people hold back. Some soldiers have already laid down their arms. The others are looking for a way to slip away."),
         };
         var options = Reactions(eventAtShore).Select(reaction =>
-            new SceneChoice(reaction.Key, reaction.Label, reaction.Detail, Chance(party.Walls, reaction.WallStrength), Workings(party.Walls, reaction.WallStrength))).ToList();
-        options.Add(new("withdraw", "Pull back to the boats", $"Give up the town. {GuardDescription(party.Retreat)}", Workings: $"Estimated casualties {Resolve(party, false, 0.58, true).Casualties}"));
+        {
+            var winLoss = Resolve(party, true, reaction.Protection, false).Casualties;
+            var failLoss = Resolve(party, false, reaction.Protection, false).Casualties;
+            var rec = Recovery(reaction.Treasury);
+            var detail = garrison == 0 && eventAtShore == LandingEvent.Surrender
+                ? reaction.Key == "accept"
+                    ? $"Take the offered keys peacefully. Expected losses: 0 · Treasury recovery {rec:P0} (×{reaction.Treasury:0.00} factor)."
+                    : $"Demand the treasury keys as well. No garrison remains to resist. Expected losses: 0 · Treasury recovery {rec:P0} (×{reaction.Treasury:0.00} factor)."
+                : $"{reaction.Detail} Expected losses: {winLoss} on victory / {failLoss} on rout · Treasury recovery {rec:P0} (×{reaction.Treasury:0.00}).";
+            var workings = $"{Workings(party.Walls, reaction.WallStrength)} Expected losses: {(garrison == 0 ? "0" : $"{winLoss} win / {failLoss} rout")}. Recovery {rec:P0}.";
+            return new SceneChoice(reaction.Key, reaction.Label, detail, Chance(party.Walls, reaction.WallStrength), workings);
+        }).ToList();
+        var withdrawLoss = Resolve(party, false, 0.58, true).Casualties;
+        options.Add(new("withdraw", "Pull back to the boats",
+            $"Give up the town. {GuardDescription(party.Retreat)} Expected casualties: {withdrawLoss}. Returns without arrest; sets a 90-day guard lock.",
+            Workings: $"Estimated casualties {withdrawLoss} · 1 day lost · 90-day guard lock · no arrest."));
         return current = new(heading, story, options);
     }
 
@@ -90,7 +126,7 @@ internal sealed class TownLanding(
             var walls = hands * 2 / 3;
             var stores = (hands - walls) / 2;
             party = new(walls, stores, hands - walls - stores);
-            Settle(Resolve(party, random.Chance(Chance(walls, 1.3)), .58, false), .72);
+            Settle(Resolve(party, random.Chance(Chance(walls, 1.3)), .58, false), .72, withdrew: false);
             return (current, null);
         }
         if (key.StartsWith("walls-", StringComparison.Ordinal))
@@ -115,12 +151,12 @@ internal sealed class TownLanding(
         if (reaction.Key is not null)
         {
             var result = Resolve(party, random.Chance(Chance(party.Walls, reaction.WallStrength)), reaction.Protection, false);
-            Settle(result, reaction.Treasury);
+            Settle(result, reaction.Treasury, withdrew: false);
             return (current, null);
         }
         if (key == "withdraw")
         {
-            Settle(Resolve(party, false, 0.58, true), 0);
+            Settle(Resolve(party, false, 0.58, true), 0, withdrew: true);
             return (current, null);
         }
         return (null, () => finish(settled, pickTerms(key), key, recovery));
@@ -129,31 +165,41 @@ internal sealed class TownLanding(
     private LandingResult settled;
     private double recovery;
 
-    private void Settle(LandingResult result, double treasuryFactor)
+    private double Recovery(double treasuryFactor) =>
+        Math.Clamp(treasuryFactor * party.Treasury / Math.Max(6, garrison * 0.27), 0, 1);
+
+    private void Settle(LandingResult result, double treasuryFactor, bool withdrew)
     {
         settled = result;
-        recovery = Math.Clamp(treasuryFactor * party.Treasury / Math.Max(6, garrison * 0.27), 0, 1);
+        recovery = Recovery(treasuryFactor);
+        var defendersLeft = Math.Max(0, garrison - result.GarrisonLosses);
+        var escapeRule = withdrew
+            ? $"You broke off the landing at {town}. The boats return with {result.Survivors} of the {party.Total} who landed (no capture — your flagship and sailing crew waited offshore)."
+            : result.Survivors == 1
+                ? $"The garrison still holds {town}. The assault broke, leaving only 1 of the {party.Total} who landed to reach the waiting boats (guaranteed survivor rule: losses cap at party size minus one and your flagship stays offshore, so there is no arrest)."
+                : $"The garrison still holds {town}. The boats return with {result.Survivors} of the {party.Total} who landed (no capture — losses cap at party size minus one and your flagship waits offshore).";
         current = result.Won ? terms(result, recovery)
-            : new("Back to the ships", $"The garrison still holds {town}. The boats return with {result.Survivors} of the {party.Total} who landed.",
-                [new("return", "Count the cost and make sail", $"{result.Casualties} casualties. No payment and no change of ruler.")]);
+            : new("Back to the ships", escapeRule,
+                [new("return", "Count the cost and make sail",
+                    $"{result.Casualties} casualties ashore; {result.GarrisonLosses} defenders fell ({defendersLeft} remain). 1 day lost, 90-day guard lock, no payment and no change of ruler.")]);
     }
 
     private static LandingReaction[] Reactions(LandingEvent what) => what switch
     {
         LandingEvent.Relief =>
         [
-            new("hold", "Hold the square", "Keep the treasury party at work, even as the soldiers come up.", 1.12, 1.18, 1.05),
-            new("cover", "Cover the boats", "Send some of the wall party back to the retreat. The square will be harder to hold.", 0.83, 0.54, 0.86),
+            new("hold", "Hold the square", "Keep the treasury party at work, even as the soldiers come up. Higher wall strength and recovery, heavier exposure.", 1.12, 1.18, 1.05),
+            new("cover", "Cover the boats", "Send some of the wall party back to the retreat. Lower wall strength and recovery, fewer expected losses.", 0.83, 0.54, 0.86),
         ],
         LandingEvent.Barricade =>
         [
-            new("rush", "Take the barricade", "The wall party rushes the carts. They will be exposed as they cross.", 1.16, 1.28, 1),
-            new("flank", "Go round by the alleys", "Get the treasury party to safety while the wall party finds a way around.", 0.94, 0.72, 0.86),
+            new("rush", "Take the barricade", "The wall party rushes the carts. Stronger assault and fuller recovery, heavier exposure.", 1.16, 1.28, 1),
+            new("flank", "Go round by the alleys", "Detour around the carts. Lower wall strength, fewer casualties and lower treasury recovery.", 0.94, 0.72, 0.86),
         ],
         _ =>
         [
-            new("accept", "Accept the offer", "The defenders can leave unharmed. The treasury will be harder to secure.", 1.20, 0.49, 0.62),
-            new("press", "Demand the treasury keys too", "The garrison may choose to resist, but more of the treasury will be within reach.", 0.93, 0.97, 1.24),
+            new("accept", "Accept the offer", "The defenders can leave unharmed. Higher odds and fewer losses, lower treasury recovery.", 1.20, 0.49, 0.62),
+            new("press", "Demand the treasury keys too", "The garrison may resist, raising exposure, but more of the treasury is within reach.", 0.93, 0.97, 1.24),
         ],
     };
 
@@ -161,7 +207,7 @@ internal sealed class TownLanding(
     private double WallStrength(int walls, double reaction) => walls * strength * reaction * (plans ? 1.16 : 1);
     private double Chance(int walls, double reaction) => garrison == 0 ? 1 : Odds.FromRatio(WallStrength(walls, reaction) / Defence);
     private string Workings(int walls, double reaction) =>
-        garrison == 0 ? "There are no defenders left." : $"{WallStrength(walls, reaction):0} effective attackers against {Defence:0} effective defenders. {Chance(walls, reaction):P0} chance to take the walls.{(plans ? " Plans help the attack." : "")}";
+        garrison == 0 ? "There are no defenders left." : $"{WallStrength(walls, reaction):0} effective attackers against {Defence:0} effective defenders. {Chance(walls, reaction):P0} chance to take the walls.{(plans ? " Harbour plans add +16% wall strength." : "")}{(byLand && liveFort ? " Live battery adds +18% overland resistance." : "")}";
 
     private double Cover(int guards) => Math.Clamp(guards / Math.Max(3, (hands - guards) * 0.28), 0, 1.2);
 

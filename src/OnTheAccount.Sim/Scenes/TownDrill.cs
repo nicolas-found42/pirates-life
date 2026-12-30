@@ -34,18 +34,22 @@ public sealed class TownDrill
 
     public TownDrill(int hands, int garrison, double readiness, bool ally)
     {
-        hands = Math.Clamp(hands, 18, 150);
+        EmbarkedHands = Math.Max(0, hands);
+        FieldedCompanyHands = Math.Clamp(hands, 18, 150);
+        ReservedHands = Math.Max(0, EmbarkedHands - FieldedCompanyHands);
+        AlliedHands = ally ? 6 : 0;
         var defenders = Math.Clamp((int)Math.Round(garrison * readiness), 6, 150);
+        DefenderHands = defenders;
         List<DrillUnit> placed =
         [
-            new("Assault party", DrillRole.AssaultParty, true, new(0, 2), hands / 3, 1),
-            new("Muskets", DrillRole.Muskets, true, new(0, 3), hands / 3, 1),
-            new("Veterans", DrillRole.Veterans, true, new(0, 1), hands - 2 * (hands / 3), 1),
+            new("Assault party", DrillRole.AssaultParty, true, new(0, 2), FieldedCompanyHands / 3, 1),
+            new("Muskets", DrillRole.Muskets, true, new(0, 3), FieldedCompanyHands / 3, 1),
+            new("Veterans", DrillRole.Veterans, true, new(0, 1), FieldedCompanyHands - 2 * (FieldedCompanyHands / 3), 1),
             new("Militia", DrillRole.Militia, false, new(4, 3), defenders / 3, -1),
             new("Town watch", DrillRole.Watch, false, new(5, 1), defenders / 3, -1),
             new("Mounted patrol", DrillRole.Horse, false, new(4, 0), defenders - 2 * (defenders / 3), -1),
         ];
-        if (ally) placed.Add(new("Local guides", DrillRole.Guides, true, new(0, 4), 6, 1));
+        if (ally) placed.Add(new("Local guides", DrillRole.Guides, true, new(0, 4), AlliedHands, 1));
         units = [..placed];
         startingHands = units.Where(u => u.Friendly).Sum(u => u.Hands);
         foreach (var u in units.Where(u => u.Friendly || Terrain(u.At) != DrillGround.Grove))
@@ -53,11 +57,72 @@ public sealed class TownDrill
     }
 
     public IReadOnlyList<DrillUnit> Units => units;
+    public int EmbarkedHands { get; }
+    public int FieldedCompanyHands { get; }
+    public int ReservedHands { get; }
+    public int AlliedHands { get; }
+    public int DefenderHands { get; }
     public int Orders { get; private set; }
     public string Message { get; private set; } = "The roads are marked. The side lane passes through a grove, where there may be militia.";
     public string? Result { get; private set; }
     public int Casualties => startingHands - units.Where(u => u.Friendly).Sum(u => u.Hands);
     public int Rejoined => units.Where(u => u.Friendly && u.Routed).Sum(u => u.Hands);
+    public int SteadyHands => units.Where(u => u.Friendly && u.Steady).Sum(u => u.Hands);
+    public int ReturningHands => SteadyHands + Rejoined + ReservedHands;
+    public int CompanySteadyHands => units.Where(u => u.Friendly && u.Role != DrillRole.Guides && u.Steady).Sum(u => u.Hands);
+    public int CompanyRoutedHands => units.Where(u => u.Friendly && u.Role != DrillRole.Guides && u.Routed).Sum(u => u.Hands);
+    public int CompanyCasualties => FieldedCompanyHands - units.Where(u => u.Friendly && u.Role != DrillRole.Guides).Sum(u => u.Hands);
+    public int CompanyReturningHands => CompanySteadyHands + CompanyRoutedHands + ReservedHands;
+    public int AlliedSteadyHands => units.Where(u => u.Role == DrillRole.Guides && u.Steady).Sum(u => u.Hands);
+    public int AlliedRoutedHands => units.Where(u => u.Role == DrillRole.Guides && u.Routed).Sum(u => u.Hands);
+    public int AlliedCasualties => AlliedHands - units.Where(u => u.Role == DrillRole.Guides).Sum(u => u.Hands);
+    public IReadOnlyList<DrillUnit> EligibleFormations => Result is null ? units.Where(u => u.Friendly && u.Steady).ToArray() : [];
+    public DrillUnit? NextDefender
+    {
+        get
+        {
+            if (Result is not null) return null;
+            var defence = units.Where(u => !u.Friendly && u.Steady).ToArray();
+            return defence.Length == 0 ? null : defence[watch % defence.Length];
+        }
+    }
+
+    public string PreDeploymentBrief =>
+        $"Fixed 7×5 flat sketch (no elevation): north road past walls to the gate (col 7, row 2) and south grove lane. " +
+        $"Fixed west-edge deployment along col 1 (Veterans row 2, Assault party row 3, Muskets row 4; optional 6 Local Guides row 5; no alternate anchors; 18–150 company hands fielded, remainder to Veterans, excess in reserve). " +
+        $"Defenders always field {DefenderHands} effective hands (clamped 6–150) as Militia (hidden in grove), Town Watch and Mounted Patrol (remainder to Horse) across all towns and difficulties. " +
+        $"No artillery, grenades or enemy guides; optional 6 Local Guides reinforce attackers only.";
+
+    public static string MoraleBand(DrillUnit unit) => unit.Hands <= 0 ? "Out of action"
+        : unit.Morale <= 0 ? "Routed"
+        : unit.Morale < 25 ? "Near rout"
+        : unit.Morale < 50 ? "Shaken"
+        : "Steady";
+
+    public static string RoleSummary(DrillRole role) => role switch
+    {
+        DrillRole.AssaultParty => "Close assault · Move 2 (1 in grove) · Reach 1 · 0.36/hand melee",
+        DrillRole.Muskets => "Volley line · Move 2 (1 in grove) · Reach 3 (4th sq out of range) · 0.50/hand ranged, 0.36/hand adjacent",
+        DrillRole.Veterans => "Elite assault (takes remainder hands) · Move 2 (1 in grove) · Reach 1 · 0.70/hand melee",
+        DrillRole.Guides => "Optional allied ranged guides (6 hands) · Move 2 (1 in grove) · Reach 2 · 0.36/hand",
+        DrillRole.Militia => "Garrison skirmishers (start hidden in grove) · Move 2 (1 in grove) · Reach 3 · 0.36/hand",
+        DrillRole.Watch => "Town guard · Move 2 (1 in grove) · Reach 2 · 0.65/hand melee, 0.36/hand ranged",
+        DrillRole.Horse => "Mounted patrol (takes defender remainder) · Move 3 on road (1 in grove) · Reach 1 · 0.60/hand open charge (+7 shock), 0.24/hand into grove",
+        _ => "",
+    };
+
+    public string? OrderBlocked(DrillUnit unit)
+    {
+        if (Result is not null) return "The rehearsal has already ended.";
+        if (!units.Contains(unit)) return "That formation is not on this board.";
+        if (!unit.Friendly) return "Opposing formations cannot be ordered. Select a steady friendly formation.";
+        if (unit.Hands <= 0) return $"{unit.Name} has no hands left and cannot act.";
+        if (unit.Routed) return $"{unit.Name} is routed and cannot act; its {unit.Hands} survivors rejoin at the boats.";
+        return null;
+    }
+
+    public int MoveReach(DrillUnit unit) =>
+        unit.Role == DrillRole.Horse && Terrain(unit.At) == DrillGround.Road ? 3 : Terrain(unit.At) == DrillGround.Grove ? 1 : 2;
 
     public bool Visible(DrillUnit unit) => revealed.Contains(unit);
     public DrillUnit? At(DrillCell cell) => units.FirstOrDefault(u => u.At == cell && u.Steady && Visible(u));
@@ -82,24 +147,91 @@ public sealed class TownDrill
         return true;
     }
 
+    private static DrillCell[] CardinalPath(DrillCell start, DrillCell end)
+    {
+        if (start == end || (start.X != end.X && start.Y != end.Y)) return [];
+        var dx = Math.Sign(end.X - start.X);
+        var dy = Math.Sign(end.Y - start.Y);
+        var distance = start.Distance(end);
+        var cells = new DrillCell[distance];
+        for (var step = 1; step <= distance; step++)
+            cells[step - 1] = new(start.X + dx * step, start.Y + dy * step);
+        return cells;
+    }
+
+    private static int MoveCost(DrillCell start, DrillCell end)
+    {
+        var distance = end.Distance(start);
+        if (distance <= 1) return distance;
+        var path = CardinalPath(start, end);
+        return distance + path.Count(cell => Terrain(cell) == DrillGround.Grove);
+    }
+
     public string? MoveBlocked(DrillUnit unit, DrillCell at)
     {
+        if (at == unit.At) return "Already on this square — no stationary turn.";
         if (!OnMap(at) || Terrain(at) == DrillGround.Wall) return "Wall · impassable";
         if (units.Any(other => other.Steady && Visible(other) && other.At == at)) return "The square is occupied.";
-        var distance = at.Distance(unit.At);
-        var reach = unit.Role == DrillRole.Horse && Terrain(unit.At) == DrillGround.Road ? 3 : Terrain(unit.At) == DrillGround.Grove ? 1 : 2;
-        var cost = distance + (distance > 1 && Terrain(at) == DrillGround.Grove ? 1 : 0);
-        // Two- and three-step moves travel in straight lines. One-step moves can
-        // take a turn without jumping over a wall or an occupied square.
-        if (cost > reach || distance > 1 && at.X != unit.At.X && at.Y != unit.At.Y) return "Beyond one move.";
+        // Moves travel along straight cardinal lines; diagonal steps are not permitted.
+        if (at.X != unit.At.X && at.Y != unit.At.Y) return "Straight cardinal lines only — no diagonal move.";
         if (!InSight(unit.At, at)) return "A wall cuts off that move.";
-        if (units.Any(other => other != unit && other.Steady && Visible(other) && unit.At.Distance(other.At) + other.At.Distance(at) == distance))
+        var path = CardinalPath(unit.At, at);
+        if (path.Any(cell => units.Any(other => other != unit && other.Steady && Visible(other) && other.At == cell)))
             return "Another formation blocks the way.";
+        var reach = MoveReach(unit);
+        var cost = MoveCost(unit.At, at);
+        if (cost > reach) return "Beyond one move.";
         return null;
     }
 
-    public bool CanAttack(DrillUnit unit, DrillUnit target) => Visible(target) && target.Steady && unit.Steady &&
-        unit.Friendly != target.Friendly && unit.At.Distance(target.At) <= unit.Range && InSight(unit.At, target.At);
+    public (int Distance, int Cost, int Reach, int NewFacing, string Summary) MovePreview(DrillUnit unit, DrillCell at)
+    {
+        var distance = at.Distance(unit.At);
+        var reach = MoveReach(unit);
+        if (at == unit.At)
+        {
+            var hold = unit.Facing > 0 ? "East →" : "West ←";
+            return (0, 0, reach, unit.Facing, $"Current square (col {at.X + 1}, row {at.Y + 1}) · Facing stays {hold} (no stationary turn)");
+        }
+        if (at.X != unit.At.X && at.Y != unit.At.Y)
+        {
+            var hold = unit.Facing > 0 ? "East →" : "West ←";
+            return (distance, distance, reach, unit.Facing,
+                $"Diagonal from ({unit.At.X + 1},{unit.At.Y + 1}) to ({at.X + 1},{at.Y + 1}) (not permitted; cardinal lines only) · Facing stays {hold}");
+        }
+        var path = CardinalPath(unit.At, at);
+        var groves = distance > 1 ? path.Count(cell => Terrain(cell) == DrillGround.Grove) : 0;
+        var cost = distance + groves;
+        var newFacing = at.X != unit.At.X ? Math.Sign(at.X - unit.At.X) : unit.Facing;
+        var facingNote = at.X == unit.At.X
+            ? $"Facing stays {(newFacing > 0 ? "East →" : "West ←")} (vertical move; no stationary turn)"
+            : $"Facing {(newFacing > 0 ? "East →" : "West ←")}";
+        var pathText = string.Join(" → ", path.Prepend(unit.At).Select(c => $"({c.X + 1},{c.Y + 1})"));
+        var wall = path.Where(cell => Terrain(cell) == DrillGround.Wall).Cast<DrillCell?>().FirstOrDefault();
+        var blocker = path.Select(cell => units.FirstOrDefault(other => other != unit && other.Steady && Visible(other) && other.At == cell)).FirstOrDefault(u => u is not null);
+        var obstacle = wall is { } w ? $" · Blocked by wall at ({w.X + 1},{w.Y + 1})"
+            : blocker is not null ? $" · Blocked by {blocker.Name} at ({blocker.At.X + 1},{blocker.At.Y + 1})"
+            : groves > 0 ? $" · +{groves} woodland cost" : "";
+        var terrainNote = Terrain(at) == DrillGround.Grove
+            ? "Grove cover (×0.65 incoming force; +1 cost per grove on multi-step moves; leaving grove limits reach to 1; does not re-hide spotted units)"
+            : Terrain(at) == DrillGround.Gate ? "Town gate (securing it wins the drill)"
+            : Terrain(at) == DrillGround.Wall ? "Wall (impassable)"
+            : "Clear road";
+        return (distance, cost, reach, newFacing, $"Path {pathText}{obstacle} · {terrainNote} · Cost {cost}/{reach} · {facingNote}");
+    }
+
+    public string? AttackBlocked(DrillUnit unit, DrillUnit target)
+    {
+        if (!unit.Steady) return OrderBlocked(unit) ?? "Formation cannot attack.";
+        if (!Visible(target) || !target.Steady) return "Target is not a visible steady enemy.";
+        if (unit.Friendly == target.Friendly) return "Cannot attack a friendly formation.";
+        if (!InSight(unit.At, target.At)) return "Line of sight is blocked by a wall.";
+        var distance = unit.At.Distance(target.At);
+        if (distance > unit.Range) return $"Out of reach · taxicab distance {distance} exceeds max range {unit.Range} (diagonals count both axes).";
+        return null;
+    }
+
+    public bool CanAttack(DrillUnit unit, DrillUnit target) => AttackBlocked(unit, target) is null;
 
     public (int Loss, int Shock, string Detail) AttackPreview(DrillUnit unit, DrillUnit target)
     {
@@ -119,13 +251,24 @@ public sealed class TownDrill
         var force = (int)Math.Ceiling(unit.Hands * k * (shelter ? .65 : 1) * (enfilade ? 1.3 : 1));
         var loss = Math.Min(target.Hands, Math.Max(1, force));
         var shock = 12 + 4 * loss + (enfilade ? 9 : 0) + (charge ? 7 : 0);
-        return (loss, shock, $"{(enfilade ? "Flank" : "Front")} · {(shelter ? "Grove cover" : charge ? "Mounted charge" : "Clear line")} · {loss} casualties · {shock} morale");
+        var fate = target.Hands <= loss ? " · eliminates target"
+            : target.Morale <= shock ? " · breaks target (rout)" : "";
+        var angleText = enfilade ? "Flank (×1.30, +9 shock)" : "Front (×1.00)";
+        var groundText = shelter
+            ? (unit.Role == DrillRole.Horse ? "Grove cover (horse 0.24/hand × 0.65)" : $"Grove cover ({k:0.00}/hand × 0.65)")
+            : charge ? "Mounted charge (0.60/hand, +7 shock)" : $"Clear line ({k:0.00}/hand)";
+        return (loss, shock, $"{angleText} · {groundText} · {loss} casualties · {shock} morale{fate} · exact roll, flat ground, attacker holds square (advancing takes a separate move order; 0 self morale cost)");
     }
 
     public void OrderMove(DrillUnit unit, DrillCell at)
     {
         if (Result is not null || !units.Contains(unit) || !unit.Friendly || !unit.Steady || MoveBlocked(unit, at) is not null) return;
-        var hidden = units.FirstOrDefault(u => u.At == at && u.Steady && !Visible(u));
+        DrillUnit? hidden = null;
+        foreach (var step in CardinalPath(unit.At, at))
+        {
+            hidden = units.FirstOrDefault(u => u.At == step && u.Steady && !Visible(u));
+            if (hidden is not null) break;
+        }
         if (hidden is not null)
         {
             revealed.Add(hidden);
@@ -134,7 +277,7 @@ public sealed class TownDrill
         else
         {
             Move(unit, at);
-            Message = $"{unit.Name} takes {(Terrain(at) == DrillGround.Grove ? "cover in the grove" : "the new position")}.";
+            Message = $"You move the {unit.Name.ToLowerInvariant()} {(Terrain(at) == DrillGround.Grove ? "into cover in the grove" : "to the new position")}.";
         }
         Turn();
     }
@@ -197,10 +340,22 @@ public sealed class TownDrill
             var nearest = home.MinBy(u => u.At.Distance(defender.At));
             if (nearest is not null)
             {
-                var at = new DrillCell(defender.At.X - 1, defender.At.Y);
-                if (at.Distance(nearest.At) < defender.At.Distance(nearest.At) && MoveBlocked(defender, at) is null &&
-                    !units.Any(u => u.Steady && u.At == at))
-                    Move(defender, at);
+                var currentGap = defender.At.Distance(nearest.At);
+                var reach = MoveReach(defender);
+                DrillCell? best = null;
+                var bestGap = currentGap;
+                var bestRoad = false;
+                foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+                    for (var step = 1; step <= reach; step++)
+                    {
+                        var at = new DrillCell(defender.At.X + dx * step, defender.At.Y + dy * step);
+                        if (MoveBlocked(defender, at) is not null || units.Any(u => u.Steady && u.At == at)) continue;
+                        var gap = at.Distance(nearest.At);
+                        var open = Terrain(at) != DrillGround.Grove;
+                        if (gap < bestGap || (gap == bestGap && best is not null && open && !bestRoad))
+                            (best, bestGap, bestRoad) = (at, gap, open);
+                    }
+                if (best is { } move) Move(defender, move);
             }
         }
 

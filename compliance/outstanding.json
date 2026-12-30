@@ -10,17 +10,6 @@
     "required": "Enter from the helm with the same actor, landing and hostility. Record the commands offered, execute each relevant transition, then return and check party and ship position."
   },
   {
-    "method": "Simulation",
-    "records": [
-      "ACN-047",
-      "ACN-049",
-      "ACN-050",
-      "ACN-056",
-      "ACN-065"
-    ],
-    "required": "Compare a controlled skirmish with one changed formation, elevation or difficulty. Record turn order, casualties and the surviving state. Prove feature availability before comparing numeric effects."
-  },
-  {
     "method": "Interaction",
     "records": [
       "ACN-102",
@@ -66,7 +55,6 @@
       "ACN-151",
       "ACN-152",
       "ACN-153",
-      "ACN-154",
       "PRS-024",
       "PRS-032"
     ],

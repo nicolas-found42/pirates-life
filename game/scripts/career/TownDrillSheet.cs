@@ -12,31 +12,47 @@ public partial class TownDrillSheet(CareerStage stage, string port, AssaultBrief
     public override void _EnterTree() => Sound.Play("sighted", .43f, .84f);
 
     protected override string Title => $"Rehearse the landing at {Career.PlaceName(port)}";
-    protected override string Subtitle => $"A tabletop exercise · {drill.Orders} orders given";
+    protected override string Subtitle => $"Practice tabletop only (no campaign cost) · {drill.Orders} {(drill.Orders == 1 ? "order" : "orders")} given";
     protected override (float Left, float Right) Place => (.17f, .92f);
 
     protected override void Fill()
     {
         Write(drill.Message, 18);
+        var account = drill.AlliedHands == 0
+            ? $"Embarked {drill.EmbarkedHands} · Fielded {drill.FieldedCompanyHands} · Reserve {drill.ReservedHands} · Steady {drill.CompanySteadyHands} · Routed {drill.CompanyRoutedHands} · Dead {drill.CompanyCasualties} · Returning {drill.CompanyReturningHands}"
+            : $"Company: Embarked {drill.EmbarkedHands} · Fielded {drill.FieldedCompanyHands} · Reserve {drill.ReservedHands} · Steady {drill.CompanySteadyHands} · Routed {drill.CompanyRoutedHands} · Dead {drill.CompanyCasualties} · Returning {drill.CompanyReturningHands}   |   Local guides: {drill.AlliedSteadyHands}/{drill.AlliedHands} steady, {drill.AlliedRoutedHands} routed, {drill.AlliedCasualties} dead";
         if (drill.Result is { } result)
         {
             Write(result, 23);
-            Write($"{drill.Casualties} casualties in the exercise. {drill.Rejoined} routed hands survived and rejoined at the boats.", 18);
-            Choice("Return to the harbour survey", Back);
+            Write("Practice result only — your real crew, purse, calendar and town garrison are untouched.", 18, Ui.Green);
+            Write(account, 17);
+            Write($"{drill.Casualties} casualties in the exercise. {drill.Rejoined} routed hands survived and rejoined at the boats.", 17, Ui.Faded);
+            Choice("Return to the harbour survey\nChoose your real campaign assault orders or leave.", Back);
             return;
         }
 
-        if (drill.Orders == 0 && selected is null)
-            Choice(allies ? "Rehearse without local allies" : "Include a local allied guide party", () =>
+        Write(account, 16, Ui.Faded);
+        if (drill.Orders == 0)
+        {
+            Write(drill.PreDeploymentBrief, 15, Ui.Faded);
+            Choice(allies ? "Rehearse without local allies" : "Include a local allied guide party (+6 hands, reach 2)", () =>
             {
                 allies = !allies;
                 drill = new(brief.LandableCrew, brief.Garrison, brief.Readiness, allies);
+                selected = null;
+                destination = null;
                 Refresh();
             });
+        }
 
-        Write("Choose a friendly formation and a square. Each committed order gives one defending formation a turn.", 16);
-        Write("A assault · M muskets · V veterans · G guides     m militia · w watch · h horse", 16);
-        Write("· road     ♣ grove     ▪ wall     ◇ gate", 16);
+        var nextReply = drill.NextDefender is { } foeTurn
+            ? $"{(drill.Visible(foeTurn) ? foeTurn.Name : "Concealed defender")} replies next"
+            : "No steady defenders remain";
+        Write($"Eligible: {string.Join(", ", drill.EligibleFormations.Select(u => u.Name))} (any steady friendly may act again; each move, attack or scout spends 1 order and triggers one defender reply) · {nextReply}.", 16);
+        foreach (var shaky in drill.EligibleFormations.Where(u => u.Morale < 25))
+            Write($"Warning: {shaky.Name} is near rout ({shaky.Morale} morale) — morale does not cut power while steady, but 0 morale routs it.", 16, Ui.Red);
+
+        Write("A assault · M muskets · V veterans · G guides     m militia · w watch · h horse     · road  ♣ grove  ▪ wall  ◇ gate", 15, Ui.Faded);
         for (var y = 0; y < TownDrill.Height; y++)
         {
             var row = Row();
@@ -45,35 +61,60 @@ public partial class TownDrillSheet(CareerStage stage, string port, AssaultBrief
                 var cell = new DrillCell(x, y);
                 var square = row.Button(CellName(cell), () => Select(cell), 17);
                 square.SizeFlagsHorizontal = Godot.Control.SizeFlags.ExpandFill;
-                square.TooltipText = $"Column {x + 1}, row {y + 1} · {TownDrill.Terrain(cell)}";
+                square.TooltipText = CellTooltip(cell);
                 if (square is InkButton ink) ink.SetTab(destination == cell || selected is { At: var at } && at == cell);
             }
         }
 
         if (selected is { Steady: true } unit)
         {
-            Write($"{unit.Name} · {unit.Hands} hands · {unit.Morale} morale", 20);
+            var facing = unit.Facing > 0 ? "East →" : "West ←";
+            Write($"{unit.Name} · {unit.Hands} hands · {unit.Morale} morale ({TownDrill.MoraleBand(unit)}) · Facing {facing} · Move {drill.MoveReach(unit)} · Reach {unit.Range}", 19);
+            Write(TownDrill.RoleSummary(unit.Role), 15, Ui.Faded);
             if (destination is { } at)
             {
                 if (drill.At(at) is { Friendly: false } foe)
                 {
-                    var hasShot = drill.CanAttack(unit, foe);
-                    var preview = hasShot ? drill.AttackPreview(unit, foe).Detail : "Out of reach or sight.";
-                    Choice($"Attack {foe.Name.ToLowerInvariant()}\n{preview}", () => Order(() => drill.OrderAttack(unit, foe)), hasShot ? null : preview);
+                    var blocked = drill.AttackBlocked(unit, foe);
+                    var preview = blocked is null ? drill.AttackPreview(unit, foe).Detail : blocked;
+                    Choice($"Attack {foe.Name.ToLowerInvariant()}\n{preview}", () => Order(() => drill.OrderAttack(unit, foe)), blocked);
                 }
-                else if (at != unit.At)
-                    Choice($"Move to column {at.X + 1}, row {at.Y + 1}\n{TownDrill.Terrain(at)}", () => Order(() => drill.OrderMove(unit, at)), drill.MoveBlocked(unit, at));
+                else if (at == unit.At)
+                    Write("Already on this square — stationary turns are not available; facing updates only on horizontal movement.", 15, Ui.Faded);
+                else
+                {
+                    var blocked = drill.MoveBlocked(unit, at);
+                    var moveInfo = drill.MovePreview(unit, at).Summary;
+                    // Disabled choices replace the subtitle with the reason. Keep the route readable.
+                    if (blocked is not null) Write(moveInfo, 17);
+                    Choice($"Move to column {at.X + 1}, row {at.Y + 1}\n{moveInfo}",
+                        () => Order(() => drill.OrderMove(unit, at)), blocked);
+                }
             }
 
-            Choice("Scout from this position\nLook for a concealed formation within three squares.", () => Order(() => drill.Scout(unit)));
+            Choice("Scout from this position\nSpends 1 order (triggers defender reply, does not rally morale). Reveals hidden foes within 3 squares with sight; reveals persist.", () => Order(() => drill.Scout(unit)));
         }
         else if (destination is { } inspect && drill.At(inspect) is { } opponent)
-            Write($"{opponent.Name} · {opponent.Hands} hands · {opponent.Morale} morale · reach {opponent.Range}", 18);
+        {
+            var facing = opponent.Facing > 0 ? "East →" : "West ←";
+            Write($"{opponent.Name} · {opponent.Hands} hands · {opponent.Morale} morale ({TownDrill.MoraleBand(opponent)}) · Facing {facing} · Move {drill.MoveReach(opponent)} · Reach {opponent.Range}", 18);
+            Write($"{TownDrill.RoleSummary(opponent.Role)} — {drill.OrderBlocked(opponent)}", 15, Ui.Faded);
+        }
 
         foreach (var lost in drill.Units.Where(u => drill.Visible(u) && !u.Steady))
-            Write($"{lost.Name} · {(lost.Routed ? $"{lost.Hands} routed survivors" : "out of action")}", 16);
-        Choice("Withdraw to the boats", () => Order(drill.Withdraw));
+            Write($"{lost.Name} · {(lost.Routed ? $"{lost.Hands} routed survivors (rejoin at boats)" : "out of action")}", 16);
+        Choice("Withdraw to the boats\nEnds practice immediately with no campaign cost.", () => Order(drill.Withdraw));
         Foot.Say("Arrows and Enter  select and order      Esc  leave drill", "D-pad and {A}  select and order      {B}  leave drill");
+    }
+
+    private string CellTooltip(DrillCell cell)
+    {
+        var baseText = $"Col {cell.X + 1}, row {cell.Y + 1} · {TownDrill.Terrain(cell)}";
+        if (selected is not { Steady: true } unit) return baseText;
+        if (drill.At(cell) is { Friendly: false } foe)
+            return $"{baseText} · {foe.Name}: {drill.AttackBlocked(unit, foe) ?? "Legal target"}";
+        if (cell == unit.At) return $"{baseText} · Selected";
+        return $"{baseText} · {drill.MoveBlocked(unit, cell) ?? "Legal move"}";
     }
 
     private string CellName(DrillCell at) => drill.At(at)?.Role switch
