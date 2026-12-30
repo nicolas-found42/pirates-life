@@ -32,6 +32,7 @@ public sealed class FameLedger
     public FameCredit Companions { get; init; } = new();
     public FameCredit Hideout { get; init; } = new();
     public bool FirstMilestoneNoted { get; set; }
+    public FameMilestoneNotice? PendingMilestone { get; set; }
 }
 
 public sealed record RivalCareerMilestone(DateOnly Date, string Place, string? Settlement = null);
@@ -52,11 +53,11 @@ public sealed partial class Career
     public bool Retired => Epilogue is not null;
     /// <summary>An ending created during migration still needs its first autosave.</summary>
     public bool LoadedWithEnding { get; }
-    public FameMilestoneNotice? PendingFameMilestone { get; private set; }
+    public FameMilestoneNotice? PendingFameMilestone => State.Fame.PendingMilestone;
     public FameMilestoneNotice? ConsumeFameMilestone()
     {
-        var notice = PendingFameMilestone;
-        PendingFameMilestone = null;
+        var notice = State.Fame.PendingMilestone;
+        State.Fame.PendingMilestone = null;
         return notice;
     }
 
@@ -171,7 +172,7 @@ public sealed partial class Career
                 : string.Join(", ", FameSources().Where(s => s.Credit.Earned > 0).Select(s => s.Label));
             var diffName = CareerRoll.DifficultyLabel(State.Difficulty);
             var message = $"First fame earned: +{gained:0.##} from {sourcesText} ({diffName}, ×{FameMultiplier:0.##}). Open Captain’s record to trace all seven sources and multipliers.";
-            PendingFameMilestone = new FameMilestoneNotice(sourcesText, gained, EarnedFame, State.Difficulty, message);
+            fame.PendingMilestone = new FameMilestoneNotice(sourcesText, gained, EarnedFame, State.Difficulty, message);
             State.Log.Add(new LogLine(Day, LogKind.Name, message, $"fame {EarnedFame:0.##}"));
             if (State.Log.Count > 400) State.Log.RemoveRange(0, 100);
         }
@@ -195,6 +196,14 @@ public sealed partial class Career
             total += credit.Earned;
         }
         if (State.Fame.FirstMilestoneNoted && total <= 0) return false;
+        if (State.Fame.PendingMilestone is { } pending &&
+            (!State.Fame.FirstMilestoneNoted || total <= 0
+             || string.IsNullOrWhiteSpace(pending.Source) || string.IsNullOrWhiteSpace(pending.Message)
+             || !double.IsFinite(pending.Gained) || pending.Gained <= 0
+             || !double.IsFinite(pending.Total) || pending.Total <= 0
+             || pending.Gained > pending.Total + 1e-9 || pending.Total > total + 1e-9
+             || !Enum.IsDefined(pending.Difficulty)))
+            return false;
 
         if (State.Fame.SettledCaptains is not { } settled ||
             settled.Any(id => !RivalRules.Cast.TryGetValue(id, out var profile) || !profile.History) ||

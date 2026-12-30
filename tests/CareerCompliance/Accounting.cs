@@ -121,8 +121,9 @@ internal static partial class Probe
         var beforeFirst = landsman.State.Fame.FirstMilestoneNoted;
         landsman.Company.Fortune += 1500;
         _ = landsman.Fame;
-        var landsmanFirst = landsman.ConsumeFameMilestone();
-        var landsmanReloaded = Reopen(landsman);
+        var landsmanUnseenReloaded = Reopen(landsman);
+        var landsmanFirst = landsmanUnseenReloaded.ConsumeFameMilestone();
+        var landsmanReloaded = Reopen(landsmanUnseenReloaded);
         var afterReloadPending = landsmanReloaded.PendingFameMilestone is not null;
         var landsmanIntBefore = (int)landsmanReloaded.EarnedFame;
         landsmanReloaded.Company.Fortune += 1500;

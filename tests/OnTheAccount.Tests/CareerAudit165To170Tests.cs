@@ -772,22 +772,28 @@ public sealed class CareerAudit165To170Tests
     [Fact]
     public void Issue167_5_First_fame_milestone_triggers_once_on_landsman_and_higher_presets_persists_and_never_replays()
     {
-        // Landsman first positive gain (fractional +0.75) triggers explanation once, persists across reload, does not replay
+        // Landsman first positive gain (fractional +0.75) survives save/reload while unconsumed, then triggers once and never replays
         var landsman = New(difficulty: Difficulty.Landsman);
         Assert.False(landsman.State.Fame.FirstMilestoneNoted);
         Assert.Null(landsman.PendingFameMilestone);
         landsman.Company.Fortune += 1_500; // +1 base * 0.75 = +0.75
         _ = landsman.Fame;
-        var first = landsman.ConsumeFameMilestone();
+        Assert.NotNull(landsman.PendingFameMilestone);
+
+        // Save/reload before presentation (e.g. port autosave while sheets are open) preserves the pending notice
+        var unseenReloaded = Reopen(landsman);
+        Assert.True(unseenReloaded.State.Fame.FirstMilestoneNoted);
+        Assert.NotNull(unseenReloaded.PendingFameMilestone);
+        var first = unseenReloaded.ConsumeFameMilestone();
         Assert.NotNull(first);
         Assert.Equal("Wealth", first!.Source);
         Assert.Equal(0.75, first.Gained, 6);
         Assert.Contains("Captain’s record", first.Message);
         Assert.Contains("Landsman", first.Message);
-        Assert.True(landsman.State.Fame.FirstMilestoneNoted);
-        Assert.Equal(1, landsman.Log.Count(l => l.Text.StartsWith("First fame earned:")));
+        Assert.Equal(1, unseenReloaded.Log.Count(l => l.Text.StartsWith("First fame earned:")));
 
-        var reloaded = Reopen(landsman);
+        // Once consumed and saved, reload clears the notice and never replays on later gains
+        var reloaded = Reopen(unseenReloaded);
         Assert.True(reloaded.State.Fame.FirstMilestoneNoted);
         Assert.Null(reloaded.PendingFameMilestone);
         reloaded.Company.Fortune += 1_500; // crosses integer boundary 0 -> 1
@@ -796,26 +802,31 @@ public sealed class CareerAudit165To170Tests
         Assert.Equal(1, (int)reloaded.EarnedFame);
         Assert.Equal(1, reloaded.Log.Count(l => l.Text.StartsWith("First fame earned:")));
 
-        // Higher preset (Sea Dog) also triggers first-gain explanation once on first action, then advances integer fame silently
+        // Higher preset (Sea Dog) also preserves unconsumed promotion notice across reload, then advances integer fame silently
         var seaDog = New(difficulty: Difficulty.SeaDog, nation: Nation.England, homePort: true);
         seaDog.State.Standing[Nation.England] = 10;
         Assert.True(seaDog.AcceptHonour().Done);
-        var seaDogFirst = seaDog.ConsumeFameMilestone();
+        var seaDogReloaded = Reopen(seaDog);
+        var seaDogFirst = seaDogReloaded.ConsumeFameMilestone();
         Assert.NotNull(seaDogFirst);
         Assert.Equal("Rank", seaDogFirst!.Source);
         Assert.Contains("Sea Dog", seaDogFirst.Message);
         Assert.Contains("Captain’s record", seaDogFirst.Message);
-        seaDog.State.Standing[Nation.England] = 25;
-        Assert.True(seaDog.AcceptHonour().Done);
-        Assert.Null(seaDog.ConsumeFameMilestone());
-        Assert.True((int)seaDog.EarnedFame > (int)seaDogFirst.Total);
-        Assert.Equal(1, seaDog.Log.Count(l => l.Text.StartsWith("First fame earned:")));
+        seaDogReloaded.State.Standing[Nation.England] = 25;
+        Assert.True(seaDogReloaded.AcceptHonour().Done);
+        Assert.Null(seaDogReloaded.ConsumeFameMilestone());
+        Assert.True((int)seaDogReloaded.EarnedFame > (int)seaDogFirst.Total);
+        Assert.Equal(1, seaDogReloaded.Log.Count(l => l.Text.StartsWith("First fame earned:")));
 
-        // Negative control: tampered save claiming FirstMilestoneNoted=true with 0 earned fame is rejected on load
+        // Negative controls: tampered saves claiming FirstMilestoneNoted=true with 0 fame or PendingMilestone without FirstMilestoneNoted are rejected
         var bad = New();
         var node = JsonNode.Parse(bad.Save())!.AsObject();
         node["career"]!["fame"]!["firstMilestoneNoted"] = true;
         Assert.Throws<DataFileException>(() => Career.Load(bad.Rules, node.ToJsonString(), "Invalid milestone flag"));
+
+        var badPending = JsonNode.Parse(seaDog.Save())!.AsObject();
+        badPending["career"]!["fame"]!["firstMilestoneNoted"] = false;
+        Assert.Throws<DataFileException>(() => Career.Load(seaDog.Rules, badPending.ToJsonString(), "Pending milestone without flag"));
     }
 
     // -------------------------------------------------------------------------
