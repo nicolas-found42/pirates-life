@@ -216,10 +216,15 @@ def _introduced(
         if old is None:
             raise RuntimeError(f"Previous revision {before} is unavailable. Fetch the destination and retry.")
         exclusions.append(f"^{old}")
+        # Rebasing a feature can import main commits absent from its old tip.
+        # Keep explicit CI ranges, tags and main pushes on the full path.
+        feature = dest_ref and dest_ref.startswith("refs/heads/") and dest_ref not in MAIN_REFS
+        if feature and not _force_cold_enabled(force_cold):
+            default_base = _optional_commit(root, f"refs/remotes/{remote or 'origin'}/main")
     elif not _force_cold_enabled(force_cold) and dest_ref not in MAIN_REFS:
         default_base = _default_remote_base(root, remote)
-        if default_base is not None:
-            exclusions.append(f"^{default_base}")
+    if default_base is not None:
+        exclusions.append(f"^{default_base}")
     commits = _text(root, "rev-list", "--reverse", "--topo-order", tip, *exclusions).splitlines()
     if tip not in commits:
         # A previously uploaded commit can be promoted to the destination tip.
