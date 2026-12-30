@@ -42,6 +42,16 @@ public sealed partial class Career
         return local ? fresh : null;
     }
 
+    /// <summary>Index of a cited report title in <see cref="HistoryReports"/>, or -1 if absent.</summary>
+    public int HistoryReportIndex(string? title)
+    {
+        if (string.IsNullOrEmpty(title)) return -1;
+        var reports = HistoryReports;
+        for (var i = 0; i < reports.Count; i++)
+            if (reports[i].Title == title) return i;
+        return -1;
+    }
+
     public IReadOnlyList<HistoryReport> HistoryReports
     {
         get

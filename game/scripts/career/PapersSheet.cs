@@ -27,6 +27,11 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         logPage = 0;
     }
 
+    internal static PapersSheet NationsPage(CareerStage stage)
+    {
+        page = 3;
+        return new PapersSheet(stage);
+    }
     private int leaving = -1;
 
     protected override string Title => Pages[page];
@@ -132,8 +137,9 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             Write(Career.PapersWoundText, 18, Ui.Red);
         if (Career.Date.Year >= OnTheAccount.Sim.Career.LastDayFor(Career.StartYear).Year)
             Write($"Final year · {Career.DeadlineSettlementRule}", 16, Ui.Red);
-        Gauge("Morale", company.Morale / 100, $"{GovernorSheet.Capital(Career.Mood.ToString().ToLowerInvariant())}{(Career.MoraleTarget - company.Morale is > 4 ? ", and rising ▲" : Career.MoraleTarget - company.Morale < -4 ? ", and falling ▼" : ", and steady")}{(Figures ? $" ({company.Morale:0}, heading for {Career.MoraleTarget:0})" : "")}",
-            company.Morale > 45 ? Ui.Green : Ui.Red);
+        Gauge("Morale", company.Morale / 100, Career.MoraleSummary(Figures),
+            company.Morale >= 45 ? Ui.Green : Ui.Red);
+        Write("Morale shifts gradually each day toward its target rather than jumping immediately after recruiting or plunder.", 16, Ui.Faded);
         Write("What they are thinking", 22);
         if (Career.MoraleCauses.Count == 0) Write("Nothing much. A quiet voyage.", 18);
         foreach (var (points, why) in Career.MoraleCauses)
@@ -141,8 +147,9 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
             var timing = why.StartsWith("They are proud") || why.StartsWith("They mourn") ? " · fades with time" : "";
             Write($"{(points > 0 ? "▲" : "▼")}  {why}{timing}{(Figures ? $" ({points:+0;−0})" : "")}.", 18, points > 0 ? Ui.Green : Ui.Red);
         }
+        if (Career.HungerStatus is { } hunger) Write(hunger, 17, Ui.Red);
         if (Career.DesertionWarning)
-            Write("Some may desert at the next port. Bring in plunder and improve morale before landing.", 17, Ui.Red);
+            Write("Some may desert at the next port's arrival roll call. Bring in plunder and improve morale before landing.", 17, Ui.Red);
         if (Career.Aboard(Job.Quartermaster) is { } quartermaster) Write(Career.SpecialistEffect(quartermaster), 16, Ui.Faded);
         Rule();
         Write("Plunder", 22);
@@ -152,7 +159,7 @@ public partial class PapersSheet(CareerStage stage) : CareerSheet(stage)
         Write($"In three months they will hope for {Career.ExpectedAfter(Career.MonthsOut + 3):N0}, and in a year for {Career.ExpectedAfter(Career.MonthsOut + 12):N0}. The longer the voyage, the faster it grows, until you divide the plunder in a port.", 17);
         if (Figures) Write($"The chest is reckoned in {company.Shares:0} shares, one for the most men there have been this voyage. Shares of the dead go to their families.", 16, Ui.Faded);
         Rule();
-        Write($"{Career.Men:0} men draw {Career.EatenAMonth:0.0} tons a month from the stores. There is enough for {Career.MonthsOfFood:0.#} months.", 18);
+        Write(Career.ProvisionsSummary(), 18, Career.LowFoodWarning ? Ui.Red : Ui.Ink);
         if (Career.Aboard(Job.Cooper) is { } cooper)
             Write($"{cooper.Name} saves {Career.MonthlySpoilageSaved:0.##} tons a month from the usual {Career.MonthlyRations:0.##}.", 17, Ui.Faded);
         Write(company.Repute switch { < 0.75 => "In the taverns they say you pay badly.", > 1.15 => "In the taverns they say you pay well.", _ => "In the taverns they say nothing much about you." }, 17);

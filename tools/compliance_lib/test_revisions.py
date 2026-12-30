@@ -213,6 +213,29 @@ class RevisionsTests(unittest.TestCase):
             report = self.root / revisions.LOCAL_REPORTS / "commits" / commit / "result"
             self.assertTrue(report.read_text().startswith(commit))
 
+    def test_rebased_feature_only_excludes_verified_main_history_on_branch_push(self):
+        fork = self.framework()
+        old = self.commit("superseded feature")
+        self.git("switch", "--detach", fork)
+        merged = self.commit("merged change")
+        self.git("update-ref", "refs/remotes/origin/main", merged)
+        state = self.root / "state with spaces"
+        state.write_text("bad")
+        broken = self.commit("regression on rebased branch")
+        state.write_text("good")
+        tip = self.commit("repair")
+
+        feature = "refs/heads/topic"
+        full = [merged, broken, tip]
+        for dest, cold in (("refs/heads/main", False), (None, False), ("refs/tags/v1", False), (feature, True)):
+            with self.subTest(dest=dest, cold=cold):
+                self.assertEqual(revisions._introduced(self.root, old, tip, dest_ref=dest, force_cold=cold), full)
+        self.assertEqual(revisions._introduced(self.root, old, tip, remote="other", dest_ref=feature), full)
+        selected = revisions._introduced(self.root, old, tip, dest_ref=feature)
+        self.assertEqual(selected, [broken, tip])
+        with self.assertRaisesRegex(RuntimeError, broken):
+            revisions._check_revisions(self.root, selected, self.directory / "out", set())
+
     def test_force_push_includes_commits_from_rewritten_side(self):
         common = self.framework()
         (self.root / "state with spaces").write_text("old side")

@@ -22,17 +22,21 @@ public sealed partial class Career
         if (Math.Abs(points) >= 2) Note(LogKind.Name, $"{(points > 0 ? "They fear you more" : "They fear you less")}. {why}.", $"fear {before:0} to {State.Renown.Fear:0} of 100");
     }
 
-    private double WordAfter(double points)
+    /// <summary>Projected Word after applying <paramref name="points"/> (positive gains scale by <c>1.3 − current / 100</c>).</summary>
+    public double WordAfter(double points)
     {
         var before = State.Renown.Word;
         return Math.Clamp(before + (points > 0 ? points * (1.3 - before / 100) : points), 0, 100);
     }
 
+    /// <summary>Projected Word delta from applying <paramref name="points"/> at the captain's current Word.</summary>
+    public double WordDelta(double points) => WordAfter(points) - State.Renown.Word;
+
     private void GiveWord(double points, string why)
     {
         var before = State.Renown.Word;
         State.Renown.Word = WordAfter(points);
-        if (Math.Abs(points) >= 1) Note(LogKind.Name, $"Your word is worth {(points > 0 ? "more" : "less")}. {why}.", $"word {before:0} to {State.Renown.Word:0} of 100");
+        if (Math.Abs(points) >= 1) Note(LogKind.Name, $"Your word is worth {(points > 0 ? "more" : "less")}. {why}.", $"word {before:0.#} to {State.Renown.Word:0.#} of 100");
     }
 
     private void FadeRenown()

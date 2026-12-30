@@ -215,8 +215,11 @@ public partial class PrizeSheet(CareerStage stage) : CareerSheet(stage)
                     () => Pile.Open(new ChartSheet(Stage, destination: haven)));
         if (Career.PrizeSpecialist is { } specialist)
         {
-            Write(Career.OfficerReport(specialist), 17);
-            Choice($"Invite {specialist.Name} to join you · {FleetSheet.OfficerTitle(specialist.Job)}\n{FleetSheet.OfficerBenefit(specialist.Job)}. No signing fee.",
+            Write($"Specialist passenger aboard · Roster {Career.State.Officers.Count}/{OnTheAccount.Sim.Career.OfficerCapacity} (unique jobs; declining still lets you decide the prize).", 16, Ui.Faded);
+            Write($"{specialist.Name} · {FleetSheet.OfficerTitle(specialist.Job)} (skill {specialist.Skill}/3, {specialist.Temperament}) · {Career.OfficerReport(specialist)}", 17);
+            var effect = Career.SpecialistEffect(specialist);
+            var benefit = effect.Length > 0 ? effect : FleetSheet.OfficerBenefit(specialist.Job) + ".";
+            Choice($"Invite {specialist.Name} to join you · {FleetSheet.OfficerTitle(specialist.Job)}\n{benefit} No signing fee.",
                 () => Say(Career.SignSpecialist(), "stamp"), Career.CannotSignSpecialist);
             Rule();
         }

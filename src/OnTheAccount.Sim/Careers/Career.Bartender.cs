@@ -3,12 +3,69 @@ namespace OnTheAccount.Sim;
 /// <summary>Advice heard ashore, with an optional harbour to look up on the chart.</summary>
 public sealed record TavernAdvice(string Text, string? Port = null);
 
+public sealed partial class CareerState
+{
+    public Dictionary<Nation, int> TavernRecognizedRanks { get; init; } = [];
+    public int TavernRecognizedPirateRank { get; set; }
+    public string? TravelerReportTaken { get; set; }
+    public HashSet<string> TravelerReportsTaken { get; init; } = [];
+}
+
 public sealed partial class Career
 {
+    private const double WeakEconomyWealth = 60;
+
     private string? BartenderPort => Retired || Scene is not null || Spoils is not null || World.Engagement is not null
         ? null : State.InPort ?? (CanVisitUnderCover(Giver.Tavern) ? CoverPort : null);
 
     public bool CanConsultBartender => BartenderPort is not null;
+
+    /// <summary>One-time personal acknowledgment for a newly earned commission/promotion or improved Top Ten pirate rank. Pure peek.</summary>
+    public string? PendingTavernRecognition()
+    {
+        if (BartenderPort is not { } here) return null;
+        var hereNation = Town(here).Nation;
+        var promoted = Crowns
+            .Where(n => With(n).Rank > State.TavernRecognizedRanks.GetValueOrDefault(n))
+            .OrderByDescending(n => With(n).Rank)
+            .ThenByDescending(n => n == hereNation)
+            .ThenBy(n => n)
+            .ToArray();
+        var currentPirateRank = PlayerPirateRank;
+        var recognizedPirateRank = State.TavernRecognizedPirateRank > 0 ? State.TavernRecognizedPirateRank : currentPirateRank;
+        var improvedPirateRank = currentPirateRank < recognizedPirateRank;
+        if (promoted.Length == 0 && !improvedPirateRank) return null;
+
+        List<string> lines = [];
+        if (promoted.Length > 0)
+        {
+            var crown = promoted[0];
+            var rank = RankOf(crown)!;
+            lines.Add(With(crown).Rank == 1
+                ? $"Word of your new letter of marque as {rank.Title} of {The(crown)} has reached {Town(here).Tavern}."
+                : $"The regulars raise a glass to your promotion to {rank.Title} of {The(crown)}.");
+        }
+        if (improvedPirateRank)
+            lines.Add($"Captains along the quay say you’ve climbed to #{currentPirateRank} among the Top Ten.");
+        return string.Join(" ", lines);
+    }
+
+    /// <summary>Consume any pending one-time promotion or Top Ten tavern recognition without exhausting advice topics.</summary>
+    public string? AcknowledgeTavernRecognition()
+    {
+        var message = PendingTavernRecognition();
+        if (message is null) return null;
+        foreach (var nation in Crowns)
+        {
+            var rank = With(nation).Rank;
+            if (rank > State.TavernRecognizedRanks.GetValueOrDefault(nation))
+                State.TavernRecognizedRanks[nation] = rank;
+        }
+        var currentPirateRank = PlayerPirateRank;
+        if (State.TavernRecognizedPirateRank == 0 || currentPirateRank < State.TavernRecognizedPirateRank)
+            State.TavernRecognizedPirateRank = currentPirateRank;
+        return message;
+    }
 
     /// <summary>Point to work, a commission, or a useful service the captain can use in this port.</summary>
     public TavernAdvice? BartenderService()
@@ -50,9 +107,16 @@ public sealed partial class Career
         var food = Ask(here, Good.Provisions);
         if (food.Store < 1)
             return new("The merchant's store is short of provisions. Check the chart for another harbour's market report before you sail.", here);
-        if (MonthsOfFood < 1.5)
+        if (LowFoodWarning)
             return new($"Your larder is low. The merchant has provisions at {food.Buy:N0} pesos a ton before you put to sea.", here);
-        if (BartenderRegionalOpportunity() is { } regional)
+        if (!town.Haven && !town.Independent && IsCrown(nation) && State.Ports[here].Wealth < WeakEconomyWealth)
+        {
+            var foodNote = food.Store >= 1
+                ? $" The merchant still has provisions at {food.Buy:N0} pesos a ton."
+                : " The merchant's store is short of provisions as well.";
+            return new($"Trade has dried up in {PlaceName(here)} with the town purse nearly bare. Speak to {LowerThe(State.Ports[here].Governor)} about rebuilding prosperity or bringing in a new governor.{foodNote}", here);
+        }
+        if (State.Ports[here].Wealth >= 4500 && BartenderRegionalOpportunity() is { } regional)
             return regional;
         return new($"The merchant has provisions at {food.Buy:N0} pesos a ton. Ask after his cargo orders while you're there.", here);
     }
@@ -120,16 +184,26 @@ public sealed partial class Career
     public TavernAdvice? BartenderCourtship()
     {
         if (BartenderPort is not { } here) return null;
-        if (State.Partners.FirstOrDefault(Committed) is { } partner)
+        if (State.Partners.FirstOrDefault(p => Committed(p) && !p.Betrayed) is { } partner)
         {
             var known = Rules.Data.Partners.Single(contact => contact.Id == partner.Id);
+            if (!PortAllowsEntry(known.Port))
+            {
+                var access = known.Port == here && UnderCover
+                    ? "Visit openly when you can, or slip through your shore contacts under cover."
+                    : $"The harbour is closed to your ship ({Refusal(known.Port)}). Slip in under cover or mend standing to call through your shore contacts.";
+                return new($"Your partner {known.Name} is at {PlaceName(known.Port)}. {access}", known.Port);
+            }
             return new($"You'll find {known.Name} at {PlaceName(known.Port)}. Call on them through your shore contacts.", known.Port);
         }
 
-        var contacts = Rules.Data.Partners.Where(contact => PartnerRecord(contact) is null &&
-            (PortAllowsEntry(contact.Port) || contact.Port == here && UnderCover));
+        var unmet = Rules.Data.Partners.Where(contact => PartnerRecord(contact) is null).ToArray();
+        var contacts = unmet.Where(contact => PortAllowsEntry(contact.Port) || contact.Port == here && UnderCover).ToArray();
         var destination = NearestTavernPort(here, contacts.Select(contact => contact.Port).Distinct());
-        if (destination is null) return new("I have no new introductions for you just now.");
+        if (destination is null)
+            return unmet.Length > 0
+                ? new("No unmet shore contacts live in harbours currently open to you. Mend standing or slip in under cover to reach them.")
+                : new("I have no new introductions for you just now.");
 
         var prospect = contacts.First(contact => contact.Port == destination);
         var invitation = destination == here
@@ -157,32 +231,69 @@ public sealed partial class Career
     }
 
     /// <summary>Report a live warrant or a fugitive's known route without disclosing their hiding place.</summary>
-    public TavernAdvice? BartenderWanted()
+    public TavernAdvice? BartenderWanted() => BartenderWantedLeads().FirstOrDefault();
+
+    /// <summary>All current wanted leads: local warrants, active investigations, inbound/departed/distant fleeing ships, and nearest unopened warrant.</summary>
+    public IReadOnlyList<TavernAdvice> BartenderWantedLeads()
     {
-        if (BartenderPort is not { } here) return null;
+        if (BartenderPort is not { } here) return [];
+        List<TavernAdvice> leads = [];
 
         if (!UnderCover && FugitiveLeads.FirstOrDefault() is { } local)
-            return new($"{local.Charge} Look for the warrant under Fugitives in Contacts and leads.", here);
+            leads.Add(new($"{local.Charge} Look for the warrant under Fugitives in Contacts and leads.", here));
 
-        if (FugitiveCasesKnown.FirstOrDefault(f => f.Status == FugitiveStatus.Investigating && Day < f.Opened + FugitiveWarrantDays &&
-            (FugitiveHidingPort(f) == here || PortAllowsEntry(FugitiveHidingPort(f)))) is { } active)
+        foreach (var active in FugitiveCasesKnown.Where(f => f.Status == FugitiveStatus.Investigating && Day < f.Opened + FugitiveWarrantDays &&
+            (FugitiveHidingPort(f) == here || PortAllowsEntry(FugitiveHidingPort(f)))))
         {
             var port = FugitiveHidingPort(active);
+            var daysLeft = Math.Max(0, (int)Math.Ceiling(active.Opened + FugitiveWarrantDays - Day));
             var lead = UnderCover && port == here
                 ? "Come back openly to question the witnesses before the warrant expires."
                 : "Question the witnesses before the warrant expires.";
-            return new($"The warrant for {FugitiveName(active)} is still open {PlaceAdvice(here, port)}. {lead}", port);
+            var location = port == here
+                ? $"{PlaceAdvice(here, port)} ({daysLeft} {(daysLeft == 1 ? "day" : "days")} left)"
+                : $"{PlaceAdvice(here, port)} ({daysLeft} {(daysLeft == 1 ? "day" : "days")} left; stationary ashore there)";
+            leads.Add(new($"The warrant for {FugitiveName(active)} is still open {location}. {lead}", port));
         }
 
-        if (FugitivePursuit is { } ship && FugitiveCasesKnown.FirstOrDefault(f => f.Vessel == ship.Id) is { } fled)
-            return new($"They say {FugitiveName(fled)} fled aboard the {ship.Name}, bound for {PlaceName(ship.To)}. Follow before she makes port.", ship.To);
+        var fleeing = FugitivePursuits
+            .Select(ship => (Ship: ship, Case: FugitiveCasesKnown.FirstOrDefault(f => f.Vessel == ship.Id)))
+            .Where(item => item.Case is not null)
+            .OrderBy(item => item.Ship.To == here ? 0 : item.Ship.From == here ? 1 : 2)
+            .ThenBy(item => item.Ship.Id);
+        foreach (var (ship, fled) in fleeing)
+            leads.Add(DescribeFleeingFugitive(here, fled!, ship));
 
-        var available = FugitiveRecords.Where(entry => PortAllowsEntry(entry.Value.Port) && !State.Fugitives.ContainsKey(entry.Key) &&
-            State.Officers.All(officer => officer.Id != entry.Key) && !State.DepartedOfficers.Contains(entry.Key)).ToArray();
-        var destination = NearestTavernPort(here, available.Select(entry => entry.Value.Port).Distinct());
-        if (destination is null) return null;
-        var wanted = available.First(entry => entry.Value.Port == destination);
-        return new($"There's a warrant for {OfficerRules.Roster[wanted.Key].Name} {PlaceAdvice(here, destination)}. Look for it under Fugitives when you arrive.", destination);
+        if (leads.Count == 0)
+        {
+            var available = FugitiveRecords.Where(entry => PortAllowsEntry(entry.Value.Port) && !State.Fugitives.ContainsKey(entry.Key) &&
+                State.Officers.All(officer => officer.Id != entry.Key) && !State.DepartedOfficers.Contains(entry.Key)).ToArray();
+            var destination = NearestTavernPort(here, available.Select(entry => entry.Value.Port).Distinct());
+            if (destination is not null)
+            {
+                var wanted = available.First(entry => entry.Value.Port == destination);
+                leads.Add(new($"There's a warrant for {OfficerRules.Roster[wanted.Key].Name} {PlaceAdvice(here, destination)}. Look for it under Fugitives when you arrive.", destination));
+            }
+        }
+        return leads;
+    }
+
+    private TavernAdvice DescribeFleeingFugitive(string here, Fugitive fled, Vessel ship)
+    {
+        var elapsed = Math.Max(0, (int)Math.Floor(Day - ship.SailsOn));
+        var sailed = elapsed switch { 0 => "today", 1 => "1 day ago", _ => $"{elapsed} days ago" };
+        var name = FugitiveName(fled);
+        if (ship.To == here)
+            return new($"Word is {name} is inbound here aboard the {ship.Name}, out of {PlaceName(ship.From)} ({sailed}). Watch the approaches before she slips into {PlaceName(here)}.", here);
+        if (ship.From == here)
+            return new($"They say {name} fled aboard the {ship.Name} — sailed from here {sailed}, heading {CompassDirection(here, ship.To)} toward {PlaceName(ship.To)}. Follow before she makes port.", ship.To);
+        return new($"They say {name} fled aboard the {ship.Name} — sailed from {PlaceName(ship.From)} {sailed}, bound for {PlaceName(ship.To)} ({CompassDirection(here, ship.To)} of here). Follow before she makes port.", ship.To);
+    }
+
+    private string CompassDirection(string from, string to)
+    {
+        var bearing = (Rules.Chart.Aim(to) - Rules.Chart.Aim(from)).Bearing;
+        return TavernCompass[(int)Math.Round(bearing / 45) % TavernCompass.Length];
     }
 
     private static readonly string[] TavernCompass = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
@@ -190,9 +301,7 @@ public sealed partial class Career
     private string PlaceAdvice(string from, string to)
     {
         if (from == to) return $"here in {PlaceName(to)}";
-        var bearing = (Rules.Chart.Aim(to) - Rules.Chart.Aim(from)).Bearing;
-        var direction = TavernCompass[(int)Math.Round(bearing / 45) % TavernCompass.Length];
-        return $"in {PlaceName(to)}, {direction} of here";
+        return $"in {PlaceName(to)}, {CompassDirection(from, to)} of here";
     }
 
     // Distances depend on the chart alone. Recheck which ports are open on every consultation.

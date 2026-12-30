@@ -64,6 +64,7 @@ public sealed partial class Career
         SetSpirits();
         State.InPort = departure;
         ApplyCaptainEffects();
+        State.TavernRecognizedPirateRank = PlayerPirateRank;
         OfficersInPort(departure);
         CallOnContacts(departure);
         FindWork(departure);

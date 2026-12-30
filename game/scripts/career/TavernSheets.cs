@@ -4,6 +4,9 @@ namespace OnTheAccount.Game;
 
 public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
 {
+    private string? recognition;
+    private bool checkedRecognition;
+
     protected override string Picture => "scenes/tavern.jpg";
     protected override string Portrait => "tavern_contact";
     protected override string Title => "The bartender";
@@ -20,6 +23,12 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
+        if (!checkedRecognition)
+        {
+            checkedRecognition = true;
+            recognition = Career.AcknowledgeTavernRecognition();
+            if (recognition is not null && Career.CanSave) Stage.SaveNow();
+        }
         var topRank = Career.State.Service.Values.Select(s => s.Rank).DefaultIfEmpty(0).Max();
         Write(topRank switch
         {
@@ -28,6 +37,7 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
             >= 1 => "“Evening, Captain. Care for word from the harbour?”",
             _ => "“Keep your voice low and your purse ready, friend. Here’s what’s moving.”",
         }, 18, Ui.Soft);
+        if (recognition is not null) Write(recognition, 17, Ui.Green);
         Rule();
         if (Career.GuardInterceptsTavern)
         {
@@ -38,10 +48,12 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
         Advice("Local business", Career.BartenderService());
         Advice("A buyer for your cargo", Career.CargoBuyer());
         Advice("Introductions", Career.BartenderCourtship());
-        Advice("Wanted ashore", Career.BartenderWanted());
+        foreach (var wanted in Career.BartenderWantedLeads())
+            Advice("Wanted ashore", wanted);
         Advice("Regional word", Career.BartenderRegionalOpportunity());
         Rule();
         Write("Where can I improve my ship?", 22);
+        Write("Every fitting can be asked after, including upgrades already aboard your flagship for fitting out a prize.", 16, Ui.Faded);
         foreach (var kind in Enum.GetValues<Fitting>())
             Advice(Career.FittingName(kind), Career.BartenderFitting(kind));
         Choice("Done", Back);
@@ -52,7 +64,13 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
     {
         if (advice is null) return;
         if (advice.Port is { } port && port != Career.State.InPort)
-            Choice($"{topic}  ·  Chart {Career.PlaceName(port)}\n{advice.Text}", () => Pile.Open(new ChartSheet(Stage, destination: port)));
+        {
+            var closed = Career.Rules.Data.Towns.ContainsKey(port) && Career.Refusal(port) is not null;
+            var heading = closed
+                ? $"{topic}  ·  {Career.PlaceName(port)} (harbour closed)"
+                : $"{topic}  ·  Chart {Career.PlaceName(port)}";
+            Choice($"{heading}\n{advice.Text}", () => Pile.Open(new ChartSheet(Stage, destination: port)));
+        }
         else
         {
             Write(topic, 19, Ui.Red);
@@ -97,6 +115,12 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
             Write("Take the ship intact to invite the specialist aboard. You have six officer places, each for a different trade.", 17, Ui.Faded);
         foreach (var lead in Career.State.TavernReports.Where(lead => !Career.IsBarmaidLeadCurrent(lead)))
             Write($"Out of date · {lead.Ship} · Last sighting {Career.ReportDay(lead.Day):d MMM yyyy}. Ask for a fresh report before giving chase.", 16, Ui.Faded);
+        if (Career.TavernBountyWarning() is { } bounty)
+        {
+            Write(bounty, 17, Ui.Red);
+            Choice("Open Nations in Ship’s papers\nReview hostile bounties, hunter sightings and amends",
+                () => Pile.Open(PapersSheet.NationsPage(Stage)));
+        }
         if (Career.GuardInterceptsTavern)
         {
             Section("The quay watch interrupts");

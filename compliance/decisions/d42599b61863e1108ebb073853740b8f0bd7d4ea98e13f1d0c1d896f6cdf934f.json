@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 22 new CommerceAudit194To199Tests, and tools/compliance check --fast with 0 regressions closing all 17 remaining COM unmeasured records in #194-#199.",
+  "files": [
+    "commerce.json",
+    "fixtures.json"
+  ],
+  "issue": 194,
+  "reason": "Close all 17 unmeasured COM records across #194-#199 with deterministic CommerceCompliance probes and resolve recruiting, provisions/morale/mutiny, officer, and tavern audit issues #194-#199."
+}

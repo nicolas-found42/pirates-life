@@ -103,5 +103,10 @@ public sealed partial class Career
                 lead.Passenger is { } id && (!OfficerRules.Roster.TryGetValue(id, out var profile) || !profile.Passenger))
                 throw new InvalidDataException("An entry in the tavern reports is invalid.");
         }
+
+        if (State.TavernRecognizedPirateRank is < 0 or > 10 ||
+            State.TavernRecognizedRanks.Any(pair => !IsCrown(pair.Key) || pair.Value < 0 || pair.Value > Rules.Data.Service.Ranks.Length) ||
+            State.ArrivalRollCall is { } rollCall && (!IsPort(rollCall.Port) || rollCall.VisitDays < 0 || rollCall.InlandDays < 0 || rollCall.Deserted < 0 || rollCall.CrewAfter < 0))
+            throw new InvalidDataException("The tavern or roll-call records are invalid.");
     }
 }

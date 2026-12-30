@@ -7,9 +7,24 @@ namespace OnTheAccount.Sim;
 /// <param name="Store">Tons in store, and tons there usually are.</param>
 public sealed record Quote(double Buy, double Sell, double Usual, double Store, double UsualStore, string Why);
 
+/// <summary>What happened during a port's arrival roll call.</summary>
+public sealed record RollCallSummary(string Port, double VisitDays, double InlandDays, int Deserted, int CrewAfter)
+{
+    public double TotalDays => VisitDays + InlandDays;
+}
+
+public sealed partial class CareerState
+{
+    public RollCallSummary? ArrivalRollCall { get; set; }
+}
+
 /// <summary>What there is to be done ashore.</summary>
 public sealed partial class Career
 {
+    /// <summary>Most recent arrival roll call for the port you are currently docked in.</summary>
+    public RollCallSummary? ArrivalRollCall => State.InPort is { } port && State.ArrivalRollCall?.Port == port
+        ? State.ArrivalRollCall : null;
+
     /// <summary>Town you are in, while you are in one.</summary>
     public TownData? Here => State.InPort is { } port ? Town(port) : null;
     private Port HerePort => State.Ports[State.InPort!];
@@ -101,7 +116,9 @@ public sealed partial class Career
         Player.MoveTo(harbour.Anchorage(), harbour.Seaward, 0);
         Player.Helm = 0;
         Note(LogKind.Port, $"You anchor at {harbour.Name}.");
-        Pass(Rules.Data.Trade.VisitDays + InlandJourneyDays(port));
+        var visitDays = Rules.Data.Trade.VisitDays;
+        var inlandDays = InlandJourneyDays(port);
+        Pass(visitDays + inlandDays);
         CallOnContacts(port);
         HearPartnerWarnings(port);
         HearOfWars(port);
@@ -110,7 +127,10 @@ public sealed partial class Career
         SettleMayorDispatches(port);
         OfficersInPort(port);
         FindWork(port);
+        var crewBeforeRollCall = Player.Crew;
         Desert();
+        var deserted = Math.Max(0, (int)Math.Round(crewBeforeRollCall - Player.Crew));
+        State.ArrivalRollCall = new RollCallSummary(port, visitDays, inlandDays, deserted, (int)Math.Round(Player.Crew));
         return Reply.Yes(harbour.Name);
     }
 
@@ -123,6 +143,7 @@ public sealed partial class Career
         if (Retired) return Reply.No("Your career ended on the way to the landing.");
         Keep(State.Notebook, WriteReport(port, "Your own visit"));
         State.InPort = null;
+        State.ArrivalRollCall = null;
         var harbour = Rules.Chart.Map.Harbours[port];
         Player.MoveTo(harbour.Anchorage(), harbour.Seaward, Flagship.Speed * 0.3);
         Player.Prepare(Player.Shot);
@@ -139,7 +160,7 @@ public sealed partial class Career
         if (Company.Morale >= Rules.Data.Crew.DesertBelow || Player.Crew <= Flagship.MinCrew) return;
         var gone = Math.Min(Player.Crew - Flagship.MinCrew, Math.Ceiling(Player.Crew * luck.Range(0.06, 0.18)));
         Player.Fit(crew: Player.Crew - gone);
-        Note(LogKind.Crew, $"{gone:0} men went ashore and didn't come back. {MoraleCauses.FirstOrDefault(c => c.Points < 0).Why ?? "They are unhappy"}.");
+        Note(LogKind.Crew, $"{gone:0} {(gone == 1 ? "man" : "men")} went ashore and didn't come back. {MoraleCauses.FirstOrDefault(c => c.Points < 0).Why ?? "They are unhappy"}.");
     }
 
     // The merchant
@@ -322,21 +343,27 @@ public sealed partial class Career
         HerePort.Men = Math.Max(0, HerePort.Men - men / Math.Max(0.2, Willing / Math.Max(1, HerePort.Men)));
         Player.Fit(crew: Player.Crew + men);
         CountShares();
-        return Reply.Yes($"{men} men sign on.");
+        return Reply.Yes(men == 1 ? "1 man signs on." : $"{men} men sign on.");
     }
 
     public double DrinksCost => Math.Round(Men * Rules.Data.Crew.DrinksPerMan);
 
+    public string? CannotStandDrinks => State.InPort is null
+        ? "There is no tavern out here."
+        : SpendableFortune < DrinksCost
+            ? $"It would cost {DrinksCost:0} pesos of your own, and you have {SpendableFortune:0} spendable."
+            : Company.Pride >= Rules.Data.Crew.MostVictory - 1
+                ? "They are as merry as they are going to get — crew pride is already near its cap."
+                : null;
+
     /// <summary>A night ashore at your own cost. It lifts a gloomy crew for a while, but never stands in for plunder.</summary>
     public Reply StandDrinks()
     {
-        if (State.InPort is null) return Reply.No("There is no tavern out here.");
-        if (SpendableFortune < DrinksCost) return Reply.No($"It would cost {DrinksCost:0} pesos of your own, and you have {SpendableFortune:0} spendable.");
-        if (Company.Pride >= Rules.Data.Crew.MostVictory - 1) return Reply.No("They are as merry as they are going to get.");
+        if (CannotStandDrinks is { } why) return Reply.No(why);
         Company.Fortune -= DrinksCost;
         Company.Morale = Math.Min(100, Company.Morale + 4);
         Cheer(5);
-        Note(LogKind.Crew, $"Crew: better. You stood them a night at {Here!.Tavern} for {DrinksCost:0} pesos of your own.", $"morale {Company.Morale:0}");
+        Note(LogKind.Crew, $"Crew: better. You stood them a night at {Here!.Tavern} for {DrinksCost:0} pesos of your own.", $"morale {FormatMorale(Company.Morale)}");
         SetSpirits();
         return Reply.Yes("They drink your health until dawn.");
     }

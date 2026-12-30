@@ -43,9 +43,126 @@ public sealed partial class Career
 
     public double MonthsOut => (Day - Company.Began) / 30.4;
 
+    public const double LowFoodMonths = 1.5;
+
     public double MonthlyRations => Men / Rules.Data.Crew.MenPerTon;
     public double MonthlySpoilageSaved => MonthlyRations * (Aboard(Job.Cooper)?.Skill ?? 0) * OfficerRules.CooperSavingPerSkill;
     public bool DesertionWarning => Company.Morale < Rules.Data.Crew.DesertBelow && Player.Crew > Flagship.MinCrew;
+    public bool LowFoodWarning => MonthsOfFood + 1e-9 < LowFoodMonths;
+    public bool FoodUnderOneMonth => MonthsOfFood + 1e-9 < 1;
+    public int MoraleTrend => MoraleTarget - Company.Morale > 4 ? 1 : MoraleTarget - Company.Morale < -4 ? -1 : 0;
+
+    /// <summary>Formats a morale score (0–100) without rounding across a mood or warning threshold.</summary>
+    public string FormatMorale(double value)
+    {
+        double[] lines = [10, 25, 45, 75, Rules.Data.Crew.MutinyBelow, Rules.Data.Crew.DesertBelow];
+        return FormatThresholdSafe(value, lines, 0);
+    }
+
+    /// <summary>Months of provisions formatted so a low-food warning never displays as at or above the 1.5-month threshold.</summary>
+    public string FoodMonthsText => FormatFoodMonths(MonthsOfFood, LowFoodWarning);
+
+    /// <summary>Days of provisions formatted conservatively so a low-food warning never rounds past the 1.5-month cutoff.</summary>
+    public string FoodDaysText => FormatFoodDays(MonthsOfFood * 30.4);
+
+    /// <summary>Morale gauge text shared by the Crew ledger.</summary>
+    public string MoraleSummary(bool figures)
+    {
+        var trendText = MoraleTrend > 0 ? ", and rising ▲" : MoraleTrend < 0 ? ", and falling ▼" : ", and steady";
+        return $"{Mood}{trendText}{(figures ? $" ({FormatMorale(Company.Morale)}, heading for {FormatMorale(MoraleTarget)})" : "")}";
+    }
+
+    /// <summary>Provisions line shared by the Crew ledger.</summary>
+    public string ProvisionsSummary()
+    {
+        var months = FoodMonthsText;
+        var unit = months == "1" ? "month" : "months";
+        var draw = EatenAMonth.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        var weight = draw == "1" ? "ton" : "tons";
+        return $"{Men:0} men draw {draw} {weight} a month from the stores. There is enough for {months} {unit}{(LowFoodWarning ? $" (low — below {LowFoodMonths:0.#} months)" : "")}.";
+    }
+
+    /// <summary>Departure low-food warning line for the Port sheet, or null when stores meet the 1.5-month threshold.</summary>
+    public string? PortLowFoodWarning => !LowFoodWarning ? null
+        : $"There is food for only {FoodDaysText} {(FoodDaysText == "1" ? "day" : "days")} (below {LowFoodMonths:0.#} months).";
+
+    /// <summary>Food readout shared by the sailing HUD using the same <see cref="LowFoodWarning"/> threshold as port and papers.</summary>
+    public string HudFoodSummary()
+    {
+        var duration = FoodUnderOneMonth
+            ? $"{FoodDaysText} {(FoodDaysText == "1" ? "day" : "days")}"
+            : $"{FoodMonthsText} {(FoodMonthsText == "1" ? "month" : "months")}";
+        return $"Food for {duration}{(LowFoodWarning ? "  ·  low!" : "")}";
+    }
+
+    /// <summary>Crew and mood readout shared by the sailing HUD.</summary>
+    public string HudCrewSummary(bool figures)
+    {
+        var line = $"{Men:0} men, {Mood.ToString().ToLowerInvariant()}{(figures ? $" ({FormatMorale(Company.Morale)} → {FormatMorale(MoraleTarget)})" : "")}";
+        if (ReserveCrew > 0) line += $"\n{Player.FightingCrew:0} on deck, {ReserveCrew:0} in reserve";
+        return line;
+    }
+
+    private static string FormatThresholdSafe(double value, double[] lines, int baseDecimals)
+    {
+        var upper = double.PositiveInfinity;
+        var lower = double.NegativeInfinity;
+        foreach (var line in lines)
+        {
+            if (value < line && line < upper) upper = line;
+            if (value >= line && line > lower) lower = line;
+        }
+
+        for (var decimals = baseDecimals; decimals <= 2; decimals++)
+        {
+            var rounded = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+            if (rounded == 0) rounded = 0;
+            if (rounded < lower || rounded >= upper) continue;
+            return decimals switch
+            {
+                0 => rounded.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+                1 => rounded.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
+                _ => rounded.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+            };
+        }
+
+        return double.IsFinite(upper)
+            ? $"<{upper.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}"
+            : $">{lower.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}";
+    }
+
+    private static string FormatFoodMonths(double months, bool lowFood)
+    {
+        if (!lowFood)
+        {
+            var normal = Math.Round(months, 1, MidpointRounding.AwayFromZero);
+            if (normal == 0) normal = 0;
+            return normal.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (months <= 1e-9) return "0";
+        for (var decimals = 1; decimals <= 2; decimals++)
+        {
+            var rounded = Math.Round(months, decimals, MidpointRounding.AwayFromZero);
+            if (rounded == 0) continue;
+            if (rounded < LowFoodMonths)
+                return rounded.ToString(decimals == 1 ? "0.#" : "0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return months < 0.01 ? "<0.01" : $"<{LowFoodMonths.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}";
+    }
+
+    private static string FormatFoodDays(double days)
+    {
+        if (days <= 1e-9) return "0";
+        if (days + 1e-9 < 1) return "<1";
+        return Math.Floor(days + 1e-9).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public string? HungerStatus => Company.Hungry <= 0 ? null
+        : Company.Hungry > 30
+            ? $"Starvation · {Company.Hungry:0} hungry days. Losing hands each unfed day (minimum crew {Flagship.MinCrew} protected). A fed day eases hunger by 1; a day ashore eases it by 3."
+            : $"Hunger · {Company.Hungry:0} of 30 hungry days before daily losses begin (minimum crew {Flagship.MinCrew} protected). A fed day eases hunger by 1; a day ashore eases it by 3.";
 
     public string SpecialistEffect(Officer officer) => officer.Job switch
     {
@@ -53,6 +170,11 @@ public sealed partial class Career
         Job.Sailmaker => $"+{OfficerRules.SailPatchPerSkill * officer.Skill * 100:0.#} sail points per day at sea, up to 90%. Flagship only, outside battle.",
         Job.Cooper => $"{OfficerRules.CooperSavingPerSkill * officer.Skill:P0} monthly ration savings from packing the stores.",
         Job.Quartermaster => $"+{4 + 2 * officer.Skill} to the crew's target morale. No separate reduction if sailors already decide to desert.",
+        Job.Navigator => $"+{FittingRules.Navigator * officer.Skill:P1} flagship sailing speed and storm warnings up to {1 + officer.Skill * 0.25:0.##}× lookout range. Flagship only.",
+        Job.MasterGunner => $"+{FittingRules.Gunner * officer.Skill:P0} gunnery reloading speed aboard the flagship.",
+        Job.Boatswain => $"+{FittingRules.Boarding * officer.Skill:P0} boarding strength and +{FittingRules.Boatswain * officer.Skill:P0} sail work aboard the flagship.",
+        Job.Cook => $"+{OfficerRules.CookMoralePerSkill * officer.Skill:0} target morale while the flagship is fed at sea (lost when provisions run out).",
+        Job.Surgeon => $"{1 - 1 / (1 + FittingRules.Surgeon * officer.Skill):P0} fewer casualties and 1.5× faster wound recovery aboard the flagship.",
         _ => "",
     };
 
@@ -148,7 +270,7 @@ public sealed partial class Career
         var worse = mood < Company.Told;
         Company.Told = mood;
         var why = MoraleCauses.FirstOrDefault(c => worse ? c.Points < 0 : c.Points > 0).Why;
-        Note(LogKind.Crew, $"Crew: {(worse ? "worse" : "better")}, now {mood.ToString().ToLowerInvariant()}.{(why is null ? "" : $" {why}.")}", $"morale {Company.Morale:0}, heading for {MoraleTarget:0}");
+        Note(LogKind.Crew, $"Crew: {(worse ? "worse" : "better")}, now {mood.ToString().ToLowerInvariant()}.{(why is null ? "" : $" {why}.")}", $"morale {FormatMorale(Company.Morale)}, heading for {FormatMorale(MoraleTarget)}");
     }
 
     private void Cheer(double points) => Company.Pride = Math.Min(Rules.Data.Crew.MostVictory, Company.Pride + points);
@@ -248,11 +370,17 @@ public sealed partial class Career
             Settled(38, $"{how} {Math.Max(0, gone):0} men took {(theft is null ? "the boats" : $"the {theft.Name}")} and {took:0} pesos.");
         }
 
+        var halfChest = Math.Round(Company.Chest * 0.5);
+        var who = leader is null ? "up to half the flagship hands" : $"{leader.Name} and up to half the flagship hands";
+        var leaveRisk = theft is null
+            ? $"{who} take the boats and half the chest ({halfChest:N0} pesos)."
+            : $"{who} take the {theft.Name} and half the chest ({halfChest:N0} pesos).";
+
         return new Decision("The crew comes aft", new SceneStep("Mutiny", $"They are all on deck, and they are armed. {why}.{threat} Somebody has to say something.",
         [
-            new("pay", $"Pay them {pay:0} pesos now", "Most of the chest, shared out on the spot.", Closed: !canPay ? "There isn't enough in the chest to stop a mutiny." : null),
-            new("face", "Face them down", theft is null ? "If it fails, up to half the men go." : $"If it fails, they take the {theft.Name}.", face, "Better after victories."),
-            new("go", "Let them go", theft is null ? "Up to half the men take the boats and half the chest." : $"They take the {theft.Name} and half the chest."),
+            new("pay", $"Pay them {pay:0} pesos now", "60% of the chest, shared out on the spot. Keeps your ships and officers.", Closed: !canPay ? $"There isn't enough in the chest to stop a mutiny (60% of the chest must cover at least {Math.Ceiling(Men * 5):N0} pesos, 5 per hand)." : null),
+            new("face", "Face them down", $"If it fails, {leaveRisk}", face, "Better after victories."),
+            new("go", "Let them go", char.ToUpperInvariant(leaveRisk[0]) + leaveRisk[1..]),
         ]), choice => (null, choice switch
         {
             "pay" => () =>
