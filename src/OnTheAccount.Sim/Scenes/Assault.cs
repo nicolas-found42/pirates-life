@@ -42,10 +42,10 @@ internal sealed class TownLanding(
         var rec = Math.Clamp(.72 * stores / Math.Max(6, garrison * 0.27), 0, 1);
         var fortNote = byLand && liveFort ? " (includes +18% overland resistance while the battery stands)" : "";
         return current = new("The keeper at the gate",
-            $"Only {garrison} watch the landward gate at {readiness:P0} readiness{fortNote}. You can demand terms here without deploying the whole party: {walls} forward (×1.30 attack), {stores} for stores, {retreat} guarding the retreat.",
+            $"At the landward gate of {town}, only {garrison} watch at {readiness:P0} readiness{fortNote} hold the barrier against your {hands} hands. You can demand the keys here without deploying the whole party: {walls} forward (×1.30 attack), {stores} for stores, {retreat} guarding the retreat.",
             [
                 new("demand-watch", "Demand the keys",
-                    $"Put your party in sight and offer safe conduct to the watch. Expected losses: {(garrison == 0 ? "0" : $"{winLoss} on victory / {failLoss} on rout")} · Treasury recovery {rec:P0}.",
+                    $"Put your party in sight and offer safe conduct to the watch. Winning opens town terms; failure forces a retreat. Expected losses: {(garrison == 0 ? "0" : $"{winLoss} on victory / {failLoss} on rout")} · Treasury recovery {rec:P0}.",
                     Chance(walls, 1.3), Workings(walls, 1.3)),
                 new(Leave, "Leave the keeper and return to the ship", "The garrison keeps its post. Funds, hands, standing and cooldown remain untouched.")
             ]);

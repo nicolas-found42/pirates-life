@@ -14,6 +14,7 @@ public sealed class Spoils
     public string Name => Vessel.Name;
     public Nation Nation => Vessel.Nation;
     public bool RivalPrize { get; init; }
+    public string? Outcome { get; init; }
     public IReadOnlyList<Fitting> Fittings { get; }
 
     /// <summary>Pesos found aboard, already in the chest.</summary>
@@ -45,7 +46,90 @@ public sealed record PrizeKeepForecast(
 public sealed partial class Career
 {
     private Ship? grappled, foe;
+    private (int VesselId, string Outcome)? pendingSpoilsOutcome;
     private readonly Queue<Ship> struck = [];
+
+    /// <summary>The ship actually engaged in the current boarding, repel or rival face-off scene.</summary>
+    public Ship? SceneOpponent => facingRival?.Ship ?? (Scene is Boarding or Repel ? grappled : null);
+
+    public ConfrontationBrief ConfrontationSummary(IScene scene)
+    {
+        var (portraitKey, caption) = ResolvePortrait(scene);
+        List<string> gear = [];
+        var sword = Tier(Gear.Sword);
+        var pistol = Tier(Gear.Pistol);
+        var jacket = Tier(Gear.Jacket);
+        var armor = Tier(Gear.Armor);
+        if (sword > 0) gear.Add($"{GearName(Gear.Sword, sword)} (+{sword * 5}% Strike)");
+        if (pistol > 0) gear.Add($"{GearName(Gear.Pistol, pistol)} (+{pistol * 7}% opening Strike)");
+        if (jacket > 0) gear.Add($"{GearName(Gear.Jacket, jacket)} (+{jacket * 4}% switch to Strike)");
+        if (armor > 0) gear.Add($"{GearName(Gear.Armor, armor)} ({armor * 25}% wound ward)");
+        var hasUpgraded = gear.Count > 0;
+        var kit = hasUpgraded
+            ? $"Captain {State.Captain} · Kit: {string.Join(" · ", gear)} · Boarding order: {DeckPreparation}"
+            : $"Captain {State.Captain} · Basic sea rig (no personal combat gear) · Boarding order: {DeckPreparation}";
+        var (venue, light) = scene switch
+        {
+            Boarding b => (b.Venue, b.Light),
+            Repel r => (r.Venue, r.Light),
+            FaceOff f when SceneOpponent is { } opp && VesselOf(opp) is { } v => ($"Quarterdeck of the {v.Name} ({opp.Class.Name})", ConfrontationLight(fooled: false)),
+            FaceOff f => ($"Face-off with {f.Opponent}", null),
+            _ => (null, null),
+        };
+        return new ConfrontationBrief(portraitKey, caption, kit, hasUpgraded, venue, light);
+    }
+
+    private (string? Key, string Caption) ResolvePortrait(IScene scene)
+    {
+        if (FacingSubscriber is { } subscriber)
+        {
+            var key = subscriber switch
+            {
+                Subscriber.Insurer => "merchant",
+                Subscriber.Silver => "captain_proud",
+                Subscriber.Banker => "captain_cautious",
+                Subscriber.Paymaster => "captain_wily",
+                _ => "captain_ruthless",
+            };
+            return (key, $"Opponent portrait · {scene.Title}");
+        }
+
+        if (scene is FaceOff { Practice: true } practice)
+            return ("captain_cautious", $"Opponent portrait · {practice.Opponent}");
+
+        switch (scene.Title)
+        {
+            case "Taken prisoner": return ("jailer", "Portrait · Harbour jailer");
+            case "The crew comes aft": return ("quartermaster", "Portrait · Your quartermaster");
+            case "Marooned": return (null, "No opponent portrait · Castaway scene");
+            case "Taking the town": return (null, "No opponent portrait · Town assault command");
+        }
+
+        if (SceneOpponent is { } opponent && VesselOf(opponent) is { } vessel)
+        {
+            var key = vessel.Temper switch
+            {
+                "hunter" => "captain_ruthless",
+                "proud" or "cautious" or "steady" or "wily" => $"captain_{vessel.Temper}",
+                _ => "captain_steady",
+            };
+            var who = RivalOf(vessel) is { } rival ? $"{Profile(rival).Name} ({vessel.Name})" : $"Captain of the {vessel.Name}";
+            return (key, $"Opponent portrait · {who}");
+        }
+
+        return (null, "No opponent portrait available · Showing encounter ledger");
+    }
+
+    private string ConfrontationLight(bool fooled)
+    {
+        var darkness = World.Weather?.Darkness ?? 0;
+        var fury = World.Weather?.Fury(Player.Position) ?? 0;
+        if (fooled) return "False colours";
+        if (fury > 0.5) return darkness > 0.6 ? "Night storm" : "Storm squall";
+        if (darkness > 0.6) return "Night";
+        if (darkness > 0.05) return "Dusk";
+        return "Daylight";
+    }
 
     /// <summary>Acts on what happened at sea during the latest tick.</summary>
     private void FollowUp()
@@ -227,30 +311,41 @@ public sealed partial class Career
         if (luck.NextDouble() < yields * (1 - Rules.Tuning.Gunnery.YieldWhenOutnumbered / Math.Max(0.01, odds)))
         {
             Note(LogKind.Battle, $"The {vessel.Name} gives up as you come alongside: {other.FightingCrew:0} men on deck against your {Player.FightingCrew:0}.");
+            pendingSpoilsOutcome = (vessel.Id, "Surrendered as you came alongside (100% prize · no boarding casualties).");
             Take(other);
             return;
         }
 
         var fooled = surprised.Remove(other.Id);
-        var hidden = fooled || World.Weather?.Darkness > 0.6 || World.Weather?.Fury(Player.Position) > 0.5;
+        var darkness = World.Weather?.Darkness ?? 0;
+        var fury = World.Weather?.Fury(Player.Position) ?? 0;
+        var hidden = fooled || darkness > 0.6 || fury > 0.5;
+        var light = ConfrontationLight(fooled);
+        var coverPhrase = fooled ? " before they have understood"
+            : fury > 0.5 ? " through the storm squall"
+            : darkness > 0.6 ? " in the dark"
+            : darkness > 0.05 ? " at dusk"
+            : "";
+        var venue = $"Deck of the {vessel.Name} ({other.Class.Name})";
         var theirs = Aboard(other);
         var yours = Aboard(Player);
         var named = KnownNamedCaptain(vessel);
         if (World.Captains.First(c => c.Ship == other).Goal == Goal.Board)
         {
-            Scene = new Repel(vessel.Name, yours, theirs, Rules.Boarding, luck.NextULong(), named);
+            Scene = new Repel(vessel.Name, yours, theirs, Rules.Boarding, luck.NextULong(), named, venue, light);
             return;
         }
 
         Scene = new Boarding(new BoardingSituation
         {
             Name = $"Alongside the {vessel.Name}",
-            Story = $"The hulls grind together{(fooled ? " before they have understood" : hidden ? " in the dark" : "")}.{(named is not null ? $" {named} commands her." : "")} You have {Player.FightingCrew:0} men on deck, and {other.FightingCrew:0} wait at her rail."
+            Story = $"The hulls grind together{coverPhrase} alongside the {other.Class.Name.ToLowerInvariant()} ({other.Broadside} broadside guns).{(named is not null ? $" {named} commands her." : "")} You have {Player.FightingCrew:0} men on deck, and {other.FightingCrew:0} wait at her rail."
                 + (ReserveCrew > 0 ? $" {ReserveCrew:0} of your hands stay below." : "")
                 + (other.Hull < 0.5 ? " Her side is beaten in, and she will be hard to defend." : "")
                 + (WoundDays > 0 ? $" You are wounded. {BoardingLeader?.Name ?? "A senior hand"} leads in your place." : ""),
             Yours = yours, Theirs = theirs, Preparation = DeckPreparation, Hidden = hidden, Suspicion = fooled ? Repute.LastLook : hidden ? 0.45 : 1,
             Fear = Math.Clamp(0.2 + State.Renown.Fear / 100, 0, 1), Trust = State.Flag.Kind == Colours.Red ? 0 : State.Renown.Word / 100, CanSheerOff = true,
+            Venue = venue, HullClass = other.Class.Name, Light = light,
         }, Rules.Boarding, luck.NextULong());
     }
 
@@ -294,7 +389,16 @@ public sealed partial class Career
         var other = grappled!;
         other.Fit(crew: Math.Max(1, other.Crew - result.TheirLosses));
         BoardingLosses(result.YourLosses, result.Won ? "taking her" : "in the boarding");
-        if (result.Won) Take(other, result.End == BoardingEnd.CapturedOnTerms ? result.Prize / 100.0 : 1);
+        if (result.Won)
+        {
+            pendingSpoilsOutcome = (VesselOf(other)?.Id ?? -1, result.End switch
+            {
+                BoardingEnd.Yielded => "Surrendered on demand (100% prize · no boarding casualties).",
+                BoardingEnd.CapturedOnTerms => $"Surrendered on terms ({result.Prize}% prize · {result.YourLosses} yours lost, {result.TheirLosses} defenders lost).",
+                _ => $"Captured by boarding ({result.Prize}% prize · {result.YourLosses} yours lost, {result.TheirLosses} defenders lost).",
+            });
+            Take(other, result.End == BoardingEnd.CapturedOnTerms ? result.Prize / 100.0 : 1);
+        }
         else if (result.End == BoardingEnd.ShipLost) Defeated(other, sunk: false);
         else Part(other, "You cut free and drift apart.");
     }
@@ -306,7 +410,10 @@ public sealed partial class Career
         BoardingLosses(result.YourLosses, "holding your deck");
         switch (result.End)
         {
-            case RepelEnd.TookHer: Take(other); break;
+            case RepelEnd.TookHer:
+                pendingSpoilsOutcome = (VesselOf(other)?.Id ?? -1, $"Counter-boarded and captured (100% prize · {result.YourLosses} yours lost, {result.TheirLosses} boarders lost).");
+                Take(other);
+                break;
             case RepelEnd.ShipLost or RepelEnd.GaveUp: Defeated(other, sunk: false); break;
             default: Part(other, result.End == RepelEnd.CutFree ? "You cut the grapples and drift apart." : $"They have had enough, and the {NameOf(other)} sheers off."); break;
         }
@@ -374,8 +481,14 @@ public sealed partial class Career
         if (!vessel.Spared) SpreadFear(Repute.Taken * (vessel.Trade == Trade.Merchant ? 1 : 2), $"You took the {vessel.Name}");
         Cheer(Rules.Data.Crew.Victory * Math.Clamp((gold + Worth(vessel.Cargo)) / 1500, 0.4, 1.5));
         var keen = luck.Range(0.1, 0.35) * Company.Repute * (0.5 + Company.Morale / 100);
+        var outcome = pendingSpoilsOutcome is { } pending && pending.VesselId == vessel.Id ? pending.Outcome : null;
+        pendingSpoilsOutcome = null;
         var fittings = ShipFittings(FindCaptain(ship.Id));
-        Spoils = new Spoils(vessel, ship, gold, (int)Math.Min(ship.Crew - 1, Math.Floor(ship.Crew * Math.Min(0.6, keen))), kept, fittings) { RivalPrize = rivalPrize || RivalOf(vessel) is not null };
+        Spoils = new Spoils(vessel, ship, gold, (int)Math.Min(ship.Crew - 1, Math.Floor(ship.Crew * Math.Min(0.6, keen))), kept, fittings)
+        {
+            RivalPrize = rivalPrize || RivalOf(vessel) is not null,
+            Outcome = outcome,
+        };
     }
 
     private double Worth(IReadOnlyDictionary<Good, double> cargo) => cargo.Sum(c => c.Value * Rules.Data.Goods[c.Key].Price);
@@ -831,3 +944,6 @@ public sealed partial class Career
 /// <summary>What a defeat cost and why, for the display to show once.</summary>
 /// <param name="Next">Where you are now. Null when you are still at sea.</param>
 public sealed record LossReport(string Title, string Why, IReadOnlyList<string> Lost, int Days, string? Next);
+
+/// <summary>Distinguishable opponent portrait, captain combat kit, venue and light for a confrontation scene.</summary>
+public sealed record ConfrontationBrief(string? PortraitKey, string PortraitCaption, string KitSummary, bool HasUpgradedKit, string? Venue, string? Light);

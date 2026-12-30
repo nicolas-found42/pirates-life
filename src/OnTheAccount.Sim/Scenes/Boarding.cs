@@ -34,6 +34,11 @@ public sealed record BoardingSituation
     /// <summary>True when the hulls only brushed and they have no wish to fight hand to hand, so you can still push off.</summary>
     public bool CanSheerOff { get; init; }
     public BoardingPreparation Preparation { get; init; }
+
+    /// <summary>Optional confrontation context for venue, hull class, and lighting/weather clarity.</summary>
+    public string? Venue { get; init; }
+    public string? HullClass { get; init; }
+    public string? Light { get; init; }
 }
 
 public sealed record ApproachTuning
@@ -112,7 +117,7 @@ public sealed class Boarding : IScene<BoardingResult>
     private readonly SimRandom random;
     private readonly List<string> story = [];
     private Approach approach;
-    private bool demanded, offered, suspected, reserveSent;
+    private bool demanded, offered, suspected, reserveSent, approachPicked;
     private double theirResolve = 1;
     private bool exchangeUsed;
     private bool TheirLineHolds => RoundsLost >= RoundsWon;
@@ -138,6 +143,21 @@ public sealed class Boarding : IScene<BoardingResult>
     public int TheirMen { get; private set; }
     public int RoundsWon { get; private set; }
     public int RoundsLost { get; private set; }
+    public int StartingYours => situation.Yours.Crew;
+    public int StartingTheirs => situation.Theirs.Crew;
+    public int YourLosses => lossesYours;
+    public int TheirLosses => lossesTheirs;
+    public int RoundsToWin => tuning.RoundsToWin;
+    public int CoverRequired => (int)Math.Ceiling(situation.Yours.Crew * tuning.CoverNeeded - 1e-9);
+    public bool IsCovered => Covered;
+    public BoardingPreparation Preparation => situation.Preparation;
+    public double TheirResolve => theirResolve;
+    public string? Venue => situation.Venue;
+    public string? HullClass => situation.HullClass;
+    public string? Light => situation.Light;
+    public string? ChosenApproach => approachPicked ? approach.ToString() : null;
+    public bool ExchangeUsed => exchangeUsed;
+    public bool TermsOffered => offered;
 
     public void Choose(string choice)
     {
@@ -173,17 +193,19 @@ public sealed class Boarding : IScene<BoardingResult>
         var broadside = FirstRush(Approach.Broadside, situation.Yours.Crew);
         var bow = FirstRush(Approach.Bow, situation.Yours.Crew);
         var surprise = FirstRush(Approach.Surprise, situation.Yours.Crew);
+        var ruleNote = $" Orders resolve the boarding in rounds: win {tuning.RoundsToWin} rounds or clear her deck to take her. Waiting at a choice never drains crew.";
+        var fullStory = text.EndsWith(ruleNote, StringComparison.Ordinal) ? text : text + ruleNote;
         List<SceneChoice> choices =
         [
-            new("broadside", "Broadside to broadside", "Most men cross at once, under fire from every gun.", broadside.Chance, broadside.Workings),
-            new("bow", "Over the bow", "Out of reach of their guns, but only a few men fit.", bow.Chance, bow.Workings),
-            new("surprise", "By surprise", "A great advantage, unless they see it coming.", surprise.Chance, surprise.Workings,
+            new("broadside", "Broadside to broadside", $"Most men cross at once (frontage {tuning.Broadside.Room:0}, ×{tuning.Broadside.FirstRush:0.0#}), under fire from every gun.", broadside.Chance, broadside.Workings),
+            new("bow", "Over the bow", $"Out of reach of their guns, but only {tuning.Bow.Room:0} fit at the front (×{tuning.Bow.FirstRush:0.0#}).", bow.Chance, bow.Workings),
+            new("surprise", "By surprise", $"Great advantage (frontage {tuning.Surprise.Room:0}, ×{tuning.Surprise.FirstRush:0.0#}), unless suspected (falls to ×{tuning.SuspectedRush:0.0#}).", surprise.Chance, surprise.Workings,
                 demanded ? "They know who you are now." : situation.Hidden ? null : "They can see you plainly."),
-            new("demand", "Demand surrender", "Costs nothing if they yield. If not, they will be ready.", YieldChance, YieldWorkings,
+            new("demand", "Demand surrender", $"Costs nothing if they yield (100% prize). If refused, they prepare (resolve ×{tuning.Prepared:0.0#}).", YieldChance, YieldWorkings,
                 demanded ? "They have already refused." : null),
         ];
         if (situation.CanSheerOff) choices.Add(new("sheer", "Sheer off", "Push clear and go back to the guns. Nobody is lost."));
-        return new SceneStep("How do you go in?", text, choices);
+        return new SceneStep("How do you go in?", fullStory, choices);
     }
 
     /// <summary>They weigh up all your men, and your name, against their own.</summary>
@@ -207,11 +229,16 @@ public sealed class Boarding : IScene<BoardingResult>
     private void Pick(Approach picked)
     {
         approach = picked;
+        approachPicked = true;
         SceneChoice Commit(string key, string label, string detail, double share)
         {
             var men = Share(share);
+            var held = situation.Yours.Crew - men;
             var (chance, workings) = FirstRush(approach, men);
-            return new SceneChoice(key, $"{label} ({men} men)", detail, chance, workings);
+            var coverText = held >= CoverRequired
+                ? $"{men} across, {held} in reserve — covers a retreat (≥{CoverRequired} needed)."
+                : $"{men} across, {held} in reserve — below {CoverRequired} needed for a covered retreat.";
+            return new SceneChoice(key, $"{label} ({men} men)", $"{detail} {coverText}", chance, workings);
         }
 
         Now = new SceneStep("How many men?", approach switch
@@ -222,7 +249,7 @@ public sealed class Boarding : IScene<BoardingResult>
             },
             [
                 Commit("third", "A third", "Plenty left to cover a retreat.", 1 / 3.0),
-                Commit("most", "Two thirds", "A strong rush, with enough left to bring them home.", 2 / 3.0),
+                Commit("most", "Two thirds", "A strong rush, with hands left to bring them home.", 2 / 3.0),
                 Commit("all", "Everyone", "Nobody left aboard if it goes wrong.", 1),
             ]);
     }
@@ -268,7 +295,7 @@ public sealed class Boarding : IScene<BoardingResult>
         if (by != Approach.Surprise) return (chance, text);
         var bad = RushRatio(by, men, seen: true);
         return (chance * (1 - situation.Suspicion) + Odds.FromRatio(bad) * situation.Suspicion,
-            $"{text} If they suspect you ({situation.Suspicion:P0}), only {bad:0.0} times.");
+            $"{text} If suspected ({situation.Suspicion:P0}), approach falls to ×{tuning.SuspectedRush:0.0#} ({bad:0.0} times theirs).");
     }
 
     private void Rush(double share)
@@ -304,11 +331,17 @@ public sealed class Boarding : IScene<BoardingResult>
     {
         var cue = TheirLineHolds ? "Their front rank lowers its shoulders and drives toward the rail."
             : "Their lead hands fall away from the rail. A narrow gap opens before the rear can fill it.";
+        var braceDetail = situation.Preparation == BoardingPreparation.Guarded
+            ? "Prepared (Guarded): a right read grants ×1.42 strength and cuts defender resolve ×0.9; a misread drops to ×0.83."
+            : "Unprepared (Quick set): a right read still grants ×1.25 strength; a misread drops to ×0.83.";
+        var rushDetail = situation.Preparation == BoardingPreparation.Quick
+            ? "Prepared (Quick): a right read grants ×1.42 strength to force the opening; a misread drops to ×0.83."
+            : "Unprepared (Guarded set): a right read still grants ×1.25 strength; a misread drops to ×0.83.";
         Now = new SceneStep("At the rail", $"{Counts} {cue}",
         [
-            new("brace", "Brace at the rail", "Meet an oncoming rush while your hands keep their footing."),
-            new("rush-gap", "Rush the gap", "Cross the open space before they can reform."),
-            new("back-rail", "Keep to the company’s orders", "Return to the decision without committing.")
+            new("brace", "Brace at the rail", braceDetail),
+            new("rush-gap", "Rush the gap", rushDetail),
+            new("back-rail", "Keep to the company’s orders", "Return to the decision without spending your one-time rail exchange.")
         ]);
     }
 
@@ -334,9 +367,11 @@ public sealed class Boarding : IScene<BoardingResult>
     private void SendReserve()
     {
         story.Clear();
-        story.Add($"The last {Reserve} men swing across.");
+        var beforeAcross = Across;
+        var sent = Reserve;
         reserveSent = true;
         (Across, Reserve) = (Across + Reserve, 0);
+        story.Add($"All {sent} hands in reserve swing across ({beforeAcross} → {Across} across, {sent} → 0 held back).");
         Round(Ratio);
     }
 
@@ -359,22 +394,36 @@ public sealed class Boarding : IScene<BoardingResult>
         }
     }
 
-    private bool Covered => Reserve >= situation.Yours.Crew * tuning.CoverNeeded;
+    private bool Covered => Reserve >= CoverRequired;
 
     private SceneStep Respond()
     {
         string Compare(double men) => $"{men:0} men against {TheirMen}, which comes to {Strength(situation.Yours, men) / TheirStrength:0.0} times their strength.";
         var press = Odds.FromRatio(Ratio);
         var reserve = Odds.FromRatio(Strength(situation.Yours, Across + Reserve) / TheirStrength);
-        List<SceneChoice> choices = [new("press", "Press on", "One more push with the men already across.", press, Compare(Across))];
-        if (Reserve > 0) choices.Add(new("reserve", $"Send in the last {Reserve}", "Everyone fights, and nobody covers a retreat.", reserve, Compare(Across + Reserve)));
-        choices.Add(new("terms", "Offer terms", "Their lives and their purses, for the ship and most of the cargo.", TermsChance,
-            $"{(RoundsWon > RoundsLost ? "They are losing" : "They are holding")}, and your word is {(situation.Trust > 0.65 ? "known to be good" : situation.Trust > 0.35 ? "little known" : "worth little")}.",
+        var termsPrize = (int)Math.Round(100 * tuning.PrizeOnTerms);
+        var refusalResolve = 1 + (tuning.Prepared - 1) / 2;
+        var stateWords = RoundsWon > RoundsLost ? "ahead (×1.6)" : RoundsWon == RoundsLost ? "tied (×1.0)" : "behind (×0.6)";
+        List<SceneChoice> choices = [new("press", "Press on", $"One more push with {Across} men across (win {tuning.RoundsToWin} rounds or clear her deck for 100% prize).", press, Compare(Across))];
+        if (Reserve > 0) choices.Add(new("reserve", $"Send in the last {Reserve}", $"Moves all {Reserve} held back onto her deck ({Across} → {Across + Reserve} across, {Reserve} → 0 reserve). Nobody covers a retreat.", reserve, Compare(Across + Reserve)));
+        choices.Add(new("terms", "Offer terms", $"One-time offer: {termsPrize}% prize vs 100% full capture, sparing further losses. Refusal raises defender resolve ×{refusalResolve:0.0#}.", TermsChance,
+            $"Round state {stateWords}, trust factor ×{0.4 + 0.9 * situation.Trust:0.00} (word {(situation.Trust > 0.65 ? "known to be good" : situation.Trust > 0.35 ? "little known" : "worth little")}). Refusal raises resolve ×{refusalResolve:0.0#}.",
             offered ? "They have already refused." : null));
         if (!exchangeUsed && situation.Preparation != BoardingPreparation.Standard)
-            choices.Add(new("exchange", "Read their line at the rail", "Take one chance to read their movement before the next round."));
-        choices.Add(new("withdraw", "Withdraw", Covered ? "The men you held back cover the retreat." : "With so few left aboard, you may not get clear.", RetreatChance,
-            Covered ? "Enough men were held back." : "It depends on breaking away from the fight."));
+        {
+            var prepNote = situation.Preparation == BoardingPreparation.Quick
+                ? "Prepared: Quick (×1.42 on a right rush vs ×1.25 unprepared; ×0.83 misread). Offered once."
+                : "Prepared: Guarded (×1.42 and defender resolve ×0.9 on a right brace vs ×1.25 unprepared; ×0.83 misread). Offered once.";
+            choices.Add(new("exchange", "Read their line at the rail", prepNote));
+        }
+        choices.Add(new("withdraw", "Withdraw",
+            Covered
+                ? $"Covered ({Reserve} held back, ≥{CoverRequired} needed / {tuning.CoverNeeded:P0} of {StartingYours}): guaranteed break-away."
+                : $"Uncovered ({Reserve} held back, {CoverRequired} needed / {tuning.CoverNeeded:P0} of {StartingYours}): risks {tuning.LoserLosses:P0} losses across on escape, or ship loss if caught.",
+            RetreatChance,
+            Covered
+                ? $"Covered withdrawal ({Reserve}/{CoverRequired} reserve threshold met): 100% safe retreat."
+                : $"Uncovered withdrawal ({Reserve}/{CoverRequired} reserve): 45% + 50% × round odds ({Odds.FromRatio(Ratio):P0})."));
         return new SceneStep(RoundsWon > RoundsLost ? "You have the upper hand" : RoundsWon == RoundsLost ? "It hangs in the balance" : "It is going badly", $"{Counts} {string.Join(" ", story)}", choices);
     }
 
@@ -390,8 +439,9 @@ public sealed class Boarding : IScene<BoardingResult>
             return;
         }
 
-        theirResolve *= 1 + (tuning.Prepared - 1) / 2;
-        story.Add("They laugh at the offer, and have had time to catch their breath.");
+        var factor = 1 + (tuning.Prepared - 1) / 2;
+        theirResolve *= factor;
+        story.Add($"They laugh at the offer, catch their breath, and stiffen their line (defender resolve ×{factor:0.0#}).");
         Now = Respond();
     }
 

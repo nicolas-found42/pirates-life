@@ -107,7 +107,9 @@ public partial class BoardingScene : Control
     private void Refresh()
     {
         title.Text = scene.Title;
-        tally.Text = $"Your men: {scene.Reserve + scene.Across}" + (scene.Across > 0 ? $" ({scene.Across} across)" : "") + $"\nTheir men: {scene.TheirMen}";
+        tally.Text = $"Your men: {scene.Across} across · {scene.Reserve} reserve (lost {scene.YourLosses})"
+            + $"\nTheir men: {scene.TheirMen} defending (lost {scene.TheirLosses})"
+            + $"\nRounds {scene.RoundsWon}–{scene.RoundsLost} (first to {scene.RoundsToWin}) · Clock paused on orders";
         panel.Visible = scene.Now is not null;
         ending.Visible = scene.Now is null;
         if (scene.Now is { } now) panel.Show(now, figures);

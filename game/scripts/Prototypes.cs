@@ -14,6 +14,7 @@ public static class Prototypes
         ["switch"] = new(() => new PaceSwitch(), PaceSwitch.Keys, PaceSwitch.Pad),
         ["duel"] = new(() => new ShipDuel(), ShipDuel.Keys, ShipDuel.Pad),
         ["boarding"] = new(() => new BoardingScene(), BoardingScene.Keys, BoardingScene.Pad),
+        ["blade"] = new(() => new BladeDrillScene(), BladeDrillScene.Keys, BladeDrillScene.Pad),
     };
 
     /// <summary>Replaces what is on screen.</summary>

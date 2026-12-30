@@ -42,6 +42,33 @@ public static class Rehearsal
         if (DevCapture.Argument("storm") is { } storm) career.Step(new Command.Brew(career.Player.Position + new Vec2(storm.ToFloat(), 0), 420, 600));
         if (DevCapture.Argument("morale") is { } morale) career.Company.Morale = morale.ToFloat();
         if (DevCapture.Argument("rich") is not null) (career.Company.Chest, career.Company.Fortune) = (12000, 3000);
+        if (DevCapture.Argument("gear") == "2")
+        {
+            career.State.Equipment[Gear.Sword] = 2;
+            career.State.Equipment[Gear.Pistol] = 2;
+            career.State.Equipment[Gear.Jacket] = 2;
+            career.State.Equipment[Gear.Armor] = 2;
+        }
+        if (DevCapture.Argument("prep") is { } prep && Enum.TryParse<BoardingPreparation>(prep, true, out var order))
+            career.PrepareBoarding(order);
+        if (DevCapture.Argument("rehearse") is "boarding")
+        {
+            if (career.State.InPort is not null) career.LeavePort();
+            career.State.Peace = double.MaxValue;
+            career.Muster(80, 220);
+            var foe = career.World.Ships
+                .Where(s => s != career.Player && s.Guns >= 16 && career.VesselOf(s) is { Temper: "steady" or "proud" or "wily" })
+                .OrderByDescending(s => s.Guns)
+                .FirstOrDefault()
+                ?? career.World.Ships.Where(s => s != career.Player).OrderByDescending(s => s.Guns).FirstOrDefault();
+            if (foe is not null)
+            {
+                career.Stand(foe.Position + new Vec2(1, 0), foe.Heading);
+                career.Step(new Command.CutClock(true), new Command.Engage(foe.Id, WithGunfire: false));
+                career.Stand(foe.Position + new Vec2(1, 0), foe.Heading);
+                career.Step();
+            }
+        }
         return career;
     }
 

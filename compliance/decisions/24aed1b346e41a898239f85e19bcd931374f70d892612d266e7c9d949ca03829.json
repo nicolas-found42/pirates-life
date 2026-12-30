@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified with ActionAudit249To253Tests (25 new xUnit tests with negative/fault controls covering every criterion of #249-#253), ActionAudit249To253 compliance probes (29 new checks closing all 17 unmeasured ACN-* records for #249-#253), tools/compliance validate, tools/compliance check --fast (0 regressions), dotnet build game/OnTheAccount.csproj (0 warnings), and 3 muted headless Godot captures in /tmp/ota-proof-acn-249-253/.",
+  "files": [
+    "actions.json",
+    "fixtures.json"
+  ],
+  "issue": 249,
+  "reason": "Close all 17 unmeasured Action audit records for #249-#253 (ACN-102, ACN-103, ACN-104, ACN-109, ACN-110, ACN-139, ACN-140, ACN-141, ACN-142, ACN-143, ACN-144, ACN-145, ACN-149, ACN-150, ACN-151, ACN-152, ACN-153) plus add an exact 30% reserve boundary control for ACN-075 via tests/ActionCompliance/ActionAudit249To253.cs, retiring only those 17 records from compliance/outstanding.json while keeping all prior checks and expectations unchanged."
+}

@@ -46,7 +46,7 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
 
     private void FillApproach()
     {
-        Coach("cover", "Pick a disguise, crossing time and route to slip into a closed harbour. Compare recognition risk before committing, or stay at sea.");
+        Coach("cover", "Pick a cover for the doors you need, compare watch, back lane and bribe before committing, and use [Exit] Slip back to the ship once ashore.");
         Write(Career.HarbourTerms(harbour), 19);
         if (Career.AssaultAt(harbour) is { } brief)
         {
@@ -58,11 +58,11 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         {
             Write("Compare all three covers across daylight (6h) and night (12h) before committing. Night helps merchants and fishermen, but draws extra suspicion for an envoy.", 16, Ui.Faded);
             Choice(GuiseSummary(ShoreCover.Merchant, "Merchant with false papers",
-                "Buy up to 3 t of supplies and reach tavern leads in The Good Intent account. Night cuts risk."), () => Pick(ShoreCover.Merchant));
+                "[Open] Merchant (up to 3 t provisions), Tavern · [Closed] Governor, Pilot. Night cuts risk."), () => Pick(ShoreCover.Merchant));
             Choice(GuiseSummary(ShoreCover.Fisherman, "Fisherman",
-                "Reach tavern leads in The Good Intent account and ask the harbour pilot for news. Night cuts risk."), () => Pick(ShoreCover.Fisherman));
+                "[Open] Tavern, Harbour pilot & contacts · [Closed] Governor, Merchant. Night cuts risk."), () => Pick(ShoreCover.Fisherman));
             Choice(GuiseSummary(ShoreCover.Envoy, "Envoy",
-                "Hear the governor’s news and reach governor leads. Night raises risk; arrest brings heavier ransom and longer jail."), () => Pick(ShoreCover.Envoy));
+                "[Open] Governor (war news & leads) · [Closed] Tavern, Merchant. Night raises risk; discovery costs −8 standing, 420-peso ransom and 56 days jail."), () => Pick(ShoreCover.Envoy));
             Choice("Run cargo ashore by boat\nDeal with a buyer out of sight of the harbour watch.", () => Pile.Open(new SmugglingSheet(Stage)));
         }
         if (Stage.FortHere is { } port && port == harbour)
@@ -95,6 +95,7 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
 
     private void FillPlan(ShoreCover picked)
     {
+        Coach("cover", "Committing rolls exposure once immediately. Every destination below is marked [Open] or [Closed] in plain text, and [Exit] brings you straight back aboard.");
         Write(picked switch
         {
             ShoreCover.Merchant => "Merchant with false papers",
@@ -116,15 +117,26 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             }, 16, picked == ShoreCover.Envoy ? Ui.Red : Ui.Faded);
         }
 
+        var guidance = Career.DescribeCover(picked, watch, ShoreBribe.None, passage);
+        if (guidance is not null)
+        {
+            Write(guidance.WatchSummary, 16, guidance.RiskBand is "HIGH" or "SEVERE" ? Ui.Red : Ui.Ink);
+            Write(guidance.RoutePreview, 16, Ui.Soft);
+            var doors = string.Join(" · ", guidance.Doors.Select(d => $"{(d.Open ? "[Open]" : "[Closed]")} {d.Place}"));
+            Write($"Destinations: {doors}", 16, Ui.Ink);
+            Write($"{guidance.CommitRule} {guidance.DiscoveryRule}", 15, Ui.Faded);
+            Write(guidance.ExitHint, 15, Ui.Faded);
+        }
         Choice($"Crossing at {(watch == ShoreWatch.Daylight ? "daylight" : "night")} · Change the time", () =>
         {
             watch = watch == ShoreWatch.Daylight ? ShoreWatch.Night : ShoreWatch.Daylight;
             Refresh();
         });
 
+        var lanePreview = watch == ShoreWatch.Night ? "−11 pts at night" : "−6 pts by day";
         Choice(passage == ShorePassage.Quay
-            ? "Pass through the quay\nA fast route in view of the guard. Switch to the back lane (−6 pts day / −11 pts night, +6h)."
-            : "Take the back lane\nLess exposure (−6 pts day / −11 pts night) for +6 hours. Switch to the quay.", () =>
+            ? $"Pass through the quay\nFastest route in view of the guard. Switch to the back lane ({lanePreview}, +6 hours)."
+            : $"Take the back lane ({lanePreview}, +6 hours)\nLower exposure than the quay (−6 pts day / −11 pts night). Switch back to the quay.", () =>
         {
             passage = passage == ShorePassage.Quay ? ShorePassage.BackLane : ShorePassage.Quay;
             Refresh();
@@ -150,8 +162,9 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             var label = bribe == ShoreBribe.None
                 ? "Go ashore without a bribe"
                 : $"Go ashore · Bribe the watch {(int)bribe} pesos (−{reduction * 100:0} pts)";
+            var band = plan.Exposure switch { < .20 => "LOW", < .40 => "MODERATE", < .60 => "HIGH", _ => "SEVERE" };
             var chargeNote = bribe == ShoreBribe.None ? "" : " · Paid once up front";
-            var detail = $"Risk of being recognised {plan.Exposure:P1} · {plan.Delay * 24:0} hours{chargeNote}";
+            var detail = $"Risk [{band}] {plan.Exposure:P1} · {plan.Delay * 24:0} hours{chargeNote} · Commits immediately";
             Choice($"{label}\n{detail}", () => Enter(picked, bribe), plan.Blocked);
         }
         Choice("Choose another disguise", Back);
@@ -170,6 +183,13 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
     {
         Write($"Passed the {WatchName} at the {RouteName} under {CoverName(guise)} cover. No alarm was raised.", 17, Ui.Green);
         Write(Standing(), 17);
+        if (Career.CoverGuise is { } activeGuise)
+        {
+            var doors = string.Join(" · ", OnTheAccount.Sim.Career.CoverDoors(activeGuise)
+                .Select(d => $"{(d.Open ? "[Open]" : "[Closed]")} {d.Place}"));
+            Write($"Active cover: {activeGuise} · {doors}", 16, Ui.Ink);
+            Write("To leave: choose [Exit] Slip back to the ship (or press Esc) to clear cover and return straight aboard.", 15, Ui.Faded);
+        }
         if (Career.QuoteCoverProvisions() is { } purchase)
         {
             var stock = Career.State.Ports[harbour].Stores[Good.Provisions];
@@ -177,20 +197,20 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
             var discountNote = Career.Tier(Gear.Disguise) > 0
                 ? $"+{premium * 100:0}% premium (disguise discount applied)"
                 : "+25% cover premium";
-            Choice($"Buy one ton of provisions · {purchase.Cost:0} pesos\n{Career.CoverProvisionsBought} of 3 t bought · {discountNote} · Hold free {Career.Room:0.#} t · Port stock {stock:0.#} t",
+            Choice($"[Open] Buy one ton of provisions · {purchase.Cost:0} pesos\n{Career.CoverProvisionsBought} of 3 t bought · {discountNote} · Hold free {Career.Room:0.#} t · Port stock {stock:0.#} t",
                 () => Say(Career.BuyCoverProvisions()), purchase.Blocked);
         }
         if (Career.CanVisitUnderCover(Giver.Governor))
-            Choice("See the governor", () => Say(Career.AskCoverNews(), "page"));
+            Choice("[Open] See the governor", () => Say(Career.AskCoverNews(), "page"));
         if (Career.CanVisitUnderCover(Giver.Tavern))
         {
-            Choice("Listen for reports in the tavern", () => Say(Career.AskCoverTavernNews(), "page"));
+            Choice("[Open] Listen for reports in the tavern", () => Say(Career.AskCoverTavernNews(), "page"));
             TavernContacts();
         }
         if (Career.CanVisitContactsUnderCover)
-            Choice("Talk to a harbour pilot", () => Say(Career.AskCoverNews(), "page"));
+            Choice("[Open] Talk to a harbour pilot", () => Say(Career.AskCoverNews(), "page"));
         Choice("The Good Intent account\nFollow leads your cover can reach", () => Pile.Open(new AccountSheet(Stage)));
-        Choice("Slip back to the ship", Back);
+        Choice("[Exit] Slip back to the ship\nClears cover immediately and returns you to your vessel.", Back);
     }
 
     private void FillArrest(ShoreArrest arrest)

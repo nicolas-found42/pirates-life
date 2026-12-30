@@ -129,9 +129,11 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
             Section("The quay watch interrupts");
             Write("The officer has heard talk of your recent visits. He wants a guarantee from somebody who will answer for your crew.", 18);
             var rankTitle = Career.State.InPort is { } pk ? Career.RankOf(Career.RulerOf(pk))?.Title : null;
-            Choice($"Produce your crown papers\n{(rankTitle is not null ? $"You hold {rankTitle} here — persuades the watch and raises recruits." : "No commission from this crown — fails and adds 2 coastal heat.")}", () => AnswerWatch("papers"));
-            Choice($"Ask the room to vouch for your word\nNeeds Word 55 or higher (yours is {Career.State.Renown.Word:0}). Failure adds 2 coastal heat.", () => AnswerWatch("testimony"));
-            Choice("Make room for the watch and let them pass\nNo heat added and no extra recruits.", () => AnswerWatch("leave"));
+            Choice($"Produce your crown papers\n{(rankTitle is not null ? $"You hold {rankTitle} here — persuades the watch and raises recruits." : "Requires a crown rank with this nation — fails and adds +2 harbour heat.")}", () => AnswerWatch("papers"));
+            var word = Career.State.Renown.Word;
+            var wordShown = Math.Floor(word * 10) / 10;
+            Choice($"Ask the room to vouch for your word\nRequires Word ≥ 55 (yours is {wordShown:0.#} — {(word >= 55 ? "meets requirement" : "short of 55")}); otherwise +2 harbour heat.", () => AnswerWatch("testimony"));
+            Choice("Make room for the watch and let them pass\nNo heat penalty; no extra recruits, and the barmaid remains available.", () => AnswerWatch("leave"));
         }
         if (!Career.UnderCover)
         {
