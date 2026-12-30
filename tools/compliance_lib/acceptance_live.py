@@ -96,14 +96,18 @@ def _file(directory, name):
 def _artifact(directory, sha):
     reference(sha, HASH, "artifact identity")
     path = _file(directory, sha)
+    hasher = hashlib.sha256()
     with path.open("rb") as handle:
-        require(hashlib.file_digest(handle, "sha256").hexdigest() == sha, "artifact bytes changed")
+        for chunk in iter(lambda: handle.read(65536), b""):
+            hasher.update(chunk)
+    require(hasher.hexdigest() == sha, "artifact bytes changed")
     return path
 
 
 def _timestamp(value):
     text(value, "verification timestamp")
-    when = datetime.fromisoformat(value)
+    normalized = value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value
+    when = datetime.fromisoformat(normalized)
     require(when.tzinfo and when <= datetime.now(timezone.utc), "unverifiable evidence date")
     return when
 
