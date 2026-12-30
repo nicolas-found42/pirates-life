@@ -73,7 +73,9 @@ public static class DataFile
             return;
         }
 
-        if (value.GetType().Assembly != typeof(DataFile).Assembly || value.GetType().IsEnum) return;
+        var type = value.GetType();
+        var assemblyName = type.Assembly.GetName().Name;
+        if (type.IsEnum || type.IsPrimitive || assemblyName is null || !assemblyName.StartsWith("OnTheAccount", StringComparison.Ordinal)) return;
 
         foreach (var property in value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {

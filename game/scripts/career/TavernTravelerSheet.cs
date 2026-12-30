@@ -11,6 +11,8 @@ public partial class TavernTravelerSheet(CareerStage stage) : CareerSheet(stage)
 
     protected override void Fill()
     {
+        Write("“Have a look before you spend a peso, Captain. Gear, charts, or names — nothing is yours until you say the word.”", 18, Ui.Soft);
+        Rule();
         var stockCount = Career.GearOffers().Count();
         Choice($"Open the sea chest · {stockCount} {(stockCount == 1 ? "line" : "lines")} this month\nBrowse the equipment and see each price before offering to buy.",
             () => Pile.Open(new EquipmentSheet(Stage, trading: true)));

@@ -5,7 +5,7 @@ namespace OnTheAccount.Game;
 
 internal static class ShipyardInspection
 {
-    public static Control Picture(string kind, double length)
+    public static Control Picture(string kind, ShipClass shipClass, double hull, double sails, Livery livery)
     {
         var frame = new SubViewportContainer
         {
@@ -17,15 +17,30 @@ internal static class ShipyardInspection
         if (!Art.HasModel(modelName)) return new Control();
         var viewport = new SubViewport
         {
-            OwnWorld3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Once,
+            OwnWorld3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
             Size = new Vector2I(600, 200),
         };
         frame.AddChild(viewport);
-        var model = Art.Model(modelName);
-        var scale = 3.5f / (float)length;
-        model.Scale = Vector3.One * scale;
-        model.RotationDegrees = new Vector3(0, -39, 0);
-        viewport.AddChild(model);
+        viewport.FindWorld3D().Environment = new Godot.Environment
+        {
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color("fff2d8"),
+            AmbientLightEnergy = 0.85f,
+        };
+        var mount = new Node3D
+        {
+            Scale = Vector3.One * (3.5f / (float)shipClass.Length),
+            RotationDegrees = new Vector3(0, -39, 0),
+        };
+        viewport.AddChild(mount);
+        var previewShip = Ship.Preview(kind, shipClass, hull, sails);
+        var view = new ShipView(previewShip, kind, livery);
+        view.Ready += () =>
+        {
+            view.Show(1, 0, 0, 105, 0.9, 1);
+            viewport.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        };
+        mount.AddChild(view);
         viewport.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-42, -40, 0), LightEnergy = 1.35f });
         viewport.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-26, 132, 0), LightEnergy = .65f });
         var camera = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 4.5f, Position = new Vector3(5, 3.2f, 4), Current = true };
@@ -35,13 +50,23 @@ internal static class ShipyardInspection
     }
 }
 
-public partial class YardRepairSheet(CareerStage stage, Prize? prize, bool guns) : CareerSheet(stage)
+public partial class YardRepairSheet(CareerStage stage, Prize? prize, bool guns, Action<Reply>? onSettled = null) : CareerSheet(stage)
 {
     protected override string Title => $"Work on the {prize?.Name ?? Career.State.Flagship}";
     protected override string Picture => "scenes/shipwright.jpg";
+    protected override string Portrait => "shipwright";
 
     protected override void Fill()
     {
+        var kind = prize?.Kind ?? Career.Player.Kind;
+        var ship = Career.Rules.Ships[kind];
+        var name = prize?.Name ?? Career.State.Flagship;
+        var hull = prize?.Hull ?? Career.Player.Hull;
+        var sails = prize?.Sails ?? Career.Player.Sails;
+        var mounted = prize?.Guns ?? Career.Player.Guns;
+        var fittings = prize?.Fittings ?? Career.State.Fittings;
+        Write($"{name} ({ship.Name}) · Current hull {hull:P0} · rig {sails:P0} · {mounted}/{ship.Guns} cannon", 18, Ui.Soft);
+        if (fittings.Count > 0) Write($"Fittings · {string.Join(" · ", fittings.Select(Career.FittingName))}", 16, Ui.Green);
         var work = Career.QuoteYardWork(prize, guns);
         var full = Career.QuoteYardWork(prize, guns, affordable: false);
         var share = Career.YardRepairShare(prize, guns);
@@ -61,19 +86,23 @@ public partial class YardRepairSheet(CareerStage stage, Prize? prize, bool guns)
             else
             {
                 Stage.SaveNow();
-                Back();
+                Sound.Play("stamp", 0.8f);
+                onSettled?.Invoke(answer);
+                Pile.Close(this);
             }
         }, work.Closed);
         Choice("Cancel", Back);
     }
 }
 
-public partial class PrizeDisposalSheet(CareerStage stage, Prize prize, bool sale) : CareerSheet(stage)
+public partial class PrizeDisposalSheet(CareerStage stage, Prize prize, bool sale, Action<Reply>? onSettled = null) : CareerSheet(stage)
 {
     protected override string Title => $"{(sale ? "Sell" : "Scuttle")} the {prize.Name}";
 
     protected override void Fill()
     {
+        var ship = Career.Rules.Ships[prize.Kind];
+        Write($"{prize.Name} ({ship.Name}) · Hull {prize.Hull:P0} · Rig {prize.Sails:P0} · {prize.Guns}/{ship.Guns} cannon", 17, Ui.Soft);
         var quote = Career.QuotePrizeDisposal(prize, sale);
         Write($"Fleet hold after departure · {quote.HoldAfter:0.##} tons", 19);
         Write($"Crew · {quote.Returned} hands return to the flagship. {quote.Discharged} {(sale ? "are paid off ashore" : "leave the company in boats")}.", 18);
@@ -98,14 +127,16 @@ public partial class PrizeDisposalSheet(CareerStage stage, Prize prize, bool sal
             else
             {
                 Stage.SaveNow();
-                Back();
+                Sound.Play(sale ? "coins" : "sink", 0.8f);
+                onSettled?.Invoke(answer);
+                Pile.Close(this);
             }
         }, quote.Closed);
         Choice("Cancel", Back);
     }
 }
 
-public partial class RenameShipSheet(CareerStage stage, Prize? prize) : CareerSheet(stage)
+public partial class RenameShipSheet(CareerStage stage, Prize? prize, Action<Reply>? onSettled = null) : CareerSheet(stage)
 {
     private LineEdit? nameField;
     public override bool Typing => nameField?.HasFocus() == true;
@@ -125,7 +156,9 @@ public partial class RenameShipSheet(CareerStage stage, Prize? prize) : CareerSh
             else
             {
                 Stage.SaveNow();
-                Back();
+                Sound.Play("stamp", 0.7f);
+                onSettled?.Invoke(answer);
+                Pile.Close(this);
             }
         }
 

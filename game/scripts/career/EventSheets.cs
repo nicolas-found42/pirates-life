@@ -18,6 +18,7 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
             case { Title: "Taking the town" }: Sound.Play("sighted", .46f, .9f); break;
             case { Title: "Marooned" }: Sound.Play("splash_2", .65f); break;
             case { Title: "Taken prisoner" }: Sound.Play("stamp", .75f, .72f); break;
+            case { Title: "The crew comes aft" }: Sound.Play("watch_alarm", .65f); break;
         }
     }
 
@@ -35,10 +36,27 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
     protected override string? Portrait => scene is FaceOff { Practice: true } ? "captain_cautious"
         : scene.Title switch { "Taken prisoner" => "jailer", "The crew comes aft" => "quartermaster", "Marooned" or "Taking the town" => null, _ => FoeCaptain() };
     protected override string Title => scene.Now?.Heading ?? scene.Title;
+    private int? previousEdge;
+
+    private string EncounterVenue => scene switch
+    {
+        Boarding b => $"Boarding deck · {b.Title}",
+        Repel r => $"Your quarterdeck · {r.Title}",
+        FaceOff { Practice: true } => Career.State.InPort is { } port
+            ? $"Governor’s hall at {Career.PlaceName(port)}"
+            : "Practice salle",
+        FaceOff when Career.FacingSubscriber is { } sub => Career.State.InPort is { } port
+            ? $"Shore reckoning at {Career.PlaceName(port)} · {Career.SubscriberName(sub)}"
+            : $"Quarterdeck reckoning · {Career.SubscriberName(sub)}",
+        FaceOff => "Quarterdeck",
+        _ => scene.Title,
+    };
+
     protected override string Subtitle => scene switch
     {
         Boarding b => $"{b.Title} · {b.Across} across · {b.Reserve} in reserve · {b.TheirMen} defending · Rounds {b.RoundsWon}–{b.RoundsLost}",
-        Repel r => $"{r.Title}.  Your men: {r.YourMen}.  Theirs: {r.TheirMen}.",
+        Repel r => $"Your deck · {r.Title} · Your men {r.YourMen} · Theirs {r.TheirMen} · Rounds {r.RoundsWon}–{r.RoundsLost}",
+        FaceOff f => $"{f.Title} · Exchanges {f.Won}–{f.Lost}",
         _ => scene.Title,
     };
     protected override bool CanGoBack => false;
@@ -63,6 +81,18 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
         if (scene.Now is not { } now) return;
         // A press meant for the guns mustn't choose something.
         if (ready == 0) ready = Time.GetTicksMsec() + 600;
+        if (scene is Boarding or Repel or FaceOff)
+        {
+            var edge = Edge;
+            var swung = previousEdge is { } prior && prior != edge;
+            var stance = edge > 0 ? "Advantage: you have the upper hand"
+                : edge < 0 ? "Advantage: opponent presses you"
+                : "Advantage: evenly matched";
+            if (swung)
+                stance += edge > previousEdge ? " (momentum shifted your way)" : " (reversal — momentum turned against you)";
+            Write($"Venue · {EncounterVenue}", 16, Ui.Faded);
+            Write(stance, 17, edge > 0 ? Ui.Green : edge < 0 ? Ui.Red : Ui.Soft);
+        }
         Write(now.Story, 20);
         if (OnDeck) Coach("boarding", "Compare your party with the defenders. Keep some hands in reserve to reinforce the boarding or recover if you break away.");
         for (var i = 0; i < now.Choices.Count; i++)
@@ -94,6 +124,7 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
         var subscriber = Career.FacingSubscriber;
         var edge = Edge;
         if (OnDeck) Stage.Learn("shore-boarding");
+        previousEdge = edge;
         Career.Choose(key);
         if (CueAfterChoice(key, before, edge) is { } cue) Sound.Play(cue, .62f);
         if (Career.Scene == scene)
@@ -104,6 +135,16 @@ public partial class SceneSheet(CareerStage stage) : CareerSheet(stage)
 
         if (scene is Boarding { Result: { } result })
             Stage.TellShoreOutcome(string.Join(" ", result.Story.TakeLast(2)));
+        else if (scene is Repel { Result: { } repelResult } && Career.Spoils is null)
+            Stage.TellShoreOutcome(string.Join(" ", repelResult.Story.TakeLast(1)));
+        else if (scene is FaceOff { Result: { } faceOff } && Career.Spoils is null && subscriber is null)
+            Stage.TellShoreOutcome(faceOff.End switch
+            {
+                FaceOffEnd.Escape => $"{scene.Title}: opponent escaped ({faceOff.Won}–{faceOff.Lost}).",
+                FaceOffEnd.Deal => $"{scene.Title}: settled on terms ({faceOff.Won}–{faceOff.Lost}).",
+                FaceOffEnd.Release => $"{scene.Title}: spared without terms ({faceOff.Won}–{faceOff.Lost}).",
+                _ => $"{scene.Title}: resolved ({faceOff.Won}–{faceOff.Lost}).",
+            });
         Pile.Close(this);
         if (scene.Title == "Taking the town" && Stage.Career.LastTownVictory is { } town)
         {

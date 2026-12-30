@@ -21,10 +21,10 @@ public partial class Sheets : CanvasLayer
             foreach (var sheet in pile)
                 switch (sheet)
                 {
-                    case TavernSheet or MinorTavernSheet or BartenderSheet or BarmaidSheet: return Music.Tavern;
-                    case GovernorSheet or PromotionCeremonySheet: return Music.Governor;
-                    case MerchantSheet or SmugglingSheet: return Music.Merchant;
-                    case YardSheet or MinorYardSheet or FittingsSheet: return Music.Shipwright;
+                    case TavernSheet or MinorTavernSheet or BartenderSheet or BarmaidSheet or TavernTravelerSheet: return Music.Tavern;
+                    case GovernorSheet or AudienceOfferSheet or PromotionCeremonySheet: return Music.Governor;
+                    case MerchantSheet or CargoSaleSheet or SmugglingSheet: return Music.Merchant;
+                    case YardSheet or YardRepairSheet or MinorYardSheet or FittingsSheet: return Music.Shipwright;
                 }
             return Music.Port;
         }
@@ -37,13 +37,16 @@ public partial class Sheets : CanvasLayer
 
     public void Open(Sheet sheet)
     {
+        Sound.StopGreetings();
+        var before = Sound.Dispatched;
         if (pile.TryPeek(out var under)) under.Cover();
         sheet.Pile = this;
         pile.Push(sheet);
         AddChild(sheet);
         opened = Engine.GetProcessFrames();
-        // These introductions already sound as the sheet opens. Paper would mask the greeting.
-        if (sheet is not (BartenderSheet or BarmaidSheet or TavernTravelerSheet)) Sound.Play("page", 0.5f);
+        // Only rustle paper when the sheet did not announce itself with its own greeting, ceremony, or encounter cue.
+        if (Sound.Dispatched == before && sheet is not (BartenderSheet or BarmaidSheet or TavernTravelerSheet or PromotionCeremonySheet { IsReplay: false }))
+            Sound.Play("page", 0.5f);
     }
 
     /// <summary>Takes this sheet off, and any on top of it.</summary>
@@ -255,6 +258,9 @@ public abstract partial class Sheet : Control
         if (IsInstanceValid(this) && IsVisibleInTree() && layoutVersion == version)
             scroll.ScrollVertical = Math.Max(0, y);
     }
+
+    /// <summary>Records a confirmation or warning from a closing child sheet without replaying its sound.</summary>
+    internal void AcceptNotice(Reply answer) => (said, refused) = (answer.Text, !answer.Done);
 
     /// <summary>Another sheet goes on top. This one remembers where the focus and scroll were.</summary>
     public virtual void Cover()

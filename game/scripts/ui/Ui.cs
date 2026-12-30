@@ -280,12 +280,35 @@ public static class Ui
         };
         button.Pressed += () =>
         {
-            Sound.Play(text is "−" or "-" or "+" or "+1" or "−1" ? "ui_adjust" : "ui_choose", 0.7f);
+            if (text is "−" or "-" or "−1" or "−5")
+            {
+                Sound.Play("ui_adjust", 0.7f, 0.92f);
+                pressed();
+                return;
+            }
+            if (text is "+" or "+1" or "+5")
+            {
+                Sound.Play("ui_adjust", 0.7f, 1.08f);
+                pressed();
+                return;
+            }
+            var before = Sound.Dispatched;
             pressed();
+            if (Sound.Dispatched == before && !IsSilentButtonLabel(text))
+                Sound.Play("ui_choose", 0.7f);
         };
         parent.AddChild(button);
         return button;
     }
+
+    // Back/Cancel/Done/Previous/Next controls play their own ui_back or directional ui_adjust cues.
+    private static bool IsSilentButtonLabel(string text) => text is
+        "Back" or "Cancel" or "Done" or "Close" or "Not yet" or "Keep sailing" or "Stay at sea"
+        or "Previous good" or "Next good" or "Previous hull" or "Next hull"
+        or "Leave the offer on the table" or "Leave the rehearsal" or "Close the survey"
+        or "Choose another disguise" or "Go back to the offer"
+        || text.StartsWith("Back to ", StringComparison.Ordinal)
+        || text.StartsWith("Return to ", StringComparison.Ordinal);
 
     public static OrnamentRule Rule(this Node parent, float alpha = 1f)
     {

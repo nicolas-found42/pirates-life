@@ -52,6 +52,10 @@ public sealed partial class Chart
         }
     }
 
+    /// <summary>First exposed reef or landmark rock lying along a ship's bow track within reach, if any.</summary>
+    public LandmarkData? RockAhead(Vec2 origin, double heading, double reach, double hullRadius) =>
+        StrikeRock(origin, origin + Vec2.FromBearing(heading, reach), hullRadius)?.Landmark;
+
     internal RockContact? StrikeRock(Vec2 from, Vec2 to, double hullRadius)
     {
         var move = to - from;

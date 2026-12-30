@@ -11,8 +11,25 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
     private bool returned;
     private ShorePassage passage;
 
+    private static string CoverName(ShoreCover? cover) => cover switch
+    {
+        ShoreCover.Merchant => "merchant",
+        ShoreCover.Fisherman => "fisherman",
+        ShoreCover.Envoy => "envoy",
+        _ => "disguise",
+    };
+
+    private string WatchName => watch == ShoreWatch.Daylight ? "daylight watch" : "night watch";
+    private string RouteName => passage == ShorePassage.Quay ? "quay gate" : "back lane";
+
     protected override string Title => Career.ArrestAshore is not null ? "Caught by the watch"
         : Career.CoverPort is not null ? $"Ashore at {Career.PlaceName(harbour)}" : $"Off {Career.PlaceName(harbour)}";
+    protected override string Subtitle => Career.ArrestAshore is not null
+        ? $"Alarm raised at the {RouteName} ({WatchName}) · {CoverName(guise)} cover exposed"
+        : Career.CoverPort is not null
+            ? $"Admitted ashore · {CoverName(guise)} cover ({WatchName}, {RouteName})"
+            : $"{Career.Of(Career.RulerOf(harbour))} · Closed harbour approach";
+    protected override string? Portrait => Career.ArrestAshore is not null ? "jailer" : null;
     protected override string Picture => PictureOf(Career.RulerOf(harbour));
     protected override (float Left, float Right) Place => (.44f, .975f);
     protected override bool CanGoBack => Career.ArrestAshore is null;
@@ -111,11 +128,12 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
         var entry = Career.EnterUnderCover(picked, watch, bribe, passage);
         if (Career.ArrestAshore is not null) Say(entry, "watch_alarm", "watch_alarm");
         else Say(entry, "sail_reef");
-        if (Career.UnderCover) RefreshPage();
+        if (Career.UnderCover || Career.ArrestAshore is not null) RefreshPage();
     }
 
     private void FillVisit()
     {
+        Write($"Passed the {WatchName} at the {RouteName} under {CoverName(guise)} cover. No alarm was raised.", 17, Ui.Green);
         if (Career.QuoteCoverProvisions() is { } purchase)
             Choice($"Buy one ton of provisions · {purchase.Cost:0} pesos\nUp to 3 t per cover visit · Supplies only",
                 () => Say(Career.BuyCoverProvisions()), purchase.Blocked);
@@ -134,6 +152,7 @@ public partial class CoverSheet(CareerStage stage) : CareerSheet(stage)
 
     private void FillArrest(ShoreArrest arrest)
     {
+        Write($"Alarm raised · The {WatchName} exposed your {CoverName(guise)} cover at the {RouteName} and called the guard.", 19, Ui.Red);
         Write(Standing(), 17);
         Choice($"Run for the boat\n{arrest.ChanceToEscape:P0} chance to escape. If caught again, you are wounded.", () => Resolve(ArrestChoice.Run),
             arrest.TriedToRun ? "The guard bars the way." : null);

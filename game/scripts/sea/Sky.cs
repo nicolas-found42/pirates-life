@@ -147,7 +147,7 @@ public partial class Sky : Node3D
     /// <param name="dark">0 by day and 1 at night.</param>
     /// <param name="rough">0 in fair weather and 1 in the middle of a storm.</param>
     /// <param name="sight">Share of ordinary sight left.</param>
-    public void Show(float hour, float dark, float rough, float sight, Vector3 around, float delta)
+    public void Show(float hour, float dark, float rough, float sight, Vector3 around, float delta, double windFrom = 90, double windStrength = 1)
     {
         var ease = 1 - Mathf.Exp(-delta * 1.8f);
         darkness = Mathf.Lerp(darkness, dark, ease);
@@ -181,5 +181,12 @@ public partial class Sky : Node3D
         rain.Position = around + Vector3.Up * 105;
         rain.Emitting = fury > 0.12f;
         rain.AmountRatio = Mathf.Clamp(fury * 1.2f, 0.05f, 1);
+        if (rain.ProcessMaterial is ParticleProcessMaterial material)
+        {
+            // World-space downwind rain slant stays consistent across overhead and chase camera switches.
+            var downwind = Vec2.FromBearing(windFrom + 180);
+            var slant = Mathf.Clamp((float)windStrength * (0.14f + 0.24f * fury), 0f, 0.45f);
+            material.Direction = new Vector3((float)downwind.X * slant, -1f, (float)downwind.Z * slant).Normalized();
+        }
     }
 }

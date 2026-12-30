@@ -10,7 +10,9 @@ public sealed partial class Career
     public IEnumerable<Mission> Orders => State.Missions.Where(m => m.State is Progress.Taken or Progress.Done);
 
     private bool StillOffered(Mission mission) =>
-        (mission.Giver != Giver.Officer || State.Officers.Any(o => o.Id == mission.Sponsor && IsAboard(o))) && mission.Kind switch
+        (mission.Giver != Giver.Officer || State.Officers.Any(o => o.Id == mission.Sponsor && IsAboard(o))) &&
+        (mission.Giver != Giver.Governor || !IsCrown(RulerOf(mission.From)) || mission.For == RulerOf(mission.From)) &&
+        mission.Kind switch
     {
         Errand.Intercept => ShipOf(mission) is { Lying: false } ship && ship.To == mission.To,
         Errand.Rescue => Day < Deadline(mission) && Ashore(mission) is not null,

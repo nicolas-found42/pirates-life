@@ -60,8 +60,9 @@ public partial class InkButton : Button
     public void SetCompact(float minWidth)
     {
         Alignment = HorizontalAlignment.Center;
+        AddThemeFontOverride("font", Ui.BodySemi);
         foreach (var state in (string[])["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"])
-            AddThemeStyleboxOverride(state, Padding(7, 7, 5, 7));
+            AddThemeStyleboxOverride(state, Padding(10, 10, 5, 7));
         CustomMinimumSize = new Vector2(minWidth, CustomMinimumSize.Y);
         QueueRedraw();
     }
@@ -72,6 +73,7 @@ public partial class InkButton : Button
         IsTab = true;
         ActiveTab = active;
         Alignment = HorizontalAlignment.Center;
+        AddThemeFontOverride("font", active ? Ui.BodySemi : Ui.Body);
         foreach (var state in (string[])["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"])
             AddThemeStyleboxOverride(state, Padding(10, 10, 6, 9));
         QueueRedraw();

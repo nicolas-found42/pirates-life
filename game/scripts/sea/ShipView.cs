@@ -87,6 +87,7 @@ public partial class ShipView : Node3D
         AddChild(tag);
         tag.Position = Vector3.Up * (float)ship.Class.Length * 1.25f;
         (near, far) = (Dress(kind), Dress($"{kind}_far"));
+        far.Root.Visible = false;
         wakeNode = new MeshInstance3D
         {
             Mesh = wakeMesh,
@@ -305,7 +306,9 @@ public partial class ShipView : Node3D
         for (var i = 0; root.FindChild($"Yard_{i}", owned: false) is Node3D yard; i++)
         {
             var kind = yard.GetMeta("extras").AsGodotDictionary()["kind"].AsString();
-            found.Add(new Canvas(yard, yard.GetNode<Node3D>($"Sail_{i}"), yard.GetNode<Node3D>($"Torn_{i}"), kind));
+            var torn = yard.GetNode<Node3D>($"Torn_{i}");
+            torn.Visible = false;
+            found.Add(new Canvas(yard, yard.GetNode<Node3D>($"Sail_{i}"), torn, kind));
         }
 
         var flag = (Node3D)root.FindChild("Flag", owned: false);
@@ -328,11 +331,13 @@ public partial class ShipView : Node3D
             Visible = false,
         };
         root.AddChild(staff);
+        var wrecks = Enumerable.Range(0, 3).Select(i => (Node3D)root.FindChild($"Wreck_{i}", owned: false)).ToArray();
+        foreach (var wreck in wrecks) wreck.Visible = false;
         var dressed = new Dressed
         {
             Root = root, Sails = [.. found], Flag = flag, FlagRest = flag.Position,
             Rig = rig, RigRest = rig.Position, Staff = staff,
-            Wrecks = [.. Enumerable.Range(0, 3).Select(i => (Node3D)root.FindChild($"Wreck_{i}", owned: false))],
+            Wrecks = wrecks,
         };
         Fly(dressed, livery.Flag);
         if (livery.CustomSail is not null) PaintSails(dressed, livery.CustomSail);

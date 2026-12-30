@@ -9,7 +9,21 @@ public sealed record CareerEnding(string Title, string[] Lines, double Score, in
     public string[]? Companions { get; init; }
     public int LandAcres { get; init; }
     public double ProtectedSavings { get; init; }
+    public double FinalShare { get; init; }
 }
+
+/// <summary>Pure preview of what retiring right now will pay and record in the ending.</summary>
+public sealed record RetirementPreview(
+    double FinalShare,
+    double ProtectedGain,
+    double SpendableAfter,
+    double ProtectedSavingsAfter,
+    double TotalFortuneAfter,
+    string Residence,
+    string Occupation,
+    string OccupationReason,
+    double ProjectedScore,
+    int LandAcres);
 public sealed record FameLine(string Source, double Earned, double Weight);
 public sealed record FameMilestoneNotice(string Source, double Gained, double Total, Difficulty Difficulty, string Message);
 
@@ -217,6 +231,7 @@ public sealed partial class Career
             && (ending.Residence is null || !string.IsNullOrWhiteSpace(ending.Residence))
             && (ending.Companions is null || ending.Companions.All(c => !string.IsNullOrWhiteSpace(c)))
             && ending.LandAcres >= 0 && ending.LandAcres % LandGrantUnit == 0 && double.IsFinite(ending.ProtectedSavings) && ending.ProtectedSavings >= 0
+            && double.IsFinite(ending.FinalShare) && ending.FinalShare >= 0
             && ending.Score == total && ending.Age == Age && ending.Date == Date);
     }
 
@@ -319,6 +334,81 @@ public sealed partial class Career
         return share.Chest + share.Extra < 1 && State.Deeds.Voyages == 0 ? "Divide the first voyage’s plunder before retiring." : null;
     }
 
+    private string RetirementResidence() => State.InPort is { } retirePort ? PlaceName(retirePort)
+        : VisitingSettlement is { } retireSettlement ? retireSettlement.Name
+        : VisitingHideout && HomeCove is { } retireCove ? retireCove.Name
+        : Nearest(Player.Position);
+
+    /// <summary>Calculates the exact payout, savings, residence and occupation retiring now would seal, without mutating state.</summary>
+    public RetirementPreview PreviewRetirement()
+    {
+        var ashore = State.InPort is not null || VisitingHideout || VisitingSettlement is not null;
+        var share = Forecast();
+        var proceeds = UndividedGold + (ashore ? share.Extra : 0);
+        var finalShare = Retired ? (Epilogue?.FinalShare ?? 0) : proceeds >= 1 ? proceeds * Rules.Data.Crew.CaptainShare : 0;
+        var protectedGain = Retired || proceeds < 1 ? 0 : ProtectedDivisionGain(finalShare);
+        var fortuneAfter = Company.Fortune + (Retired ? 0 : finalShare);
+        var protectedAfter = Company.ProtectedSavings + protectedGain;
+        var spendableAfter = Math.Max(0, fortuneAfter - protectedAfter);
+        var residence = Epilogue?.Residence ?? RetirementResidence();
+
+        // Project all seven fame categories purely without mutating State.Fame or State.Log.
+        var sources = FameSources().Select(s => (s.Label, Earned: s.Credit.Earned, Progress: s.Credit.Progress, s.Weight)).ToArray();
+        if (!Retired)
+        {
+            void Project(int index, double rawProgress)
+            {
+                var progress = Math.Clamp(rawProgress, 0, 1);
+                if (progress > sources[index].Progress)
+                    sources[index].Earned += (progress - sources[index].Progress) * sources[index].Weight * FameMultiplier;
+            }
+
+            Project(0, (fortuneAfter - StartingFortune + LandEstateValue) / 30000);
+            Project(1, (AccountPages + (Book.Ending == AccountEnding.Unfinished ? 0 : 1)) / (Signatories.Length + 1.0));
+            var maxRank = 0;
+            foreach (var service in State.Service.Values) maxRank = Math.Max(maxRank, service.Rank);
+            Project(2, (double)maxRank / Math.Max(1, Rules.Data.Service.Ranks.Length));
+
+            var settledKeys = new HashSet<string>(State.Fame.SettledCaptains, StringComparer.Ordinal);
+            foreach (var rival in State.Rivals)
+                if (SettledRival(rival) && Profile(rival).History)
+                    settledKeys.Add(rival.ProfileKey ?? rival.Id);
+            Project(3, settledKeys.Count / 5.0);
+
+            var finds = 0;
+            foreach (var treasure in State.Treasures) if (treasure.Solved) finds++;
+            foreach (var cache in State.RivalCaches) if (cache.Hunt.Solved) finds++;
+            foreach (var city in State.LostCities) if (city.Discovered) finds += 2;
+            Project(4, (double)finds / TreasureHunt.Count);
+
+            var maxBond = 0.0;
+            foreach (var partner in State.Partners) maxBond = Math.Max(maxBond, Bond(partner));
+            var quests = 0;
+            foreach (var officer in State.Officers) if (officer.Quest == OfficerQuest.Fulfilled) quests++;
+            Project(5, (maxBond + Math.Min(1, quests / 3.0)) / 2);
+
+            if (State.Hideout is { Mark: not null } cove)
+                Project(6, (1 + cove.Dock + cove.Storehouse + cove.Tavern + cove.Lookout + cove.Battery) / 16.0);
+        }
+        var projectedScore = sources.Sum(s => s.Earned);
+        var strongest = sources.MaxBy(s => s.Earned);
+        var life = AshoreLife(strongest.Label, projectedScore, Book.Ending);
+        var reason = Epilogue?.OccupationReason ?? (projectedScore < 10
+            ? "Under ten fame, you found steady work on the harbour ferry."
+            : $"{strongest.Label} was your strongest source of fame ({strongest.Earned:0.##} points).");
+        return new RetirementPreview(
+            finalShare,
+            protectedGain,
+            spendableAfter,
+            protectedAfter,
+            fortuneAfter,
+            residence,
+            Epilogue?.Occupation ?? life.Occupation,
+            reason,
+            Epilogue?.Score ?? projectedScore,
+            TotalLandAcres);
+    }
+
     public Reply Retire()
     {
         if (CannotRetire() is { } why) return Reply.No(why);
@@ -403,10 +493,7 @@ public sealed partial class Career
             if (rescued.Length > 0)
                 lines.Add($"You caught up with {MendozaName} and brought {string.Join(" and ", rescued)} safely home.");
         }
-        var residence = State.InPort is { } retirePort ? PlaceName(retirePort)
-            : VisitingSettlement is { } retireSettlement ? retireSettlement.Name
-            : VisitingHideout && HomeCove is { } retireCove ? retireCove.Name
-            : Nearest(Player.Position);
+        var residence = RetirementResidence();
         if (ActiveKidnapping is { } captive && Rules.Data.Partners.FirstOrDefault(p => p.Id == captive.PartnerId) is { } missing)
             lines.Add($"{missing.Name} was still missing when you left the quarterdeck.");
         var bond = State.Partners.Where(partner => partner.Id != ActiveKidnapping?.PartnerId).MaxBy(Bond);
@@ -464,6 +551,7 @@ public sealed partial class Career
             Companions = companions.ToArray(),
             LandAcres = TotalLandAcres,
             ProtectedSavings = Company.ProtectedSavings,
+            FinalShare = proceeds >= 1 ? share : 0,
         };
     }
 

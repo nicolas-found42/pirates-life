@@ -64,6 +64,10 @@ public sealed class TownDrill
     public int DefenderHands { get; }
     public int Orders { get; private set; }
     public string Message { get; private set; } = "The roads are marked. The side lane passes through a grove, where there may be militia.";
+    public string? LastDefenderAction { get; private set; }
+    public string? NextDefenderName => NextDefender is { } next
+        ? Visible(next) ? next.Name : "Concealed defender"
+        : null;
     public string? Result { get; private set; }
     public int Casualties => startingHands - units.Where(u => u.Friendly).Sum(u => u.Hands);
     public int Rejoined => units.Where(u => u.Friendly && u.Routed).Sum(u => u.Hands);
@@ -317,6 +321,7 @@ public sealed class TownDrill
 
     private void Turn()
     {
+        LastDefenderAction = null;
         Orders++;
         if (units.Any(u => u.Friendly && u.Steady && u.At == Gate))
         {
@@ -334,7 +339,7 @@ public sealed class TownDrill
         var home = units.Where(u => u.Friendly && u.Steady).ToArray();
         var defender = defence[watch++ % defence.Length];
         if (home.Where(u => CanAttack(defender, u)).MinBy(u => u.Hands) is { } target)
-            Message += " " + Attack(defender, target);
+            LastDefenderAction = Attack(defender, target);
         else if (defender.Role == DrillRole.Horse)
         {
             var nearest = home.MinBy(u => u.At.Distance(defender.At));
@@ -355,8 +360,20 @@ public sealed class TownDrill
                         if (gap < bestGap || (gap == bestGap && best is not null && open && !bestRoad))
                             (best, bestGap, bestRoad) = (at, gap, open);
                     }
-                if (best is { } move) Move(defender, move);
+                if (best is { } move)
+                {
+                    Move(defender, move);
+                    LastDefenderAction = $"{defender.Name} advances to column {move.X + 1}, row {move.Y + 1}.";
+                }
+                else LastDefenderAction = $"{defender.Name} holds its ground.";
             }
+            else LastDefenderAction = $"{defender.Name} holds its ground.";
+        }
+        else
+        {
+            LastDefenderAction = Visible(defender)
+                ? $"{defender.Name} holds its position."
+                : "A concealed defender holds its position.";
         }
 
         if (!units.Any(u => u.Friendly && u.Steady)) Result = "The landing party breaks and returns to the boats.";

@@ -7,9 +7,18 @@ namespace OnTheAccount.Game;
 public partial class CareerHud(CareerStage stage) : Control
 {
     private const float LineSeconds = 11;
-    // The smallest canvas is 1440 × 900, including at the largest type size.
-    private const float CentreWidth = 490;
-    private static float SideWidth => Math.Min(372, 312 * Ui.Scale);
+    // Godot keeps the logical canvas height at 900 px across 16:9 and 16:10 windows; at high text scale (e.g. 150%),
+    // compact the HUD slips so the top-right target card never overlaps the bottom-right flagship card.
+    private bool TightHighScale
+    {
+        get
+        {
+            var size = GetViewport()?.GetVisibleRect().Size ?? new Vector2(1440, 900);
+            return Ui.Scale > 1.32f && (size.Y / Ui.Scale < 680f || size.X / Ui.Scale < 1100f);
+        }
+    }
+    private float CentreWidth => TightHighScale ? 430f : 490f;
+    private float SideWidth => TightHighScale ? 344f : Math.Min(372f, 312f * Ui.Scale);
 
     private sealed class Told(Control row)
     {
@@ -18,7 +27,7 @@ public partial class CareerHud(CareerStage stage) : Control
     }
 
     private readonly WindDial dial = new();
-    private readonly ConditionPanel mine = new(), hers = new();
+    private ConditionPanel mine = null!, hers = null!;
     private readonly List<Told> lines = [];
     private readonly HintLabel[] shotNames = new HintLabel[3];
     private readonly TextureRect[] shotIcons = new TextureRect[3];
@@ -94,9 +103,9 @@ public partial class CareerHud(CareerStage stage) : Control
         row.AddChild(sailWrap);
         sailing = sailWrap.Text(size: 17);
         sailing.AddThemeConstantOverride("line_spacing", 2);
-        var dialSize = Ui.Scale > 1.25f ? 156f : 198f;
+        var dialSize = TightHighScale ? 136f : Ui.Scale > 1.25f ? 156f : 198f;
         dial.CustomMinimumSize = new Vector2(dialSize, dialSize);
-        Wrap(sailing, Ui.Scale > 1.25f ? 186f : Math.Min(190, 168 * Ui.Scale));
+        Wrap(sailing, TightHighScale ? 168f : Ui.Scale > 1.25f ? 186f : Math.Min(190, 168 * Ui.Scale));
 
         // Center-bottom: Dispatch prompts, gunnery slip & optional command keypad
         var middle = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
@@ -172,26 +181,30 @@ public partial class CareerHud(CareerStage stage) : Control
         keypadPanel.Visible = Options.Now.CommandKeypad;
 
         // Bottom-right: Flagship condition slip
-        this.Panel(LayoutPreset.BottomRight, 18, PaperStyle.Slip, 7).AddChild(mine);
+        var compact = TightHighScale;
+        mine = new ConditionPanel(compact);
+        hers = new ConditionPanel(compact);
+        this.Panel(LayoutPreset.BottomRight, compact ? 12 : 18, PaperStyle.Slip, compact ? 5 : 7).AddChild(mine);
 
         // Top-right: Target spyglass slip & Ships in sight
         var right = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        right.AddThemeConstantOverride("separation", 8);
+        right.AddThemeConstantOverride("separation", compact ? 4 : 8);
         AddChild(right);
-        right.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, 18);
+        right.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, compact ? 12 : 18);
         right.GrowHorizontal = GrowDirection.Begin;
 
-        herPanel = Boxed(right, out var herColumn, SizeFlags.ShrinkEnd, PaperStyle.Slip, 7);
-        herColumn.AddThemeConstantOverride("separation", 4);
+        herPanel = Boxed(right, out var herColumn, SizeFlags.ShrinkEnd, PaperStyle.Slip, compact ? 5 : 7);
+        herColumn.AddThemeConstantOverride("separation", compact ? 2 : 4);
         var title = HeaderBand(herColumn);
-        herFlag = title.Icon(Flags.White, 22);
-        herLead = title.Text("Another sail", 14, Ui.Red);
+        herFlag = title.Icon(Flags.White, compact ? 18 : 22);
+        herLead = title.Text("Another sail", compact ? 12 : 14, Ui.Red);
         herLead.AddThemeFontOverride("font", Ui.SmallCaps);
         herColumn.AddChild(new ColorRect { Color = new Color(Ui.Gold, 0.42f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
-        herWhat = herColumn.Text(size: 17);
-        herWhat.AddThemeConstantOverride("line_spacing", 2);
+        herWhat = herColumn.Text(size: compact ? 13 : 17);
+        herWhat.AddThemeConstantOverride("line_spacing", compact ? 0 : 2);
         Wrap(herWhat, SideWidth);
-        herView = herColumn.Text(size: 17, colour: Ui.Soft);
+        herView = herColumn.Text(size: compact ? 13 : 17, colour: Ui.Soft);
+        if (compact) herView.AddThemeConstantOverride("line_spacing", 0);
         Wrap(herView, SideWidth);
         herColumn.AddChild(doubt);
         herColumn.AddChild(hers);
@@ -269,7 +282,7 @@ public partial class CareerHud(CareerStage stage) : Control
             if (stage.Sheets.TakesInput || encounter != World.Engagement || !keypadPanel.IsVisibleInTree()) return;
             if (needsTarget && target != stage.Target) return;
             pressed();
-        }, 15);
+        }, TightHighScale ? 13 : 15);
         btn.ButtonDown += () => (target, encounter) = (stage.Target, World.Engagement);
         btn.FocusMode = FocusModeEnum.None;
         btn.MouseFilter = MouseFilterEnum.Stop;
@@ -277,7 +290,8 @@ public partial class CareerHud(CareerStage stage) : Control
         {
             // InkButton draws centred captions with 10 px padding on each side.
             var caption = Ui.BodySemi.GetStringSize(text, fontSize: ink.GetThemeFontSize("font_size")).X;
-            ink.SetCompact(Math.Max((holdable ? 74 : 60) * Ui.Scale, caption + 20));
+            var factor = TightHighScale ? 0.78f : 1f;
+            ink.SetCompact(Math.Max((holdable ? 74 : 60) * Ui.Scale * factor, caption + 20));
         }
         return btn;
     }
@@ -604,6 +618,8 @@ public partial class CareerHud(CareerStage stage) : Control
             text = Career.ClosedHarbour is not null ? $"[port]  Sneak into {Career.PlaceName(port)} ({place}) or smuggle goods"
                 : Career.Refusal(port) is { } why ? $"{why} ({place})"
                 : $"[port]  Put into {Career.PlaceName(port)} · {place}";
+            if (Career.PursuitHint(stage.Target) is { } nearbyPursuit)
+                text += $"   ·   [attack]  {nearbyPursuit}";
         }
         else if (Career.PursuitHint(stage.Target) is { } pursuit) text = $"[attack]  {pursuit}";
 

@@ -312,8 +312,9 @@ internal sealed class Gunnery
             {
                 var before = struck.Crew;
                 var hull = struck.Hull;
+                var gunsBefore = struck.Guns;
                 var raking = struck.Take(ball, tuning, random);
-                events.Add(new WorldEvent.BallHit(ball, struck, raking, before - struck.Crew, hull - struck.Hull));
+                events.Add(new WorldEvent.BallHit(ball, struck, raking, before - struck.Crew, hull - struck.Hull, gunsBefore - struck.Guns));
             }
         }
     }

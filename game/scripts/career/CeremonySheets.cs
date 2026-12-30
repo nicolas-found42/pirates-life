@@ -7,6 +7,7 @@ namespace OnTheAccount.Game;
 public partial class CeremonySheet(CareerStage stage, CeremonyRecord ceremony, bool replay = false) : CareerSheet(stage)
 {
     protected CeremonyRecord Record => ceremony;
+    internal bool IsReplay => replay;
 
     public override void _EnterTree()
     {
@@ -66,6 +67,8 @@ public partial class CeremonySheet(CareerStage stage, CeremonyRecord ceremony, b
             _ => "Ceremony",
         };
         Write(banner, 24, Ui.Green);
+        if (replay)
+            Write("Recorded ceremony replay — no rank, land, gold or fame is awarded again.", 16, Ui.Faded);
         if (ceremony.Kind is CeremonyKind.Wedding or CeremonyKind.Rescue)
             AddCeremonyCompany();
         if (ceremony is { Kind: CeremonyKind.Promotion, Rank: { } rank, Nation: { } crown } &&
@@ -75,11 +78,14 @@ public partial class CeremonySheet(CareerStage stage, CeremonyRecord ceremony, b
             ribbon.AddChild(new TextureRect
             {
                 Texture = Flags.Of(crown),
-                CustomMinimumSize = new Vector2(36, 24),
+                CustomMinimumSize = new Vector2(Ui.Points(36), Ui.Points(24)),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
             });
-            ribbon.Text($"{new string('◆', rank)}  {Career.Rules.Data.Service.Ranks[rank - 1].Title}", 19, Ui.Green);
+            var ribbonLabel = ribbon.Text($"{ceremony.CaptainName ?? Career.State.Captain}  ·  {new string('◆', rank)}  {Career.Rules.Data.Service.Ranks[rank - 1].Title} of {Career.The(crown)}", 19, Ui.Green);
+            ribbonLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            ribbonLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         }
         Write($"Officiant: {ceremony.Officiant}   ·   {ceremony.Place}   ·   {Career.ReportDay(ceremony.Day):d MMMM yyyy}", 17, Ui.Faded);
         Rule();
@@ -138,7 +144,6 @@ public partial class CeremonyReplaySheet(CareerStage stage, CeremonyKind? filter
 
     private void OpenReplay(CeremonyRecord ceremony)
     {
-        Sound.Play("page", 0.7f);
         Sheet sheet = ceremony.Kind switch
         {
             CeremonyKind.Promotion => new PromotionCeremonySheet(Stage, ceremony, replay: true),

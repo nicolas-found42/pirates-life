@@ -15,6 +15,7 @@ public partial class EquipmentSheet(CareerStage stage, bool trading = false) : C
         ? $"{(Career.VisitingSettlement?.Name ?? Career.PlaceName(Career.State.InPort!))}  ·  {Career.Date:MMMM yyyy}  ·  {Career.Purse:N0} pesos to spend"
         : $"{Career.State.Captain}  ·  Personal belongings stay with you when you change ships.";
     protected override string Picture => trading ? "scenes/tavern.jpg" : "scenes/chart_paper.jpg";
+    protected override string Portrait => trading ? "captain_wily" : CaptainPortrait.Key(Career.State.Profile);
     protected override (float Left, float Right) Place => (.27f, .85f);
 
     protected override void Fill()
