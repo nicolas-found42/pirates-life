@@ -13,6 +13,7 @@ Use Python 3.10 or later, Git and the .NET 10 SDK in [global.json](../global.jso
 | `tools/compliance check --area naval` | Exercise an area, including any associated rendered or long cases |
 | `tools/compliance check --issue 158` | Exercise San Timon in a real Godot session |
 | `tools/compliance check --issue 159` | Test a dated convoy lead, its chart course and an eight-day-old report. See the [separate PC investigation](../docs/research/silver-train.md) |
+| `tools/compliance check --issue 164` | Compare [first-career choices](../docs/research/signup.md), both embarkation routes, portrait continuity and difficulty effects |
 | `tools/compliance check --rendered` | Exercise the live game on macOS or Linux with muted audio and private saves |
 | `tools/compliance check --nightly` | Run portable checks and five bot careers through retirement |
 | `tools/compliance check --all` | Run portable, long and rendered probes |

@@ -1,0 +1,10 @@
+{
+  "files": [
+    "career.json",
+    "fixtures.json",
+    "rendered.json"
+  ],
+  "issue": 164,
+  "reason": "Keep first-visit access, the 1690 Gunnery and Able Seaman defaults, the English opening kit, independent portrait and four difficulty presets. Record the PC default difference on the first visible form and retire CAR-001 from the unmeasured list.",
+  "evidence": "docs/research/signup.md compares the English GOG menu and initialization with empty profiles. Eight simulation checks and fourteen rendered checks cover opening worlds, both arrival routes, autosaves, portrait retention and actual difficulty effects. Existing assertions and differences are unchanged."
+}

@@ -16,6 +16,17 @@ SCENES = {
     "content-sailing-guide": "SYT-027.ui",
     **{f"speech-{case}": f"SYT-030.ui.{case}" for case in ("ordinary", "large", "rank")},
     **{f"market-{case}": f"SYT-048.ui.{case}" for case in ("neutral", "governor", "seedling", "reload")},
+    "signup-portraits": "CAR-005.ui.selection",
+    "signup-reload": "CAR-005.ui.continuity",
+    "signup-ending": "CAR-005.ui.continuity",
+    **{
+        f"signup-{case}-{route}": f"CAR-002.ui.{case} CAR-004.ui.{case}" + (
+            " CAR-001.ui.first CAR-003.ui.era CAR-005.ui.continuity CAR-006.ui.presets"
+            if case == "able-barbados" and route == "preview" else ""
+        )
+        for case in ("able-barbados", "able-tortuga", "landsman-barbados", "landsman-tortuga")
+        for route in ("preview", "direct")
+    },
     "content-options": "PRS-028 SYT-011 SYT-014 SYT-016",
     "content-log": "SYT-028.content",
     "presentation/signup": "PRS-001",

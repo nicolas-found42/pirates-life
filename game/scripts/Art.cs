@@ -86,6 +86,9 @@ public static class Art
         return Illustration(name) ?? throw new InvalidOperationException($"Could not load res://art/{name}. Run tools/blender/build to make it again.");
     }
 
+    // Captured ImageTextures have no resource path. Identify the texture actually on screen.
+    internal static string? PictureName(Texture2D texture) => Pictures.FirstOrDefault(p => p.Value == texture).Key;
+
     // A missing illustration must never take its text and choices with it.
     public static Texture2D? Illustration(string name)
     {

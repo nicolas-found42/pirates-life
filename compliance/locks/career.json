@@ -1,5 +1,5 @@
 {
-  "assertions": "aac6d289cb2134fe54562de89b4c644d554387922e064c5b6f7b89eb8ebb8efd",
+  "assertions": "8549b4bb3d98346e6532d1fe4b0eadf4e641999750e3cc2c23065bb88d0b52a8",
   "differences": {
     "CAR-003.career.default-year": 1690,
     "CAR-003.career.opening-years": [
@@ -50,16 +50,23 @@
   },
   "ids": [
     "CAR-002.career.berth",
+    "CAR-002.career.signup-preview-matrix",
     "CAR-003.career.default-markets",
     "CAR-003.career.default-year",
     "CAR-003.career.era-sovereignty",
     "CAR-003.career.era-wars",
     "CAR-003.career.opening-years",
+    "CAR-003.career.signup-era-options",
+    "CAR-003.career.signup-markets",
     "CAR-004.career.1660-english-manifest",
     "CAR-004.career.beginner-bonus",
+    "CAR-004.career.signup-manifest-reload",
     "CAR-005.career.profile-roundtrip",
     "CAR-006.career.difficulty-count",
     "CAR-006.career.enemy-aim-and-reload",
+    "CAR-006.career.engaged-reloading",
+    "CAR-006.career.matched-enemy-fire",
+    "CAR-006.career.shore-pressure",
     "CAR-007.career.cover-exposure",
     "CAR-008.career.navigation-effect",
     "CAR-009.career.gunnery-effect",
@@ -200,6 +207,7 @@
     "WLD-060.career.seedling-launch",
     "WLD-063.career.haven-raid-fee-and-lock",
     "WLD-068.career.diplomatic-terms-arrival-versus-interception",
-    "WLD-093.career.intercepted-raid-warning"
+    "WLD-093.career.intercepted-raid-warning",
+    "WLD-107.career.signup-1690-politics"
   ]
 }

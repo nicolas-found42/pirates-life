@@ -6,7 +6,8 @@ namespace CareerCompliance;
 internal static partial class Probe
 {
     private static IEnumerable<Observation> Fast(string output) =>
-        QuestCareers().Concat(Archives(output)).Concat(Opening()).Concat(Logs(output)).Concat(Accounting()).Concat(Promotion()).Concat(CareerRollChecks(output))
+        QuestCareers().Concat(Archives(output)).Concat(Opening()).Concat(SignupCampaign())
+            .Concat(Logs(output)).Concat(Accounting()).Concat(Promotion()).Concat(CareerRollChecks(output))
             .Concat(Specialties()).Concat(Recovery()).Concat(WorldEvents()).Concat(PoliticalScenarios());
 
     private static Career Start(

@@ -100,6 +100,13 @@ public static class DevCapture
     {
         var controls = tree.Root.FindChildren("*", "Control", true, false).OfType<Control>()
             .Where(control => control.IsVisibleInTree()).ToArray();
+        if (Argument("trace-portraits") == "1")
+        {
+            var portraits = controls.OfType<TextureRect>().Where(InView)
+                .Select(rect => rect.Texture is { } texture ? Art.PictureName(texture) : null)
+                .Where(name => name?.StartsWith("portraits/career_", StringComparison.Ordinal) == true);
+            GD.Print("captain-art " + JsonSerializer.Serialize(portraits));
+        }
         var career = (tree.CurrentScene as CareerStage)?.Career;
         return new
         {
