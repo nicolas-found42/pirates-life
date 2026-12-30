@@ -225,4 +225,17 @@ class MatrixTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"artifact bytes"):
             self.verify()
         self.store({"test":"control"})
+        # Full-report reconciliation (--all) with extra unrelated passing suites is accepted.
+        extra_id = self.suite_locks["support"]["ids"][0]
+        full_run = dict(
+            self.run,
+            suites=["actions", "rendered", "support"],
+            checks=[
+                *all_checks,
+                dict(id=extra_id, suite="support", actual=1, design=1, expected=None,
+                     source="unrelated suite", parity="UNKNOWN", compliance="COMPLIANT", regression="UNCHANGED"),
+            ],
+        )
+        with patch.dict(self.review, results=self.store(full_run)):
+            self.assertTrue(all(r["prReady"] for r in self.verify().values()))
         self.verify(True)

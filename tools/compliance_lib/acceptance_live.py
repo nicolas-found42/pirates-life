@@ -109,19 +109,28 @@ def _timestamp(value):
 
 
 def _run(directory, receipt, revision, expected, locks, catalog):
-    """Recompute eligibility and protected assertion contracts directly from evaluated checks."""
+    """Recompute eligibility and protected assertion contracts directly from full-suite checks.
+
+    Accepts unfiltered reports (for example `tools/compliance check --all` or full suite runs
+    covering the issue's suites) and validates every suite required by the issue against its
+    protected lock without rejecting unrelated suites present in the same passing report.
+    """
     report = load(_artifact(directory, receipt["results"]))
     require(report["build"] == revision and report["gate"] == "PASSED" and report["errors"] == [],
             "stale or failed run")
     values = report["checks"]
     cases = {c["id"]: c for c in values}
     require(len(cases) == len(values) and expected.keys() <= cases.keys(), "missing or repeated observations")
+    require(not any(c.get("regression") == "REGRESSED" for c in values), "regressed observation in report")
     suites = {suite for suite, lock in locks.items() if expected.keys() & set(lock["ids"])}
-    require(sorted(report["suites"]) == sorted(suites), "mismatched executed suites")
+    require(suites <= set(report["suites"]), "mismatched executed suites")
     by_suite = {suite: [] for suite in suites}
     for k, case in cases.items():
         suite = case["suite"]
-        require(suite in suites and k in locks[suite]["ids"], f"{k} wrong suite")
+        if suite not in suites:
+            require(suite in locks and k in locks[suite]["ids"], f"{k} wrong suite")
+            continue
+        require(k in locks[suite]["ids"], f"{k} wrong suite")
         by_suite[suite].append(case)
     for suite, suite_cases in by_suite.items():
         raw_rows = [{f: c[f] for f in engine.FIELDS if f in c} for c in suite_cases]
@@ -147,7 +156,7 @@ def _run(directory, receipt, revision, expected, locks, catalog):
         if parity == "DIFFERENT":
             require(digest(locks[suite]["differences"].get(k)) == digest(case["actual"]),
                     f"{k} unapproved difference")
-    return digest(values)
+    return digest([cases[k] for k in sorted(expected)])
 
 
 def reconcile(root, rows, trusted, closing, locks, catalog=None):
