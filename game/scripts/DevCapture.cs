@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json;
 
 namespace OnTheAccount.Game;
 
@@ -37,6 +38,8 @@ public static class DevCapture
         if (Argument("speed") is { } speed) Engine.TimeScale = speed.ToFloat();
 
         var shots = (Argument("shots") ?? "2").Split(',').Select(s => (double)s.ToFloat()).ToArray();
+        var observationPath = Argument("observe-ui");
+        var observations = new List<object>();
         var began = Now;
         var started = Time.GetTicksMsec();
         var frames = Engine.GetFramesDrawn();
@@ -44,12 +47,57 @@ public static class DevCapture
         {
             await Until(tree, began + shots[i] * 1000);
             await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            tree.Root.GetTexture().GetImage().SavePng($"{path}-{i + 1}.png");
+            var imagePath = $"{path}-{i + 1}.png";
+            var error = tree.Root.GetTexture().GetImage().SavePng(imagePath);
+            if (observationPath is not null)
+            {
+                if (error != Error.Ok)
+                {
+                    GD.PushError($"Could not save {imagePath}: {error}.");
+                    Sound.Finish(tree, 1);
+                    return;
+                }
+                observations.Add(ObserveUi(tree));
+            }
         }
+        if (observationPath is not null)
+            System.IO.File.WriteAllText(observationPath, JsonSerializer.Serialize(observations));
 
         var seconds = (Time.GetTicksMsec() - started) / 1000.0;
         GD.Print($"captured {shots.Length}, {(Engine.GetFramesDrawn() - frames) / seconds:0} frames per second");
         Sound.Finish(tree);
+    }
+
+    private static object ObserveUi(SceneTree tree)
+    {
+        var controls = tree.Root.FindChildren("*", "Control", true, false).OfType<Control>()
+            .Where(control => control.IsVisibleInTree()).ToArray();
+        var career = (tree.CurrentScene as CareerStage)?.Career;
+        return new
+        {
+            buttons = controls.OfType<Button>().Select(button => new
+            {
+                text = button.Text, enabled = !button.Disabled, inView = InView(button),
+            }).ToArray(),
+            labels = controls.OfType<Label>().Select(label => new { text = label.Text, inView = InView(label) }).ToArray(),
+            controller = Controls.Pad,
+            purse = career?.Purse,
+            dispatches = career?.State.Vessels.Where(vessel => vessel.Dispatch is not null).Select(vessel => new
+            {
+                purpose = vessel.Dispatch!.Purpose.ToString(),
+                recipient = vessel.Dispatch.Recipient?.ToString(),
+                destination = vessel.To,
+            }).ToArray(),
+        };
+    }
+
+    private static bool InView(Control control)
+    {
+        var area = control.GetGlobalRect().Intersection(control.GetViewportRect());
+        for (var parent = control.GetParentControl(); parent is not null; parent = parent.GetParentControl())
+            if (parent.ClipContents)
+                area = area.Intersection(parent.GetGlobalRect());
+        return area.HasArea();
     }
 
     private static async void Press(SceneTree tree, string press)

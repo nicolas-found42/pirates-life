@@ -1,0 +1,11 @@
+{
+  "compliance/outstanding.json": "7a8c7e70f33cfb64b94e7c398b4160e6d0864d440ad0bcb0cb0bc727fcf090e6",
+  "compliance/reference/articles.json": "c339ac121c0fd7d58592e83543e3ae54b9203a83e23d91a0404a61de4e9c89e5",
+  "compliance/reference/content-audio.json": "5fa9112ce0046fe950391497a6461f9ba05253799b559c155dd66a30ce90498e",
+  "compliance/reference/content-reachability.json": "f1805dd82dddbd4f5562933432f6b49dc98b1cd73e126db1abb1da238eb2ab97",
+  "compliance/reference/equipment.json": "591975a1b5ad53ab8a32142ce6e105de038f770ef13fdbea15503b1b0ddfcc76",
+  "compliance/reference/formats.json": "22f35e431c01422943a5816979b797b7f3f7e06867601b977c5166c824904656",
+  "compliance/reference/pc.json": "dfa7fa972bff4dfc4d081e72be95647bf3c5d9b24f9246f906142c73f9687244",
+  "compliance/reference/ships.json": "294084c614a15d6be22bbe828bc66ff8145c40e4dd1f5c211dc7ab85af077df2",
+  "compliance/reference/towns.json": "6c6a95261c668c17b276c15ba57aa26ea5d73ce4e093a9d248b0479df8a94811"
+}

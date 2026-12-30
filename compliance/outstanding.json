@@ -1,0 +1,256 @@
+[
+  {
+    "method": "Scene",
+    "records": [
+      "ACN-001",
+      "ACN-028",
+      "ACN-029",
+      "ACN-041",
+      "NAV-081",
+      "NAV-122"
+    ],
+    "required": "Enter from the helm with the same actor, landing and hostility. Record the commands offered, execute each relevant transition, then return and check party and ship position."
+  },
+  {
+    "method": "Simulation",
+    "records": [
+      "ACN-047",
+      "ACN-049",
+      "ACN-050",
+      "ACN-056",
+      "ACN-065"
+    ],
+    "required": "Compare a controlled skirmish with one changed formation, elevation or difficulty. Record turn order, casualties and the surviving state. Prove feature availability before comparing numeric effects."
+  },
+  {
+    "method": "Interaction",
+    "records": [
+      "ACN-102",
+      "ACN-103",
+      "ACN-104",
+      "ACN-109",
+      "ACN-110"
+    ],
+    "required": "Use the same patrol and approach with and without the obstacle or hint. Capture the route, visibility, guard response and resulting alarm or destination."
+  },
+  {
+    "method": "Timing",
+    "records": [
+      "ACN-122",
+      "ACN-123",
+      "ACN-124",
+      "ACN-125",
+      "ACN-126",
+      "ACN-127",
+      "ACN-128",
+      "ACN-129",
+      "ACN-130",
+      "ACN-131",
+      "ACN-132",
+      "PRS-031",
+      "PRS-039",
+      "SYT-017"
+    ],
+    "required": "Capture the same dance at two difficulty levels. Timestamp visual cues and inputs against beats, including early, correct and missed steps. Compare feedback, score and the retained outcome. Written rehearsal alone cannot establish the timing."
+  },
+  {
+    "method": "Interaction",
+    "records": [
+      "ACN-139",
+      "ACN-140",
+      "ACN-141",
+      "ACN-142",
+      "ACN-143",
+      "ACN-144",
+      "ACN-145",
+      "ACN-149",
+      "ACN-150",
+      "ACN-151",
+      "ACN-152",
+      "ACN-153",
+      "ACN-154",
+      "PRS-024",
+      "PRS-032"
+    ],
+    "required": "Stage matched duel openings. Record the venue, actors, prop or counter opportunity, inputs and response. Include a missed opportunity and both endings. Verify resulting advantage or defeat separately from the camera."
+  },
+  {
+    "method": "Scene",
+    "records": [
+      "CAR-001",
+      "CAR-045",
+      "QST-058",
+      "SYT-001",
+      "SYT-002",
+      "SYT-004",
+      "SYT-026",
+      "SYT-032"
+    ],
+    "required": "Use a clean profile and a progressed save. Capture the enabled commands and actual navigation on both sides of the unlock, milestone or mode change. Verify what persists after restart. Keep external navigation disabled."
+  },
+  {
+    "method": "Scene",
+    "records": [
+      "COM-041",
+      "COM-042",
+      "COM-050",
+      "COM-066",
+      "COM-073",
+      "COM-074",
+      "COM-105",
+      "COM-106",
+      "COM-107",
+      "WLD-045",
+      "WLD-046",
+      "WLD-083"
+    ],
+    "required": "Record adjacent merchant, departure or arrival states with a single changed condition. Verify the visible amounts, actions and warnings against the resulting ship, town and purse state, including cancellation."
+  },
+  {
+    "method": "Scenario",
+    "records": [
+      "COM-076",
+      "COM-077",
+      "COM-078",
+      "COM-081",
+      "COM-082",
+      "COM-083",
+      "COM-084",
+      "COM-085",
+      "COM-093",
+      "COM-094",
+      "COM-095",
+      "COM-099",
+      "COM-102",
+      "COM-103",
+      "PLT-048",
+      "PLT-051"
+    ],
+    "required": "Capture the actual conversation and its journal or map effect. Change only the speaker, relationship, prior visit, target route or dated rumor. Check both the trigger and its absence on return."
+  },
+  {
+    "method": "Scenario",
+    "records": [
+      "NAV-060",
+      "NAV-063",
+      "NAV-064",
+      "NAV-070",
+      "NAV-120",
+      "NAV-121"
+    ],
+    "required": "Start from a matched fleet encounter. Trace the branch through the return to sea and reload, recording time, crew, repairs, prize ownership and pursuit state. Include the opposite decision or loss as a control."
+  },
+  {
+    "method": "Scene",
+    "records": [
+      "NAV-083",
+      "NAV-084",
+      "NAV-085",
+      "NAV-086",
+      "NAV-087",
+      "NAV-088",
+      "NAV-089",
+      "NAV-090",
+      "NAV-091",
+      "NAV-112",
+      "NAV-113",
+      "NAV-114",
+      "NAV-115",
+      "NAV-116",
+      "WLD-013",
+      "WLD-081",
+      "WLD-082",
+      "WLD-084",
+      "WLD-085",
+      "WLD-086",
+      "WLD-087"
+    ],
+    "required": "Follow a controlled route with a known nearby sail or shore. Record helm state, target identity, hails, warnings and actions before and after the relevant distance, direction or cargo change. Verify the effect of the input."
+  },
+  {
+    "method": "Interaction",
+    "records": [
+      "NAV-093",
+      "NAV-094",
+      "NAV-096",
+      "NAV-097",
+      "NAV-098",
+      "NAV-099"
+    ],
+    "required": "Use mixed fleets and a friendly port. Capture the pre-attack screen, choose the ship, enemy and support, and follow through to battle, boarding or refuge. Verify actual participants and persistent ownership."
+  },
+  {
+    "method": "Simulation",
+    "records": [
+      "PLT-014",
+      "PLT-027",
+      "WLD-049",
+      "WLD-051",
+      "SYT-045"
+    ],
+    "required": "Trace an actual scheduled launch or political transition, its preconditions and the dated report. Repeat without the triggering condition. A formatter or a direct injection alone cannot establish autonomous generation."
+  },
+  {
+    "method": "Scene",
+    "records": [
+      "WLD-072",
+      "WLD-073",
+      "WLD-074",
+      "WLD-075",
+      "WLD-076",
+      "WLD-077",
+      "WLD-078",
+      "WLD-079"
+    ],
+    "required": "Render the same chart and zoom with independent changes to knowledge, population, recent events and target position. Compare symbols and labels with the detail panel and dated state after a revisit."
+  },
+  {
+    "method": "Visual",
+    "records": [
+      "NAV-018",
+      "PRS-004",
+      "PRS-005",
+      "PRS-008",
+      "PRS-011",
+      "PRS-012",
+      "PRS-014",
+      "PRS-016",
+      "PRS-017",
+      "PRS-029",
+      "PRS-030",
+      "PRS-033",
+      "PRS-034",
+      "PRS-035",
+      "PRS-037",
+      "PRS-042"
+    ],
+    "required": "Capture matched stills and motion before and after the event at a fixed viewport. Record actor placement, camera, environment and action phase. Inspect the relevant region with a negative control and record human sign-off for subjective differences."
+  },
+  {
+    "method": "Audio",
+    "records": [
+      "PRS-018",
+      "PRS-019",
+      "PRS-020",
+      "PRS-021",
+      "PRS-022",
+      "PRS-023",
+      "PRS-026",
+      "PRS-027",
+      "PRS-040",
+      "PRS-041",
+      "SYT-015"
+    ],
+    "required": "Compare cue dispatch and timing for the named event and a quiet control. Verify the intended channel, position, level and mute behavior using calibrated playback on the target device. A muted trace cannot establish audibility."
+  },
+  {
+    "method": "Private PC",
+    "records": [
+      "WLD-050",
+      "SYT-030",
+      "SYT-031",
+      "SYT-048"
+    ],
+    "required": "Run tools/compliance revalidate on the audited GOG files. Follow the specific remaining trial in the PC evidence record and retain an observable stock outcome or a bounded negative result for that exact build."
+  }
+]

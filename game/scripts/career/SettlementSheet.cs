@@ -104,17 +104,21 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
             AddCivicEscorts();
             foreach (var nation in Career.Crowns)
             {
-                if (Career.State.Standing[nation] >= 0 && Career.State.Ports[Career.NearestCrownHarbourTo(settlement.Mark, nation)].Heat <= 0)
+                var nearest = Career.NearestCrownHarbourTo(settlement.Mark, nation);
+                if (Career.State.Standing[nation] < 0 || Career.State.Ports[nearest].Heat > 0)
+                {
+                    var cost = Career.AbbotIntercedeCost;
+                    var label = cost == 0 ? $"Ask {settlement.Leader} to intercede with {Career.The(nation)} (free)"
+                        : $"Ask {settlement.Leader} to intercede with {Career.The(nation)} · {cost} pesos";
+                    Choice($"{label}\nLetter takes one day and clears heat at {Career.PlaceName(nearest)}",
+                        () => Say(Career.AbbotIntercede(nation), LeaderCue), Career.CannotAbbotIntercede(nation));
+                }
+                if (!Career.NeedsChurchAmnesty(nation))
                     continue;
-                var cost = Career.AbbotIntercedeCost;
-                var label = cost == 0 ? $"Ask {settlement.Leader} to intercede with {Career.The(nation)} (free)"
-                    : $"Ask {settlement.Leader} to intercede with {Career.The(nation)} · {cost} pesos";
-                Choice($"{label}\nLetter takes one day and clears heat at {Career.PlaceName(Career.NearestCrownHarbourTo(settlement.Mark, nation))}",
-                    () => Say(Career.AbbotIntercede(nation), LeaderCue), Career.CannotAbbotIntercede(nation));
                 var priestCost = Career.AmnestyVoyageCost;
                 var priestLabel = priestCost == 0 ? $"Dispatch an amnesty priest to {Career.The(nation)} (free)"
                     : $"Dispatch an amnesty priest to {Career.The(nation)} · {priestCost} pesos";
-                Choice($"{priestLabel}\nVoyage to {Career.PlaceName(Career.NearestCrownHarbourTo(settlement.Mark, nation))}. Arrival clears crown-wide heat. A lost vessel grants no amnesty.",
+                Choice($"{priestLabel}\nVoyage to {Career.PlaceName(nearest)}. Arrival clears crown-wide heat. A lost vessel grants no amnesty.",
                     () => Say(Career.DispatchAmnestyPriest(nation), LeaderCue), Career.CannotDispatchAmnestyPriest(nation));
             }
             if (settlement.HasHolyRelic && !settlement.RelicInTransit)

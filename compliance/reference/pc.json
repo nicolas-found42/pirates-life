@@ -1,0 +1,26 @@
+{
+  "auditCommit": "86862d143146b3b0b8d92aa85747cea24333d62d",
+  "files": {
+    "mappedImage": {
+      "path": "resources/decomp/img.bin",
+      "sha256": "2ab3d1319ca312e4cbdd6d1bbf960b0824426067a2f53300aea1d6649de6b6ca"
+    },
+    "decompiledListing": {
+      "path": "resources/decomp/all.c",
+      "sha256": "5bb5d729aaaf5508682c5a487408470f3a4925635d3f9c783a8af97d7ea82e05"
+    },
+    "steamExecutable": {
+      "path": "resources/pirates-steam/Pirates!.exe",
+      "sha256": "5342209c16ea847fa6ac9b90f25a20b46012aef24d1b5f8a7c7facdfe174e2e7"
+    },
+    "englishArchive": {
+      "path": "resources/pirates-steam/Assets/lang0.FPK",
+      "sha256": "92942a49330b403b4f8390171ebd931bef7a60c1f4069dbe58e423bc8b101f99"
+    },
+    "gogExecutable": {
+      "path": "resources/pirates-gog/installed/Pirates!.exe",
+      "sha256": "6e88b90e4e2e30248d9e4de747b521cc03822b7ffeb214fd272b8ad1817447c9",
+      "override": "OTA_PC_GOG_EXE"
+    }
+  }
+}

@@ -2,6 +2,7 @@
 
 An original single-player age-of-sail game set in the Caribbean across several historical starting eras, built with Godot and C#.
 
+- [Behavioral compliance, regression checks and local Git hooks](compliance/README.md)
 - [Game audit, implementation decisions and remaining checks](docs/research/game-audit.md)
 - [Game design document](docs/design/game-design.md)
 - [Interface art direction, sources and field guide](docs/design/ui/README.md)

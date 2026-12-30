@@ -3,7 +3,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: ["**"]
 
 permissions:
   contents: read
@@ -24,6 +24,6 @@ jobs:
       - name: Check scene illustration references
         run: python3 tools/check-scene-art.py
       - name: Rule tests
-        run: dotnet test --project tests/OnTheAccount.Tests
+        run: dotnet test --project tests/OnTheAccount.Tests --minimum-expected-tests 1284 --fail-skips on
       - name: Build the game
         run: dotnet build game/OnTheAccount.csproj

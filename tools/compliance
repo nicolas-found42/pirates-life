@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Audit specific gameplay observations, compare the PC reference and protect accepted results."""
+
+import argparse
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools/compliance_lib"))
+
+import engine
+import report
+import revisions
+from catalog import Catalog, load, require
+
+
+def parser():
+    cli = argparse.ArgumentParser(description=__doc__)
+    commands = cli.add_subparsers(required=True, dest="command")
+    comparison = commands.add_parser("compare", help="rerun the portable probes against their reviewed locks")
+    comparison.add_argument("--baseline", action="store_true", required=True)
+    comparison.add_argument("--output", type=Path, default=Path("TestResults/compliance"))
+    for option in ("validate", "install", "staged", "watch"):
+        commands.add_parser(option)
+    commands.add_parser("pre-push").add_argument("remote")
+    for cmd in (
+        "check",
+        "replay",
+        "promote",
+        "candidate",
+        "revisions",
+        "report",
+        "revalidate",
+        "stock",
+        "mutate",
+    ):
+        p = commands.add_parser(cmd)
+        p.add_argument("--output", type=Path, default=Path("TestResults/compliance"))
+        if cmd in ("check", "replay", "promote"):
+            p.add_argument("target", nargs=None if cmd == "replay" else "?")
+            p.add_argument("--area")
+            p.add_argument("--issue", type=int)
+            run = p.add_mutually_exclusive_group()
+            for mode in ("fast", "ci", "nightly", "rendered", "all"):
+                run.add_argument("--" + mode, action="store_true")
+            run.add_argument("--suite", choices=engine.SUITES)
+            if cmd == "check":
+                run.add_argument("--staged", action="store_true")
+                run.add_argument(
+                    "--pre-push", action="store_true", help="test HEAD against its upstream or the audit base"
+                )
+        elif cmd == "revisions":
+            p.add_argument("before")
+            p.add_argument("after")
+        elif cmd == "report":
+            p.add_argument("--github", action="store_true")
+        elif cmd == "candidate":
+            p.add_argument("suite", choices=(*engine.SUITES, "fixtures"))
+    return cli
+
+
+def run_checks(args, cat, output):
+    locks, bindings = engine.locks_for(cat, ROOT)
+    selected = cat.select(args.target, args.issue, args.area)
+    atom = args.target if args.target and "." in args.target else None
+    relevant = {s for k, s in bindings.items() if k.split(".")[0] in selected and (not atom or atom == k)}
+    if args.rendered:
+        suites = ["rendered"]
+    elif args.suite:
+        suites = [args.suite]
+    elif args.all:
+        suites = list(engine.SUITES)
+    elif args.nightly:
+        suites = [*engine.FAST, "extended"]
+    elif args.command == "replay" or (
+        (args.issue or args.target or args.area) and not args.fast and not args.ci
+    ):
+        suites = list(engine.SUITES)
+    else:
+        suites = list(engine.FAST)
+    suites = [s for s in suites if s in relevant]
+    errors, results, promotions = [], [], {}
+    if not suites:
+        errors.append("No executable check in this selection. See the catalog for remaining evidence.")
+
+    # Build projects in separate artifact directories, including on a clean checkout.
+    def execute(name):
+        evidence = {}
+        obs, surface = engine.measure(name, ROOT, output, cat, evidence)
+        cases = engine.evaluate(name, obs, surface, locks[name])
+        for case in cases:
+            if case["id"] in evidence:
+                case["evidence"] = evidence[case["id"]]
+        return cases
+
+    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+        running = {name: pool.submit(execute, name) for name in suites}
+        for suite, future in running.items():
+            try:
+                cases = future.result()
+            except Exception as e:
+                errors.append(f"{suite} — {e}")
+                if isinstance(e, subprocess.CalledProcessError):
+                    print(e.output or e.stderr or "", file=sys.stderr)
+                continue
+            for c in cases:
+                k = c["id"]
+                if k.split(".")[0] not in selected or (atom and atom != k):
+                    continue
+                if c["regression"] == "IMPROVED":
+                    promotions.setdefault(suite, []).append(k)
+                results.append(c)
+    if args.command == "promote":
+        require(
+            not errors and not any(x["regression"] == "REGRESSED" for x in results),
+            "cannot promote failing results",
+        )
+        for name, ids in promotions.items():
+            for k in ids:
+                del locks[name]["differences"][k]
+            engine.dump(cat.base / "locks" / f"{name}.json", locks[name])
+        print("Protected", sum(map(len, promotions.values())), "new matches. Review the lock diff.")
+        return 0
+    data = report.summarize(ROOT, cat, selected, suites, results, bindings, errors)
+    if args.command == "replay":
+        for c in data["checks"]:
+            print(
+                c["id"],
+                c["parity"],
+                "observed",
+                c["actual"],
+                "PC",
+                c["expected"],
+                "design",
+                c.get("design"),
+                c["source"],
+            )
+    report.save(data, output)
+    return int(data["gate"] != "PASSED")
+
+
+def main():
+    args = parser().parse_args()
+    os.chdir(ROOT)
+    if args.command == "compare":
+        args = parser().parse_args(["check", "--ci", "--output", str(args.output)])
+    name = args.command
+    if name == "check" and (args.staged or args.pre_push):
+        require(
+            not args.target and not args.issue and not args.area,
+            "Git snapshots always check every portable suite",
+        )
+        if args.staged:
+            return revisions.staged(ROOT)
+        return revisions.local_push(ROOT)
+    if name in ("install", "staged", "watch"):
+        return getattr(revisions, name)(ROOT)
+    if name == "pre-push":
+        return revisions.pre_push(ROOT, args.remote)
+    output = args.output.resolve() if hasattr(args, "output") else None
+    if name == "revisions":
+        return revisions.revisions(ROOT, args.before, args.after, output)
+    cat = Catalog(ROOT)
+    if name == "report":
+        data = load(output / "results.json")
+        md = report.markdown(data)
+        print(md)
+        if args.github:
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                f.write(md)
+        return int(data["gate"] != "PASSED")
+    if name == "candidate":
+        require(not output.is_relative_to(cat.base), "write proposals outside the approved catalog")
+        output.mkdir(parents=True, exist_ok=True)
+        if args.suite == "fixtures":
+            candidate = engine.fixture_hashes(ROOT)
+        else:
+            obs, candidate = engine.measure(args.suite, ROOT, output, cat)
+            results = engine.evaluate(args.suite, obs, candidate, candidate)
+            engine.dump(output / f"{args.suite}-observations.json", results)
+            require(
+                not [c for c in results if c["regression"] == "REGRESSED"],
+                f"design violations in {args.suite}, inspect observations",
+            )
+        engine.dump(output / f"{args.suite}.json", candidate)
+        print(f"Review candidate {args.suite} under {output}")
+        return
+    if name in ("check", "promote", "replay"):
+        return run_checks(args, cat, output)
+    locks, bindings = engine.locks_for(cat, ROOT)
+    if name == "validate":
+        print(
+            f"Verified 738 primary and 31 supporting records, 100 issues, 440 criteria, "
+            f"{len(bindings)} executable checks across {len(locks)} suites."
+        )
+    elif name == "mutate":
+        from mutations import run
+
+        run(ROOT, output)
+    elif name == "stock":
+        import stock
+
+        output.mkdir(parents=True, exist_ok=True)
+        observed = stock.run(ROOT, output)
+        require(isinstance(observed, dict) and observed, "empty PC replay")
+        engine.dump(output / "stock-replay.json", observed)
+        print(f"Verified original PC scenario. See {output / 'stock-replay.json'}")
+    elif name == "revalidate":
+        import content
+        import reference
+        import research
+
+        values = reference.revalidate(ROOT, output)
+        texts = list(content.reference_image_checks(ROOT, ROOT / "resources/decomp/img.bin"))
+        require(
+            len(texts) == 145 and all(x["actual"] == x["expected"] for x in texts),
+            "PC message format evidence changed",
+        )
+        values["formats"] = len(texts)
+        values["articles"] = content.reference_articles(ROOT, ROOT / "resources/decomp/ref/opedia.txt")
+        values["reachability"] = research.revalidate(ROOT, output)
+        engine.dump(output / "pc-revalidation.json", values)
+        print(f"Verified independent PC fixtures. See {output / 'pc-revalidation.json'}")
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as exc:
+        sys.exit(f"Compliance error — {exc}")

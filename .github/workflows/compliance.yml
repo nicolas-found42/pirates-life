@@ -1,0 +1,106 @@
+name: Behavioral compliance
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 7 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  behavior:
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Check inventory, comparison gates and Git snapshot semantics
+        run: |
+          tools/compliance validate
+          python3 -m unittest discover -s tools/compliance_lib
+      - name: Check each introduced commit and the resulting tree
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        env:
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: tools/compliance revisions "$BEFORE" "$GITHUB_SHA" --output TestResults/commits
+      - name: Extended careers and deterministic comparisons
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: tools/compliance check --nightly
+      - name: Test regression detection with isolated mutations
+        if: github.event_name != 'push'
+        run: tools/compliance mutate
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: behavior-${{ github.sha }}
+          path: TestResults/
+          retention-days: 30
+
+  rendered:
+    if: github.event.deleted != true && github.event_name != 'push'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Install the verified Godot 4.8 .NET editor
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --output godot.zip \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_mono_macos.arm64.zip
+          echo "71418f020fb7e90fdf87c8ff5c2dc9c260b650bde52fada4ba55d191cb9e6f22  godot.zip" | shasum -a 256 -c -
+          ditto -x -k godot.zip godot
+          editor="$(find "$RUNNER_TEMP/godot" -path '*/Contents/MacOS/Godot' -type f -print -quit)"
+          test -x "$editor"
+          echo "GODOT=$editor" >> "$GITHUB_ENV"
+      - name: Import, exercise real menus and capture frames
+        run: |
+          tools/godot --headless --audio-driver Dummy --import
+          tools/compliance check --rendered
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rendered-${{ github.sha }}
+          path: TestResults/compliance/
+          retention-days: 14
+
+  original:
+    if: github.event_name == 'schedule' && vars.OTA_PRIVATE_REFERENCE == 'enabled'
+    runs-on: [self-hosted, ota-reference]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify private PC material on a trusted host
+        env:
+          STOCK: ${{ vars.OTA_STOCK_REPLAY }}
+        run: |
+          test -d "$OTA_REFERENCE_ROOT"
+          ln -s "$OTA_REFERENCE_ROOT" resources
+          trap 'unlink resources' EXIT
+          tools/compliance revalidate
+          if [ "$STOCK" = enabled ]; then
+            tools/compliance stock
+          fi

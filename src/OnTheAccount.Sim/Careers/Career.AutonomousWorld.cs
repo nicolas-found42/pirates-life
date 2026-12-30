@@ -416,11 +416,14 @@ public sealed partial class Career
 
     public int AmnestyVoyageCost => Math.Max(0, 220 - 110 * Tier(Gear.Relic));
 
+    public bool NeedsChurchAmnesty(Nation nation) => IsCrown(nation) &&
+        (State.Standing[nation] < 0 || Homes(nation).Any(h => State.Ports[h].Heat > 0));
+
     public string? CannotDispatchAmnestyPriest(Nation nation)
     {
         if (VisitingSettlement is not { Kind: SettlementKind.Mission } s) return "Only a Jesuit mission abbot can send an amnesty priest.";
         if (!IsCrown(nation)) return "Only European crowns receive a church amnesty voyage.";
-        if (State.Standing[nation] >= 0 && !Homes(nation).Any(h => State.Ports[h].Heat > 0))
+        if (!NeedsChurchAmnesty(nation))
             return $"{Of(nation)} already holds no grudge against you.";
         if (HasActiveDispatch(Consignment.Amnesty) && State.Vessels.Any(v => v.Dispatch is { Purpose: Consignment.Amnesty, Recipient: var r } && r == nation))
             return $"A Jesuit priest is already sailing to {The(nation)} on your behalf.";

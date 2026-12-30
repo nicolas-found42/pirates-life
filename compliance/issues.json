@@ -1,0 +1,1439 @@
+{
+  "158": {
+    "title": "Show an eligible amnesty voyage when only a distant port has heat",
+    "steps": [
+      "Give Veracruz 25 heat, leave Santiago at zero and open the nearest-port save. Press Enter at San Timon. Inspect the choices immediately after the three escort offers.",
+      "Load the farther-port save from the same position. Veracruz now has zero and Santiago has 25. Spain still has neutral standing. Press Enter and inspect that same group of choices.",
+      "In the simulation, run the dispatch against each independent state to check the quoted cost and eligibility. Repeat with both ports clear at standing 0 and at −1."
+    ],
+    "criteria": {
+      "1": "With only Santiago hot, neutral standing and sufficient funds, open the mission and select the 220-peso voyage. Charge the quoted amount once and show a single active dispatch.",
+      "2": "With only Veracruz hot, keep the local letter and the priest voyage independently selectable. The letter retains its one-day local scope.",
+      "3": "With all ports clear and standing 0, prevent payment for a needless voyage. With standing −1, make the eligible voyage available.",
+      "4": "Verify insufficient funds and an existing voyage for Spain prevent double dispatch or payment. Saving and returning must retain these restrictions.",
+      "5": "Confirm arrival clears heat in Santiago as well as other Spanish home ports. A lost vessel grants no amnesty. Cover the four states with a regression test and retain the two contrasting rendered menus."
+    }
+  },
+  "159": {
+    "title": "Determine whether captains can locate the Silver Train in the PC campaign",
+    "steps": [
+      "Inspect the producer of journal event 0x41 and its city field in the PC listing. Follow both formatter references back to their callers. Separate the source of the event from code that only displays saved entries.",
+      "Start from a dated PC save before a treasure shipment. Check the tavern, captain’s log and chart before and after asking for news. Track the city and date separately from the known sea convoy.",
+      "Use a known convoy report as a positive control. Repeat on the current chart and inspect dated silver leads. Record whether an independent target can be pursued."
+    ],
+    "criteria": {
+      "1": "Identify a reachable writer and its prerequisites, or document every checked caller, edition and remaining barrier. Distinguish live dispatches from dormant strings.",
+      "2": "For any observed lead, record town, departure or change of position, date, visible route and interaction result. Compare a run without asking for news. Do not infer a payout from the label.",
+      "3": "Decide whether the existing sea convoy covers the observed opportunity. If the PC route remains unproven, record that limit and the next discriminating test."
+    }
+  },
+  "160": {
+    "title": "Find out whether the five bonus encyclopedia entries can be opened",
+    "steps": [
+      "Inventory the five records in English help lines 7–25 and identify the article IDs the PC index exposes. Record the edition, profile and language.",
+      "Compare a clean profile with a completed career. Try the book’s index, search and related article links. Verify that an ordinary article such as Points of Sailing opens in both.",
+      "Trace hidden-page conditions for any unmatched entry. In On the Account, compare the generated index and cross-links for equivalent bonus content."
+    ],
+    "criteria": {
+      "1": "For each of the five records, list its title, index or link route, necessary state and observed outcome. Separate an asset hit from an opened article.",
+      "2": "Capture a successful unlock from normal controls and check whether it survives restart, or give bounded negative results including the positive control and untested branches.",
+      "3": "Record whether any reachable page teaches a gameplay rule absent from the current book or is solely an optional extra."
+    }
+  },
+  "161": {
+    "title": "Identify what activates pirate-speech substitutions on PC",
+    "steps": [
+      "Locate the interjection and replacement tables at 0x70db98–0x70de18. Trace the callers at 0x4ce53c and 0x6bafaf to their runtime conditions.",
+      "In the matching PC edition, save before a repeatable conversation. Record its ordinary wording and menu choices. Vary only the prerequisite actually supported by the caller.",
+      "Compare the same line on re-entry and after reload. Check a journal entry and menu label independently. Review current scene-authored wording for a corresponding global setting."
+    ],
+    "criteria": {
+      "1": "Document the branch condition and whether it is reachable from a shipping PC profile. Identify any edition or localization restriction.",
+      "2": "Obtain a paired wording example with identical player choices and outcomes or list the tested routes and evidence that makes the remaining trigger uncertain.",
+      "3": "State which surfaces change and whether substitution affects stored text, display only or neither. Keep future localization work separate from this discovery."
+    }
+  },
+  "162": {
+    "title": "Check whether the Windows build can actually start a second player",
+    "steps": [
+      "Inspect the guards and caller chain around the reconnect and Start prompts. Identify which modes could create a second participant on Windows.",
+      "Use two independently enumerated controllers or virtual devices in an isolated profile. Confirm each device works by itself. Try the evidenced join path in the title, practice and career modes for which the guards can pass.",
+      "Disconnect and reconnect device two while keeping device one connected. Record which actor responds and whether the profile survives re-entry. Test the current single-captain route as a control."
+    ],
+    "criteria": {
+      "1": "Record edition, mode, device IDs, physical or synthetic input and visible join or reconnect behavior. A second device navigating the same menu is not evidence of independent play.",
+      "2": "Demonstrate separate simultaneous actions by two actors or document why the shipping entry path remains unavailable or unresolved. Check single-player control after disconnect.",
+      "3": "Classify the evidence as a reachable feature, a platform remnant or unresolved. Specify any controller tests that still require physical hardware."
+    }
+  },
+  "163": {
+    "title": "Trace the gold-discovery report to a live town event on PC",
+    "steps": [
+      "Trace both text addresses to a log and news event code. Identify possible producers and whether any writes also change town cash, prosperity or trade.",
+      "Record a port before an eligible event and after reading the news. Compare date, named place, merchant purse, prices and journal. Use a known town event to confirm that reporting works.",
+      "Repeat across reload and a comparable port without the event. Compare the current dated market reports and changes in prosperity."
+    ],
+    "criteria": {
+      "1": "Record a producer, delivery conditions and source location or explain how far the trace reaches for each of the two formats.",
+      "2": "If observed, show which player-visible values change before and after the report. Distinguish a reporting delay from a new wealth change.",
+      "3": "Decide whether the current economic and journal behavior covers the verified effect. Preserve a bounded unresolved verdict if no trigger can be established."
+    }
+  },
+  "164": {
+    "title": "Show first-time captains what their campaign choices change",
+    "steps": [
+      "On an empty profile, start a career and note the default year, specialty and difficulty before entering a name.",
+      "Set up an English captain in 1660 on Able Seaman with a chosen portrait. Review the Embarkation papers, then enter the game and inspect the ship, company and purse. Repeat with Landsman and then with Tortuga selected.",
+      "Start a duplicate of the original setup using Set sail directly. Compare the port and manifest with the reviewed route, then load the save and check the captain's identity in the papers.",
+      "Create a 1690 campaign, compare its starting politics and markets with the 1660 save, and compare what the setup tells the player about each difficulty preset."
+    ],
+    "criteria": {
+      "1": "A fresh profile can start in all six years from 1600 through 1690 at every difficulty and can choose any offered specialty. Initial selections remain 1690, Gunnery and Able Seaman, and the 1690 description conveys the Nine Years’ War context with Coro and Gibraltar both open in the world.",
+      "2": "For a fixed profile and era, the preview and direct embarkation routes agree on berth, allegiance, starting hull, crew, guns and cash. Check 1660 English Able Seaman against its Brigantine, 46 crew, 20 guns and 1,000 pesos, and check the Landsman opening cash with its 500-peso bonus. Repeat for a Tortuga start so the preview reflects that branch too.",
+      "3": "Changing the era, patron, specialty or difficulty leaves the selected portrait intact. All three choices per gender remain available, and the papers and final epilogue display the face selected during setup.",
+      "4": "A player choosing among the four presets can identify how each changes enemy performance and career pressure. Compare matched encounters and a pressure-sensitive decision at each preset to confirm that the descriptions track the 0.80, 1.00, 1.16 and 1.32 enemy factors and the −10, 0, 8 and 16 point pressure steps before caps."
+    }
+  },
+  "165": {
+    "title": "Explain what each captain specialty does during a voyage",
+    "steps": [
+      "Prepare otherwise identical Able Seaman captains with Cunning, Navigation, Gunnery, Medicine and Charm. For each specialty, keep a second captain's save at the same state with the same ship, crew, fittings, wind and town standing.",
+      "Try the same bluff, route survey, broadside, wound recovery, recruitment and partner gift on the matched saves. Add a Navigator to the route test and a Surgeon and carried medicine to the recovery test.",
+      "Advance an injured captain across a year boundary and inspect age, recovery days and the portrait before and after healing. Compare the same calendar date for captains with and without Medicine."
+    ],
+    "criteria": {
+      "1": "Setup describes Cunning as a specialty for deception, cover and clues. In a matched encounter below the chance cap, the bluff odds are 10 points higher with Cunning, and the appropriate clue and inspection outcomes reflect the specialty.",
+      "2": "A Navigation captain can use the finer route survey before recruiting a Navigator. Under identical uncapped sailing conditions the flagship gains its 1.12 factor and still benefits from the officer when one joins.",
+      "3": "The player can learn during setup that Gunnery helps aim and reload. On identical flagships at the same difficulty and with the same fittings, verify the 1.20 aim and 1.18 reload factors through matched gunnery actions.",
+      "4": "With matched injuries, the papers show a shorter recovery with Medicine and reflect the additional Surgeon and carried medicine benefits. An otherwise identical boarding treatment fixture reflects the specialty's reduction in fatalities. Check the age change from 20 to 21 at the first year boundary, the 52 cap, the unchanged chosen portrait, and the shared career deadline across specialties. The epilogue still records a wound left unresolved at retirement.",
+      "5": "A player selecting Charm can identify its recruitment, gifts and merchant benefits. In matched port visits, verify the 1.20 recruitment factor, a gift priced at 80% of the base, an improved buying margin and one eligible trade permitted under strained standing."
+    }
+  },
+  "166": {
+    "title": "Let captains plan the payout, refit and final settlement",
+    "steps": [
+      "Prepare an eligible port save with a 12,000-peso chest, an uncommanded prize, a commanded prize, stored hideout gold, fewer than three tons of provisions, and ordinary cargo with known Worth. Copy the save and clear the saleable property on one copy to isolate the cash share.",
+      "Open division in the port, record the forecast, continue the voyage and compare the ending cash, fleet, cargo, crew, hull, sails and date with the forecast. Include a run where the company falls from 80 shares to 40 late in the voyage.",
+      "Compare division in a minor settlement, a minor haven and the hideout with one peso available. Then compare a new voyage with an empty chest and a captain who has already completed a voyage with an empty chest.",
+      "Use matching late-career saves ashore and at sea just before the December deadline, with an unsold prize, ordinary cargo and undivided gold. Compare the settlements after crossing the deadline and try a refit that would cross it. For a mid-career refit, place a known scheduled world transition within the 120-day window and inspect its outcome."
+    ],
+    "criteria": {
+      "1": "In each eligible port, minor settlement, minor haven and hideout, a one-peso chest can open division. An empty chest permits voluntary retirement following a completed voyage, and the first-voyage state communicates the eligibility condition when neither route is open.",
+      "2": "A 12,000-peso cash-only chest yields the same 3,000-peso gross captain’s cut at all four presets. The player can reconcile the default 75% lock, the reduced lock when needed to retain up to 400 spendable pesos, and the estate total that includes protected savings.",
+      "3": "Preview and settled accounts agree on the sale of uncommanded prizes and 60% of non-provision cargo Worth before any Quartermaster bonus. The commanded fleet, provisions and ships berthed at the hideout stay out of that sale. A voyage that once reached 80 shares settles crew pay across 80 after the crew falls to 40, with resulting retention and recruiting reputation reflecting the paid share and applicable berth and minimum crew limits.",
+      "4": "For an ordinary continuation, verify the resulting date 120 days later, full flagship hull and sails, a minimum of three tons of provisions, reset company chest and stored hideout gold, and retained spendable personal stake. Compare the scheduled world transition with normal time passage and record the design decision for any transition that should behave differently during refit.",
+      "5": "Verify adjacent suggestions at exactly 1.5 times the expected share and below 0.6 times, including the end presets. Distinguish the crew’s advice after settlement from the captain’s ability to pick any preset from the record when saving is allowed, and confirm that the next displayed preset agrees with the player’s choice.",
+      "6": "At the fixed end-of-December deadline 32 years after the start, seal the career once the current scene or transaction permits it and cap any refit at career expiry. Compare the final estate in the matched ashore and at-sea saves and record whether liquidation should stay limited to ashore endings. Communicate the chosen location rule before expiry and verify that the final cut applies it exactly once."
+    }
+  },
+  "167": {
+    "title": "Show how achievements and difficulty contribute to earned fame",
+    "steps": [
+      "Load a new Able Seaman career with zero earned fame and finish a single known fame-producing action. Compare the HUD and career record before and after. Repeat for Landsman, then gain fame again on the same save.",
+      "Record a first new peak in one source on the lowest preset, switch to the highest preset through the record and reach a second peak in that source. Spend gold or lose standing in a separate copy and compare the ledger.",
+      "Use staged saves to gain a second crown rank and acreage, earn two kinds of outcome on the same rival, finish a lost city after a regular cache, and complete a page, verdict, relationship milestone, officer quest and hideout improvement."
+    ],
+    "criteria": {
+      "1": "The seven sources account for the 100-point base pool, and each new gain receives the active 0.75 to 1.5 multiplier. Switching presets leaves earned points intact and credit for a new peak reflects the new preset. Losing gold, rank or relationship progress and returning to the same peak leaves the credited total intact.",
+      "2": "Show how peak eligible personal fortune above starting funds and land at 20 pesos per acre feed Wealth, up to 20 base points at 30,000 combined progress. Compare first and second crowns of equal rank so the player can see that the highest rank drives the 15-point Rank source while newly granted land still contributes to Wealth.",
+      "3": "A qualifying deal or alliance can credit a rival, and a second outcome against that rival leaves the distinct count unchanged. Five distinct rivals fill that source. A recovered lost city adds two finds to the shared treasure source, subject to its 10-point cap, with the change distinguishable from a regular cache.",
+      "4": "Completing a Good Intent page or verdict can advance Story, the best unbetrayed relationship and up to three fulfilled officer quests can advance their shared source, and a built hideout credits its own source. Compare the visible changes after each isolated action so players can identify the source they advanced.",
+      "5": "Trigger the first positive fame gain on Landsman and on a higher preset. The feedback identifies what was earned and how to check its source without replaying the first-gain explanation on subsequent increases, and later integer increases still have the existing indicator and sound cue."
+    }
+  },
+  "168": {
+    "title": "Tell each captain’s story in the retirement epilogue",
+    "steps": [
+      "Retire matched captains with equal fame above 70 but different strongest sources, and compare the occupation, art and retained portrait. Include a Wealth-led save just below 70 and a Story-led save with a Blackmail verdict.",
+      "Retire captains from a hideout, a minor settlement and at sea, varying who remains close to each captain. Prepare matched records with low and high savings, different strongest crown titles, and different rival histories.",
+      "Finish one career with a Good Intent verdict and retire another with pages missing. Open a recap linked to a recorded wedding or promotion, then open one for a rival victory or treasure recovery."
+    ],
+    "criteria": {
+      "1": "Check the ferry-hand occupation below 10 fame, different occupations for equal total fame with different leading sources, the Wealth-led investor threshold at 70, and the broker when Story leads with Blackmail. Each ending shows the selected captain portrait with a scene appropriate to the occupation.",
+      "2": "Verify residence for a port, minor settlement, hideout and a finish at sea using the nearest named place. Fixtures with a spouse, a close relationship, eligible officers or only veteran crew show the relevant companions, with up to two officers and a shipmate fallback.",
+      "3": "Players can open dated retirement recaps for rival victories, recoveries, promotions and weddings. Verify that a recorded ceremony can be replayed when present and evaluate which other accomplishments merit an additional scene, using the recap and return to the epilogue as the acceptance path for any added replay.",
+      "4": "Compare separate pairs with equal total fame and occupation, varying savings at equal acreage, strongest crown title, and rival history respectively. Decide which differences warrant distinct retirement text. Verify that any adopted text matches the visible estate, title or recorded deeds for each pair and works alongside the occupation and accomplishments.",
+      "5": "An unfinished Good Intent career reports the actual number of missing pages. A finished career shows its recorded verdict and witness outcomes, with the captain’s saved companions, treasure and recovered cities still reflected in the epilogue."
+    }
+  },
+  "169": {
+    "title": "Make archived careers easy to compare and revisit",
+    "steps": [
+      "Prepare a local roll with an older record lacking final difficulty and a current record with a distinct score pattern across all seven sources. Open the roll from the title screen, compare both captains and open an individual dated recap.",
+      "Add retirees until there are 13 distinct careers, including two tied across the twelfth-place boundary with different names or dates. Reload an ending and delete its playable slot through the game before reopening the roll."
+    ],
+    "criteria": {
+      "1": "For two or more archived careers, show all seven earned sources using the same labels and order across captains. Verify that two differently distributed careers with the same total can be distinguished and evaluate a side-by-side comparison if readers must scroll away from the first captain to read the second.",
+      "2": "The current record shows its final difficulty and the older record shows its unrecorded status. Open a dated recap and return to the roll with the corresponding captain still identifiable.",
+      "3": "With 13 distinct careers, the displayed top 12 are stable on restart using captain name, date and title to resolve tied scores. Reloading a completed ending leaves one entry for that career, and deleting the playable save leaves its retirement entry and recap available."
+    }
+  },
+  "170": {
+    "title": "Show what captains can save and recover after a defeat at sea",
+    "steps": [
+      "Prepare a defeat with 100 hands, a 2,000-peso company chest and two prizes of unequal capacity. Repeat when surrendering to a crown ship after removing both prizes, and repeat the no-prize defeat with a pirate attacker.",
+      "In the no-prize crown branch, compare 1,000 spendable pesos with 299 spendable and abundant protected savings, then repeat with red colors. Use saved fixtures for the prison escape choices with no tool, each tool tier and a loyal officer, including a forced failure followed by another decision.",
+      "In the marooning branch, compare waiting, building a boat and signaling, with deterministic success and failure fixtures and each signal tier. At each release, inspect the replacement manifest and try the crew-stashed property action where it is available."
+    ],
+    "criteria": {
+      "1": "On a defeat with two prizes, the larger-capacity hull becomes the flagship immediately, including under crown surrender. Check up to 40 of the original 100 hands subject to its capacity, 1,000 pesos from the 2,000-peso chest and preserved portable gear. Show the resulting crew and chest in the next at-sea state.",
+      "2": "With 1,000 spendable pesos and ordinary colors, the sea ransom quote is 500 pesos and payment advances 60 days before help. At 299 spendable pesos, even abundant protected savings leave the quote unaffordable. Under red colors payment is unavailable even with 1,000 spendable pesos. Each blocked case communicates its own reason.",
+      "3": "For prison choices, show the nominal 240-day wait and the next escape attempt’s time and chance before commitment. Verify the 60-day base retry with the 0.8 or 0.6 tool factor and the 13-point bonus per tool tier, the loyal-officer time reduction, and the updated pending date, wound and 25-point chance increase after a forced failure.",
+      "4": "Compare the nominal 240-day wait and 120-day boat build with repeat signaling. A signal attempt communicates its time and odds, the next attempt reflects success or failure and gear tier, and the resulting report accounts for lost time and the replacement voyage.",
+      "5": "After a no-prize release, the nearest open town offers the replacement starting hull with thirty hands and normal provisions. The displayed manifest matches the restored ship and actual crew. Verify the optional claim for crew-stashed gold, eligible cargo and fittings and the tender outcome for the loyal-officer route.",
+      "6": "Use deterministic rolls across the four presets to verify the independent gear decisions at 0, 5, 10 and 15% for division and 0, 10, 20 and 30% for a full defeat restart. Check the resulting papers against the report, including which gear, fittings and cargo were lost and which officers remained. The surviving-prize route retains its portable gear."
+    }
+  },
+  "171": {
+    "title": "Plan a crown career and collect promotions from a governor",
+    "steps": [
+      "Start with an uncommissioned captain at neutral standing, 1,000 pesos, and access to two governors of one crown. Prepare a second state at 55 standing with Captain held and a second hostile crown at Vice-Admiral.",
+      "Ask for a letter, then earn enough standing on a naval prize to qualify for promotion and follow the journal to port. Enter the audience and accept the available advancement. Repeat with a matching save at the other governor.",
+      "Attempt departure after qualifying for a title and compare the journal, audience, and investiture. In the second state, advance under the competing crown and run a separate case in which two senior patrons declare war."
+    ],
+    "criteria": {
+      "1": "Record the chosen ladder and whether local favor contributes after entry. With two accessible governors of one crown and equal national standing one point below the published next threshold, each audience shows the player what is missing and reports any real difference in eligibility consistently with that rule.",
+      "2": "Attempt a letter at standing −1, 0, 9 and 10 with 0 through 3 other commissions. Confirm the chosen access and fee rules show the exact charge or prerequisite before acceptance, and one successful purchase records one commission and one debit. Explicitly decide whether a purse or extra favor should open an earlier or discounted path.",
+      "3": "Visit at enough standing for two new ranks and verify the chosen audience cadence. For each first attainment, show the captain, crown and new rank in the investiture once, and keep the player's selected appearance when evaluating an optional rank-specific clothing layer. Recover a previously attained rank and confirm the ceremony stays single-use.",
+      "4": "Attempt advancement under a crown opposed to an existing Vice-Admiralty and show the current Commodore cap before accepting. When two senior patrons enter war, notify the player of the current 182-day choice and the consequence for titles. Test an explicit choice and expiry, and verify the resulting rank in both crown records.",
+      "5": "On the easiest setting, cross the next threshold after a prize. Verify the journal names a reachable governor when one exists and gives crown-level guidance when every port is inaccessible. Evaluate a departure summons for an eligible captain and, if adopted, confirm declining it permits departure and accepting it opens the ordinary audience.",
+      "6": "After one favorable and one unfavorable action for the same crown, enter the governor's audience. Evaluate a concise visit recap and ensure any action named there agrees with the action, crown and sign of the standing change in the journal."
+    }
+  },
+  "172": {
+    "title": "Use crown rank benefits when recruiting, trading, and refitting",
+    "steps": [
+      "Make matched saves in the same crown's port at Captain, Commodore, Knight, Vice-Admiral and Lieutenant-Governor. Use a fixed crew pool and reputation, a damaged hull and rig, one missing gun, an available fitting, and a merchant whose purse cannot buy the whole cargo.",
+      "Ask for recruits, quote the repairs and the fitting, and sell cargo. Record the terms at each rank. Then recover a previously held rank and compare the estate total.",
+      "From the two senior ranks, request royal support and a governor appointment with an eligible ship available. Revisit the audience after each request and inspect eligibility over the cooldown."
+    ],
+    "criteria": {
+      "1": "Verify the intended one-time land grants of 50, 100, 150, 250 and 500 acres for the five promotions after Privateer. Confirm recovering a previous title adds zero acres. Decide whether continued senior service should build an estate after the last promotion and test the chosen result with repeated qualifying service.",
+      "2": "Hold the recruit pool, morale, standing, Word and other reputation inputs steady, and compare the current 1.3× Captain, 1.4× Knight, 1.5× Vice-Admiral and 1.6× Lieutenant-Governor terms with adequate room in the crew. Verify the rank benefit and rounding are consistent with the recruit offer.",
+      "3": "Use the same damage and stock across ranks. Check the respective labor prices of 75% at Commodore, 60% at Knight and zero from Vice-Admiral and the fitting discounts of 25%, 50% and 100% at the three highest ranks. Verify gun charges and completion days against the accepted quote.",
+      "4": "Sell the same goods to the same cash-limited merchant with and without a senior title. Measure the bid spread and the units the purse buys as separate outcomes. Decide whether rank should also improve liquidation capacity, and verify the sale stops at the supported limit with an accurate receipt.",
+      "5": "Call support at Vice-Admiral and verify a real crown warship serves for 60 days and a second call is blocked for 240 days. As Lieutenant-Governor dispatch the selected governor leaning by sea, verify availability depends on a suitable ship, and confirm an accepted dispatch starts the 365-day cooldown."
+    }
+  },
+  "173": {
+    "title": "Follow diplomatic dispatches from the contract offer to port news",
+    "steps": [
+      "Start with two peaceful crowns that share an enemy, a third-party news port, and an available ship on an offered diplomatic route. Fork the save before accepting the offer and keep any autonomous order on a separate route.",
+      "Decline the contract in one save. In others accept, guard more than half the route and stay in range at arrival, guard less than half, or lose the courier. Visit the sender, recipient, and third-party governor after the expected arrival.",
+      "Repeat the quotation at Privateer and Lieutenant-Governor for the same route, with the same random draw and the same friendly governor. Run a variant with zero eligible raiders and one with three."
+    ],
+    "criteria": {
+      "1": "Verify an accepted and departed contract commits its diplomatic cargo and the ship proceeds on its route. Declining or expiring the offer leaves that cargo unsent while autonomous orders can still sail. At exactly half the route guarded or outside arrival range, verify the full-credit gate stays closed, and test late arrival, loss, and betrayal separately.",
+      "2": "Run the escort with zero, one and three eligible ships on the route. Verify the current fleet-based encounter rule assigns at most two existing raiders, gives those ships a real interception route, and allows their normal assignments to resume after recall.",
+      "3": "On courier delivery, verify the local conflict changes for the chosen 150–420 day period and the third-party briefing can trail by up to 45 days. Visit before and after receiving news and verify the governor distinguishes a newly reported change from an already known relation. Lose the order in a separate run and verify a replacement can sail on its queued 42–84 day schedule.",
+      "4": "Compare two peaceful crowns with a shared enemy to the same crowns after a trade agreement arrives. Decide if an independent defense treaty is useful. Verify the audience identifies the relationship that actually drives reactions to an attack and any effect of ending that relationship, while the trade job still applies its port pricing terms.",
+      "5": "With distance, cargo, governor and random draw fixed, compare the six rank multipliers from 1.00 to 1.80 on the base and distance term, applicable cargo premiums, the friendly governor's 1.25 multiplier and the nearest-ten quote. Complete ordinary and treaty escorts at full and reduced credit and verify the payout, the 40% reduction and the distinct standing awards in the journal."
+    }
+  },
+  "174": {
+    "title": "Understand crown retaliation and restore access to hostile ports",
+    "steps": [
+      "Start from matched saves near and beyond 1,500 m of a victim crown port, with a commissioned opposing patron, a neutral third crown, and a ship that will fight. Keep starting standing and port heat fixed.",
+      "Engage, capture or sink the ship in separate runs, then try docking, trading and paying for reconciliation. Branch a town attack into failure, plunder, ransom and changing rulers.",
+      "Use a hostile save with Word 35 and an eligible warring crown. Compare a fined captain, a dispatched reconciliation envoy, a captain who divides, and a captain who accepts a pardon then attacks during the promise period."
+    ],
+    "criteria": {
+      "1": "Compare engagements and captures on each side of 1,500 m from the same port. Verify the report identifies the 5, 6 and 9 base offense types, final crown changes, patron credits or penalties and any 45 local heat incident. Include both positive goodwill and negative standing to exercise the nonlinear penalty and the −100 to 100 bounds.",
+      "2": "Attack the same town on four branches and compare failed assault, plunder, ransom, and change of ruler. Verify the opening ×1.5 penalty, the current 21-day repeat alarm and pardon exception, and the ×2, ×1.15 and ×3 victory terms. Confirm the change-of-ruler credit is attributed to the incoming crown.",
+      "3": "At standing −40 and one point above, and at 120 plus 30 per rank heat and one point below, verify the applicable port admission decision and a separate merchant refusal. Include a white-truce approach. Compare division followed by one month with one month without division and verify displayed standing and heat reflect the intended independent recovery clocks.",
+      "4": "At hostile standing, compare the posted bounty against immediate settlement at the crown and at a haven, including repeat-payment surcharge and haven markup. Verify a paid fine sets standing to −15 and shows the new access status. Verify a paid envoy's +22 standing requires arrival and record a separate loss case.",
+      "5": "Compare a sighting one day inside the 120-day eligibility window to a sighting one day outside, first with a real idle warship and then with none. Verify a dispatch consumes that ship's availability, respects 45 days between dispatches and both hunter caps, and identify the player-visible evidence of pursuit.",
+      "6": "Compare Word 34 and 35 with the same hostile crown at war, and check the four-year pardon cooldown. On acceptance verify standing −5 and the 365-day promise, then exercise an offense before expiry and confirm the additional −30 standing and −20 Word. Exercise acceptance, refusal and expiry for the dated English offer separately."
+    }
+  },
+  "175": {
+    "title": "Find a first privateering target and take on governor assignments",
+    "steps": [
+      "Start as a newly commissioned privateer on a low difficulty with two enemy harbors at different sailing distances, one eligible merchant already underway and an injured captain. Use a second save with an opposing commission or pardon and a third at rank 2 with a blockade available.",
+      "Visit the governor, inspect the charted lead and available assignments, then pursue the existing merchant or accept a hunt. Visit again after fencing practice in the injured case if a contextual invitation is selected for implementation.",
+      "Accept the blockade in the rank 2 case and sail to the marked port. Compare sustained station keeping with departure from the zone and an enemy relief vessel on approach."
+    ],
+    "criteria": {
+      "1": "Verify the charted first recommendation chooses the closest legally eligible enemy by remaining sailing distance and updates when an opposing commission or pardon disqualifies it. Compare a route with a reachable prize to an empty route and choose whether a novice gets a specific live merchant lead. Any offered lead identifies a vessel the player can actually sail to and engage lawfully.",
+      "2": "From a rank 2 audience, accept the blockade and verify the contract identifies who holds station, the target and the 520 m and 20 day requirement. Complete it with a relief warship present and fail or interrupt a separate run by leaving station. Verify the quoted reward and eight-point standing loss with the blockaded crown on completion. Evaluate a crown-led variant as a distinct role within the existing assignment portfolio.",
+      "3": "Accept a hunt from a governor and use its target identity and course to intercept the correct ship. Verify the quoted bounty and completion reward agree, and decide whether a named criminal lead and stated offense would vary the hunt alongside normal hostile ship assignments.",
+      "4": "Compare a wounded and unwounded novice at the same audience and decide whether injury warrants an optional fencing invitation. If adopted, verify it reaches playable practice, one resolved bout clears the invitation, and the existing optional boarding practice still works independently."
+    }
+  },
+  "176": {
+    "title": "Approach under chosen colors and negotiate quarter at first hail",
+    "steps": [
+      "Save a neutral approach to one armed nonhunter, nonpirate merchant. Fix both ships' crew and guns, and prepare matching saves with different Word and Fear.",
+      "Close under authorized and false national colors at two approach bearings, and fire while the target is fooled in one branch. Compare suspicion, loaded guns and the consequence reported afterward.",
+      "Repeat the first hail under black and red colors with the same target strength, then compare outcomes across the Word and Fear saves."
+    ],
+    "criteria": {
+      "1": "Exercise private, authorized national, false national, black and red colors in an approach. Under false colors, compare closing at equal range with the bow aimed at the ship and away, then vary vigilance. Verify the target's suspicion and gun readiness follow the encounter state, and firing from a successful disguise produces the corresponding trust and standing report.",
+      "2": "At fixed ship strength, compare eligible merchants under black and red flags while changing only Word or Fear. Verify surrender, flight or combat begins at the documented stage and a successful pre-shot surrender honors the announced terms. Repeat with a hunter and pirate to exercise their first-hail exclusions, and verify a broken promise affects subsequent encounters."
+    }
+  },
+  "177": {
+    "title": "Track and settle the Nine Rivals through a complete career",
+    "steps": [
+      "Start in 1690 and open the Nine Rivals tracker before 1718. Prepare matching later saves with Roberts awaiting a hull, an active named rival with an upgraded flagship on a port-to-port passage, and a rival whose hold has a known positive gold amount and a separate fortune ashore.",
+      "Ask at a minor haven and the named home port, follow fresh and older reports, and reach an eligible parley. Compare dialogue before and after overtaking the rival and after taking a rival cache.",
+      "Resolve the target in branches by agreement and capture. In additional branches, have another captain capture a rival, lose a rival at sea, or let one retire, then compare the Nine Rivals tracker and fame summary."
+    ],
+    "criteria": {
+      "1": "Verify the 1690 start distinguishes an expected 1718 debut from an active Roberts and explains an awaited hull when no slot is free. Confirm another captain's capture, loss at sea and retirement each update remaining reachable targets once. Decide what completion promise the tracker makes under historical staging and attrition, and demonstrate a career path or explicitly show the achievable total under that policy.",
+      "2": "Ask at a minor haven, the known home and a watching port. Verify testimony preserves the sighting date, source, location and forward destination, and marks stale information. Evaluate whether an actual meeting at a discovered home or the previous port on a known leg improves the hunt, and verify any added detail points to the correct rival.",
+      "3": "Compare reports for a rival with no fitting and one with an installed upgrade, each with known aboard gold and separate banked fortune. Verify the current rounded-50 gold estimate is identifiable as cargo intelligence. Evaluate whether witnessed fitting information or a confirmed lack of upgrades should be available, and verify any supported rumor against the live ship.",
+      "4": "In eligible parley compare the response after passing the rival and after taking the rival's cache. Decide whether cache theft warrants its own response and exercise the chosen behavior. Verify starting a 180-peso truce, seeking 60 days of joint sailing and betraying a pact each affect the relationship consistently with the terms stated in dialogue.",
+      "5": "Confirm a newly active named rival sails the intended profile hull, then compare the challenge of the Roberts and Morgan encounters with the rest of the roster. Capture a rival with empty holds and one after a known haul, and verify the current hold-based spoils report agrees with the captured inventory. Record the reward and difficulty policy for targeting a named captain.",
+      "6": "Verify an alliance, deal, imprisonment, death and recruitment receive the intended distinct resolution while updating checklist progress once each. Resolve five historical captains including a nonclassic one and compare the fame cap with the current count of the exact nine. Verify the two results are understandable at retirement."
+    }
+  },
+  "178": {
+    "title": "Read the Top Ten as a score of the current pirate career",
+    "steps": [
+      "Start a new career with a projected named rival, a live rival with a banked fortune and empty hold, and a player who can gain one prize then spend gold on a fitting.",
+      "Open the Top Ten before the prize, afterward and after the purchase. Compare the displayed score with the player's career plunder record, then advance until a new rival enters the pool or a live rival completes a raid.",
+      "From matched city saves with the same eligible crew pool, rank, standing and reputation, compare recruitment when the player is first and tenth on the pirate board."
+    ],
+    "criteria": {
+      "1": "Verify the live board score follows its stated gold component and deed weights before and after spending. Columns identify current gold, held ranks, treasure and romances with the same definitions the displayed order uses. Compare the career plunder total after the purchase and verify ties resolve by current gold and then name.",
+      "2": "When a new active rival displaces an inactive row with the player score held fixed, verify the board identifies its active population and the player can still find the displaced classic captain in Nine Rivals. Exercise a tie and a full roster to verify the player's row stays present.",
+      "3": "Open the board before and after a projected rival signs on, then after a confirmed capture and an arrived raid. Verify profile estimates are identifiable, live prize and city counters respond to those events once, and starting fortune, live hold gold and opening projected deeds reconcile with the score entry.",
+      "4": "Compare first and tenth place while city recruitment inputs stay equal. Document whether ordinal rank should grant a separate benefit. Verify the offer follows the selected rule with the same pool and crown perks and that any intended rank benefit is visible in the recruiting outcome."
+    }
+  },
+  "179": {
+    "title": "Follow the Good Intent inquiry from commission to retirement",
+    "steps": [
+      "Start one fresh captain at embarkation. Open the commission in one copy and leave it unread in the other, then sail through the first port visit.",
+      "From a fixture with Pellow's first confrontation available, fail it and trace the refuge after 15 days through the dossier or contact's counter. Keep the insurer's witness and counting-house lookout unresolved in one copy and resolve them in another.",
+      "Prepare sworn proof with neither prerequisite, a resolved warrant, and a trusted contact present in matched copies. Follow the signed pages to the identified refuge, settle through different available verdicts, and inspect the retirement paper."
+    ],
+    "criteria": {
+      "1": "From embarkation, opening the commission explains the Good Intent crew's execution and the Subscribers inquiry. A captain who defers it can continue the voyage. Retirement distinguishes separate outcomes for each optional witness and identifies unfinished business alongside the five dossier verdicts.",
+      "2": "After the first failed Pellow confrontation, the dossier gives a recoverable refuge lead at no cost. A 120-peso purchase supplies the written itinerary once. The lead follows the 15-day refuge rotation, and after a second failure the closed case is clear on revisit.",
+      "3": "At the same available sworn-proof step, confirm the quoted and charged cost is 180 pesos ordinarily, 90 with a resolved fugitive warrant, and zero with the trusted contact present. Exercise the relationship-dependent route that bypasses the Banker's two-day lookout wait and confirm that the resulting proof reaches the confrontation.",
+      "4": "With the account pages and refuge leads available, the captain can identify the signer from the evidence and recognize the advantages of each entry route. The gate route advances two days, and the boat route advances half a day and charges 120 pesos.",
+      "5": "Compare settlements with different exposure and blackmail verdicts. Before amnesty the royal petition charges 250 pesos per missing exposure up to 750, and network proceeds match the applicable 750–1,500-peso result. Retirement reflects the actual verdicts, settlement and any unresolved witness outcomes after saving and returning."
+    }
+  },
+  "180": {
+    "title": "Build and sustain a relationship with a port contact",
+    "steps": [
+      "Start with Mara Vale unmet and compare a captain who holds recognized rank with an untitled captain who has completed her local work route. Compare an ordinary welcome with one at a port with garrison 150.",
+      "At a contact whose gift preference depends on public confidence, compare a basic ring, qualifying necklace and the contact's priced personal gift. Send correspondence, read the reply and revisit on day seven and after the resulting help window has ended.",
+      "Branch from a trusted relationship into each clerk response and then into different relationship outcomes. Save a wedding, replay its record and revisit the port after a governor succession."
+    ],
+    "criteria": {
+      "1": "Meet the six authored contacts through the introduction routes available to them. At Mara Vale, recognized rank opens the meeting and the untitled work route arranges a private meeting after one day. Both routes make the confidence, accepted cargo and gift requirements readable before commitment.",
+      "2": "Compare the same public welcome with each shoe or hat tier. The welcome threshold stays at two Courtesy with base one at ordinary ports and zero at formal ports. Town Shoes or Cockaded Hat suffice at the ordinary welcome, and Polished Shoes or Dress Hat cover the formal welcome at garrison 150.",
+      "3": "At the public-confidence contact, confirm a basic ruby ring refusal preserves the ring. A qualifying necklace marks the gift delivered, consumes its equipment category and grants two Word. Confirm the same-port priced personal gift also completes the requirement and presents its actual quote.",
+      "4": "In two real correspondent routes, compare the displayed calendar with the six-to-85-day delivery bounds. Reading the letter schedules the crisis seven days later. Confirm the separate 120-day help deadline and compare the consequences of public challenge, paying 90 pesos privately, and leaving the clerk's dispute to the contact.",
+      "5": "Accept courtship with the authored equipment reward available and observe it in the Sea chest. A trusted committed contact who has an eligible city clue can grant one actual missing fragment, and subsequent visits preserve the existing clue without generating a duplicate.",
+      "6": "Compare partnership, marriage, friendship, leaving and betrayal on appropriate copies of the save and see each recorded relationship state on return. Betrayal adds 250 pesos, loses 11 Word and raises local Heat by 45. Mediation reduces Heat by 45 and observes its 50-day reuse interval. On the next relevant visit after governor succession, the dossier recognizes the new governor and preserves the contact's work and trust.",
+      "7": "After saving and reopening, the illustrated wedding replay retains the recorded captain, partner, officiant, date and place. Replaying leaves purse, equipment and relationship progress at their post-ceremony values."
+    }
+  },
+  "181": {
+    "title": "Track Mendoza, recover the captive and return for the reunion",
+    "steps": [
+      "Use a career with two eligible contacts, including one Partner, and a saved seed and calendar that produce an abduction. Compare with a courting contact who has read the letter and is 13 days past crisis start.",
+      "Follow Mendoza to the bonded store. Branch to a captain with 180 pesos and to one with six excess hands, then make another branch pass the 35-day deadline and follow the ship again.",
+      "From an active maritime case compare boarding, a player-credited sinking and a non-player loss. From an eligible rescue visit the contact's home twice with a Lost City fragment still missing."
+    ],
+    "criteria": {
+      "1": "Exercise a saved-seed roll that passes and one that fails the 12% test on qualifying Partners and courting contacts, with courting preparation checked before and after 14 days past crisis start. Reopening the same save preserves the outcome. The career holds at most one active captive, and a person already rescued is excluded.",
+      "2": "At the store the player can choose an available rescue using 180 pesos or six excess hands during the 35-day window. If the window expires, the shore lead closes and the ship carries the captive again, with the dossier giving the current location.",
+      "3": "A successful boarding or player-credited sinking completes the rescue and pays 1,500 pesos once. A non-player loss resolves by self-escape with no reward or reunion. After any resolution the stale alternative capture route is closed.",
+      "4": "After a successful rescue, the separate meeting at the contact's home grants the next missing Lost City fragment once when available. Returning again or reopening the career keeps the recorded reunion and leaves the map and purse unchanged."
+    }
+  },
+  "182": {
+    "title": "Hunt a named fugitive from the warrant through settlement",
+    "steps": [
+      "Use seeded opening Tortuga careers that exercise a local hiding place and an eligible alternate hiding town. Read the warrants, compare the quoted bounty, and sail to the reported hiding place.",
+      "Make two attempts from the same shore fixture with different available crew and witness choices. Then leave a copy unresolved through the 45-day window and follow the newly assigned ship.",
+      "Branch a successful capture into the available cash, role and supplier credit outcomes. For the officer route, compare an open post with the same post already filled."
+    ],
+    "criteria": {
+      "1": "Each warrant names the fugitive, issuing town, actual hiding town, stated bounty and time to act. In a seed that selects the stolen-papers move, the hiding place is one of the closest three eligible alternatives and the displayed bounty includes the additional 170 pesos.",
+      "2": "At the hiding port the player can inspect witness testimony and use spare hands to cover exits. Verify the chosen preparation is reflected in the arrest and its outcome, and that a failed arrest gives a recoverable pursuit state when the case shifts to sea.",
+      "3": "After an unresolved 45-day hunt, follow the same fugitive onto the assigned ship and resolve the recorded warrant at sea. Revisiting the former hiding town and reopening the save cannot pay a duplicate bounty or recreate the old confrontation.",
+      "4": "Confirm the captured fugitive's quoted cash bounty is credited exactly once, or the captain can settle to recruit the named specialist when that role is open, or gain the applicable one-use supplier credit for eight or 12 tons. Using the credit records its consumption."
+    }
+  },
+  "183": {
+    "title": "Use partial charts to locate rival caches and Lost Cities",
+    "steps": [
+      "Prepare two seeded careers pursuing the same rival and home harbour. Buy pieces from known sources and obtain the final bearing from either the rival brought to terms or a staffed hideout tavern.",
+      "From a cache with at least six spare hands and provisions, compare a wrong charted approach with the correct launch. Dig the same cache under active non-allied and allied rival conditions.",
+      "For the same Lost City, test the gift fee with and without an eligible item, then try a plausible landing at two, three and four clues on separate saves. Compare the ridge and river choices, inspect the award, and return through its replay and career record."
+    ],
+    "criteria": {
+      "1": "For the same home port across seeded careers, the drawn mark is an unused site among the five nearest and the alias resolves to its fixed chart location. As each piece appears, its coastline, distance, landmark or bearing is usable on the sketch and can be cross-checked against the alternate landing list.",
+      "2": "Each of the four cache pieces has a reachable source and a quote before payment. Check a normal quote against 75 plus 35 times the piece index, plus one thirtieth of the reserve rounded down, less 10 per piece held. Check the 50-peso minimum, then obtain the final bearing through a rival or staffed hideout without a duplicate piece or fee.",
+      "3": "At a charted launch, a cache search needs provisions and six spare hands. Confirm a wrong checked approach survives saving and that the correct launch opens three inland legs. For a city, the captain can test a plausible approach with two or more clues, and the chart adds a bearing at three pieces and a precise site at four.",
+      "4": "Confirm the recorded cache award is its site value plus a rival reserve rounded to 100-peso increments and capped at 900. An active non-allied owner's Grudge rises by 30 up to 100 and the theft appears in reports, with any subsequent pursuit governed by the existing rivalry.",
+      "5": "Obtain eligible city pieces from a chief, abbot, independent-port source and a qualifying contact in separate fixture branches. Confirm the relevant artifact or relic waives the usual 150-peso gift charge without being consumed, and contributors skip completed cities and pieces they already gave.",
+      "6": "Read the catalog entries for Cíbola, El Dorado, the Lost Aztec City and the Lost Incan City. Complete the ridge and river options in matched fixtures. Verify the time and one-ton provision tradeoff and that the illustrated award and replay retain the selected route, city title and recovered amount.",
+      "7": "Discover each city and compare the purse and career record to the stated 12,000, 13,500, 14,000 and 15,000-peso values. Each unique city adds two discoveries subject to the shared Treasure and Legends fame cap, with no additional credit from replay."
+    }
+  },
+  "184": {
+    "title": "Locate and recover sea legends before wrecks expire",
+    "steps": [
+      "Use a career with no other map pursuit advanced, a chart lead for a sea legend, and four available hands. Follow the surveyed corridor and take a cast at adjacent stations before committing to a dive.",
+      "From the same historical wreck's dated activation, compare otherwise identical careers immediately, after 30 days, just before the 360-day cutoff, and at the cutoff.",
+      "Recover an available wreck and inspect the result after saving and returning."
+    ],
+    "criteria": {
+      "1": "Starting the sea legend chart chain enables its survey and recovery through ordinary sailing or landing. Its progress and recovered legend appear independently of the Lost Cities, Subscribers dossiers and rival caches.",
+      "2": "Adjacent stations are 18 degrees apart. A cast advances one quarter-day and reports a depth and seabed comparison usable to narrow the mark. An available dive takes half a day and the captain can see why it needs four hands before committing.",
+      "3": "At the same activated wreck, confirm each completed 30-day interval reduces the award by one twelfth of the opening amount rounded down. The opportunity expires at the 360-day cutoff, and a completed recovery records the actual paid amount exactly once after reload."
+    }
+  },
+  "185": {
+    "title": "Set up a personal cove and respond when it comes under raid",
+    "steps": [
+      "Prepare a career with an eligible anchorage and the initial founding resources. Establish the cove, add one upgrade, use its supplies and repair services, and place a known amount in the company stores.",
+      "From a saved cove nearing a raid, compare a prepared defense with a copy where the captain lets the raid resolve without that preparation.",
+      "Return to the cove on both branches and inspect services, stored resources and the raid report after saving and reopening."
+    ],
+    "criteria": {
+      "1": "After founding and reopening the career, the anchorage remains the player's cove. Show which upgrades, supplies, repairs, contacts and company services are available at its current state, and verify that purchases and store transactions update the associated purse or inventory once.",
+      "2": "Before a raid resolves, expose its timing and the available defense from the cove's player-facing flow. Exercise a successful defense and a loss. At the next visit show the actual consequences for the cove and any stores or services affected, and leave that result intact after reopening the career."
+    }
+  },
+  "186": {
+    "title": "Understand when face-off gear changes an exchange",
+    "steps": [
+      "Prepare matched face-offs with baseline odds away from both caps and identical health and crew. Hold no gear, then repeat in copies with one tier of sword, pistol, armor or jacket.",
+      "Compare opening Strike with opening using another approach, then repeat Strike or switch into it on a later exchange.",
+      "Replay a seeded lost Strike where a personal wound is eligible and inspect the captain and crew afterward with each armor tier."
+    ],
+    "criteria": {
+      "1": "For both sword tiers, a Strike under otherwise identical conditions receives a five- or 10-point increase before the normal odds caps. Confirm the Sea chest text describes the actual circumstance in which the sword helps.",
+      "2": "The pistol tiers give seven or 14 points when Strike opens the face-off. Open with a different approach in a copy of the save and confirm the later Strike receives no pistol bonus.",
+      "3": "Use deterministic lost-Strike rolls on either side of the 25% and 50% thresholds to observe when each armor tier prevents an eligible captain's wound. Compare the same results for the crew and verify their casualties still apply.",
+      "4": "After the opening exchange, switching to Strike gives four or eight points by jacket tier. Confirm the bonus is absent on opening Strike and when repeating Strike consecutively."
+    }
+  },
+  "187": {
+    "title": "Use the Sea chest to plan voyages, trade and escapes",
+    "steps": [
+      "Prepare matched careers with no equipment and each tier for the same Sea chest item. Open the chest from papers and career records, follow its encyclopedia entries, and compare to the quoted purchase prices when trading.",
+      "Sail the same route with a distant ship and multiple settlement types, then cross a storm edge and sample a long voyage under the same shares, food and grief conditions.",
+      "Compare at a reluctant merchant, village and mission with integer quotes. In separate matched saves, compare the same wounds, town jail, sea capture and marooning conditions with the gear retained or missing."
+    ],
+    "criteria": {
+      "1": "Both papers and career records lead to the held Sea chest items with their current tier, concrete rule effect and working encyclopedia link. On the separate trading view, show the correct purchase price and reflect the resulting tier after buying and reopening.",
+      "2": "In matched weather and light, confirm the 20% and 40% glass range increases change actual target visibility and selection. Dutch rutter exposes distant European villages, and Spanish rutter also shows distant missions, pirate havens and Indigenous villages. Keep the usual nearby settlement visibility.",
+      "3": "In the same storm, verify the 5% and 10% radius safe edges using matched tracks at the equipment boundaries. The center remains hazardous. At sea compare the 15% and 30% reductions to dissatisfaction from low shares, with independent hunger and grief effects preserved.",
+      "4": "Compare reluctant merchant access and, under merchant cover, exposure reductions of seven or 14 and up to three tons of supplies at a 15% or 5% markup. Verify the relevant artifact or religious object cuts residual margin by 20% or 40% at its eligible venue and waives its map gift. At the mission compare the 90 and zero-peso intercession quotes and the 110 and zero-peso amnesty voyage quotes with the cross and reliquary respectively.",
+      "5": "With the same wound, surgeon and specialty, the recovery rate follows the 1.25 and 1.5 medicine multipliers. Check the resulting readiness to resume action against the same calendar retirement date.",
+      "6": "Open the town lock at the first eligible point after half or a quarter of the jail term for the corresponding tier. In sea capture, retain the tool through the attempt and verify its expected 20% or 40% time reduction and 13 or 26-point odds benefit before pressure and bounds.",
+      "7": "At the same marooning site, compare a retained mirror, a retained flare and an attempt after losing the item. The applicable retained item raises odds by 13 or 26 points and reduces time by approximately 20% or 40% before bounds, and any prior loss removes its benefit."
+    }
+  },
+  "188": {
+    "title": "See what each ship needs before taking command of a prize",
+    "steps": [
+      "Prepare a flagship with two prizes, one officer on a cruise and another guarding a hideout. Leave one command slot open and bring the flagship within one hand of the next prize’s requirement.",
+      "Board a sound prize, examine the retain decision and compare the quote with the same hull damaged. Repeat with a sixth slot already filled and again with volunteers who close the crew shortfall.",
+      "With an officer-led escort in the travelling fleet, compare the fleet sheet and effective sailing pace in fair weather. Exercise at-sea transfer and scuttle with the escort at 179 m and 181 m, then try the transfer ashore."
+    ],
+    "criteria": {
+      "1": "Account for all six command slots in the fleet and capture flow, including detached cruises and hideout guards. An available officer-led escort in help range can act in an encounter while a detached ship can complete its own assignment, be recalled and rejoin.",
+      "2": "Show the missing hands and whether accepting volunteers makes keeping the prize possible. Use a sound and damaged ship of the line to document whether damage changes the current 16-hand requirement and which towing or sailing effect applies after a short-handed fight, preserving the crew gate unless explicitly revised.",
+      "3": "At 179 m and 181 m, distinguish proximity from crew, berth and hold blocks when moving the flag or safely scuttling an afloat prize. Verify a blocked action leaves crews and cargo in place and that a valid scuttle preview accounts for the departing sailors.",
+      "4": "Show current hands, fighting hands and each hull’s berth or staffing limit where the player compares ships. When transferring hands in port, compare both ships before and after with a partly full reserve hold and verify the assigned crew are accounted for.",
+      "5": "Rename a prize with a 32-character name containing a space and punctuation, commit with Enter and reopen the fleet view. The stored name remains intact and readable at the narrowest supported layout, with a clear outcome for a blank name or embedded control character."
+    }
+  },
+  "189": {
+    "title": "Settle a capture and see exactly what leaves with the prize",
+    "steps": [
+      "Capture the same prize from three copies of a save. Give it gold, provisions, two other goods and spare guns, with the player’s hold nearly full after capture and spare mounts available.",
+      "Try to strip the prize, inspect Keep and return to the hull choice, then resolve each copy through release, ordinary sinking or No Quarter where available.",
+      "Compare the final cargo, guns, credited gold and reputation or exposure values with the state immediately before confirming."
+    ],
+    "criteria": {
+      "1": "Compare release and ordinary sinking with No Quarter under red colours. The choice explains who survives and the impact on standing, word, fear or hideout exposure where applicable, including the current 10-point release exposure, and only the confirmed outcome applies.",
+      "2": "Clear a mixed prize up to the available hold and mounts through a legible workflow. Inspect which goods stay behind and which would be jettisoned if the hull is declined. A reversal or blocked transfer cannot leave negative space, discard protected provisions without notice or apply the transfer twice.",
+      "3": "Show a 145-peso plunder award as a settled amount the player can reconcile with the chest. If a counting treatment is selected, finishing, dismissing or revisiting the screen leaves exactly one credit and the full final amount."
+    }
+  },
+  "190": {
+    "title": "Compare yard work and prize sales before committing your purse",
+    "steps": [
+      "At Port Royal prepare two same-class ships, one with 40% hull loss and one with 40% sail loss. Add a fitting to one hull, remove two guns from the other and set spendable fortune to an exact quote in one copy and 2% of a full repair quote in another.",
+      "Inspect repair, gun replacement, fittings and sale for each ship at low rank and with yard privileges. Move the flag, then repeat the sale with excess cargo and a commanded prize.",
+      "Repeat service checks at a European settlement on both sides of the prosperity requirement and at a minor haven with two units of its staple."
+    ],
+    "criteria": {
+      "1": "Compare hull and rig bills at equal class and damage, then fund a partial repair at the 2% limit and just below it. Show the actual repair share and completion time, including the one-day minimum for accepted work, and distinguish replacement guns the remaining purse can buy from restoration already paid for.",
+      "2": "Compare an ammunition fitting and structural fitting on the same hull at Port Royal with low and high rank. Show item availability, fee and days before acceptance, and verify an exact balance and an authorized zero-cost fitting both succeed without taking extra gold.",
+      "3": "Test selling a commanded prize with more than 0.01 t of excess cargo and inspect the returning or discharged hands. Explain the recall and unloading prerequisites and identify when shifting the flag makes the original flagship saleable. A blocked sale keeps the hull, crew and inventory intact.",
+      "4": "Decide whether upgrades or repair privileges should affect resale by comparing otherwise identical sound and damaged hulls with and without fittings at two ranks. Keep the price and quoted take-home proceeds in agreement, including when the chosen policy retains class and condition pricing.",
+      "5": "Distinguish when a European settlement can repair the flagship and cap a prize bid, and when the minor haven can install flagship hammocks. Verify the stated staple, price premium and three-day work at the haven, with clear feedback when the service or materials are unavailable."
+    }
+  },
+  "191": {
+    "title": "Know what a merchant will actually buy or sell",
+    "steps": [
+      "At a major port with spare mounts, a full commodity hold without reserve sailors and limited merchant funds, inspect a one-ton and ten-ton trade for sugar and compare the price of buying back or selling it.",
+      "Open mixed liquidation with provisions and several eligible goods aboard. Exclude the highest-priority eligible line and review the quote with just enough merchant funds for part of a later line.",
+      "Repeat one commodity comparison with a 0.05 t remainder, five newly boarded reserve sailors and a cannon purchase from low stock."
+    ],
+    "criteria": {
+      "1": "Show comparable quantities for the nine commodities and distinguish free hold, reserve space, mounts and cannon stock. A cannon purchase within spare mounts leaves commodity tonnage unchanged, while five reserves use 2.5 t and the provisions or trade goods remain individually identifiable.",
+      "2": "For one-ton and ten-ton buys and sells, show which price the next ton earns or costs after the stock change. Confirm the summed quote matches settlement, the final 0.05 t can be handled under the existing rule and the bid spread and applicable modifiers remain visible enough to explain a buyback loss.",
+      "3": "With an underfunded buyer, show which selected lines will sell in the displayed order and which quantities will remain. Excluded lines stay aboard, the merchant never spends beyond the purse, and the remaining funds persist on re-entry that day.",
+      "4": "For the same port and munitions rate, compare cannon purchase quotes with stock at six and below six, then check restocking after three days. Preserve the stock limit and the distinct sell rate, and verify mounts, purse and stock agree after trading."
+    }
+  },
+  "192": {
+    "title": "Find a credible buyer before sailing with a loaded hold",
+    "steps": [
+      "Prepare two open major ports with the same relative stock of sugar and different supply profiles. Give the player a dated quote from each, at least 100 t of mixed goods and an accessible small settlement on the route.",
+      "Inspect chart prices and the port buyer lead with fresh reports, then repeat with one approximate report and with both reports aged. Compare the bartender’s cargo advice with a 0.05 t non-provision stack just above the advice threshold.",
+      "Visit the selected buyer, trade enough to move its stock and return a day later. Compare the price and stock with a copy that skipped the transaction."
+    ],
+    "criteria": {
+      "1": "Compare prices at equal relative stock with the same shocks and treaty status, then change stock through trade and through a day of local production. Preserve visible supply-driven repricing and persistent stock. Record whether any port identity needs a lasting specialty price beyond its current supply profile.",
+      "2": "Compare a prosperous and a poor small settlement of the same type. Show provisions, its staple and the type-specific good where available, with stock and prices that explain why this is a limited stop. Verify the listed inventory agrees with what the merchant can sell.",
+      "3": "On the chart, show the source, age and approximate status of each report the player can consult. The port buyer lead can plot a reliable destination while remaining distinguishable from a funded local sale. Evaluate whether a beginner departing with more than 99 t needs an extra local-sale cue when such a buyer is present.",
+      "4": "At the tavern compare a 0.05 t non-provision stack with a fresh quote above 115% of base against a quote at or below the threshold, an approximate report and a closed buyer. Advice names an actionable outside market and uses distance to break equal price ratios."
+    }
+  },
+  "193": {
+    "title": "Understand dockside refusals and choose how to deal with the watch",
+    "steps": [
+      "Use copies of a save in a crown port with willing recruits. Hold other exemptions off and set standing to −14 and −15 and heat to 5, 6, 9 and 10 in separate runs.",
+      "Enter the merchant after admission, then check the tavern advice and meet the watch. Try stepping aside, showing rank and relying on word with one copy each at 54 and 55.",
+      "At a refused counter try the boat sale with a ten-ton lot and two five-ton lots from the same seeded state. Separately arrive with under two tons of provisions and less than the price of one ton."
+    ],
+    "criteria": {
+      "1": "Explain the ordinary trade gate at standing −15 or heat 10 after admission, and demonstrate at least one legal exemption in the same port. Refusal keeps ordinary goods and funds intact and makes any other available options clear.",
+      "2": "Before a closed-harbour boat sale, show the premium, quantity and seizure exposure. Inspection grows with attempted sales including a seizure, and a second five-ton lot reflects the first lot’s scrutiny. The transaction reports which goods and proceeds remain.",
+      "3": "With less than two tons of provisions and insufficient gold for one ton, test the three-ton emergency allowance via both a regular counter and a refused one. The gift is available at most once per visit and the player sees the resulting stores or why supplies cannot be accepted.",
+      "4": "At heat 5 and 6 with the same willing sailors and safe state, show when the unsettled watch intervenes. Compare stepping aside, rank and word at 54 and 55. A failed resolution applies two heat, a successful one adds the greater of eight hands or five divided by recruiting appeal with a 0.1 floor before willingness changes the offer, and the resolution survives a revisit.",
+      "5": "With the watch present and ordinary advice eligible, decide whether it should interrupt the bartender. Keep any still-available advice reachable, or explain the restriction at the point of interaction and verify it lifts under the chosen resolution."
+    }
+  },
+  "194": {
+    "title": "Plan recruits and roll call around the next departure",
+    "steps": [
+      "Prepare a captain below two thirds of flagship berths, with five or more willing sailors, a full cargo hold and morale of 24 on entering a major port. Use a copy at morale 25 and another with the reserves requiring space freed by unloading.",
+      "Dock and note when travel time and deserters are settled. Inspect willingness and choose a deck-only intake or deck plus reserves, then leave through Make sail.",
+      "Reopen the same town later after taking ten volunteers from a larger offer. Compare willingness after a day and against a longer career with equal authored local pool and matched reputation."
+    ],
+    "criteria": {
+      "1": "Show the available local pool and which current factors change willingness from that pool. Compare the same inputs at different career ages and document whether age should affect turnout. Preserve recruitment when exactly one willing hand and a suitable berth remain.",
+      "2": "From an offer larger than ten and enough open berths, verify the ten-person option and a larger deck intake leave the appropriate remaining pool. A full hold still allows open deck berths, while each reserve consumes 0.5 t and the quote caps capacity accurately.",
+      "3": "On a beginner departure with five visible willing hands and a flagship below two thirds of berth limit, evaluate a last-chance cue. A player can identify and reach recruiting from the port sheet and complete departure without accidentally hiring or losing the offer through the cue.",
+      "4": "Compare morale 24 and 25 at arrival and departure. Show whether the three days of arrival time plus any inland travel elapse before roll call, show how many hands left and update the roster before subsequent hiring. Verify a loss cannot take the flagship below its staffing minimum and a single visit cannot resolve the same roll call twice."
+    }
+  },
+  "195": {
+    "title": "Read provisions and crew mood before a voyage turns into a mutiny",
+    "steps": [
+      "Start from a 40-hand flagship with two tons of provisions and a second save with the same crew and a skill-three cooper. Hold weather and combat fixed while checking the forecast and advancing a month.",
+      "Take a low-morale copy ashore, compare crew status before and after a round of drinks and sell only the offered provisions surplus. Compare a fed voyage with a voyage that stays out of food through 30 hungry days.",
+      "Prepare an at-sea save with a warned officer, two uncommanded prizes of different value and morale just below 10 outside combat. Reload the same state to inspect each mutiny response."
+    ],
+    "criteria": {
+      "1": "Show current mood, months out, pay expectations and any meaningful trend before and after recruiting or adding plunder. Verify the displayed trend explains the gradual change and the existing bands at 10, 25, 45 and 75 match the actual morale value.",
+      "2": "For 40 hands, confirm the one-month forecast and draw of about 1 t without a cooper and 0.82 t with skill three over 30.4 days. Large stocks follow the same ration rule, the warning changes below 1.5 months and selling the surplus leaves the current one-month requirement.",
+      "3": "Follow a voyage with a sustained ration shortfall across 30 hungry days and compare it with a fed copy. Show the onset of daily losses and the protected staffing minimum. A day fed and a day ashore reduce hunger by the stated amounts and stop fresh losses once the shortfall is resolved.",
+      "4": "For 40 accompanying hands with room under the pride cap, a round of drinks charges 160 personal pesos and applies four morale and five pride once. If the pride cap prevents the round, explain the block and leave the purse intact.",
+      "5": "Below morale 10 with a warned officer and two eligible uncommanded prizes, show which ship is threatened and what each resolution risks. Check the payment eligibility boundary at five pesos per hand, half the chest and up to half the flagship hands for letting the group depart, and the final morale of 45 after payment, 32 after confronting them or 38 after letting them leave."
+    }
+  },
+  "196": {
+    "title": "Recruit officers and see which skills sail with the flagship",
+    "steps": [
+      "Create a roster with one free slot, a vacant navigator job, a skill-two boatswain and a named cook candidate at their home tavern. Use a capture fixture with a visible eligible passenger and copies with a full roster and a duplicate job.",
+      "Recruit through the tavern and the capture invitation, then move the navigator from the flagship to an independent prize. Compare a matched sail with a storm just inside and outside the configured alert range.",
+      "Prepare a named officer at 29 loyalty and another at 38 after a warning. Advance to the 45-day deadline with one completed promise and one unfulfilled promise, then enter port."
+    ],
+    "criteria": {
+      "1": "Make recruitment routes and constraints readable before a hiring fee or prize invitation is accepted. The captain can accept a named passenger with a free slot and unique job, decline and still keep the prize, or see the reason a full roster or duplicate job blocks the offer.",
+      "2": "A six-person roster still counts officers on independent commands while their flagship effects are suspended. Verify a skill-two navigator’s 7% sailing bonus with matched wind and hull before assignment, during command and after return.",
+      "3": "With skill two aboard, compare the storm warning just inside and just outside 1.5 times normal lookout range. The warning gives bearing and distance when eligible and the extended range goes away when the navigator leaves the flagship.",
+      "4": "Show the tradeoff between bringing a cook and bringing a boatswain. On a fed flagship at sea, verify the cook’s three target morale points per skill and their loss when the food runs out. Check the boatswain’s boarding and sail-work bonuses per skill before and after reassigning them.",
+      "5": "Expose the warning below 30 loyalty, the 45-day deadline and clearing at 38. Complete a promise and verify one skill increase up to three, 25 loyalty and three word. An expired warning takes effect only under its applicable departure conditions, with the chosen outcome visible in the roster, chest or records."
+    }
+  },
+  "197": {
+    "title": "Get local advice from the tavern without losing a usable lead",
+    "steps": [
+      "Visit a major-town tavern with a fitting available locally, another available at a closed yard, a recent outside letter and a historical report near the age limit. Reopen the same contact sheets before advancing time.",
+      "Check local advice in a poor town with and without a higher-priority service need. Consult introductions with a committed partner in one copy and only an unmet eligible contact in another.",
+      "At a minor haven, compare a captain present at the harbour with an affiliated captain away at sea. Separately visit the tavern after a promotion or higher career ranking."
+    ],
+    "criteria": {
+      "1": "Let the captain ask for a specific available topic again while it remains valid. Revisiting the room preserves eligible advice and offers, and any one-time reaction has its own state so it cannot exhaust unrelated subjects.",
+      "2": "Distinguish dated outside letters from location-relevant historical reporting and confirm the chronicle link lands on the cited report. Check up to four recent letters and compare a historical report at 30 days and after it ages beyond that limit.",
+      "3": "For a fitting the flagship already has, find a currently usable seller for a prize, including the present town when eligible. When the only lead is a closed yard, say it is closed before committing the captain to the route.",
+      "4": "Distinguish a committed or eligible unmet shore contact from an unavailable contact and give applicable access advice. At a minor haven, direct passage talk is available only when the named captain’s actual ship is present, even if an affiliated away captain still appears in local information.",
+      "5": "Compare normal local advice with a poor town under 60 wealth and career milestones that deserve acknowledgment. Decide whether to add a governor-related hint or a one-time promotion or ranking reaction. Preserve access to current service advice and verify any new acknowledgment does not repeat on the next visit."
+    }
+  },
+  "198": {
+    "title": "Follow tavern sightings with enough detail to choose an interception",
+    "steps": [
+      "Seed one tavern visit with a wanted ship approaching from another town, a different wanted ship that departed two days ago, a stationary investigation, merchant cargo, a specialist passenger, a pirate and a silver convoy.",
+      "Read the bartender and barmaid’s leads, check the related papers and record a sighting. Revisit after one day of waiting outside cover, after a route or cargo change and after the 30-day report limit.",
+      "Compare the target and log from copies with and without recording the tip. Inspect the chart from each save before leaving to pursue the lead."
+    ],
+    "criteria": {
+      "1": "Differentiate a ship inbound to this port, one that sailed from here and a stationary fugitive or distant investigation. Decide which reliable origin, direction and elapsed-day details to expose, and verify the route or hiding port in the advice agrees with the selected case and any saved lead.",
+      "2": "With several eligible ship categories, show the available sightings together and give a clear quiet-state result when no eligible vessel is within 4500 m. Check a hostile nation’s bounty remains discoverable in the papers, and decide whether the tavern should point a captain there.",
+      "3": "Verify recording a merchant, specialist or pirate sighting leaves the actual ship, gold and cargo consistent with the pre-tip fixture and current observation-only design. Indicate expected cargo value or gold as an estimate, and distinguish a passenger with a vacant job from one the captain cannot currently hire.",
+      "4": "Offer an explicit silver convoy lead when a convoy vessel is within 2300 m, with a route and ship count matching the reported group. Check the same fixture just outside the range and verify the unavailable lead reflects that state.",
+      "5": "Replace a previously recorded sighting in the same category with a new valid one. A day spent waiting advances deadlines and refreshes eligible advice. A record over 30 days old or invalidated by its relevant route, vessel, passenger or cargo change is clearly stale and cannot be plotted as current."
+    }
+  },
+  "199": {
+    "title": "Plan a tavern traveler purchase around stock and budget",
+    "steps": [
+      "Open the traveler in two towns in the same month with four unowned equipment categories in the displayed rotation and enough gold for their basic and improved tiers. Revisit a month later and compare the stock.",
+      "Inspect jewelry in a matched save with different relationship progress, then compare the two tier prices in an ordinary town and a European or haven minor market.",
+      "Check the traveler’s chart or contact choices and the tavern’s nearby news from a small stop with an unreported market elsewhere on the chart."
+    ],
+    "criteria": {
+      "1": "Keep equipment, chart fragments and shore contacts reachable through the traveler’s available offers. Advance a month and verify that four consecutive categories rotate by market and month and fully owned categories are skipped under the current rule. Four available empty categories can each progress through both tiers if the player has funds.",
+      "2": "Compare jewelry availability across the same town and month with and without relationship progress, and record whether courtship should influence stock. Confirm basic and improved prices agree with the quoted threefold tier relationship and the current 10% minor-market premium where applicable, with no extra charge at settlement.",
+      "3": "Evaluate whether the traveler should offer a free remote city report. In either design, verify the player can reach the current nearest-harbour or dated city information and can tell which town it describes. If a free offer is added, verify it marks only the identified city and charges zero gold."
+    }
+  },
+  "200": {
+    "title": "Make ship capacity and fittings predictable before committing to a hull",
+    "steps": [
+      "Prepare the 27 hulls empty with minimum sailing crews, and a 75-hand Sloop at Tortuga with enough gold for every fitting.",
+      "Compare the ship listings and then load cargo and add reserves to the limits on a Sloop and on a trade hull. Install one fitting at a time and repeat matching helm, gunnery and boarding actions.",
+      "Fit chain and grape, take a prize that carries both, swap it into command, then save and reload."
+    ],
+    "criteria": {
+      "1": "Compare displayed empty holds across all 27 hulls with the recorded capacity table, including 25/30/35 t for the smallest craft, 45/60/70 t for the sloops and 140/150/165 t for the trade galleons if the current ratings are retained. With supplies and reserves aboard, remaining hold matches what can actually be loaded, up to the last accepted ton.",
+      "2": "At base 75 fighting hands, hammocks currently add 15 berths. Fill the remaining hold with cargo, make room, then load reserves and verify the agreed reserve cap and 0.5 t charge per hand. Keep the fighting and reserve counts distinguishable when the crew is transferred.",
+      "3": "With matched canvas, crew and wind, test copper in a fixed-radius ship turn, cotton and clean hull individually and together in a timed run, and light sails in a reef and hoist cycle. The recorded current effects are ×1.22 commanded turn, ×1.13 and ×1.08 drive, and ×1.35 work rate. Confirm the applied abilities, stacking and yard time match the purchase information for the agreed tuning.",
+      "4": "Try all three shots at their base range boundaries and again after Powder, and sweep bearings around the automatic aim gate before and after Bronze. Under the current tuning, Powder range is 276/138/92 m and increases hull and rig damage, while Bronze gives 12.5° traverse and ±4° aimed error. Confirm the firing behavior matches the agreed upgrade effects.",
+      "5": "Replay matched hull and crew impacts with and without Strong Frames and a matched boarding with and without Swivels. Show which outcomes each upgrade affects under the agreed rules, including whether frame protection extends to sailors and how much boarding strength Swivels add.",
+      "6": "Start a fresh career and verify the agreed opening ammunition availability and the one-day Tortuga offers if retained. Capture and keep a fitted prize, verify the retained and lost fittings before switching command, and confirm the retained ammunition remains usable after reopening the save. Explicitly settle whether any additional prize fittings are transferable."
+    }
+  },
+  "201": {
+    "title": "Make steering and sail work predictable when a ship is damaged or in irons",
+    "steps": [
+      "Place a pristine Sloop, a Mail Runner and the upper-tier Brig, West Indiaman and Ship of the Line in clear water with fixed headings and wind. Run trials in travel and during battle.",
+      "Turn each hull across and into the wind, reef, reverse the sail order while work is underway, and hold helm through the result.",
+      "Repeat with both damage tracks at 50%, at full rig loss at matched speed, and from a stationary start. Record the heading, speed, canvas status and wake."
+    ],
+    "criteria": {
+      "1": "Measure the turn after the same full-helm input for the small craft and Sloop at matched speed and at their rated speeds, then compare a large hull in travel and combat. Repeat a matched-speed turn before and after dismasting to establish the chosen recovery time and turning-circle differences, including the effect of losing reduced canvas.",
+      "2": "Sweep from just off the wind to head-to-wind at light and strong wind. Establish whether the Sloop should gain or lose ground at Landsman travel difficulty and verify the chosen behavior with and without helm. Record whether the three upper tiers retain their individual wind response when compared with the base tier of each family.",
+      "3": "With fixed canvas and positive drive, compare first movement from rest and settled speed at pristine and 50% hull and rig loss. If the current drive is retained, 50% damage to both tracks gives half the undamaged target under matched conditions. Respect the adopted damage penalty in both paces and show a repeatable way to get clear under the remaining drive.",
+      "4": "Reverse a hoist during the first half of the work and again near completion. Verify the canvas and wind readouts agree with current motion, reload stays suspended during work, and the display reaches the correct full, reduced or rig-down state. Record the selected policy for accepting a reversal and level of wind detail while preserving the existing sail states.",
+      "5": "Observe an uninterrupted straight run and a hard turn in the short and long hull at low and high speed. Keep the trail attached to the stern and ensure its sample spacing and fade make the difference in speed readable across hull lengths. If the existing spacing is retained, compare captures at the same zoom with the 60-sample and 18%-of-length rules."
+    }
+  },
+  "202": {
+    "title": "Make wind and storm exposure legible along a plotted course",
+    "steps": [
+      "Plot the same open-water crossing near Florida in January and July. Include one run during a northwest winter front and use a known cloud and gust sequence.",
+      "Sail the same line in clear water, across the cloud edge and into the core on full canvas. Repeat reefed, once with a barometer, with a nearby prize exposed to the same storm.",
+      "Start a battle while crossing a current or gust edge. Compare the flagship and opponent speed and drift through the transition."
+    ],
+    "criteria": {
+      "1": "Confirm a drifter in the channel and a drifter near the bank follow the adopted current and attenuation. With matched headings, show how the ±16° seasonal wind swing and the northwest winter-front window change the usable route and when each effect subsides.",
+      "2": "Enter combat in a known breeze and place two ships on opposite sides of a gust edge. With the current rules, the common wind carries through the pace change and each hull gets its own local gust boost up to 35%. Capture both readings and the change in drive as ships trade positions.",
+      "3": "Run from clear air through the same white and dark clouds at matched canvas and heading. Verify the agreed progression is signaled at the edge and in the core, including whether to retain the current white-cloud ceiling of ×1.32 and the dark-cloud ×1.7 and ×2 depth landmarks. Verify the selected seasonal frequency and radius in a seeded voyage sample.",
+      "4": "For the same timed core crossing, record hull and rig condition for flagship and prize with full and reduced canvas and repeat using the barometer. Under current tuning check the quarter-rate protection while reefed, the safe-depth benefit by tier, and the 12% sea-damage floor. Confirm exposed ships that fall within the agreed damage rule can be identified before or during the crossing."
+    }
+  },
+  "203": {
+    "title": "Make a loaded broadside give a reliable firing solution",
+    "steps": [
+      "Start a clear-water fight with a 12-gun Sloop and 48 fighting hands, a moving target, an escort and a neutral traffic lane. Start with no gunner or gunnery upgrades.",
+      "Test direct and off-beam bearings, select the farther escort, and fire each shot just inside and outside reach. Replay with a single working gun and with 24 guns on a suitable hull.",
+      "Let an enemy volley cut the crew during a reload. Repeat with a gunner and sail work, then bring an allied ship and a neutral ship between the guns and the target."
+    ],
+    "criteria": {
+      "1": "Sweep bearings around the aim threshold on each difficulty, with and without a declared target. Verify the agreed target priority, guided shot window and first-muzzle error in matched seeded trials. With explicit selection retained, a selected escort remains the intended target while an unselected broadside follows its fallback priority.",
+      "2": "Time the opening and final guns on a 24-gun salvo and measure round, chain and grape flight at a fixed range. If retaining current timing, the salvo spans 0.750 s at 60 Hz and nominal shot speeds are 51.6/38.7/38.7 m/s. Record variation over repeat trials and verify loss of the guns, target or shooter can terminate the remaining fire according to the agreed volley rule.",
+      "3": "With 12 guns and 48 hands, compare reload with and without a gunner. Remove half the fighting hands halfway through a matched reload and measure time to the next usable broadside. Verify the chosen rule for whether the work already done and the loss of staff change this firing window, including the interruption from sail work.",
+      "4": "Fire through a companion within 30° of the firing solution and repeat with the companion clear, then with neutral traffic in the projectile path. Settle which intervening ships block fire, can be struck, or prompt a warning, and confirm the chosen effect on each hull and standings after a nonfatal interception.",
+      "5": "At the same bearing, cross 240, 120 and 80 m for round, chain and grape on a stock ship. Verify the loaded count and ready state agree with the actual shot solution, and the warning gives the agreed range cue while sail work is visible. Settle which opponent fittings are knowable and confirm the chosen presentation preserves useful gun, crew, hull and rig condition."
+    }
+  },
+  "204": {
+    "title": "Tune the consequences of early naval hits by difficulty",
+    "steps": [
+      "Prepare identical fresh careers at all four difficulties with a stock Sloop, 75 hands, one working gun and no defensive fittings. Set up a reproducible encounter with an ordinary enemy.",
+      "Run the same no-fire chase on each difficulty, then use controlled volleys to isolate hull, rig, gun and crew impacts. Repeat with half canvas, a surgeon and Medicine, and after the first prize.",
+      "Save and reload the opening and post-capture states. Compare the damage ledger, fighting crew, total crew and ability to fire."
+    ],
+    "criteria": {
+      "1": "Run a no-fire stern chase from the same distance and ship states across all difficulties. Document if the adopted challenge changes speed or uses reload and accuracy alone. Verify the pursuer follows that choice under matched wind and that player propulsion remains governed by its own condition.",
+      "2": "Before and after the first capture, compare colliding shots against the flagship at the four difficulties using the same scripted sequence. Verify the agreed opening protection and post-capture conversion rates also apply after save and reload. If keeping current rates, compare against 30%, 37.5%, 43.5% and 49.5% for ordinary opponents.",
+      "3": "At Landsman, isolate an enemy hit on the last working gun and repeat the same player hull and sail impacts on an ordinary undamaged target at another difficulty. Verify the chosen last-gun protection and offensive assistance in both opening and established careers and check displayed gun count against actual availability.",
+      "4": "Using an unarmored stock Sloop, isolate repeated hull hits and rig hits at full and reduced canvas. With current curves, hull loss is 1% to about 37.47%, and rig loss tops out near 24.97% or 12.99% respectively before other modifiers. Agree and verify both ranges and the exposure at intermediate canvas if reefing remains continuous.",
+      "5": "Resolve a controlled crew hit at 75 fighting hands, including the disputed seventh-versus-eighth unprotected loss, then repeat with a surgeon and with Medicine. Compare fighting crew during the next reload and the fleet count after combat. Check the chosen treatment timing credits saves once and confirm any last-hand safeguard under sustained fire."
+    }
+  },
+  "205": {
+    "title": "Give opposing captains readable ways to fight, flee and break contact",
+    "steps": [
+      "Start five matched fights with one of each temperament at 100 m, sound rigs, no grape fitting on the opponent and chain available. Use a smaller, slower opponent for a second set.",
+      "Offer each enemy a broadside, close on the fleeing ship and compare noon and dusk. Include a companion in one run and a friendly port along the runner’s escape bearing in another.",
+      "Escape a hunter through separation or refuge, then resume the voyage and follow the hunter dispatches until the agreed reprieve expires."
+    ],
+    "criteria": {
+      "1": "With identical hulls and opposed strengths, observe whether captains close, hold range or flee. Verify the chosen preference differences, including whether the current steady 70 m and wily 150 m targets remain distinguishable. During a stern chase test whether a slower armed underdog keeps running or turns to fire, and whether it avoids its own consort.",
+      "2": "At 100 m, offer a bearing to an opponent trying to board with chain fitted and grape unavailable. Check the agreed fallback and range testing order through the shot the player actually sees. At 120, 200 and 230 m verify temperament restrictions and whether a previous broadside still in flight prevents the next ready volley.",
+      "3": "At matched initial separation, compare noon and dusk, silence and a discharge, and one and two unresolved opponents. If current clear-day rules hold, a fight checks 430 m initially and 258 m after 60 quiet seconds with five seconds of separation. Verify an additional enemy or a battery keeps the fight open when appropriate and confirm the agreed light cycle runs at the intended rate as the calendar pace changes.",
+      "4": "Set a refuge within 900 m and inside the runner’s 115° search bearing, then repeat with no refuge or an obstructed line. Check whether shelter takes effect inside 75 m and whether the pursuer can still contest it under the adopted rule. After an attack begun by a hunter, verify successful escape applies the agreed reprieve, including the current 35-day minimum if retained and a fresh dispatch when eligibility returns."
+    }
+  },
+  "206": {
+    "title": "Let captains resolve a surrender or grapple with clear ownership",
+    "steps": [
+      "Arrange a two-opponent fight with a dismastable escort, a named principal and a skippered prize under command. Keep the first pass free of projectiles and vary player colors and standing in repeat trials.",
+      "Hail underway, close enough to attempt contact, then replay with the escort initiating the contact. Cut free once and order the prize to take a weakened target.",
+      "Leave one struck ship just inside 120 m and one just outside when combat closes, then inspect ownership and whether spoils open."
+    ],
+    "criteria": {
+      "1": "Compare the same intimidation attempt just inside and outside 200 m × clearness and then at hull contact, with eligible and defiant crews, different colors and active shots. Test a dismasted escort while the lead stays under arms. Verify the agreed surrender eligibility and odds for hail versus contact and that a refusal or strike identifies the right vessel.",
+      "2": "Bring the lead and secondary through a near miss and actual contact, with attacker and defender roles reversed. Verify distance alone and gentle collision resolve as agreed, a live grapple opens the correct boarding or repel encounter, and the scene identifies a named opponent at the chosen point. Record whether any special secondary collision loss is supported and under which player-visible conditions.",
+      "3": "Cut free close to a shore and in open water. With the current model, separation may run through five 8 m pushes with shore checks and a seven-second pause before grappling can resume. Verify both ships remain navigable and that the coast and the next intentional grapple behave consistently.",
+      "4": "Order a skippered prize to board a struck target, then repeat with a viable target at the current 55% hull or sails or 50% crew eligibility boundary and around 1.2× defending strength. Verify acceptance and refusal under the agreed thresholds and that a successful action credits the correct hull without moving command away from the flagship.",
+      "5": "Approach one struck ship within 60 m during fighting, then replay while leaving ships on both sides of 120 m at the end. Verify the agreed sequence for securing, queuing or releasing each one and that the vessel that returns to afloat status grants no duplicate loot."
+    }
+  },
+  "207": {
+    "title": "Make the rewards and consequences of a captured or lost ship clear",
+    "steps": [
+      "Set up an ordinary 24-hand merchant with a potential specialist passenger, a gun that can be lost, and separate trials for 499, 500, 999 and 1,000 gold aboard. Give the flagship a single free berth and a trailing prize.",
+      "Break a gun and sink the merchant within 120 m, intercept or bypass any flotsam, and compare with taking the ship by surrender under negotiated terms.",
+      "Replay the return with red and non-red colors, and replay a boarding defeat with two, one and zero available player survivors and with or without the prize."
+    ],
+    "criteria": {
+      "1": "Observe an ordinary sinking and a gun loss with other guns still working. Confirm whether the chosen wreck presentation sheds swimmers during sinking or creates loose guns. Collect a swimmer and barrel just before and after the agreed pickup window with a free berth and at capacity. If the current pickup values remain, the collectible credits one hand or 50 gold and inert debris credits neither.",
+      "2": "Compare recruitment from a 24-hand wreck inside and outside the chosen rescue distance with a surrendered crew and with an eligible carried specialist. With current wreck rules the offer is at most six and falls to the free berth count. Check when small volunteer groups appear and explicitly settle whether recovering swimmers changes specialist availability, while keeping the crew ledger and any occupied specialist post consistent.",
+      "3": "Secure prizes containing 499, 500, 999 and 1,000 gold by both approach surrender and contact. Confirm the agreed haul wording and any tier cutoffs follow the actual money and condition shown, and track morale against the value actually recovered.",
+      "4": "Take the negotiated share, then compare honoring the deal, taking the held portion and deciding the fate of survivors under the permitted flags. Verify the chest and plunder totals match actual transfers, held goods can be taken only once, and the agreed reputation, standing, hideout and fear changes show up in the next eligible encounter.",
+      "5": "Lose the boarding with and without an accompanying prize and with one versus two survivors. Verify any adopted minimum for fallback command, the selected rescue hull, retained chest and rescued people within its capacity, including what happens if the last hull has been lost."
+    }
+  },
+  "208": {
+    "title": "Keep the fleet controllable when passing shoals, ports and landing sites",
+    "steps": [
+      "Approach a prosperous hostile port at travel pace with a damaged flagship, a damaged prize and a comparable friendly port nearby. Plot the same line past a shallow reef, a deep reef and a rock.",
+      "Repeat the approach with and without relevant repair specialists. Allow the prize to fall behind, and compare a passing ship with an explicit bombardment attempt and with traffic absent.",
+      "Choose Put In from offshore, move the landing party inland for a known distance, then return first with the flagship at its recorded location and again after moving it."
+    ],
+    "criteria": {
+      "1": "Cross medium and deep reef at matched speed with the smallest hull and a size-eight hull, and compare a skimming rock impact with a head-on strike. Verify the chosen speed losses and damage rules for friendly and opposing ships, including the current 70% and 40% speed effects and 12% remaining-hull floor if retained.",
+      "2": "Run the same voyage with a carpenter and sailmaker and without either. Compare the flagship and trailing prize conditions before and after the run, including the chosen repair cap. Let the prize fall behind the agreed tow distance and verify that the adopted tow or straggler cue lets the captain bring it back into useful range.",
+      "3": "Mark course and calendar progress past hospitable and hostile ports with a contact nearby and with empty water. Verify the agreed pace before any fight, how nation, settlement kind and wealth can be read from the helm, and whether a hostile battery can issue warning fire against a passing ship or only engage after a deliberate bombardment order.",
+      "4": "Try coastal contact and a planned landing at the current 212 m Put In boundary with a landing target around the 220 m boat reach. Verify the agreed landing choice and a recoverable outcome for an accidental touch. Return from the beach and from 96 trail segments away, checking the flagship position guard and the actual number of days charged to the voyage."
+    }
+  },
+  "209": {
+    "title": "Read nearby traffic and choose the fleet commitment before firing",
+    "steps": [
+      "Prepare a busy approach with a merchant outbound, a homeward merchant, a dispatch, an enemy escort, a friendly warship and a skippered prize within 180 m. Include a matched hostile contact for testing borrowed colors.",
+      "Make the approach by day, at night and in poor weather. Cycle contacts through the identification and pursuit ranges, compare guns and crew, and try swapping the flagship before committing.",
+      "Repeat the encounter by pursuit and by firing. Record the opening loads, the ship positions and movement at the transition, and which nearby ships intervene."
+    ],
+    "criteria": {
+      "1": "Select each contact inside and outside 900 m × optics × clearness and cross the current 350 m route-details boundary. Verify nation, role and route arrive under the adopted knowledge rules. Check an outbound passage of one day and a homeward passage of at least 14 days to settle how elapsed time and return direction are presented when those details are knowable.",
+      "2": "Approach a heavily laden merchant and an empty hostile ship with poor relations and low morale. Verify any agreed cargo bluff or load cue and warning shot precede a committed fight and remain distinguishable from ordinary fire. Under borrowed colors, test the opening load of a fooled ship and the word and standing consequences when fire begins.",
+      "3": "Compare the flagship with two oppositely positioned candidates, one eligible and one just beyond 300 m × clearness, before and after swapping command with the nearby prize. Verify what can be selected, pursued or fired upon under the chosen commitment flow, including any option to decline and the strict fire-range check. Optional control help has to match the target and combat actions currently available.",
+      "4": "Start from the same wind, position and speed twice with a linked escort, a damaged defender and an eligible foreign warship nearby. Preserve the adopted shared-water fight and verify the one-second pace transition if retained. Confirm who starts hostile, who may reinforce within 420 m × clearness, who assists under the standing and war checks, and how the enemy and ally caps apply when another ship is taken out."
+    }
+  },
+  "210": {
+    "title": "Make ship traffic reflect each flag, route and port’s circumstances",
+    "steps": [
+      "Prepare seeded passages with low- and high-wealth origins and alert values immediately below and at 100. Cover each flag, major ports and minor destinations with ample fleet slots.",
+      "Observe departures from the helm and hail merchant, armed and escorted vessels along the route. Repeat across several seeds and compare opening chart populations with the ships actually encountered underway.",
+      "Raise pursuit eligibility with a weak and a strong flagship. Compare a port with a suitable idle warship, a port with only weaker choices, and a merchant departure with a nearby eligible escort."
+    ],
+    "criteria": {
+      "1": "Watch newly identified merchant, navy and pirate names through repeated encounters and a save and reload. Verify the chosen national and service pool differences and ensure a displayed ship keeps the same identity across the route, even when a busy name pool reaches its fallback.",
+      "2": "At alerts 99 and 100, sample merchant and armed Sloop departures and hail them for actual hands and guns. Under current manning, merchants carry 21–41 hands and 4–6 guns and armed Sloops mount 6–12. Decide whether port alerts alter these bounds and confirm each departure obeys its class rating and minimum crew.",
+      "3": "Compare merchant class frequencies by flag, port wealth and major or minor destination, then do the same for armed patrols and privateers. Settle which route and nation restrictions apply to rarer hulls. Verify class availability in seeded launch samples and separately track which classes the captain can encounter on the route.",
+      "4": "With the same sighting, compare a weak and strong flagship against a nearer weaker warship and a farther better-matched one. Verify the agreed hunter selection by distance and strength and confirm the dispatch uses a ship the source port can provide.",
+      "5": "Observe an ordinary eligible merchant departure at high and low port alert, then a silver fleet assembly. Verify the chosen conditions for a linked escort at departure and how its relationship can be recognized. Check a linked escort stays with its principal and that ordinary escort rules preserve the silver fleet’s reserved ship and transport capacity."
+    }
+  },
+  "211": {
+    "title": "Give named naval pursuits a recognizable escalation and clear quest outcomes",
+    "steps": [
+      "Prepare the first appearance of a low-ranked and a high-ranked rival, Mendoza’s rescue encounter, and the available Paymaster and hired-hunter encounters before exchanging fire.",
+      "Intercept each right after spawn. Compare the contact, armament and first prize or face-off with a save where the rival survived a profitable voyage.",
+      "Replay Mendoza by surrender and by firing the final hull shot. Reopen the saved career after each outcome and continue the next quest step."
+    ],
+    "criteria": {
+      "1": "For the two rivals, compare initial hands, guns, fittings and gold actually available from an immediate interception, then repeat after trading. Verify the adopted progression by rank or temperament and whether profile fortune supplies any initial shipboard cash. Keep voyage earnings distinguishable in the spoils total.",
+      "2": "Compare the rescue Fast Galleon, Paymaster and hired hunter at first sight and through surrender. Verify the chosen hull, complement, battery and bounty for each, including the current 2,400 gold and 85% complement on Mendoza if retained. Settle what progression a player can depend on when local availability selects a story ship, and confirm a face-off or vessel release resolves the correct pursuit.",
+      "3": "Bring the rescue ship close to its last hull point, then apply a lethal gun hit in one run and take its surrender in another. Confirm the adopted story-ship sinking rule gives each allowed victory a clear quest result, including the spar rescue and 1,500 award if retained. Verify the hostage and rewards are credited once and the quest remains playable after save and reload."
+    }
+  },
+  "212": {
+    "title": "Give players a repeatable way to practice broadsides and boarding",
+    "steps": [
+      "Start the prototype duel with a Sloop and record the opening wind, distance, heading and any control help. Restart the same setup and then sample a varied captain.",
+      "Attempt a broadside, bring the ships into contact and complete a deck encounter. Replay once with a clear crew advantage and once with matched effective strength.",
+      "Finish each fight and use the supported restart or replay path, checking the opening state and result on the next run."
+    ],
+    "criteria": {
+      "1": "Provide an agreed reproducible starting exercise with visible wind and control cues. Verify a restart can repeat its initial relative bearing, range and speeds for another attempt. If the independent randomized setup remains available, verify it still varies the bearing in the 160–220 m range and distinguish verified prototype access from unconfirmed retail menu access.",
+      "2": "From both crew fixtures, enter boarding by actual ship contact and reach a result through the chosen practice rules. If the current interactive deck remains, present usable decisions and report the outcome after they resolve, including when the player has an advantage or a tie. A replay starts a fresh boarding state with the exercise’s specified crews."
+    }
+  },
+  "213": {
+    "title": "Make every charted market and shore service reachable by its intended route",
+    "steps": [
+      "Start two new 1660 careers using seeds 8 and 9. Use a shallow sloop and a deep-draft ship on copies of one save.",
+      "Plot a coastal market, Panama, a haven, a mission and a Poor European settlement. Approach their marked landings and compare them with the world chart and the services actually offered.",
+      "Visit a named landmark in both careers and check which adjacent optional sites are occupied. Take the Gulf passage and observe where offshore arrivals enter the map."
+    ],
+    "criteria": {
+      "1": "Sweep the five common opening years. Verify 37, 41, 48, 52 and 51 active markets respectively, including all nine additions, and verify that the seeded minor network has four settlements per crown, six missions, six villages and six havens.",
+      "2": "Sail a shallow and a deep vessel past the same shoal and berth at both coastal and island sites. Confirm that the charted safe approach respects actual depth restrictions and ends at a usable berth, with neighboring town approaches distinguishable.",
+      "3": "At Panama, Gran Granada and Puerto Príncipe, complete a peaceful market visit and shipyard transaction using the designated coastal landing. Verify the round trip charges half a day per started 125 m each way and that a scout can reach an assault gate or return to the boat separately.",
+      "4": "Compare two careers with different seeds. Verify named landmarks can be reused at the same coordinates while occupied minor sites can change, and verify the Gulf passage admits arrivals as a fourth passage distinct from the six plotting waypoints.",
+      "5": "Take a damaged ship and a captured prize to an opening Poor European site, a Modest site and a haven. Check repairs and prize sale eligibility at the yards and confirm the haven offers its hammock upgrade at two staple units but withholds it at one.",
+      "6": "Compare fresh havens, villages, missions and European sites in the same career. Record opening purchasing power, provisions and recruits by type, then buy stock, leave and return. Verify stock is spent and the purchase credits the local purse without a visit rerolling either value."
+    }
+  },
+  "214": {
+    "title": "Guide captains home from open water and keep the route visible ashore",
+    "steps": [
+      "Load an easiest-difficulty save in open water with a sloop, several reachable harbours, a nearby map edge and a shallow approach on the selected route. Copy the save for favourable and adverse winds.",
+      "Use the chart to compare passage dates, then start the supervised helm. Follow the course into a shoal approach or eligible traffic, and try again during a storm.",
+      "Turn toward the map edge, then make a valid shore landing and compare the scout sketch and world chart while walking away from the boat."
+    ],
+    "criteria": {
+      "1": "With the same origin and destination, compare dates for opposing wind or current and two vessel performance profiles. Confirm the estimate moves in the expected direction and remains available before committing to the course. Exercise the route both with and without navigation expertise.",
+      "2": "Run a clear leg at five times pace and show it drops to normal within 38 m of shoals, 170 m of the destination or 280 m of eligible traffic. Trigger a storm or action state and verify supervised helm stops and returns control.",
+      "3": "On easiest difficulty, show how a lost captain gets a usable return course from open water. Compare proactive help with the existing harbour list and record the chosen behaviour. At the map boundary verify the player can identify the reason for the stopped approach and turn onto a navigable course.",
+      "4": "Select two agreed named passages, including Mona Passage as a candidate for evaluation, and show each label identifies the right water gap. Verify labels and plotting waypoints retain distinct meanings.",
+      "5": "Walk at least two scout steps after landing. Check that the captain can locate the stationary flagship and their current shore position from the supported chart views and can return to the recorded boat position."
+    }
+  },
+  "215": {
+    "title": "Make identifiable traffic worth finding and following between ports",
+    "steps": [
+      "Start a 1660 seed-8 save with two wealthy harbours, an active war and an ordinary same-crown warship route. Use seeds 9 and 10 for the repeat runs.",
+      "Damage a merchant, sail beyond local relevance and wait on its likely route. Separately let an official sailing make port entirely off screen.",
+      "Patrol a rich route outside convoy season and a wartime supply route. Record what the captain can identify before boarding and what cargo and orders are actually aboard."
+    ],
+    "criteria": {
+      "1": "Track a named damaged merchant across the near and far simulation boundaries and through save and reload. On sighting it again, verify the ship retains its identity, damage and route unless an in-world event resolved them. After an eligible loss, check replacement appears on the chosen schedule without restoring the old ship.",
+      "2": "Use matched seed, location and elapsed-day fixtures to count distinct realized ships and purpose-bearing arrivals around Havana and a quiet coast. Record the acceptable range and official order mix for the chosen design. A launch attempt consumes no encounter count until a distinct ship actually sails.",
+      "3": "Let two otherwise equivalent official vessels arrive, identifying one at sea and leaving the other out of sight. Compare destination effects and when the captain gains knowledge, including after save and reload.",
+      "4": "Compare ordinary finds on a wealthy route and a low-value route outside convoy season. Decide whether to expose a distinct independent treasure sailing, and test that the chosen route and sighting information can lead to measurable extra bullion without convoy status.",
+      "5": "Compare a wartime blockade runner and a routine merchant in equivalent waters. Decide if the NPC runner should have a distinct sighting role and verify the chosen way to learn its intent. Preserve the player's boat-based smuggling path."
+    }
+  },
+  "216": {
+    "title": "Make the five opening eras support distinct port and faction strategies",
+    "steps": [
+      "Create fresh careers for 1600, 1620, 1640, 1660 and 1680 with seeds 8 and 9. Take readings before the first world advance.",
+      "Record each shared town's active status, ruler, population, wealth and garrison in the corresponding campaign. Spot-check Havana, Curaçao, Petit-Goâve, Nassau, Montserrat and the pirate-held islands in the chart and town audience.",
+      "With a dated fixture, advance across a month end and 29 February in a leap year, and time the first seasonal trigger relative to the opening date."
+    ],
+    "criteria": {
+      "1": "Publish one approved opening matrix covering all 28, 32, 39, 43 and 42 active shared towns in the five eras. Record ruler, population, wealth and soldiers, and keep reference table seeds separate from values measured after campaign startup. Compare wealth index and pesos in their own units.",
+      "2": "Exercise access under a friendly, hostile and neutral flag at the same shared town in applicable eras. Confirm the approved flags are consistent in the chart and at the landing, including the 1620 Curaçao and 1640 Petit-Goâve decisions and the pirate refuges.",
+      "3": "Run two seeds twice for every opening era. Declare which population, wealth and garrison values are fixed and which may vary, then confirm repeatability for a repeated seed and the approved variation or invariance between seeds. Include Havana and a small opening port.",
+      "4": "Verify the opening date and the first seasonal window for each era. Demonstrate a one-day advance across ordinary month end and leap day, and confirm travel and engagements advance the displayed calendar at their documented pace."
+    }
+  },
+  "217": {
+    "title": "Let the chart and town audience explain changing port strength and opportunity",
+    "steps": [
+      "Prepare a save with one prosperous port, one town below the regional population average, an understrength garrison and a nearby town with recent hunger or illness. Keep the same captain and map zoom for comparisons.",
+      "Compare the opening chart and town audiences, advance 30 days under contrasting policies, then return. Repeat the chart inspection with no town report and with a known town.",
+      "At the same zoom, compare known partners at different relationship stages and a rival with a current, stale or home-only location."
+    ],
+    "criteria": {
+      "1": "Give one healthy port a wealth shock and deplete another port's garrison. Compare their audiences after 30 days with healthy, hungry and ill controls. Record the decision on local recovery versus regional balancing and on ordinary garrison recovery versus policy-specific changes. Verify an unrelated town changes only under an approved rule.",
+      "2": "Visit the same known town in lean and flourishing states. Evaluate whether arrival text or settlement and inhabitant categories should reflect changes in population, wealth and strength. Confirm the chosen presentation gives a player a legible cue at the relevant thresholds and retains the town's local identity.",
+      "3": "Compare two known towns at 4,999 and 5,000 pesos and ports at 120 and 150 soldiers, with different populations. Evaluate graded or binary map indicators and test the approved thresholds at an early opening that currently shows zero wealth rings. Verify traffic visibility remains understandable when changing layers.",
+      "4": "Inspect an unknown town and revisit it after obtaining a dated report. Verify the approved chart and port views make access, approach, prices, strength and yard information available at the intended knowledge level, including a harbour without a yard.",
+      "5": "Compare two known partners at different progress stages and a rival and pursuit target with current, last-seen and home-only information. Test the chosen chart treatment for those states and its response when a sighting expires or a kidnapping route becomes known."
+    }
+  },
+  "218": {
+    "title": "Give captains readable ways to provoke, repel and prevent raids and conquest",
+    "steps": [
+      "Prepare a day-180 wartime save with two home ports on the defending side, a 40-soldier target with fort strength 20, and a second target with 200 soldiers and no fort.",
+      "Visit a chief and a haven captain, compare offered targets and prices, and commission each force from separate copies. Let one succeed, let one be repulsed and intercept another before arrival.",
+      "Sail through an uncommissioned war period, comparing the eligible weak port, an established courtship at another vulnerable port, an Indigenous village and an existing European settlement."
+    ],
+    "criteria": {
+      "1": "Open, decline and reopen each commission in the same day. Confirm which destinations are offered and whether declining consumes any access. After acceptance, reconcile the 160-peso canoe charge and the fear- and garrison-adjusted pirate charge with the wallet, and exercise the 60-day and 45-day cooldowns and two-sortie limits.",
+      "2": "Send a fresh canoe and a paid pirate ship against controlled strong and weak garrisons, then compare arrival and repulse using the same target state. Confirm the selected outcome rule is legible before payment and that population, wealth, fort and garrison follow the approved effects, including any damage from repulse.",
+      "3": "Compare seeded uncommissioned seasons before and after day 179 with a prosperous weak port, a reinforced port and an active invasion already at sea. Record the chosen launch rates and whether a warning without an assigned ship ever authorizes damage. Verify interrupted assaults and expired warnings follow that decision.",
+      "4": "Replay an arriving expedition once intact and once weakened by interception against a 40-soldier, 20-fort enemy port. Test the current and final crown ports independently. Decide whether established courtship affects eligibility, then verify the chosen relationship, governor, treaty and other local changes after an actual transfer.",
+      "5": "Let an expedition reach a visited village and an unvisited village with weaker resistance. Check the resulting kind, ruler and prosperity, then evaluate whether an existing European settlement is eligible for bombardment or flag change and verify the selected scope with a wartime approach.",
+      "6": "Ask the bartender in a wealthy, underpopulated or well-defended non-pirate town with no urgent supplies problem. Verify the agreed advice, if present, points to an available sponsor or action and that critical needs such as repairs and provisions still surface when relevant."
+    }
+  },
+  "219": {
+    "title": "Make civic patrons useful for jobs, refuge and restoring access",
+    "steps": [
+      "Prepare a wounded captain with morale 83, 1 ton of food, less cash than a ton costs, and one crown standing below zero with heat at two harbours. Use a second funded copy with six tons of provisions or four tons of cloth for jobs.",
+      "Visit a village, abbot and mayor, then return unchanged the same day and after an offer rotation. In a fixture with four eligible destinations, compare the governor and refugee offers and travel to the charter berth.",
+      "Run the mission pardon routes with and without a relic. In a late-career copy visit just before and after the separate royal proclamation window."
+    ],
+    "criteria": {
+      "1": "Compare governor and settler offers across one 30-day rotation with four eligible destinations. Verify the agreed diversity, visible choices and fees or rewards, and that the accepted charter identifies a real departure berth and meet-by date. Confirm a refusal preserves availability under the chosen policy and acceptance applies the 45-day escort lock.",
+      "2": "With negative standing and heat at two home ports, run the priest voyage, an interception loss, and the one-day letter on copies of the save. Verify the quoted relic-adjusted price, local versus crown-wide relief and the 90-day letter lock. Show that increased access takes effect at the claimed ports.",
+      "3": "Check the separate royal pardon around 1 and 5 September 1717 and the close on 5 September 1718. Confirm the petition fee change, the choice and deadline, and the patronage result for an active unaffiliated Hornigold during the window.",
+      "4": "Redeem the provision and cloth jobs in separate saves and take the civic dispatch to the named nearest home port. Verify six tons pay 180 pesos, four tons pay 340, the letter pays 220, and each completed job grants one mission, up to one prosperity step and four crown standing.",
+      "5": "With 83 morale and five wound days remaining, confirm a village or mission treatment reaches 87 morale and two wound days with one use per site per day. For a destitute crew, verify the two-ton charity grant at an eligible site when a ton is unaffordable and check the 30-day reset.",
+      "6": "Ask both a chief and an abbot for a fragment with incomplete maps. Verify the 150-peso price and the appropriate relic or artifact waiver, and confirm the same informant contributes at most once per lost city while remaining useful for a different incomplete map."
+    }
+  },
+  "220": {
+    "title": "Make delivery and interception outcomes matter at the destination",
+    "steps": [
+      "Prepare a same-crown route to a harbour with 90 soldiers, depleted stores and an incumbent governor. Save before a warship, troop transport, payroll or relief sailing can set out.",
+      "Compare clean arrival, partial payroll loss and full interception in copies of the save, returning to the destination audience at arrival time and after the overdue date.",
+      "Repeat with governor, settler and decree orders. Include unassigned-event fixtures only for checking what the chosen design should do when no hull carries the news."
+    ],
+    "criteria": {
+      "1": "Commission a warship to a same-crown harbour below 120 soldiers for 180 pesos and check the 180-day patrol after delivery. Compare with a regular troop transport delivering up to 45 soldiers, four fort points and 0.18 readiness, subject to caps. Intercept a troop sailing and verify when readiness loss takes effect.",
+      "2": "Compare an intact payroll with a half-delivered payroll and a lost one, checking changes to purse and readiness proportionately. Compare a port just below 70% normal stores with a fully stocked control and verify the approved relief threshold and response for a carrier with five tons of qualifying cargo.",
+      "3": "Deliver settlers to a port below twice base population and record the agreed increase and recruits in the audience. Compare an overdue crossing and a port with no assigned ship. Verify any ordinary monthly recovery and voyage-driven gain are distinguishable and that neither is credited twice.",
+      "4": "Compare an installed governor, an overdue nominee and an appointment report without an assigned hull. Verify officeholder, policy, heat, wealth and standing follow the agreed rules after arrival or overdue date, with the current 250-peso gain and 10% loss as the calibration points.",
+      "5": "Let a decree arrive and confirm the issuer, recipient and scope of the resulting war, peace or local term. Destroy its courier in a parallel save, then check the current terms stay in place until replacement arrives and the replacement window falls 42–84 days after the loss if the retry rule is retained."
+    }
+  },
+  "221": {
+    "title": "Give captains a reason to track medicine, seedling and relic voyages",
+    "steps": [
+      "Start on day 180 with a low-food crown port below 45% of its usual provisions, an unblocked same-crown neighbor and a mission with a relic. Pair it with copies just above the food threshold and with an existing relief order.",
+      "Visit the appropriate patron to request medicine or seedlings and arrange a relic voyage from another copy. Observe the reported target and follow each ship until arrival in one copy and overdue in another.",
+      "Advance a seeded unattended fixture through 90- and 120-day dispatch boundaries, then inspect the same ports and donors during a player visit."
+    ],
+    "criteria": {
+      "1": "Use low-food and well-stocked ports to verify outbreak eligibility, the higher risk below 45% normal provisions, and the 90-day untreated course. Track a 120-peso medicine voyage to delivery and check recovery, up to 40 residents and three recruits. Compare active illness at overdue time with an already resolved outbreak and check the approved population floor and time extension.",
+      "2": "Visit a mayor with at least two unblocked home targets below a 1.8 sugar bonus and one foreign candidate. Decide which destinations can be chosen and verify the offer, 80-peso charge and three standing on launch if retained. On arrival check the 0.45-ton-per-day increase up to 2, six immediate tons and up to 220 wealth within the cap.",
+      "3": "Compare a player seedling charter, an eligible automatic attempt after day 179 and an unresolved crop story. Verify one active shipment at a time and that successful deliveries, overdue shipments and expired stories produce their approved effects separately. Avoid inferring an economic loss from the historical wording alone.",
+      "4": "Start with the two candidate donor missions and a free recipient. Compare manual and eligible automatic launches, then verify no duplicate transfer while a relic is in transit. After delivery or loss check donor custody, recipient custody and prosperity, and the reporting harbour's marker and wealth under the approved rules."
+    }
+  },
+  "222": {
+    "title": "Distinguish dated eyewitness reports from live port conditions",
+    "steps": [
+      "Prepare a three-port save with a dated market report on a named merchant, an active storm or illness and one completed event. Save before the messenger arrives.",
+      "Bring the report to the second port in one copy and intercept it in another. Ask at the tavern and inspect the chart and log at the same zoom before and after the price or condition changes.",
+      "Advance past the 60-day ordinary news and 90-day market report boundaries and through the estimated overdue date. Reopen news before and after a port event whose ship slot is empty."
+    ],
+    "criteria": {
+      "1": "After the report reaches a recipient, verify prices round to fives, the source and date remain readable after market conditions change, and the old information ages at 90 days. Intercept the messenger and compare when the notice arrives, exercising the 2–365 day delay and a minor site's nearest-port refresh.",
+      "2": "At the same zoom, compare an ongoing illness, storm or treaty with a recently completed incident. Verify the approved display distinguishes the current condition and the dated incident, and that only information the captain can know is exposed in the chosen views.",
+      "3": "Ask twice about an eligible shipment with an assigned hull and twice about an event without one. Decide whether a lead may commission a new voyage and verify the agreed behaviour produces at most one traceable sailing and never rerolls an existing target.",
+      "4": "Follow an ordinary report through its 60-day lifetime while its linked condition and overdue cargo are still active. Confirm the approved expiry removes old information without clearing active conditions or skipping a scheduled resolution, including after reloading the save."
+    }
+  },
+  "223": {
+    "title": "Give captains a fair chance to intercept the annual Spanish treasure convoy",
+    "steps": [
+      "Start an ordinary year shortly before April with Spanish Havana unblocked and enough idle Spanish merchants and a warship. Copy the save with Havana blocked and with too few hulls.",
+      "Track each convoy hull from assembly to its first and final port calls, and ask for news from both a nearby informant and the intended next destination before the convoy enters their range.",
+      "Load a separate save before 31 July 1715 with the historical Florida leg eligible. Follow the transition from sailing to the wreck search and revisit the area after 30 and 360 days."
+    ],
+    "criteria": {
+      "1": "Document the approved ordinary route and once-per-year assembly window. Verify one to three merchants escorted by a warship can stage and reach eligible Spanish calls and the Florida Channel, and a blocked Havana, invalid stop or missing required hull follows the approved fallback.",
+      "2": "Compare clean interception at assembly, after the first call and after the final call in copies of the same run. Decide whether ordinary bullion should grow as ships collect cargo or stay loaded from assembly, then verify the chosen payout and meaningful timing tradeoff from the actual prize.",
+      "3": "Ask for the same convoy lead with an informant within and outside 2,300 m. Confirm the selected lead says where and when the fleet was seen, how many ships were observed and when the sighting is stale, including the seven-day boundary. Compare port dwell on copies with and without a lead to verify the chosen effect of asking.",
+      "4": "In the 1715 fixture verify the Florida wreck hunt opens on 31 July, the player can retrieve bullion, and the remaining amount drops by one twelfth of the opening value rounded down after 30 days and expires by day 360. Compare with an ordinary year to ensure the regular convoy remains available independently."
+    }
+  },
+  "224": {
+    "title": "Show captains how storms and the Port Royal earthquake reshape trade",
+    "steps": [
+      "Start one save on 6 June 1692 with ten tons of provisions and Port Royal still trading normally, and capture the town balance and its idle merchants.",
+      "Pass 7 June out of sight of Port Royal, dock and compare its market and defences. Deliver relief on one copy and arrive with nine tons or outside the relief window on other copies.",
+      "Run a remote tropical storm fixture at a different port inside and outside the existing 35-day damage period, then check Port Royal again after 14, 45, 90 and 720 days."
+    ],
+    "criteria": {
+      "1": "Cross 7 June 1692 once. Compare the town before and after and verify it retains 46% of people, half its garrison and fort, 36% of wealth, 40% of purse and 10% of provisions under the current design. Check the change applies only once after reload.",
+      "2": "Expose a distant port to storm harm above 0.6 and use separate seeded background damage checks inside and outside hurricane season. Verify the 48% provisions and 12% wealth cuts, loss of four fort points down to zero and 35-day protection from overlapping damage if the current tuning is retained.",
+      "3": "Arrive with ten tons during the first 180 days after the earthquake and complete the relief delivery once for 400 pesos and eight ruler favour. Check that nine tons, an expired window and a second delivery cannot claim the reward.",
+      "4": "Follow idle Port Royal merchants across the 14-day delay, then check the 45-day storm status, 90-day food disruption and recovery of trade weighting from 0.35 to 1 over 720 days. Verify the chart report and market observations communicate the change when dated intelligence arrives."
+    }
+  },
+  "225": {
+    "title": "Keep a recognizable captain from signup through the retirement account",
+    "steps": [
+      "Start a clean career, choose a portrait and inspect the embarkation papers. Compare another portrait and a different allegiance.",
+      "Use a disposable career with a promotion available and a later saved award. View the event, dismiss it and review the record.",
+      "At Antigua review division with 12,000 pesos and retire from a copy of the save. Compare the career result with the retained record."
+    ],
+    "criteria": {
+      "1": "Check the first launch and repeat launch separately. Identify when the player can start, leave or skip the introduction and verify that a returning player can reach a saved career without losing progress.",
+      "2": "Compare the same captain before and after promotion and in a replay. The portrait and allegiance should remain identifiable, with any change of rank visible in the ceremony or account.",
+      "3": "At division and retirement, trace the quoted payment, retained savings, location and occupation into the ending. Demonstrate the pages a player can revisit without repeating payment.",
+      "4": "Compare a first presentation, replay and dismissal of a major event. Record which cues distinguish celebration from distress and ensure replay cannot award progress twice."
+    }
+  },
+  "226": {
+    "title": "Make national identity and port services recognizable on arrival",
+    "steps": [
+      "Call at Antigua and record the service menu, then visit towns under two other flags and a small settlement.",
+      "Open a governor audience, inspect a destination and return to the service list. Compare the same town under a different ruler in a staged save.",
+      "Repeat at 1280 × 720 with 150% text and at default text size."
+    ],
+    "criteria": {
+      "1": "Identify the ruling power and place from each arrival and audience view. Repeat after a transfer of power and verify the flag, service and representative agree.",
+      "2": "At both sizes find the tavern, merchant, shipwright, government, records and departure controls. Check that a locked service is distinguishable from an available one and long text can be read.",
+      "3": "Accept and decline the same commission from separate saves. Verify the named local authority, requested destination, visible outcome and accompanying response agree with the recorded offer.",
+      "4": "Compare the people and surroundings at signup, a mission, a village and a major town. Record what identifies each speaker and which visual or audible cues make the available interaction clear."
+    }
+  },
+  "227": {
+    "title": "Keep the speaker and outcome clear during tavern conversations",
+    "steps": [
+      "In Antigua enter the tavern and choose the bartender. Ask for news, return to the room and select the traveler.",
+      "Compare an offer with an information-only answer. Reopen each contact, then repeat with sound muted."
+    ],
+    "criteria": {
+      "1": "Identify the active speaker, available topics and return path at each transition. Confirm returning to the room does not accept an outstanding offer.",
+      "2": "For each contact compare the opening line and outcome. Distinguish a new lead from a purchase or unavailable reply in both audible and muted play.",
+      "3": "Enter, leave and immediately reopen the tavern. Check that the room sound starts and stops with the visit, stays intelligible beneath contacts and does not stack on repeat entry."
+    }
+  },
+  "228": {
+    "title": "Compare vessels and market offers without losing the transaction context",
+    "steps": [
+      "At Antigua open the merchant and compare provisions, another commodity and cannon. Change the amount, cancel, then complete one affordable purchase.",
+      "Visit the shipwright with a prize and a flagship of different classes. Change hull selection, inspect two quotes and return to the first ship.",
+      "Repeat using larger text with the camera motion setting reduced."
+    ],
+    "criteria": {
+      "1": "In both layouts identify balances, stock, carrying limits and the selected good. Change selection and verify that amounts and prices follow it, including a good with zero stock.",
+      "2": "Switch repeatedly between two hulls. The preview, name, damage, fittings, work cost and result must all refer to the same vessel before and after canceling a quote.",
+      "3": "Distinguish browsing, cancellation and commitment by comparing the visible result and available sound cues. A canceled purchase leaves money and cargo unchanged and leaving a shop ends its ambient sound."
+    }
+  },
+  "229": {
+    "title": "Preserve a clear view of course, target and damage through a naval engagement",
+    "steps": [
+      "Stage four nearby vessels off Tortuga and enable the optional keypad. Select two different contacts, then fire on the second.",
+      "Compare the chase and overhead views, switch sails and take rig and hull damage separately. Repeat at 150% text.",
+      "Break contact and compare the return to sailing with a fresh departure."
+    ],
+    "criteria": {
+      "1": "Identify course, own-ship condition, selected opponent and loading status through target changes at both sizes. Confirm controls remain usable when a harbor prompt and nearby traffic appear together.",
+      "2": "Compare full, reduced and damaged sails on at least two hull families. Verify that a visible change of rig or hull belongs to the vessel whose figures changed.",
+      "3": "Record shots crossing from port and starboard. Verify the apparent source and impact agree with the shooter and struck vessel, including after a camera switch. Identify the visual fallback with sound muted."
+    }
+  },
+  "230": {
+    "title": "Keep shallow water, wind and storm danger readable against the shoreline",
+    "steps": [
+      "Repeat a seeded coastal passage with different headings in clear weather and in a nearby storm. Compare the regular view with the chase camera.",
+      "Compare default and reduced graphics settings along the same route. Record wake, shoal visibility, rain, nearby vessels, wildlife and shore detail."
+    ],
+    "criteria": {
+      "1": "Compare the same reef and coastline at two quality settings. Identify water depth, travel direction and relative ship speed without mistaking reflections or canopy detail for a hazard.",
+      "2": "Record where wildlife and shore cues appear and disappear as a ship enters and leaves a harbor. Verify repeated approaches do not accumulate overlapping emitters or obscure navigation.",
+      "3": "At the same storm position, compare warnings, rain direction and apparent sound source before and after changing camera. Check the reduced-motion view and a muted run preserve the warning."
+    }
+  },
+  "231": {
+    "title": "Make danger, timing and success legible across personal encounters",
+    "steps": [
+      "From separate practice and career saves, enter a boarding exchange, a social rehearsal, a hostile entry attempt and the tactical drill.",
+      "For each reachable action record the first decision, a reversal and the ending. Compare normal sound with muted play. Mark paths that require a separate practice mode."
+    ],
+    "criteria": {
+      "1": "In two encounters with different opponents, identify the venue, opponent, current advantage and outcome from the player view. Check how a reversal and ending are signaled without introducing an extra combat result.",
+      "2": "Compare a good and poor rehearsal outcome. Verify the player can identify the partner, cue, error and reward. Evaluate whether timing or music variants are needed while retaining a usable untimed path.",
+      "3": "Compare successful entry, alarm and arrest from the same starting watch. Identify the point of detection and how the result is communicated when sound is muted.",
+      "4": "Follow deployment, movement, a routed unit and the final result in the tactical drill. Verify cues identify whose turn it is, the affected unit and whether the field result is practice or career progress."
+    }
+  },
+  "232": {
+    "title": "Verify room changes, sound controls and replay behavior across a port visit",
+    "steps": [
+      "Sail into Antigua, open the tavern, enter a contact sheet, return, visit the yard and leave port. Repeat the sequence quickly.",
+      "Use a saved profile to compare the available volume and mute settings during each transition. Restart and confirm the chosen settings."
+    ],
+    "criteria": {
+      "1": "Document which arrangement is heard at each step and how its position changes across contacts and services. Test rapid transitions for duplicate playback, unintended restarts or music that outlives its room.",
+      "2": "Compare navigation, confirmed actions, refusal and dismissal. Confirm the sound heard agrees with the visible outcome, including a rejected purchase and canceling a quote.",
+      "3": "Check every exposed sound control at zero and at a clearly audible setting before and after a restart. Record any linked volume groups and confirm mute suppresses sound without removing essential feedback."
+    }
+  },
+  "233": {
+    "title": "Make platform and language support clear before a captain installs",
+    "steps": [
+      "Prepare a fresh Apple silicon user profile without Godot or the .NET SDK and obtain the same distributable a player would receive.",
+      "Follow the published installation instructions, launch from Finder, start a new English career, and return to the title.",
+      "Repeat the first launch in a profile set to Spanish and compare the visible behavior with the stated platform and language support."
+    ],
+    "criteria": {
+      "1": "The supported Apple silicon distribution launches from Finder on the stated minimum supported macOS version without developer dependencies, reaches the title, and can start a career.",
+      "2": "Release instructions identify the operating systems and architectures actually supported. Any additional platform proposed for support passes the same clean-install and first-career exercise before appearing in the support list.",
+      "3": "From an English and a non-English host profile, title, signup and Options display a complete supported language with readable glyphs. Record the language coverage decision. If a second language ships, a player can select it, restart, and retain the choice, with intentional English fallback for any missing key."
+    }
+  },
+  "234": {
+    "title": "Reach a career record from the title or helm and return to the same place",
+    "steps": [
+      "Prepare one active career with two fleet ships and an active treasure lead, plus two completed career records with distinct captains and scores.",
+      "At the title, open the retirement roll, compare the two careers and return to Continue. While sailing, open the pause menu and visit the papers, fleet, captain log, treasure record and encyclopedia.",
+      "Repeat log, treasure, encyclopedia and quest access with a keyboard, using the shortcuts the build advertises. Close each page and inspect the parent menu and the resumed sailing state."
+    ],
+    "criteria": {
+      "1": "From the title, a player can identify both retired captains and distinguish their recorded career outcomes, access credits, and return to the same active Continue entry. Record a separate decision on whether the title needs a studio link and verify the intended destination if included.",
+      "2": "From a paused two-ship career, a player can locate general career status, the selected ship and both fleet ships, and the personal record. Returning from a tab or nested page restores focus to the previous position even when that row was below the fold.",
+      "3": "Evaluate direct keyboard access for Captain’s Log, active treasure, and the encyclopedia. Test each adopted shortcut against its labeled destination and absent-target behavior. Keep F11 opening quests and keep advertised shortcuts consistent with their menu destinations.",
+      "4": "Returning to play from each record resumes the same ship and voyage position, with the selected paper tab and its scroll position available on immediate return."
+    }
+  },
+  "235": {
+    "title": "Make helm orders and activity controls discoverable on every input device",
+    "steps": [
+      "Start from a sailing fixture with two selectable nearby ships, one loaded broadside and an available route into boarding and a shore expedition.",
+      "Use the pointer pad to select the first ship, pursue it and fire separately. In a second run, change target or leave the engagement after pressing an order and before releasing it.",
+      "Use a laptop keyboard with no numpad and an attached supported controller. Remap one helm action and one combat action, resume play, then inspect their prompts when entering boarding and going ashore."
+    ],
+    "criteria": {
+      "1": "Target changes the selection without committing pursuit. Pursue engages the selected ship without spending ammunition. Fire spends one loaded broadside only in a valid firing state. Pressing and releasing across a target or engagement change produces zero unintended pursuit or fire orders.",
+      "2": "Sailing, naval combat, boarding and shore each show their currently actionable controls when entered. Leaving an activity removes its stale prompts and returns the helm pad to its familiar layout.",
+      "3": "Using a keyboard with no numpad, a player can steer, select a target, pursue, fire and open the advertised binding preview. Both compact and full previews reflect a changed assignment and update when defaults are restored.",
+      "4": "A remapped keyboard action and a remapped supported controller action each work in their intended scene after relaunch. Activity prompts show the active assignment, and the default reset recovers the original bindings."
+    }
+  },
+  "236": {
+    "title": "Make career saves recoverable and explain which progress will be loaded",
+    "steps": [
+      "Prepare an ordinary career at sea with a known date, cargo and hull condition, and a second career created in single-save mode. Use disposable copies of all files.",
+      "In the ordinary career, make two manual saves on the same date, enter a deliberate attack, return safely, and compare the available restore points with a separately prepared ambush branch.",
+      "Corrupt a copy of the newest checkpoint and reopen. In separate trials, open a valid career document from Finder and from an explicit launch argument, then try another valid document while a different career is active."
+    ],
+    "criteria": {
+      "1": "Two same-day manual saves remain separately selectable and each restores its own distinct cargo or hull marker. The player can distinguish the deliberate pre-attack restore point from a safe-return latest checkpoint and the prior checkpoint used for an ambush.",
+      "2": "When the latest block is unreadable and the previous one is valid, the game explains the failure, offers the previous checkpoint, and resumes its known date, cargo and hull state after confirmation.",
+      "3": "The signup option explains single-save continuity before selection. In that career, manual and quick save or load attempts cannot create or restore alternate points, and closing and relaunching resumes the authorized checkpoint.",
+      "4": "On the supported macOS package, a valid .career file opens the intended captain from Finder on cold launch and via explicit launch argument. While another career is active, keeping the current session preserves it and choosing save and switch reopens both careers with their respective data intact.",
+      "5": "An unsupported PC document and a future-version .career file give distinct actionable explanations and leave the current career loadable."
+    }
+  },
+  "237": {
+    "title": "Tune the game's presentation and recover from an unusable window",
+    "steps": [
+      "Prepare a coastal sailing fixture with a nearby rigged ship, open sea and a readable paper record. Duplicate the fixture for a storm scene with visible lightning and a naval fight with mast damage.",
+      "At the same camera positions, compare the default graphics settings, each detail level and the low-cost preset. Disable the preset and inspect the earlier personal choices.",
+      "Try the largest window on a smaller usable display area, recover it, and compare the same world and paper screens at both brightness extremes and each text scale. Compare audio sliders in a scene where music, surf and cannon effects can be heard."
+    ],
+    "criteria": {
+      "1": "For the same coastal route and hardware, record frame time and visible changes at each water and object setting, including rig visibility and mast behavior where relevant. The low-cost preset produces a measurable frame-time improvement in the selected stress case and restores the prior shadow, water and object choices when disabled. Use the measurements to decide whether an independent lighting, filtering or other renderer switch addresses a remaining bottleneck.",
+      "2": "After moving the largest window to the smaller usable area or relaunching there, the game makes the recovery action reachable and can refit within the usable bounds. Record whether a startup recovery path is needed for preferences that prevent access to Options. If shipped, verify recovery without editing preferences.",
+      "3": "Changing brightness affects the 3D scene while paper contrast remains stable. At 100%, 115%, 130% and 150% text scale, navigate Options and read the same paper record with all controls reachable. Verify the clearer flag patterns, revealed figures and calm camera independently, including shake and lightning in the storm fixture.",
+      "4": "Master and overall mute affect all audible content. Music, Effects and Surroundings can each be lowered independently, and the prior levels return after unmuting. Evaluate additional per-activity volume or output controls only against a reproducible need in a shipped activity or on supported hardware.",
+      "5": "Decide whether players need a capture command in addition to the developer path. If shipped, an advertised action writes a readable image to the documented location in a packaged build and confirms where the player can find it."
+    }
+  },
+  "238": {
+    "title": "Preview and safely apply custom sails and flags to the current ship",
+    "steps": [
+      "Start with an ordinary career whose current ship already has distinct sail and flag images. Prepare an original PNG sail and an original WebP flag with arbitrary filenames containing spaces, plus a corrupt image file.",
+      "Open the fitting room, stage the new pair on the hull, cancel, and reopen. Stage the valid pair again, apply it and return to sea.",
+      "Reopen the fitting room, stage one valid replacement and the corrupt file, and try to apply. Save and reload the career and inspect the ship."
+    ],
+    "criteria": {
+      "1": "Both staged replacements are visible on the current hull before applying. Exercise PNG, TGA, DDS, JPG and WebP fixture files through the chooser with ordinary filenames.",
+      "2": "Cancel restores the exact prior sail and flag together. A successful apply updates both images together and the result remains visible on the ship after save and reload.",
+      "3": "An invalid sail or flag identifies the failed selection and leaves both previously applied images intact. Selecting a valid replacement after the error allows the pair to be applied."
+    }
+  },
+  "239": {
+    "title": "Let captains rehearse current activities and replay teaching on request",
+    "steps": [
+      "Prepare a clean application profile with teaching enabled and an existing career file with known bytes, date and cargo. Set up paths into first boarding, first cover action and the opening courtship choice.",
+      "Trigger each first-use lesson, revisit the same activity, then disable teaching and repeat. Reset teaching through Options and revisit one of the same triggers without changing difficulty.",
+      "From the title, open Try a ship and the available boarding exercise twice. Use the Social Practice entry to make two different choices, then return to the career and compare its file and state."
+    ],
+    "criteria": {
+      "1": "In a fresh profile each enabled lesson appears at its activity trigger and explains an action the player can now perform. A completed lesson stays completed across a restart, disabling teaching suppresses prompts, and reset makes the lesson eligible again without changing difficulty.",
+      "2": "Social Practice explains the currently available untimed choices, gives visible feedback for two different selections and can be repeated. The first campaign courtship uses the same decision vocabulary and preserves the deliberate untimed interaction.",
+      "3": "A player can locate and restart the title ship trial and available boarding practice, then exit back to the title. Two cycles leave the prepared career file byte-identical and its date, cargo and next resume point intact.",
+      "4": "From a fresh profile and from a returning career, a player can distinguish instruction during a real activity from standalone rehearsal before entering either route."
+    }
+  },
+  "240": {
+    "title": "Answer seamanship and career questions in the in-game encyclopedia",
+    "steps": [
+      "Open the encyclopedia from the title, then from a career with a known major harbour, one undiscovered nearby place, an active hideout and a ship whose sailing response differs from another hull.",
+      "Look up windward and leeward during a sailing decision, follow a port topic to its services, and compare the two tiers of one equipment line before buying from a minor market.",
+      "Open the guides before a boarding or shore action, follow the withdrawal link, then go back and compare whether the previous article and reading position were restored."
+    ],
+    "criteria": {
+      "1": "From both title and career contexts, a reader can locate and cross-reference fore, aft, abaft, bow, stern, port, starboard, windward and leeward by term. Each lookup supplies a short definition and a route to the applicable hull, sails or points-of-sail topic.",
+      "2": "From the outfitting overview a player can distinguish the effects, acquisition, minor-market price where applicable, upgrade and loss rules of both tiers in a sampled gear line. Review all 34 current tier pages against the actual catalogue, and verify links resolve to the named item.",
+      "3": "A reader can identify the dated report and available services for a known harbour and can locate the current six ranks, crown service and independent nation information. Compare book and chart in the fixture to preserve current discovery boundaries and distinguish fixed geography from dated intelligence.",
+      "4": "Before boarding, cover, assault or a shore expedition, a reader can identify available choices and intended consequences for success, withdrawal and failure. Verify the introductory courtship guide against the actual untimed interaction.",
+      "5": "Following a topic link and returning restores the originating article and reading position. The same wind plot compared across two different hulls reflects their actual sailing data. Evaluate additional maps, diagrams or model illustrations using a specific lookup task and verify that any adopted illustration answers it.",
+      "6": "A reader can find the rules for protected savings and hideout operations, including any limits they need before depositing savings, and can explain how a winter norther or a regional current may change the planned route. Verify those explanations against the test career."
+    }
+  },
+  "241": {
+    "title": "Keep a captain's long voyage and consequential news traceable in records",
+    "steps": [
+      "Prepare a career with 399 dated events, unique markers at the oldest and newest entries, enough ordinary actions to cross 401, and one active contract linked to an older event.",
+      "Cross the retention threshold through play, find both markers and the active brief, then save, reload and repeat the lookups.",
+      "Use separate staged saves before a named rival sighting, a warrant outcome, a Mendoza rescue branch and a diplomatic, convoy or town delivery outcome. Complete or interrupt each event through play and compare the log, relevant quest or dossier, and tidings before and after the next save."
+    ],
+    "criteria": {
+      "1": "A career can display a dated entry older than its latest 80 through the captain log. Compare retention across 399, 400 and 401 stored events, publish the chosen limit, and verify that a record at the chosen retention boundary and its order survive save and reload. An active contract brief remains available even after its old log entry ages out.",
+      "2": "After receiving a named warrant lead, turning hostile or becoming hunted, and resolving the hunt, a captain can find the responsible contact or authority, the date, and whether the warrant or threat is active or resolved. Evaluate a local bounty amount only if the campaign actually assigns one.",
+      "3": "Compare a foreign-privateer offense, simultaneous hostility in two crown pairs, an arriving versus lost amnesty dispatch, and a delivered versus intercepted diplomatic order. For each reachable outcome, identify the affected crowns, date, and what took effect in the ledger, contacts or tidings. Evaluate additional diary coverage only where the player cannot determine the outcome.",
+      "4": "After a Good Intent milestone, a Mendoza sighting and rescue or reunion, and an introduction, dispute or marriage, a player can recover the current named participants, dated result, and outstanding lead where one exists. Compare two outcome branches so the same summary cannot describe both.",
+      "5": "For a named rival report, a silver convoy sighting and reachable clandestine traffic, show each available report's source, date, last known position or route, and stale status where relevant. Compare a fresh and stale report. Evaluate a departure entry only when an actual departure can be triggered and observed.",
+      "6": "Using one ordinary encounter and one supported special convoy or dispatch, compare sinking and taking a prize, and success and interruption where reachable. The record identifies the named hull or voyage, its purpose where known, the actual disposition, and any consequential failed delivery, without conflating command changes with sinkings.",
+      "7": "Compare delivered and interrupted seedling, governor and reinforcement or immigration voyages that exist in the campaign. The player can trace the dated outcome and affected town, and the indicated crop, office or population change agrees with the town's resulting state."
+    }
+  },
+  "242": {
+    "title": "Show what a landing will cost before the captain commits",
+    "steps": [
+      "Prepare a hostile port with working guns and 100 defenders, a landward approach to that port, and a friendly town with 12 defenders. Use crews that leave 17 and 18 spare hands, then add a nearby prize.",
+      "Approach from sea, inspect the battery and retreat options, and repeat from land. Compare the friendly gate approach before entering or leaving.",
+      "For a viable landing, compare the plans quote and wall, treasury and retreat assignments before confirming an order."
+    ],
+    "criteria": {
+      "1": "At the hostile approach the player can find garrison, available landing hands and the route to a fight before committing, and can still choose cover, smuggling or departure. Verify 17 versus 18 spare hands and a nearby prize below and above its sailing minimum. Record whether the gate uses a fixed floor or scales with garrison, and make the friendly land approach's service access or return route explicit.",
+      "2": "Compare landward demands against 12 and 13 defenders and a large garrison against a live fort. Verify the small-garrison shortcut boundary, sea bombardment with visible battery arc and a chance to disengage, and the overland tradeoff of six hours plus 18 percent more resistance while the battery stands.",
+      "3": "Compare the paid plans quote at its 150 and 1,200 peso limits and an affordable intermediate port, and confirm the quoted 16 percent wall bonus. Preview the hand allocation at all wall and treasury percentages, including rounded remainder for retreat, and confirm the captain can go back with funds and hands intact before committing."
+    }
+  },
+  "243": {
+    "title": "Make assault reactions and defeat consequences predictable",
+    "steps": [
+      "Prepare one live campaign landing with defenders and another with zero defenders. Use repeatable outcomes to exercise the three landing events and a forced rout.",
+      "For each named event, choose one response and replay from the same setup with the other response.",
+      "Compare returned hands, remaining garrison and the available next action after victory, withdrawal and the smallest possible returning party."
+    ],
+    "criteria": {
+      "1": "For a relief column, show the choice between holding and covering the boats and verify that cover lowers wall strength and expected casualties. For a barricade, show rush versus detour and verify that detouring lowers losses and recovery against the same opening state.",
+      "2": "A zero-defender normal landing reaches surrender terms. Compare accepting and pressing with identical allocations and show how each changes expected losses and recovery so the player can choose knowingly.",
+      "3": "After two wins with different wall allocations against the same original garrison, verify the defender count reported for the next visit follows the settlement rule, with losses rounded, capped to the garrison, and floored at zero survivors. Compare the small-garrison shortcut explicitly.",
+      "4": "Exercise voluntary withdrawal and catastrophic loss with one and two returning hands where legal. Record the chosen capture boundary, then verify the result or explain the guaranteed survivor rule in the outcome. A prison result must enter a recoverable prison flow and a successful escape must return the company to play."
+    }
+  },
+  "244": {
+    "title": "Show the full cost of taking cash, stores, or control of a town",
+    "steps": [
+      "Win a campaign assault against 100 original defenders using repeatable saves ending with 149 and 150 surviving landing hands. Supply one hostile successor candidate, one friendly candidate at war with the incumbent, and a case where the incumbent has only one harbour.",
+      "Preview ransom, plunder and transfer, then take each term on separate saves with both a near-full hold and an empty hold. Compare the town, crown and company accounts.",
+      "Revisit after an AI raid, during the player's protection deadline and at its expiration. Repeat with the flagship in the offing and out of reach."
+    ],
+    "criteria": {
+      "1": "Show cash and opportunity cost before confirmation, including that a transfer currently pays zero. Decide and expose the ransom rounding rule, then verify two different surviving shares and a town whose purse is below its wealth. Ransom debits the cash, leaves stocks intact and shows its Word and standing effects.",
+      "2": "At 149 and 150 surviving hands against 100 original defenders, show the occupation threshold and explain an unavailable transfer. Verify that the last harbour and hostile or ineligible crowns are handled, and that the selected crown and former ruler receive the stated standing changes exactly once.",
+      "3": "Quote the plunder haul with adequate room and a hold with one ton free. Verify the per-good loading cap, wealth loss and at least 25 days of price disruption, and make the decision on successor-specific damage visible in the worked outcomes if exemptions are adopted.",
+      "4": "Decide whether ransom, sack, withdrawal and transfer should share the same 90-day protection. Verify the chosen duration on the day before and the day of expiration, show truce as a separate block, and distinguish player settlement from an AI raid when a captain tries another attack.",
+      "5": "After each winning term, attempt town services with the flagship in range and out of range, and with an open and closed harbour. Make the next valid action clear and preserve access to cover when direct entry is barred."
+    }
+  },
+  "245": {
+    "title": "Let shore parties navigate, recover treasure, and find their ship",
+    "steps": [
+      "Take a sloop with 13 hands and then 14 to a coastline with an inland landmark pair and a matched treasure chart. Try the launch headings at 0 and either side of centre.",
+      "Launch the party, follow the trail inland using the map, and try a step across water and another that would go past the excursion boundary.",
+      "Reach the chart mark on foot, return to the ship and compare searches just inside and outside 90 m."
+    ],
+    "criteria": {
+      "1": "At the sloop threshold show the required spare and total hands, then verify launch position and heading for all three choices and the eight 32 m directions. A step crossing water, exceeding 450 m or trying to extend an 80-point trail leaves the party in place and gives a reason and a viable way back.",
+      "2": "From the party view identify the two nearest inland marks within range and their bearings or distances. Compare that feedback with optional optical scouting and decide what fleet context a captain needs on foot, with a clear route back to the ship if fleet access stays there.",
+      "3": "At the matched mark, verify the chosen foot-search outcome. If recovery stays aboard, show how to carry the landmark or bearing back to the ship and verify the 90 m search boundary. If recovery is added on foot, confirm both routes consume the same chart and only one chest is awarded."
+    }
+  },
+  "246": {
+    "title": "Make tactical land battles count in a campaign siege",
+    "steps": [
+      "Prepare two campaign ports with quiet forts and different approaches, a 100-defender garrison and 101 available hands. Include a smaller garrison, a large regional roster, and a readiness case with reserves.",
+      "Run the practice board and, if adopted, launch the tactical path from an eligible campaign assault. Compare two terrain seeds and alternative deployment approaches.",
+      "Resolve matched battles by holding the gate, routing the defence and withdrawing after casualties with a routed formation still alive."
+    ],
+    "criteria": {
+      "1": "Record where formation command belongs in the career and verify both a gate objective and breaking the defenders from the chosen entry point. A career win opens settlement once. If the board remains rehearsal, each endpoint returns to the campaign assault decision with unambiguous practice status.",
+      "2": "Compare two layouts for the same attack strength and choose between offered deployment anchors before the first order. If the authored board remains fixed, verify it has distinct legal opening routes and explains the fixed deployment when the captain inspects the field.",
+      "3": "Account for embarked, fielded, reserved, routed and dead hands at the start and end of a withdrawal and a win. Verify remainder handling with 101 available hands and confirm routed survivors are still included in returns. Campaign results, if adopted, update crew once and practice leaves the company untouched.",
+      "4": "Compare a small and large defence, easy and hard settings and an identified regional town in fixed scenarios. Decide if difficulty, late allies or local forces should vary initial opposition, then verify matching rosters and disclose what a player can learn before deployment."
+    }
+  },
+  "247": {
+    "title": "Give field commanders readable movement, cover, and facing choices",
+    "steps": [
+      "Open a practice board with a grove, an impassable obstruction and a gate. Place a friendly and a hidden defender within three squares of the grove and include a mounted unit.",
+      "Try to act twice with the same formation, pass, approach diagonally and change facing without advancing. Compare targeting at cardinal and diagonal range boundaries.",
+      "Move a revealed unit back into cover, approach a concealed defender, and compare melee from the front, side and any designated high ground."
+    ],
+    "criteria": {
+      "1": "Before each order, show eligible formations, spent actions and what triggers a defender reply. Decide whether passing can rally and whether an active unit can act again, and verify the order cost, any morale change and feedback for routed, spent or opposing units.",
+      "2": "Show the path, facing and target eligibility before confirmation. Test one diagonal step, a stationary reorientation, a wall-blocked shot and a target at the last legal diagonal square. If fixed view or movement limits stay, direct selection remains usable and explains which rule blocks the action.",
+      "3": "Show cost and obstruction on a path that enters woods or crosses a barrier. Compare ordinary units with guides or scouts, define whether cover can conceal a previously seen formation and verify exactly when proximity, entry or fire reveals it.",
+      "4": "Compare front and flank contact, concealed versus revealed defence, and a horse attack from clear ground into a grove. State which modifiers actually apply and check that preview and outcome agree. If elevation is added, compare both directions on the same slope and show the advantage before contact."
+    }
+  },
+  "248": {
+    "title": "Make formation strengths and morale explainable before a fight",
+    "steps": [
+      "Set up matched practice encounters with the same formation counts. Put a melee party, muskets and watch opposite targets at one, two, three and four squares, then compare a mounted charge on clear ground and a sheltered target.",
+      "Repeat a clear and a covered shot with controlled outcomes. Bring one defender from steady to near rout, then attack from the same adjacent square on easy and standard settings.",
+      "Inspect whether the winning unit occupies the target position and whether its remaining movement and morale change."
+    ],
+    "criteria": {
+      "1": "Make close assault, muskets, militia and cavalry choices distinguishable by movement, reach or attack strength. At distances one through four show legal attacks and expected effects, including the current three-square musket limit and cavalry mobility in both directions.",
+      "2": "Compare guides, watch and veterans by legal deployment, reach and adjacent force, including the watch's two-square limit and the extra hands in a remainder group. Decide whether long-range artillery, grenades or a separate melee scout belong in the roster and require a playable counter and visible role only for additions selected.",
+      "3": "Resolve matched ranged attacks against clear and covered targets. Use the displayed force, loss bounds and cover modifier to predict the possible results, and verify rounding, a target with one hand left and any declared variation across repeated seeds.",
+      "4": "Warn the player at any morale thresholds that change orders or affect combat, including the transition to rout. Compare steady and near-rout formations with equal hands and verify that reported force changes and actual changes agree if morale modifies power.",
+      "5": "Resolve the same favourable melee on easy and standard settings and a separate disadvantaged attack. Decide and verify any instant rout or beginner rule, and show whether the winner enters the vacated square and pays a movement or morale cost before confirming."
+    }
+  },
+  "249": {
+    "title": "Let captains manage crew, terms, and escape during boarding",
+    "steps": [
+      "Start a naval grapple with 90 ready hands against 60 defenders and replay with broadside, bow and detected or undetected surprise. Compare committing one third, two thirds and everyone.",
+      "Reach ahead, tied and behind round states on repeatable saves and try reinforcement, rail preparation, negotiated terms and withdrawal.",
+      "Load the enemy-initiated boarding and compare Hold, counter, yield and consecutive cut-free attempts. Compare waiting at a choice with immediately giving the next order."
+    ],
+    "criteria": {
+      "1": "From the naval grapple explain which action resolves the boarding and when two won rounds or defender depletion captures the ship. Compare approach, frontage and detection outcomes with the same crew, and show how every committed hand and reserve moves between groups when reinforcements are called.",
+      "2": "Give a one-time terms quote that distinguishes a 75 percent prize from full capture and makes refusal's resolve cost legible. Verify covered withdrawal with exactly 30 percent reserve and the risk with one hand below that threshold.",
+      "3": "Against an enemy boarding, make Hold, counter and yield lead to their stated consequences. Verify consecutive attempts to cut free increase the chance up to the 90 percent cap and settle the correct ship and crew state upon success.",
+      "4": "With matching crew counts encounter one position ahead and one tied or behind. Ensure a Quick or Guarded rail response is offered once as designed, state the effect of the preparation and make the tradeoff understandable without simply revealing a forced best choice.",
+      "5": "Compare both sides' displayed headcounts before and after an order and after a pause without acting. Decide and test whether idle time can cause casualties. If the crew fight is shown concurrently, it follows the same outcome and preserves legible reserve and casualty totals."
+    }
+  },
+  "250": {
+    "title": "Make rival intelligence, gear, and pressure matter in a face-off",
+    "steps": [
+      "Prepare the same rival with no intelligence and then two different reports. Use one empty kit and a kit with second-tier sword, jacket, pistol and armour, and load easy and high difficulty variants.",
+      "From the encounter test each approach and preparation against the same opening state. Replay a late exchange with an edge and with one survivor on either side.",
+      "Win twice and release the rival, then attempt to meet them again after six and seven days. If a timed variant is selected, compare idle, attack and defence responses on controlled inputs."
+    ],
+    "criteria": {
+      "1": "Read two conflicting temperament fixtures before a face-off, then compare Strike, Bluff and Bargain in matched encounters. Each report should help reason about an opening without promising certainty. If a timed option is chosen, verify the report matches the rival's actual distinctive response.",
+      "2": "After two face-off wins, confirm unconditional release grants neither prize nor pact and prevents a new face-off during the seven-day period. Verify when the released rival becomes eligible again.",
+      "3": "Decide when weapon choice or advance preparation is locked in, including beginner defaults and cancel. Compare an aggressive opening and defensive reply with neutral, quick and guarded preparations, and define how early action timing is communicated if equipment can alter it.",
+      "4": "Make it clear what the player can do when ahead, behind or down to one hand, and how victory is reached. If position, advantage or last-fighter tempo is adopted, check it against the visible status at both ends of the track and for either last surviving fighter.",
+      "5": "Compare an opening Strike, later Strike, switching to Strike and taking a lost exchange with each tier of gear separately. Verify the effect happens at the advertised point, including a pistol's opening-only effect and whether armour affects hit or wound, and clamps any quoted chance to its supported limits.",
+      "6": "For easy and hard opponents, document whether the next move is player-paced or reactive. Test idle and pending high, low and straight attacks in a selected reactive mode, including attack commitment and legal counters. If taunts are enabled, show an observable response with a controlled set of seeds and preserve a viable recovery action."
+    }
+  },
+  "251": {
+    "title": "Prototype readable blade counters and deck interactions",
+    "steps": [
+      "Use a solo practice encounter with a neutral opening, control of the opponent's high, low and straight attacks, and a continuous stretch of clear footing.",
+      "Try the correct and incorrect counter early, inside the successful interval, and late. Run a mirrored thrust and test a taunt against defensive and idle opponents.",
+      "Compare seeded setups with a useful prop, fresh rope or dodge opportunity, and a change in footing. Repeat a prop attempt that misses and an input during recovery."
+    ],
+    "criteria": {
+      "1": "Give each planned attack height a distinct readable cue and input, and verify its hit, miss and position effect. Compare simultaneous thrusts with an unopposed thrust so a clash can be explained when it occurs.",
+      "2": "Match high to duck, low to jump and thrust to parry in a prototype and verify observable differences for early, valid and late input. State any beginner fallback and compare it with the next difficulty.",
+      "3": "If taunts and defensive counters are included, show which opening can be exploited and where it is safe. Verify taunts against a vulnerable and ready opponent and compare an early dodge or jump that converts to a counter with one that only evades.",
+      "4": "Decide whether interactive props belong in a deck encounter. In a prototype with props, verify predictable placement for a fixed seed, readable variations between seeds, high and low uses, and single consumption on both hits and misses.",
+      "5": "At a change in deck footing or a forced recovery, communicate when the player's orders can take effect. Confirm an input during recovery has the documented result and the next legal action works without an unexplained lockout."
+    }
+  },
+  "252": {
+    "title": "Show where a confrontation happens and how it ends",
+    "steps": [
+      "Prepare hostile ship approaches in daylight, at dusk and at night, and two target hulls. Include one standing case for the clerk, one eligible high-heat tavern and one landward garrison of 12.",
+      "Open each encounter from its campaign prompt, try the choices available, and inspect the presentation with standard and upgraded captain equipment.",
+      "Resolve a boarding win and loss, then continue into prize handling or the loss follow-up and verify only one outcome is committed."
+    ],
+    "criteria": {
+      "1": "Compare two boardable hulls and day, dusk and night from the same approach. Show the chosen visual or tactical differences and verify that darkness above .6 or fury above .5 enables the hidden approach if the target has yet to be fooled.",
+      "2": "Evaluate scene support separately for a letter-triggered courtship dispute, a tavern watch challenge and a small-garrison gate demand. Open each through its real career trigger and keep its existing resolution choices reachable unless the chosen scene explicitly changes them.",
+      "3": "Compare a captain with basic and upgraded gear in the same scene. If attire is shown, verify the selected player equipment and opponent remain distinguishable. If portraits are kept, verify whose portrait is shown when present and the fallback when absent.",
+      "4": "For victory and defeat, cue the distinct result clearly and preserve the final loss or prize account after any sequence. Verify a capture and a surrender reach prize handling, and compare being thrown back with actually losing the ship."
+    }
+  },
+  "253": {
+    "title": "Let captains read, evade, and navigate a guarded crossing",
+    "steps": [
+      "Use a refused harbour with a reachable governor, tavern and exit in a prospective crossing fixture. Include a regular route, a shortcut, a concealed spot and comparable easy and hard patrol variants.",
+      "Compare a quiet entry with a rushed crossing, then trigger sight, evade once and deliberately get caught on a second run.",
+      "From a successful entry take the governor and tavern paths on separate runs, then exit back to the company."
+    ],
+    "criteria": {
+      "1": "Choose the crossing model and verify how route and difficulty change exposure from the same start. If there is movement, allow walk or run and show how pace affects what a guard can see. If the planning route remains, preview and verify the day and night lane exposure changes and six-hour cost.",
+      "2": "Evaluate concealment, traversal and intervention as ways to change a risky route. For any adopted interaction, show its eligibility, then verify a hide or shortcut can change a pursuit and an approach from behind has a distinct consequence from discovery during a frontal approach.",
+      "3": "State whether sight can be evaded after detection. In a spatial crossing, verify patrol escalation and a recoverable warning before close capture. In the existing exposure model, show when the roll commits, when arrest occurs and how envoy and other covers differ in standing loss.",
+      "4": "At night, show where danger and the permitted destinations are and give timely actions to a new player. Test both an initial route and repeated use after a tutorial cue, including the ability to find the exit without relying on colour alone.",
+      "5": "Reach the governor and tavern through the chosen access model with a valid cover, and attempt the same destination with an ineligible one. Display how to leave a successful visit and confirm that exit returns control once with the expected cover state."
+    }
+  },
+  "254": {
+    "title": "Show the risks and costs of a covert visit or prison escape",
+    "steps": [
+      "Prepare a closed port with equal detection factors across merchant, fisherman and envoy, an inventory with three tons of free capacity and 200 pesos. Compare day and night with no payment and both payment tiers.",
+      "Enter successfully under merchant cover and try buying supplies with and without disguise, including a case where the hold is full.",
+      "Trigger harbour arrest in a wounded and an unwounded state, then compare immediate and delayed escape. Separately reach prison after ship loss with zero and two lockpick tiers."
+    ],
+    "criteria": {
+      "1": "For the three guises show both watch costs and outcomes before commitment, including that night helps merchants and fishermen but is riskier for an envoy in the same conditions. Verify the 50 and 120 peso payments, 9 and 19 exposure-point reductions and disguise effect without double-charging.",
+      "2": "Under merchant cover, verify premium and disguise discount, purchases one ton at a time up to three tons, and a clear stock or hold-space stop. Update inventory and funds on each successful purchase.",
+      "3": "Compare day, night, wound and envoy penalties and one six-hour delay from otherwise identical harbour arrests. Verify the displayed chance caps at 5 and 95 percent, a successful escape reunites crew and a failed attempt wounds and closes the retry route.",
+      "4": "From ship-loss prison compare successive escape attempts, difficulty and lockpick tiers. Verify the change in odds, reduced wait per attempt, the 95 percent chance and 240-day confinement boundaries, and a successful return to campaign play."
+    }
+  },
+  "255": {
+    "title": "Evaluate timed dance practice with varied steps and fair scoring",
+    "steps": [
+      "Use a contact at their home port and compare eligible and kidnapped states. Prepare an easy and a higher difficulty fixture with a repeatable cue order.",
+      "Play a rehearsal through each direction attempted in time and late, and compare a clean run with one missed response near the end.",
+      "Replay at low and high scores with help enabled, then compare poor, passing and perfect performance in the results and correspondence."
+    ],
+    "criteria": {
+      "1": "Verify eligibility and reward boundaries with zero, one, two and three correct cues if the conversation is kept. Rehearsal remains voluntary, costs six hours in the current model and does not change a relationship. If graduated rewards are adopted, state and test each new threshold and its exact result.",
+      "2": "If rhythm is adopted, use original cues and exercise three- and four-beat patterns at the selected difficulties. Verify displayed cue and input boundary agree with playback and the cue remains usable with audio muted.",
+      "3": "Test forward, back, lateral and turning cues in any timed format chosen. A directional mistake produces distinguishable feedback, and repeating the same fixed seed and changing it demonstrate reproducible and varied cue sequences respectively.",
+      "4": "Verify first-play help and its later availability, including a muted or low-visibility presentation. If flourish timing is added, distinguish a near-boundary correct move from a normal correct move and a miss, at easy and high difficulty.",
+      "5": "Compare a streak of correct moves with isolated successes and one late mistake. Show the scoring effect at the step it happens and verify the final tally matches the selected streak, miss and difficulty rules."
+    }
+  },
+  "256": {
+    "title": "Show a rehearsal's opening, performance, and result",
+    "steps": [
+      "Open rehearsal from an eligible contact at their home port in an initial visit and a repeat visit.",
+      "Run deliberately poor, passing and perfect performances from the same starting state and observe any in-progress feedback.",
+      "Continue through each outcome to the contact view and confirm the same calculated tally and awarded report appear there."
+    ],
+    "criteria": {
+      "1": "The opening names the correct contact and gives a clear start to the first cue. If an animated greeting is approved, verify first and repeat visits can both reach the first action and play only one greeting.",
+      "2": "The ending distinguishes poor, passing and perfect performances with presentation tied to the agreed score bands. Verify it leads to the right written result and next contact action with sound muted.",
+      "3": "Show in-progress performance feedback in the chosen rehearsal format. After a streak and a missed response the captain can identify the current standing, and any visual indicator agrees with the final tally."
+    }
+  },
+  "257": {
+    "title": "Let bounty hunters trace, capture, and settle a fugitive case",
+    "steps": [
+      "Accept a bounty at its issuing port and prepare a hiding-town fixture with three named witnesses, one paid witness and four exits. Use fixed outcomes to make the suspect's actual exit and refuge reproducible.",
+      "Hear all accounts and stake out different pairs of exits using four spare hands. Repeat with a wrong witness or missed exit, and pursue the fleeing sloop.",
+      "On separate copies of the captured state, return to the issuer, release the captive and recruit them with an open and then a filled officer roster."
+    ],
+    "criteria": {
+      "1": "Give the player enough distinct information to compare all three accounts and assign four spare hands to two different exits. Confirm one repeatable success with an unpaid witness and the actual exit covered, and one failure for each of wrong testimony and uncovered exit.",
+      "2": "From the failed stakeout verify the fleeing sloop can be pursued and captured before refuge, and arrival at refuge ends that pursuit cleanly. Show the next available lead or case state in both outcomes.",
+      "3": "Returning the captive to the issuing port credits the stated bounty to the company chest once. Verify travel and visiting another port before delivery leave the reward pending.",
+      "4": "Compare release and recruitment with delivery before committing. Verify release adds 3 Word and one merchant credit capped at 8 tons or 12 for a moved case, also limited by stock and space. Verify recruitment requires a vacant officer place, fills the stated role and resolves the case once."
+    }
+  }
+}

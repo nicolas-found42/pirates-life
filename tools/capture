@@ -39,6 +39,14 @@ def main(args):
             game.remove("--movie")
             game.append("--movie-fps=30")
             movie = ["--write-movie", f"{prefix}.avi", "--fixed-fps", "30"]
+        elif any(arg.startswith("--observe-ui=") for arg in game):
+            # DevCapture schedules keys and stills by frame number. Advance
+            # physics at the same rate even when the renderer is under load.
+            fps = next((arg.split("=", 1)[1] for arg in game if arg.startswith("--movie-fps=")), None)
+            if fps is not None:
+                if not fps.isdecimal() or int(fps) < 1:
+                    sys.exit("Expected a positive capture frame rate.")
+                movie = ["--fixed-fps", fps]
     else:
         sys.exit(__doc__)
 
