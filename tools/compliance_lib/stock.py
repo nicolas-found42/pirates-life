@@ -18,14 +18,15 @@ from uuid import uuid4
 
 FIXTURE = "west-a.pirates_savegame"
 FIXTURE_SHA256 = "5a1682a470a27f02a50036a6fdbb8772854ffa88b307f32d79b3e946ffc125e1"
-VIEWPORT = (3024, 1964)
+# The report inset loses its title and some dialogue choices at widescreen ratios.
+VIEWPORT = (1600, 1200)
 PNG = b"\x89PNG\r\n\x1a\n"
-PROFILE = """[User Settings]
+PROFILE = f"""[User Settings]
 SkipIntro = 1
 SkipMovie = 1
 FullScreen = 1
-WindowWidth = 3024
-WindowHeight = 1964
+WindowWidth = {VIEWPORT[0]}
+WindowHeight = {VIEWPORT[1]}
 MasterVolume = 0.000000
 MusicVolume = 0.000000
 DanceVolume = 0.000000
@@ -51,7 +52,7 @@ def normalized(text: str) -> str:
 
 
 def parse_save(data: bytes) -> dict:
-    """Read the known GOG header, calendar and flagship coordinates."""
+    """Read the Incognito GOG checkpoint, including the active journal and fleet destination."""
     def word(offset):
         if not 0 <= offset <= len(data) - 4:
             raise ValueError("Truncated GOG checkpoint")
@@ -64,14 +65,39 @@ def parse_save(data: bytes) -> dict:
     if len(description) != 4 or description[:2] != ["Incognito", "(Journeyman)"]:
         raise ValueError("Checkpoint is not the pinned Incognito/Journeyman scenario")
     pos = end + 20
+    cities = []
     for _ in range(128):
         size = word(pos)
-        if size > 1024:
+        if size > 1024 or pos + 12 + size > len(data):
             raise ValueError("Invalid GOG port record size")
+        cities.append(data[pos + 4:pos + 4 + size].decode("latin1"))
         pos += 12 + size
-    x, y, _, speed = struct.unpack_from("<iiIi", data, pos + 12 + 0xd8 + 12)
+
+    # Build 30927 serializer 0x4014a0. The 1,000 journal slots precede
+    # the cursor and fleet destination. Bytes in unused rows are not news.
+    ships = pos + 12 + 0xd8
+    journal = ships + 0x45c00 + 0x1000 + 0x4a00
+    cursor = journal + 28000 + 0x200 + 0x100 + 4 + 0x800 + 0xc0
+    destination = word(cursor + 4 + 0x4218c + 0x210c6 + 0x520 + 0x210c6 + 0xc00)
+    count = word(cursor)
+    if count > 999 or (destination != 0xffffffff and destination >= len(cities)):
+        raise ValueError("Invalid GOG journal cursor or fleet destination")
+    reports = []
+    for index in range(count):
+        row = journal + index * 28
+        raw = data[row]
+        if (raw & 0x7f) not in (0x40, 0x41):
+            continue
+        city = word(row + 4)
+        if city >= len(cities):
+            raise ValueError("Invalid GOG silver report city")
+        reports.append({"index": index, "rawType": hex(raw), "cityId": city,
+                        "city": cities[city], "ticks": word(row + 16)})
+    x, y, _, speed = struct.unpack_from("<iiIi", data, ships + 12)
     return {"captain": description[0], "difficulty": description[1].strip("()"),
             "location": description[2], "date": description[3], "ticks": word(pos + 4),
+            "journalCount": count, "silverReports": reports,
+            "fleetDestination": None if destination == 0xffffffff else cities[destination],
             "position": [x / 1e6, y / 1e6], "rawSpeed": speed, "sha256": digest(data)}
 
 
@@ -167,7 +193,7 @@ class Replay:
         )
         with (self.evidence / "wine.log").open("wb") as log:
             self.game = subprocess.Popen(
-                [str(self.engine / "bin" / "wine"), "explorer", "/desktop=PiratesStock,3024x1964", "cmd", "/c",
+                [str(self.engine / "bin" / "wine"), "explorer", f"/desktop=PiratesStock,{VIEWPORT[0]}x{VIEWPORT[1]}", "cmd", "/c",
                  r"T:\start.bat"], env=self.game_env, cwd=self.scratch, stdin=subprocess.DEVNULL,
                 stdout=log, stderr=subprocess.STDOUT,
             )
@@ -204,9 +230,9 @@ class Replay:
 
     def input(self, command):
         status = self.send("status")
-        if not re.search(r"hwnd=0*[1-9a-f]", status, re.I) or not all(
-            text in status for text in ("w=3024", "h=1964", "Pirates!")
-        ):
+        size = re.search(r"\bw=(\d+) h=(\d+)\b", status)
+        if (not re.search(r"hwnd=0*[1-9a-f]", status, re.IGNORECASE) or "Pirates!" not in status
+                or not size or tuple(map(int, size.groups())) != VIEWPORT):
             raise RuntimeError("Input refused because the isolated Windows game window was not identified")
         if not self.send(command).startswith("ok "):
             raise RuntimeError("Isolated Wine rejected input")

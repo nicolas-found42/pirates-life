@@ -122,6 +122,84 @@ def amnesty(root: Path, output: Path, fixtures: Path):
         )
 
 
+def silver_convoy(root: Path, output: Path, fixtures: Path):
+    ask = "Ask which way the silver fleet sailed"
+    plot = "Plot for Havana"
+    date = "Reported 4 Apr 1691"
+    leg = "Reported from Santiago de Cuba · next stop Havana"
+    report = "Silver convoy report"
+    chronicle = "focus.Caribbean%20chronicle@.6,Enter@.9"
+    keys = (
+        f"{chronicle},Escape@1.7,focus.Tavern@2,Enter@2.3,"
+        "focus.Ask%20which%20way%20the%20silver%20fleet%20sailed@2.8,Enter@3.5,"
+        "focus.Plot%20for%20Havana@4.25,Enter@5,Enter@5.8,"
+        "Escape@6.4,Escape@6.9,Escape@7.4,focus.Make%20sail@7.8,Enter@8.15,Tab@9.2"
+    )
+    before, tavern, fresh, chart, course_set, afloat, target = capture(
+        root, output, fixtures, "silver-convoy", "convoy", keys, (1.5, 3.2, 4.6, 5.55, 6.1, 9.0, 10.5)
+    )
+
+    def available(frame, prefix):
+        return any(button["text"].startswith(prefix) and button["enabled"] and button["inView"]
+                   for button in frame["buttons"])
+
+    def visible_labels(frame):
+        return [label["text"] for label in frame["labels"] if label["inView"]]
+
+    yield observation(
+        "WLD-050.ui.sea-convoy.unasked",
+        {"chronicle_open": label_present(before, "Caribbean chronicle"),
+         "recorded_report": any(button["text"].startswith(report) for button in before["buttons"]),
+         "tavern_question": available(tavern, ask)},
+        {"chronicle_open": True, "recorded_report": False, "tavern_question": True},
+        "Seed 7 docked at Santiago de Cuba on 4 April 1691. Open the chronicle before asking and check the tavern offer.",
+    )
+    yield observation(
+        "WLD-050.ui.sea-convoy.report",
+        {"report_open": label_present(fresh, report),
+         "dated_today": label_present(fresh, f"{date} · today"),
+         "source": label_present(fresh, "Shipping news at Santiago de Cuba"),
+         "route": label_present(fresh, leg),
+         "three_ships": label_present(fresh, "3 ships reported on this passage."),
+         "last_position": any(text.startswith("Last confirmed · ") and text.endswith(" off Santiago de Cuba")
+                              for text in visible_labels(fresh)),
+         "plot_available": available(fresh, plot)},
+        {"report_open": True, "dated_today": True, "source": True, "route": True,
+         "three_ships": True, "last_position": True, "plot_available": True},
+        "Enter activates the tavern question and opens the dated report for the live coastal convoy.",
+    )
+    yield observation(
+        "WLD-050.ui.sea-convoy.pursuit",
+        {"chart_open": label_present(chart, "Chart"),
+         "havana_available": available(chart, "Havana\n"),
+         "chart_closes_after_course": label_present(course_set, report),
+         "selected_course": any("\nTo Havana: " in text for text in visible_labels(afloat)),
+         "convoy_contact": any("silver convoy escort" in text and "Santiago de Cuba → Havana" in text
+                               for text in visible_labels(target))},
+        {"chart_open": True, "havana_available": True, "chart_closes_after_course": True,
+         "selected_course": True, "convoy_contact": True},
+        "From the report, open the chart and accept the focused destination with Enter. Make sail and use Tab to identify a convoy escort on the named leg.",
+    )
+
+    aged_keys = (f"{chronicle},focus.Silver%20convoy%20report@1.5,Enter@2,"
+                 "focus.Plot%20for%20Havana@2.6,Enter@3.1")
+    saved, aged, aged_chart = capture(
+        root, output, fixtures, "silver-convoy-aged", "convoy-stale", aged_keys, (1.9, 2.9, 3.75)
+    )
+    old_date = f"{date} · 8 days ago · stale"
+    yield observation(
+        "WLD-050.ui.aged-convoy.report",
+        {"chronicle_report": available(saved, f"{report}\n{old_date}"),
+         "original_date_and_stale_mark": label_present(aged, old_date),
+         "witness_leg": label_present(aged, leg),
+         "plot_available": available(aged, plot),
+         "havana_still_available": label_present(aged_chart, "Chart") and available(aged_chart, "Havana\n")},
+        {"chronicle_report": True, "original_date_and_stale_mark": True, "witness_leg": True,
+         "plot_available": True, "havana_still_available": True},
+        "Reload a Santiago career eight days after asking. The report still plots the recorded destination and explicitly marks the sighting stale.",
+    )
+
+
 def journal_and_controls(root: Path, output: Path, fixtures: Path):
     # Each Down goes through the game's focus links and scrolls the actual log rows.
     downs = ",".join(f"Down@{2.1 + index * 0.17:.2f}" for index in range(80))
@@ -160,3 +238,4 @@ def observe(root: Path, output: Path):
                str(root / "game" / "data"), str(fixtures)], rendered / "fixtures.log")
     yield from amnesty(root, rendered, fixtures)
     yield from journal_and_controls(root, rendered, fixtures)
+    yield from silver_convoy(root, rendered, fixtures)

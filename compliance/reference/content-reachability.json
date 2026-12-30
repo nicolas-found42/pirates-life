@@ -3,11 +3,11 @@
   "records": [
     {
       "id": "WLD-050",
-      "status": "unresolved",
-      "edition": "Supplied mapped PC listing and image",
-      "observed": "The journal and report formatters handle event 0x41 and both use its city index. Searching literal calls to the normal 0043a970 writer found no direct 0x41 entry. Positive control: the tavern conversation has a direct 0x40 treasure-fleet writer at listing line 406548. A computed writer, imported record or other producer remains possible.",
-      "references": ["0043b8e0 at listing lines 5158–5164", "0043aa10 at listing lines 412688–412692", "0043a970 at listing lines 326268–326310", "listing line 406548"],
-      "nextTest": "Trace calculated and imported event types into the writer and formatter. In an isolated profile test a timed tavern visit with a known 0x40 convoy as the positive control. Record a trace of any 0x41 write and its city field before interpreting the report as a target."
+      "status": "bounded_inconclusive",
+      "edition": "English GOG Windows 1.0.2.0 (30927), supplied mapped image and listing",
+      "observed": "Both train formatters read an existing city. None of the 64 direct journal calls supplies 0x41 or 0xc1. In two visits from the same 18 April 1660 approach to Puerto Cabello, only asking the barmaid added a Treasure Fleet report for Rio de la Hacha (0x40, city 30, tick 23019). Neither branch yielded an independent train target.",
+      "references": ["0043b8e0 at listing lines 5158–5164", "0043aa10 at listing lines 412688–412692", "0043a970 at listing lines 326268–326310", "listing line 406548", "docs/research/silver-train.md"],
+      "nextTest": "Trace fresh journal writes during another February launch and each destination change. Verify the 0x40 control, compare the active rows for alternate writes and follow any new 0x41 or 0xc1 city across a date change before inferring a separate target."
     },
     {
       "id": "SYT-027",

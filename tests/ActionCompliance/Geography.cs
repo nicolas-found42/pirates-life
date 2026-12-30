@@ -139,6 +139,7 @@ internal static partial class Program
         Enter(near, "puertoEspana");
         var far = near.AskAboutSilverConvoy().Done;
         Enter(near, "santiago");
+        var withoutNews = Career.Load(near.Rules, near.Save(), "Santiago without shipping news");
         var dates = near.State.SilverConvoy!.DepartAt.ToArray();
         var offered = near.AskAboutSilverConvoy().Done;
         var lead = near.SilverConvoyLead;
@@ -146,6 +147,7 @@ internal static partial class Program
             !string.IsNullOrWhiteSpace(lead.Source), true, "Ask far from and close to the same gathering convoy.");
         WorldMeasure(48, "convoy.reading-lead-delays-departure", !dates.SequenceEqual(near.State.SilverConvoy.DepartAt), false,
             "Compare scheduled departures immediately before and after asking for a verified lead. The PC delay applies to a qualifying dock timer.", true);
+        CheckSilverReport(withoutNews, near);
 
         var (wrecked, transports, _) = AssembleFleet(1715, ["havana", "havana", "havana"]);
         JumpTo(wrecked, new DateOnly(1715, 7, 23));
@@ -161,6 +163,32 @@ internal static partial class Program
         JumpTo(wrecked, new DateOnly(1716, 7, 26));
         WorldMeasure(70, "convoy.wreck-silver-from-surviving-transports", new[] { opening, aged, wrecked.TreasureValue(wreck) },
             new[] { 6000, 5500, 0 }, "Trigger the historical wreck after one transport is lost, then check monthly salvage decay and final expiry.");
+    }
+
+    private static void CheckSilverReport(Career withoutNews, Career informed)
+    {
+        // Compare two saves from the same visit, then advance both fleets by one day.
+        var withNews = Career.Load(informed.Rules, informed.Save(), "Santiago with shipping news");
+        var lead = withNews.SilverConvoyLead;
+        var convoy = withNews.State.SilverConvoy!;
+        var ships = withNews.State.Vessels.Where(v => convoy.Includes(v.Id)).ToArray();
+        WorldMeasure(50, "convoy.dated-sea-report", withoutNews.SilverConvoyLead is null &&
+            lead is { From: "santiago", To: "havana", Ships: 3, Changed: false } &&
+            lead == informed.SilverConvoyLead && lead.Observed == withoutNews.Date &&
+            lead.Source == $"Shipping news at {withNews.PlaceName("santiago")}" &&
+            ships.Length == lead.Ships && ships.Any(v => v.Name == lead.Vessel && v.Position == lead.SeenAt) &&
+            withNews.Log.Skip(withoutNews.Log.Count).Count(line => line.Kind == LogKind.Sea &&
+                line.Text.Contains(lead.Source) && line.Text.Contains(withNews.PlaceName(lead.To))) == 1,
+            true, "Reload a Santiago visit with and without asking. The dated journal lead must identify a ship in the assembled convoy. No PC train trigger is assumed.");
+
+        withoutNews.Pass(1);
+        withNews.Pass(1);
+        var control = withoutNews.State.SilverConvoy!;
+        WorldMeasure(50, "convoy.report-follows-existing-ships", lead is not null &&
+            withNews.SilverConvoyLead == lead && convoy.Leg == SilverConvoyLeg.Coasting &&
+            ships.All(v => !v.Lying && v.To == lead.To && control.Includes(v.Id) &&
+                withoutNews.State.Vessels.Any(other => other.Id == v.Id && other.To == v.To && other.Position == v.Position)),
+            true, "The named convoy sails for the reported port on both branches. Asking must not change its course or movement.");
     }
 
     private static void ArriveDispatch(Career c, Vessel ship)

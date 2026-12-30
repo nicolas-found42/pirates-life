@@ -12,6 +12,7 @@ Use Python 3.10 or later, Git and the .NET 10 SDK in [global.json](../global.jso
 | `tools/compliance replay NAV-002.data.sloop.guns` | Print the observed value, PC expectation, design and source for one assertion |
 | `tools/compliance check --area naval` | Exercise an area, including any associated rendered or long cases |
 | `tools/compliance check --issue 158` | Exercise San Timon in a real Godot session |
+| `tools/compliance check --issue 159` | Test a dated convoy lead, its chart course and an eight-day-old report. See the [separate PC investigation](../docs/research/silver-train.md) |
 | `tools/compliance check --rendered` | Exercise the live game on macOS or Linux with muted audio and private saves |
 | `tools/compliance check --nightly` | Run portable checks and five bot careers through retirement |
 | `tools/compliance check --all` | Run portable, long and rendered probes |
@@ -32,7 +33,7 @@ Use `--fast` with a selector to restrict it to portable probes. A selector with 
 
 On macOS, the game renders every frame with the embedded Metal driver. On Linux, set `GODOT` to the Godot 4.8 .NET executable. The [hosted workflow](../.github/workflows/compliance.yml) pins the editor download and lists the Ubuntu dependencies. Each Linux capture starts a private Xvfb display and verifies that Mesa llvmpipe rendered the frames using OpenGL. A missing driver, empty frame or engine error fails the run.
 
-The Linux runner advances all gameplay ticks and input events at the same fixed 30 Hz as the Mac. To bound CPU cost it draws only the requested stills. Both paths run the same 39 checks on the live UI and retain 60 screenshots and 20 traces. Use a Mac for Metal appearance, motion or frame-rate checks. The Linux job verifies UI behavior and cannot establish those properties.
+The Linux runner advances all gameplay ticks and input events at the same fixed 30 Hz as the Mac. To bound CPU cost it draws only the requested stills. Both paths run the same [UI checks](locks/rendered.json) and retain screenshots and [scene traces](../tools/compliance_lib/footage.py). Use a Mac for Metal appearance, motion or frame-rate checks. The Linux job verifies UI behavior and cannot establish those properties.
 
 ## Reading results
 

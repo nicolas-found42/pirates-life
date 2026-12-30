@@ -1,5 +1,5 @@
 {
-  "assertions": "b46702c8bf9b15d4ee2aed58bcf16da93becf33825a3628bc57cdc959ecae6e1",
+  "assertions": "0896fd3a0f043de39e595f899985aa0b05a6f9b3ffa28acc71a5f9966b20a575",
   "differences": {
     "SYT-028.content.rendered-log-count": 80
   },
@@ -34,6 +34,10 @@
     "SYT-028.content.rendered-log-range",
     "SYT-028.ui.journal-window",
     "SYT-033.ui.f11-quest-log",
+    "WLD-050.ui.aged-convoy.report",
+    "WLD-050.ui.sea-convoy.pursuit",
+    "WLD-050.ui.sea-convoy.report",
+    "WLD-050.ui.sea-convoy.unasked",
     "WLD-088.scene.storm-wind-and-reef",
     "WLD-101.ui.clear.dispatch",
     "WLD-101.ui.clear.menu",

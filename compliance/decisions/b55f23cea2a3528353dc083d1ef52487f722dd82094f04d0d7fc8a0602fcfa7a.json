@@ -1,0 +1,6 @@
+{
+  "issue": 159,
+  "files": ["actions.json", "fixtures.json", "rendered.json"],
+  "reason": "Give WLD-050 its first measurements. The two simulation and four UI checks protect the actionable sea convoy while leaving PC train reachability unknown. Remove only this ID from the unmeasured list. No exception changes.",
+  "evidence": "See docs/research/silver-train.md. In GOG 30927 a paired Puerto Cabello visit yielded a dated 0x40 row only after asking. The six current-game controls passed. Omitting the reported position and discarding the plotted course in isolated copies independently failed the corresponding checks."
+}
