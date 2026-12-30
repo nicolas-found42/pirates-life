@@ -88,6 +88,100 @@ public sealed partial class Career
         _ => ship.Hunting ? "hunting" : ship.Trade == Trade.Pirate ? "raiding" : ship.Trade == Trade.Warship ? "patrol" : "merchant",
     };
 
+    public static string WealthTier(double wealth) => wealth switch
+    {
+        >= 5000 => "wealthy",
+        >= 3000 => "prosperous",
+        >= 1800 => "modest",
+        _ => "poor",
+    };
+
+    /// <summary>Nation, settlement kind and wealth tier readable when approaching a harbour.</summary>
+    public string DescribeHarbour(string port, bool figures = false)
+    {
+        var town = Town(port);
+        var state = State.Ports[port];
+        var kind = town.Haven ? "Pirate haven" : town.Independent ? $"{Adjective(town.Nation)} town" : $"{Adjective(town.Nation)} port";
+        var wealth = WealthTier(state.Wealth);
+        return figures ? $"{kind} · {wealth} ({state.Wealth:N0} pesos)" : $"{kind} · {wealth}";
+    }
+
+    /// <summary>Nation, kind and prosperity readable when approaching a minor settlement.</summary>
+    public string DescribeSettlement(Settlement settlement) => settlement.Kind switch
+    {
+        SettlementKind.Mission => $"{Adjective(settlement.Nation)} mission · {settlement.Leader}",
+        SettlementKind.European => $"{Adjective(settlement.Nation)} settlement ({settlement.Prosperity.ToString().ToLowerInvariant()}) · {settlement.Leader}",
+        SettlementKind.Village => $"{Adjective(settlement.Nation)} village · {settlement.Leader}",
+        SettlementKind.Haven => $"Pirate haven · {settlement.Leader}",
+        _ => settlement.Leader,
+    };
+
+    /// <summary>True when a sailing vessel is returning from a foreign port or heading abroad.</summary>
+    public bool IsHomeward(Vessel vessel)
+    {
+        if (!IsPort(vessel.To)) return true;
+        if (!IsPort(vessel.From)) return false;
+        var fromHome = vessel.Nation == Nation.Pirates ? Town(vessel.From).Haven : RulerOf(vessel.From) == vessel.Nation;
+        return !fromHome;
+    }
+
+    /// <summary>Knowable elapsed voyage time on the current leg, switching from days to whole weeks at 14 days.</summary>
+    public string? ElapsedVoyage(Vessel vessel)
+    {
+        if (vessel.Lying || vessel.SailedOn is not { } departed) return null;
+        var days = Math.Max(0, (int)Math.Floor(Day - departed));
+        if (days < 1) return "under a day out";
+        if (days == 1) return "1 day out";
+        if (days < 14) return $"{days} days out";
+        var weeks = days / 7;
+        return $"{weeks} {(weeks == 1 ? "week" : "weeks")} out";
+    }
+
+    /// <summary>Close-range route hail combining direction, endpoints and elapsed time when knowable.</summary>
+    public string ContactRouteSummary(Vessel vessel) =>
+        $"{(IsHomeward(vessel) ? "Homeward" : "Outbound")} · {PlaceName(vessel.From)} → {PlaceName(vessel.To)}"
+        + (ElapsedVoyage(vessel) is { } elapsed ? $" · {elapsed}" : "");
+
+    /// <summary>Visual hull-trim cue for a passing merchant: heavy cargo rides low, an empty hold rides light.</summary>
+    public string? CargoLoadCue(Vessel vessel, Ship ship) => vessel.Trade != Trade.Merchant ? null
+        : vessel.Laden > ship.Class.Hold * 0.5 ? "low in the water"
+        : vessel.Laden < 0.5 ? "riding light"
+        : null;
+
+    /// <summary>Pre-battle stand-off warning within 250 m × clearness. Distinct from committed gunfire.</summary>
+    public string? PreBattleWarning(Vessel vessel, Ship ship)
+    {
+        if (World.Engagement is not null || ship.Fate != Fate.Afloat || vessel.Nation == Nation.Pirates || Fooled(vessel)) return null;
+        if (vessel.Id == State.Consort?.Vessel || Concerning(vessel) is { Kind: Errand.Escort }) return null;
+        if ((ship.Position - Player.Position).Length >= 250 * World.Clearness) return null;
+        if (!State.Standing.TryGetValue(vessel.Nation, out var standing) || standing > -15) return null;
+        if (vessel.Trade == Trade.Merchant && vessel.Laden < 0.5 && ship.Morale < 3)
+            return "Hails you to stand off — claims an empty hold.";
+        if (ship.Guns > 0 && ship.Morale < 3)
+            return "Runs out her guns as a warning to stand clear.";
+        return Hostile(vessel.Nation) ? "Hostile colours — keep clear or commit to battle." : null;
+    }
+
+    /// <summary>True when the selected ship can be pursued into an engagement without firing.</summary>
+    public bool CanPursueTarget(Ship? target) =>
+        AtSea && World.Engagement is null && target is { Fate: Fate.Afloat } && VesselOf(target) is not null
+        && (target.Position - Player.Position).Length <= World.Tuning.Engagement.CommitRange * World.Clearness;
+
+    public string? PursuitHint(Ship? target) =>
+        target is not null && CanPursueTarget(target) && VesselOf(target) is { } vessel
+            ? $"{(Concerning(vessel) is { Kind: Errand.Escort } ? "Turn on" : "Go after")} the {vessel.Name}"
+            : null;
+
+    /// <summary>True when the flagship can fire on the current target or within an active engagement.</summary>
+    public bool CanOpenFireOn(Ship? target)
+    {
+        if (!AtSea || Player.Guns == 0 || World.Firing(Player) || Player.Broadside == 0) return false;
+        if (World.Engagement is not null) return true;
+        if (target is not { Fate: Fate.Afloat } || VesselOf(target) is null) return false;
+        var reach = Math.Min(Player.OpeningRange(World.Tuning.Engagement), Player.ShotRange(World.Tuning.Gunnery, Player.Shot));
+        return (target.Position - Player.Position).Length < reach;
+    }
+
     private void SealOrders(Vessel vessel)
     {
         if (vessel.Dispatch is not null || vessel.Hunting || vessel.Prey is not null || !IsPort(vessel.To) || vessel.Trade == Trade.Pirate) return;

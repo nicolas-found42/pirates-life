@@ -366,6 +366,7 @@ public sealed partial class Career
         vessel.Way = [];
         vessel.Along = 0;
         vessel.Lying = true;
+        vessel.SailedOn = null;
         vessel.SailsOn = Day + 35;
         k.ShoreUntil = vessel.SailsOn;
         k.FromPort = current;

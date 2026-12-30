@@ -127,7 +127,9 @@ public sealed partial class Career
         if (foe is null) return;
         var defender = foe.IsBattery && Bombarding is { } port ? RulerOf(port) : VesselOf(foe)?.Nation;
         if (defender is not { } enemy) return;
-        foreach (var vessel in near.Values)
+        var convoy = VesselOf(foe) is { } targetVessel && IsSilverConvoyShip(targetVessel);
+        IEnumerable<Vessel> candidates = convoy ? near.Values.OrderBy(v => IsSilverConvoyShip(v) ? 0 : 1) : near.Values;
+        foreach (var vessel in candidates)
         {
             var ship = World.Find(vessel.Ship)!;
             var gap = (ship.Position - Player.Position).Length;
@@ -363,7 +365,8 @@ public sealed partial class Career
         var role = vessel.Dispatch is { Purpose: not Consignment.None } || IsSilverConvoyShip(vessel)
             ? $" ({Purpose(vessel)})"
             : "";
-        Note(LogKind.Battle, $"You have taken the {vessel.Name}{role} off {place}: {gold:0} pesos and {vessel.Laden:0} tons of cargo.");
+        Note(LogKind.Battle, $"You have taken the {vessel.Name}{role} off {place}: {gold:0} pesos and {vessel.Laden:0} tons of cargo."
+            + (kept > 0 ? $" {kept:0} pesos remain aboard under terms." : ""));
         Offend(vessel, Rules.Data.Standing.Capture, $"You took the {vessel.Name} off {place}", stale: vessel.Spared);
         RescueFromMendoza(vessel, byPlayer: true);
         if (Concerning(vessel) is { Kind: Errand.Escort } promise) Fail(promise, $"You took the {vessel.Name} yourself", 3);

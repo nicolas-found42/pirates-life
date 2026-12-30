@@ -285,7 +285,7 @@ public sealed partial class Career
         var traffic = Rules.Data.Traffic;
         var seen = AtSea && (vessel.Position - Player.Position).Length < Sight;
         var launchPort = vessel.From;
-        (vessel.From, vessel.Lying, vessel.Way, vessel.Along) = (vessel.To, true, [], 0);
+        (vessel.From, vessel.Lying, vessel.Way, vessel.Along, vessel.SailedOn) = (vessel.To, true, [], 0, null);
         (vessel.Harried, vessel.Spared) = (false, false);
         if (vessel.MinorHavenCall is { } minorMark)
         {
@@ -409,6 +409,7 @@ public sealed partial class Career
             vessel.Way = Rules.Chart.RouteFrom(vessel.Position, vessel.To);
             vessel.Along = 0;
             vessel.Lying = false;
+            vessel.SailedOn = Day;
             return;
         }
         vessel.Dispatch = orders ?? vessel.Dispatch;
@@ -431,13 +432,13 @@ public sealed partial class Career
         if (VoyageEnd(vessel) != vessel.To)
         {
             vessel.Way = Rules.Chart.RouteFrom(vessel.Position, VoyageEnd(vessel));
-            (vessel.Along, vessel.Position, vessel.Lying) = (0, vessel.Way[0], false);
+            (vessel.Along, vessel.Position, vessel.Lying, vessel.SailedOn) = (0, vessel.Way[0], false, Day);
             return;
         }
         var start = Rules.Chart.Places[vessel.From];
         vessel.Way = (Rules.Chart.Places[vessel.To] - start).Length < 3000 ? [.. Rules.Chart.Route(vessel.From, vessel.To)] :
             [.. Plot(vessel.From, start, vessel.To, Rules.Ships[vessel.Kind], vessel.Sails, local: false).Way];
-        (vessel.Along, vessel.Position, vessel.Lying) = (0, vessel.Way[0], false);
+        (vessel.Along, vessel.Position, vessel.Lying, vessel.SailedOn) = (0, vessel.Way[0], false, Day);
     }
 
     /// <summary>Warships and pirates go between their own ports and out to the passages, where the merchants come in.</summary>

@@ -16,6 +16,19 @@ public sealed partial class Prize
 
 public sealed partial class Career
 {
+    public const double TowTriggerRange = 70;
+    public const double BattleTowTriggerRange = 350;
+    public const double UsefulPrizeRange = 180;
+
+    /// <summary>Trailing prize that has fallen beyond useful range while sailing outside combat.</summary>
+    public Prize? StragglingPrize => !AtSea || World.Engagement is not null ? null : State.Prizes
+        .Where(p => p.Ship >= 0 && World.Find(p.Ship) is { Fate: Fate.Afloat } s && (s.Position - Player.Position).Length > UsefulPrizeRange)
+        .MaxBy(p => (World.Find(p.Ship)!.Position - Player.Position).Length);
+
+    public string? StragglerCue => StragglingPrize is { } prize && World.Find(prize.Ship) is { } ship
+        ? $"The {prize.Name} is lagging {(ship.Position - Player.Position).Length:0} m astern · slow down while she closes"
+        : null;
+
     public double PrizeCrew(Prize prize) =>
         (prize.Ship >= 0 ? World.Find(prize.Ship)?.Crew : null) ?? prize.Crew ?? Rules.Ships[prize.Kind].MinCrew;
 
@@ -192,7 +205,7 @@ public sealed partial class Career
             return;
         }
 
-        var lag = (station - follower.Position).Length - (World.Engagement is null ? 70 : 350);
+        var lag = (station - follower.Position).Length - (World.Engagement is null ? TowTriggerRange : BattleTowTriggerRange);
         if (lag > 0) follower.Tow(station, lag * World.TickSeconds * World.Flow);
     }
 

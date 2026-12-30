@@ -42,15 +42,23 @@ public sealed class Duel
     public const double ChaseLostBeyond = 400;
 
     private readonly long began;
+    private readonly Tuning rawTuning;
+    private readonly ShipClass mineClass, hersClass;
     private readonly BoardingTuning boardingTuning;
     private readonly ulong seed;
+    private readonly double? fixedMyCrew, fixedHerCrew, fixedMyMorale, fixedHerMorale;
     private long waited;
     private double? sailsGone, sheRan;
     private bool yielded;
 
     public Duel(Tuning tuning, ShipClass mine, ShipClass hers, Temperament temperament, BoardingTuning boarding, ulong seed)
+        : this(tuning, mine, hers, temperament, boarding, seed, null, null, null, null) { }
+
+    private Duel(Tuning tuning, ShipClass mine, ShipClass hers, Temperament temperament, BoardingTuning boarding, ulong seed,
+        double? myCrew, double? herCrew, double? myMorale, double? herMorale)
     {
-        (Temperament, boardingTuning, this.seed) = (temperament, boarding, seed);
+        (rawTuning, mineClass, hersClass, Temperament, boardingTuning, this.seed) = (tuning, mine, hers, temperament, boarding, seed);
+        (fixedMyCrew, fixedHerCrew, fixedMyMorale, fixedHerMorale) = (myCrew, herCrew, myMorale, herMorale);
 
         // A chase that has opened up this far is settled, so end it without a long empty sail.
         // There are no gusts in a battle either: the wind is the same for both.
@@ -70,14 +78,36 @@ public sealed class Duel
         // Merchants sail with anything from half their guns and men.
         double Aboard(double most) => most * random.Range(temperament.Manned, 1);
         hers = hers with { Crew = Math.Max(1, (int)Aboard(hers.Crew)), Guns = (int)Math.Ceiling(Aboard(hers.Guns) / 2) * 2 };
-        var her = World.AddShip(hers, Vec2.FromBearing(bearing, random.Range(160, 220)), World.Wind.From + random.Range(70, 290));
+        // The two setup ticks plus the first frame (up to 0.15 s) move the practice ships
+        // less than 2 m in total. Only adjust draws near the limits, keeping the same RNG sequence.
+        const double minRange = 160, maxRange = 220, openingTravel = 2;
+        var range = Math.Clamp(random.Range(minRange, maxRange), minRange + openingTravel, maxRange - openingTravel);
+        var her = World.AddShip(hers, Vec2.FromBearing(bearing, range), World.Wind.From + random.Range(70, 290));
         Mine.UnderWay(4.8);
         her.UnderWay(3.2);
         World.AddCaptain(her, Behaviour.Trader, temperament);
+        if (myCrew.HasValue) Mine.Fit(crew: myCrew.Value);
+        if (herCrew.HasValue) her.Fit(crew: herCrew.Value);
+        if (myMorale.HasValue) Mine.Morale = myMorale.Value;
+        if (herMorale.HasValue) her.Morale = herMorale.Value;
         World.Step(new Command.CutClock(true), new Command.Engage(her.Id, WithGunfire: false));
         World.Step(new Command.CutClock(false));
         began = World.Tick;
     }
+
+    /// <summary>Creates a reproducible practice exercise with optional explicit crews and morale.</summary>
+    public static Duel Practice(Tuning tuning, ShipClass mine, ShipClass hers, Temperament temperament, BoardingTuning boarding, ulong seed,
+        double? myCrew = null, double? herCrew = null, double? myMorale = null, double? herMorale = null) =>
+        new(tuning, mine, hers, temperament, boarding, seed, myCrew, herCrew, myMorale, herMorale);
+
+    public ulong Seed => seed;
+
+    /// <summary>Repeats this exact opening geometry, wind, speeds and specified crews for another attempt, optionally applying updated tuning/classes.</summary>
+    public Duel Restart(Tuning? tuning = null, ShipClass? mine = null, ShipClass? hers = null) =>
+        new(tuning ?? rawTuning, mine ?? mineClass, hers ?? hersClass, Temperament, boardingTuning, seed, fixedMyCrew, fixedHerCrew, fixedMyMorale, fixedHerMorale);
+
+    /// <summary>Starts a fresh randomized exercise using a new seed.</summary>
+    public Duel Next(ulong nextSeed) => new(rawTuning, mineClass, hersClass, Temperament, boardingTuning, nextSeed, fixedMyCrew, fixedHerCrew, fixedMyMorale, fixedHerMorale);
 
     /// <summary>What a battle changes in the ordinary numbers.</summary>
     public static Tuning ForBattle(Tuning tuning) => tuning with

@@ -17,6 +17,8 @@ public partial class ShipDuel : SeaStage
 
     private static readonly List<Fought> History = [];
     private static ulong seed = (ulong)Time.GetUnixTimeFromSystem();
+    private ulong currentSeed;
+    private string currentCaptain = "proud";
 
     /// <summary>Null means a captain picked at random, whose temper you find out afterwards.</summary>
     private static string? chosen;
@@ -65,13 +67,21 @@ public partial class ShipDuel : SeaStage
         Begin();
     }
 
-    private void Begin()
+    private void Begin(bool repeat = false)
     {
         shots.Clear();
         string[] merchants = ["cautious", "proud"];
-        var captain = chosen ?? merchants[new SimRandom(seed).NextULong() % (ulong)merchants.Length];
-        rival = captain == "hunter" ? "brigantine" : "merchantman";
-        duel = new Duel(Data, Classes["sloop"], Classes[rival], temperaments[captain], boardings.Tuning, seed++);
+        if (repeat && duel is not null)
+        {
+            duel = duel.Restart(Data, Classes["sloop"], Classes[rival]);
+        }
+        else
+        {
+            currentSeed = seed++;
+            currentCaptain = chosen ?? merchants[new SimRandom(currentSeed).NextULong() % (ulong)merchants.Length];
+            rival = currentCaptain == "hunter" ? "brigantine" : "merchantman";
+            duel = new Duel(Data, Classes["sloop"], Classes[rival], temperaments[currentCaptain], boardings.Tuning, currentSeed);
+        }
         Open(duel.World, ("sloop", "a8552f"), (rival, rival == "brigantine" ? "2f3440" : "6d4a7a"));
         (over, closed, newsLeft, known, calm) = (0, false, 0, chosen is not null, 0);
         deckPanel.Visible = false;
@@ -79,7 +89,9 @@ public partial class ShipDuel : SeaStage
         Rig.Framing = CameraRig.ToSeeBoth((float)(duel.Hers.Position - duel.Mine.Position).Length);
         Rig.Yaw = (float)(duel.Hers.Position - duel.Mine.Position).Bearing;
         Rig.Snap();
-        Tell(!known ? (Playtest.Running ? $"Fight {Playtest.Counted("fights") + 1}. Who commands her?" : "A merchantman. Who commands her?") : $"A {rival} under a {duel.Temperament.Name.ToLowerInvariant()} captain", 1);
+        Tell(repeat ? $"Repeating the same setup against a {duel.Temperament.Name.ToLowerInvariant()} captain"
+            : !known ? (Playtest.Running ? $"Fight {Playtest.Counted("fights") + 1}. Who commands her?" : "A merchantman. Who commands her?")
+            : $"A {rival} under a {duel.Temperament.Name.ToLowerInvariant()} captain", 1);
     }
 
     protected override void Advance(Command[] commands) => duel.Step(commands);
@@ -92,6 +104,7 @@ public partial class ShipDuel : SeaStage
             if (Input.IsActionJustPressed("choice_1")) Close("dull");
             else if (Input.IsActionJustPressed("choice_2")) Close("fine");
             else if (Input.IsActionJustPressed("choice_3")) Close("fun");
+            else if (Input.IsActionJustPressed("again") && calm <= 0) Begin(repeat: true);
             if (Input.IsActionJustPressed("next_captain"))
             {
                 NextCaptain();
@@ -112,7 +125,7 @@ public partial class ShipDuel : SeaStage
             if (Controls.JustPressed($"shot_{shot.ToString().ToLowerInvariant()}")) Send(new Command.LoadShot(0, shot));
         if (Controls.JustPressed("fire") && duel.Report is null) Fire();
         if (Playtest.Running) return; // ten fights, each to its end, against whoever turns up
-        if (Input.IsActionJustPressed("again")) Begin();
+        if (Input.IsActionJustPressed("again")) Begin(repeat: true);
         if (!Input.IsActionJustPressed("next_captain")) return;
         NextCaptain();
         Begin();
@@ -229,7 +242,7 @@ public partial class ShipDuel : SeaStage
         mine.Show("Your sloop", Player);
         hers.Show(!known ? duel.Hers.Class.Name : $"{duel.Hers.Class.Name}, {duel.Temperament.Name.ToLowerInvariant()} captain", duel.Hers);
         var lasted = (int)(duel.Report?.Seconds ?? duel.Seconds);
-        state.Text = $"{lasted / 60}:{lasted % 60:00}\n{gap.Length:0} m\n{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}";
+        state.Text = $"{lasted / 60}:{lasted % 60:00}\n{gap.Length:0} m\nWind {CareerStage.Compass(World.Wind.From)} ×{World.Wind.Strength:0.#}\n{(Player.ChangingSail ? "Changing sail" : Player.Sail == Sail.Full ? "Full sail" : "Reduced sail")}";
         helpPanel.Visible = !Dials!.Visible;
 
         foreach (var shot in Enum.GetValues<Shot>())
@@ -318,8 +331,8 @@ public partial class ShipDuel : SeaStage
         var help = Hud.Panel(Control.LayoutPreset.TopLeft);
         helpPanel = help;
         help.Hint(
-            Keys + "\nT  tuning" + (Playtest.Running ? "" : "      Tab  change opponent      Enter  start again"),
-            Pad + "\n{View}  tuning" + (Playtest.Running ? "" : "      {L1}  change opponent      {R3}  start again"));
+            Keys + "\nT  tuning" + (Playtest.Running ? "" : "      Enter  retry same setup      Tab  new opponent & geometry"),
+            Pad + "\n{View}  tuning" + (Playtest.Running ? "" : "      {R3}  retry same setup      {L1}  new opponent & geometry"));
 
         var tuning = Dials = new TuningPanel();
         Hud.AddChild(tuning);
@@ -367,10 +380,13 @@ public partial class ShipDuel : SeaStage
         }
         else
         {
+            verdicts.Button("Retry same setup", () => { if (calm <= 0) Begin(repeat: true); });
             verdicts.Button("Dull", () => Close("dull"));
             usual = verdicts.Button("Fine", () => Close("fine"));
             verdicts.Button("Fun", () => Close("fun"));
         }
+        foreach (var button in verdicts.GetChildren().OfType<Button>())
+            button.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 
         past = page.Text(size: 16, colour: Ui.Faded);
         reportPanel.Visible = false;

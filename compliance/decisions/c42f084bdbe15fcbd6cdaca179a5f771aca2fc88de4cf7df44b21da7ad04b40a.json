@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 28 new NavalAudit207To212Tests, and tools/compliance check --fast with 0 regressions closing all 24 unmeasured NAV/WLD records in #207-#209.",
+  "files": [
+    "fixtures.json",
+    "naval.json"
+  ],
+  "issue": 207,
+  "reason": "Close all 24 unmeasured NAV/WLD records across #207-#209 with 25 deterministic NavalCompliance probes and resolve naval rewards, shoals, traffic, and duel practice audit issues #207-#212."
+}

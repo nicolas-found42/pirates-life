@@ -5,9 +5,7 @@
       "ACN-001",
       "ACN-028",
       "ACN-029",
-      "ACN-041",
-      "NAV-081",
-      "NAV-122"
+      "ACN-041"
     ],
     "required": "Enter from the helm with the same actor, landing and hostility. Record the commands offered, execute each relevant transition, then return and check party and ship position."
   },
@@ -113,46 +111,6 @@
       "COM-103"
     ],
     "required": "Capture the actual conversation and its journal or map effect. Change only the speaker, relationship, prior visit, target route or dated rumor. Check both the trigger and its absence on return."
-  },
-  {
-    "method": "Scenario",
-    "records": [
-      "NAV-060",
-      "NAV-063",
-      "NAV-064",
-      "NAV-070"
-    ],
-    "required": "Start from a matched fleet encounter. Trace the branch through the return to sea and reload, recording time, crew, repairs, prize ownership and pursuit state. Include the opposite decision or loss as a control."
-  },
-  {
-    "method": "Scene",
-    "records": [
-      "NAV-083",
-      "NAV-084",
-      "NAV-085",
-      "NAV-086",
-      "NAV-087",
-      "NAV-088",
-      "NAV-089",
-      "NAV-090",
-      "NAV-091",
-      "NAV-113",
-      "WLD-084",
-      "WLD-085",
-      "WLD-086",
-      "WLD-087"
-    ],
-    "required": "Follow a controlled route with a known nearby sail or shore. Record helm state, target identity, hails, warnings and actions before and after the relevant distance, direction or cargo change. Verify the effect of the input."
-  },
-  {
-    "method": "Interaction",
-    "records": [
-      "NAV-093",
-      "NAV-094",
-      "NAV-096",
-      "NAV-097"
-    ],
-    "required": "Use mixed fleets and a friendly port. Capture the pre-attack screen, choose the ship, enemy and support, and follow through to battle, boarding or refuge. Verify actual participants and persistent ownership."
   },
   {
     "method": "Scene",
