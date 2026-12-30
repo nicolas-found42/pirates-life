@@ -147,18 +147,23 @@ class MatrixTests(unittest.TestCase):
         self.case={k:v for k,v in self.validate().items() if v["issue"]==158}
         self.info=dict(head="ab"*20,tree="cd"*20,base="ef"*20,baseTree="12"*20,
                        merge="34"*20,pr=123,author="creator",reviewers=["independent"])
+        checks=[dict(id=cid,suite=self.bindings[cid],actual=5,design=5,expected=None,
+                     source="synthetic probe",parity="UNKNOWN",compliance="COMPLIANT",regression="UNCHANGED")
+                for r in self.case.values() for cid in r["checks"]]
+        self.suite_locks=copy.deepcopy(self.locks)
+        for suite in ("actions","rendered"):
+            raw=[{f:c[f] for f in engine.FIELDS if f in c} for c in checks if c["suite"]==suite]
+            self.suite_locks[suite]=engine.contract(raw,self.catalog)
         self.run=dict(build=self.info["head"],gate="PASSED",errors=[],suites=["actions","rendered"],
-                      contracts={s:self.locks[s]["assertions"] for s in ("actions","rendered")},
-                      checks=[dict(id=cid,suite=self.bindings[cid],actual=5,design=5,expected=None,
-                                   parity="UNKNOWN",compliance="COMPLIANT",regression="UNCHANGED")
-                              for r in self.case.values() for cid in r["checks"]])
+                      contracts={s:self.suite_locks[s]["assertions"] for s in ("actions","rendered")},
+                      checks=checks)
         verdicts={}
         for k,row in self.case.items():
             prop=row["proposal"]
             verdicts[k]=dict(claim=digest([k,prop]),result="supported",evidence=sorted(prop["artifacts"]),
                              controls={cid:digest(c) for cid,c in prop["controls"].items()})
         self.review=dict(version=1,issue=158,verifier="independent",method="isolated mutation and restoration",
-                         at="2025-04-02T00:00:00Z",objections=[],outcomes=verdicts,locks=digest(self.locks),
+                         at="2025-04-02T00:00:00Z",objections=[],outcomes=verdicts,locks=digest(self.suite_locks),
                          evidence=sorted([self.control,self.fault]),results=self.store(self.run),
                          **{k:self.info[k] for k in ("pr","head","tree","base","baseTree")})
         self.final=dict(review=digest(self.review),merge=self.info["merge"],tree=self.info["tree"],
@@ -169,7 +174,7 @@ class MatrixTests(unittest.TestCase):
         if closing:
             engine.dump(self.folder/"merged.json",self.final)
         with patch.dict(os.environ,CI=""), patch.object(live,"_github",return_value=self.info):
-            return live.reconcile(ROOT,self.case,self.folder,closing,self.locks)
+            return live.reconcile(ROOT,self.case,self.folder,closing,self.suite_locks,catalog=self.catalog)
 
     def test_reuse_is_valid_but_review_and_closure_are_separate(self):
         self.example()
@@ -199,22 +204,22 @@ class MatrixTests(unittest.TestCase):
         with patch.dict(self.review["outcomes"]["158.2"],controls={}),self.assertRaisesRegex(ValueError,"independent challenge"):
             self.verify()
         with patch.dict(os.environ,CI="1"),self.assertRaisesRegex(ValueError,"unavailable to CI"):
-            live.reconcile(ROOT,self.case,self.folder,False,self.locks)
+            live.reconcile(ROOT,self.case,self.folder,False,self.suite_locks,catalog=self.catalog)
         with self.assertRaisesRegex(ValueError,"private external"):
             with patch.dict(os.environ,CI=""):
-                live.reconcile(ROOT,self.case,ROOT,False,self.locks)
+                live.reconcile(ROOT,self.case,ROOT,False,self.suite_locks,catalog=self.catalog)
 
     def test_wrong_or_incomplete_results_are_rejected_even_if_report_is_green(self):
         self.example()
         all_checks=self.run["checks"]
         for bad,why in [(dict(self.run,checks=all_checks[:-1]+all_checks[:1]),"repeated"),
                         (dict(self.run,suites=["actions"]),"suites"),
-                        (dict(self.run,contracts={"actions":"tampered","rendered":self.locks["rendered"]["assertions"]}),"mismatched assertion contract"),
-                        (dict(self.run,contracts={}),"mismatched assertion contract"),
+                        (dict(self.run,checks=[dict(all_checks[0],design=-100000,expected=-100000,tolerance=100005,parity="MATCH"),*all_checks[1:]]),"mismatched assertion contract"),
+                        (dict(self.run,checks=[dict(all_checks[0],source="rewritten source"),*all_checks[1:]]),"mismatched assertion contract"),
                         (dict(self.run,gate="FAILED"),"failed"),
                         (dict(self.run,checks=[dict(all_checks[0],actual=6),*all_checks[1:]]),"contradicts"),
-                        (dict(self.run,checks=[dict(all_checks[0],design=4),*all_checks[1:]]),"violation")]:
-            with patch.dict(self.review,results=self.store(bad)),self.assertRaisesRegex(ValueError,why):
+                        (dict(self.run,checks=[dict(all_checks[0],design=4),*all_checks[1:]]),"mismatched assertion contract")]:
+            with self.subTest(why=why), patch.dict(self.review,results=self.store(bad)),self.assertRaisesRegex(ValueError,why):
                 self.verify()
         (self.folder/self.control).write_bytes(b"incorrect scene")
         with self.assertRaisesRegex(ValueError,"artifact bytes"):

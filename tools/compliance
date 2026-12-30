@@ -248,7 +248,7 @@ def main():
         if args.trusted:
             from acceptance_live import reconcile
 
-            rows = reconcile(ROOT, rows, args.trusted, args.require == "closure", locks)
+            rows = reconcile(ROOT, rows, args.trusted, args.require == "closure", locks, catalog=cat)
         acceptance.render(rows, output, args.issue)
         if args.require:
             field = "prReady" if args.require == "pr" else "closureEligible"

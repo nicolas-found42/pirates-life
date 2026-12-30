@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import unittest
+from unittest.mock import patch
 
 try:
     from . import pre_merge
@@ -145,6 +146,47 @@ class PreMergeTests(unittest.TestCase):
                     }
                 ]
             )
+
+    def test_rejects_missing_codex_state_unless_explicitly_skipped(self):
+        with self.assertRaisesRegex(ValueError, "missing Codex review state"):
+            self._run(comments=[])
+        receipt = self._run(comments=[], skip_codex=True)
+        self.assertEqual(receipt["verdict"], "READY_TO_MERGE")
+
+    def test_paginates_review_threads_across_pages(self):
+        page1 = json.dumps(
+            {
+                "data": {
+                    "repository": {
+                        "pullRequest": {
+                            "reviewThreads": {
+                                "pageInfo": {"hasNextPage": True, "endCursor": "cursor-1"},
+                                "nodes": [{"isResolved": True, "path": "a.py", "line": 1}],
+                            }
+                        }
+                    }
+                }
+            }
+        ).encode("utf-8")
+        page2 = json.dumps(
+            {
+                "data": {
+                    "repository": {
+                        "pullRequest": {
+                            "reviewThreads": {
+                                "pageInfo": {"hasNextPage": False, "endCursor": None},
+                                "nodes": [{"isResolved": False, "path": "b.py", "line": 42}],
+                            }
+                        }
+                    }
+                }
+            }
+        ).encode("utf-8")
+        with patch.object(pre_merge.subprocess, "check_output", side_effect=[page1, page2]) as mock_gh:
+            unresolved = pre_merge._unresolved_threads(276)
+        self.assertEqual(mock_gh.call_count, 2)
+        self.assertIn("endCursor=cursor-1", mock_gh.call_args_list[1].args[0])
+        self.assertEqual(unresolved, [{"isResolved": False, "path": "b.py", "line": 42}])
 
 
 if __name__ == "__main__":

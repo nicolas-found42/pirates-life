@@ -10,7 +10,8 @@ import re
 import subprocess
 
 from acceptance import COMMIT, HASH, exact, reference, text
-from catalog import digest, load, require, unique
+from catalog import Catalog, digest, load, require, unique
+import engine
 from engine import matches
 
 REPO = "nicolas-found42/pirates-life"
@@ -107,27 +108,30 @@ def _timestamp(value):
     return when
 
 
-def _run(directory, receipt, revision, expected, locks):
-    """Recompute eligibility from actual per-check values, never report totals."""
+def _run(directory, receipt, revision, expected, locks, catalog):
+    """Recompute eligibility and protected assertion contracts directly from evaluated checks."""
     report = load(_artifact(directory, receipt["results"]))
     require(report["build"] == revision and report["gate"] == "PASSED" and report["errors"] == [],
             "stale or failed run")
     values = report["checks"]
     cases = {c["id"]: c for c in values}
-    require(len(cases) == len(values) and cases.keys() == expected.keys(), "missing or repeated observations")
-    suites = {suite for suite, lock in locks.items() if cases.keys() & set(lock["ids"])}
+    require(len(cases) == len(values) and expected.keys() <= cases.keys(), "missing or repeated observations")
+    suites = {suite for suite, lock in locks.items() if expected.keys() & set(lock["ids"])}
     require(sorted(report["suites"]) == sorted(suites), "mismatched executed suites")
-    contracts = report.get("contracts")
-    require(
-        isinstance(contracts, dict)
-        and set(contracts) >= suites
-        and all(contracts.get(s) == locks[s]["assertions"] for s in suites),
-        "mismatched assertion contract",
-    )
+    by_suite = {suite: [] for suite in suites}
     for k, case in cases.items():
         suite = case["suite"]
         require(suite in suites and k in locks[suite]["ids"], f"{k} wrong suite")
-        require(case["actual"] is not None and digest(case["actual"]) == digest(expected[k]),
+        by_suite[suite].append(case)
+    for suite, suite_cases in by_suite.items():
+        raw_rows = [{f: c[f] for f in engine.FIELDS if f in c} for c in suite_cases]
+        derived = engine.contract(raw_rows, catalog)
+        require(derived["ids"] == locks[suite]["ids"], f"{suite} incomplete suite coverage")
+        require(derived["assertions"] == locks[suite]["assertions"], f"{suite} mismatched assertion contract")
+    for k, expected_actual in expected.items():
+        case = cases[k]
+        suite = case["suite"]
+        require(case["actual"] is not None and digest(case["actual"]) == digest(expected_actual),
                 f"{k} contradicts independently reviewed value")
         design, pc = case.get("design"), case["expected"]
         tolerance = case.get("tolerance", 0)
@@ -146,9 +150,11 @@ def _run(directory, receipt, revision, expected, locks):
     return digest(values)
 
 
-def reconcile(root, rows, trusted, closing, locks):
+def reconcile(root, rows, trusted, closing, locks, catalog=None):
     """The operator supplies a private, independently maintained store outside this checkout."""
     require(not os.environ.get("CI"), "live receipts are unavailable to CI")
+    if catalog is None:
+        catalog = Catalog(root)
     require(rows and all(r["proposal"] and r["support"] == "proposed" for r in rows.values()),
             "incomplete issue evidence")
     issues = {r["issue"] for r in rows.values()}
@@ -194,14 +200,14 @@ def reconcile(root, rows, trusted, closing, locks):
     for key in ("head", "tree", "base", "baseTree"):
         reference(review[key], COMMIT, key)
         require(review[key] == info[key], f"stale {key}")
-    first = _run(directory, review, review["head"], expected, locks)
+    first = _run(directory, review, review["head"], expected, locks, catalog)
     if closing:
         final = load(_file(directory, "merged.json"))
         exact(final, ("review", "merge", "tree", "results", "at"), "merged receipt")
         require(final["review"] == digest(review) and final["merge"] == info["merge"]
                 and final["tree"] == info["tree"] and _timestamp(final["at"]) > reviewed,
                 "mismatched final receipt")
-        require(first == _run(directory, final, info["merge"], expected, locks), "post-merge observations changed")
+        require(first == _run(directory, final, info["merge"], expected, locks, catalog), "post-merge observations changed")
     accepted = copy.deepcopy(rows)
     for row in accepted.values():
         row.update(prReady=True, closureEligible=closing, support="merged" if closing else "reviewed",

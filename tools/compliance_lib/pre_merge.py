@@ -30,18 +30,21 @@ def _gh_api(path: str, *, pages: bool = False) -> Any:
 def _unresolved_threads(pr: int) -> list[dict]:
     owner, name = REPO.split("/", 1)
     query = """
-    query($owner: String!, $repo: String!, $number: Int!) {
+    query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
       repository(owner: $owner, name: $repo) {
         pullRequest(number: $number) {
-          reviewThreads(first: 100) {
+          reviewThreads(first: 100, after: $endCursor) {
+            pageInfo { hasNextPage endCursor }
             nodes { isResolved path line }
           }
         }
       }
     }
     """
-    raw = subprocess.check_output(
-        [
+    unresolved: list[dict] = []
+    cursor: str | None = None
+    while True:
+        cmd = [
             "gh",
             "api",
             "--hostname",
@@ -56,10 +59,19 @@ def _unresolved_threads(pr: int) -> list[dict]:
             "-F",
             f"number={pr}",
         ]
-    )
-    data = json.loads(raw, object_pairs_hook=unique)
-    nodes = data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
-    return [node for node in nodes if not node.get("isResolved")]
+        if cursor is not None:
+            cmd.extend(["-f", f"endCursor={cursor}"])
+        raw = subprocess.check_output(cmd)
+        data = json.loads(raw, object_pairs_hook=unique)
+        conn = data["data"]["repository"]["pullRequest"]["reviewThreads"]
+        unresolved.extend(node for node in conn["nodes"] if not node.get("isResolved"))
+        page_info = conn["pageInfo"]
+        if not page_info.get("hasNextPage"):
+            break
+        next_cursor = page_info.get("endCursor")
+        require(isinstance(next_cursor, str) and bool(next_cursor), "incomplete reviewThreads pagination cursor")
+        cursor = next_cursor
+    return unresolved
 
 
 def evaluate(
@@ -136,7 +148,9 @@ def evaluate(
             if match:
                 codex_state = json.loads(match[1], object_pairs_hook=unique).get("code_review")
                 break
-        if codex_state is not None:
+        if codex_state is None:
+            refusals.append("missing Codex review state (pass --skip-codex to override)")
+        else:
             if codex_state.get("commit_sha") != head:
                 refusals.append(
                     f"Codex review is stale (reviewed {str(codex_state.get('commit_sha'))[:12]}, head is {head[:12]})"
