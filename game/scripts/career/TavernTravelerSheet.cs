@@ -2,7 +2,7 @@ namespace OnTheAccount.Game;
 
 public partial class TavernTravelerSheet(CareerStage stage) : CareerSheet(stage)
 {
-    public override void _EnterTree() => Sound.Play("tavern_offer", .57f);
+    public override void _EnterTree() => Sound.Greet("tavern_offer", .57f);
 
     protected override string Picture => "scenes/tavern.jpg";
     protected override string Portrait => "captain_wily";

@@ -17,7 +17,7 @@ public partial class BartenderSheet(CareerStage stage) : CareerSheet(stage)
     {
         base._Ready();
         var topRank = Career.State.Service.Values.Select(s => s.Rank).DefaultIfEmpty(0).Max();
-        Sound.Play("tavern_keeper", topRank switch { >= 5 => .76f, >= 3 => .65f, >= 1 => .57f, _ => .43f },
+        Sound.Greet("tavern_keeper", topRank switch { >= 5 => .76f, >= 3 => .65f, >= 1 => .57f, _ => .43f },
             topRank switch { >= 5 => 1.12f, >= 3 => 1.06f, >= 1 => 1f, _ => .9f });
     }
 
@@ -98,7 +98,7 @@ public partial class BarmaidSheet(CareerStage stage) : CareerSheet(stage)
     public override void _Ready()
     {
         base._Ready();
-        Sound.Play("tavern_whisper", Career.BarmaidLeads().Count > 0 ? .62f : .36f);
+        Sound.Greet("tavern_whisper", Career.BarmaidLeads().Count > 0 ? .62f : .36f);
     }
 
     protected override void Fill()

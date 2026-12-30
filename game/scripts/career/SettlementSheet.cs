@@ -75,7 +75,7 @@ public partial class SettlementSheet(CareerStage stage, Settlement settlement) :
         if (!leaderHeard)
         {
             leaderHeard = true;
-            Sound.Play(LeaderCue, .46f);
+            Sound.Greet(LeaderCue, .46f);
         }
         HarbourSeal(settlement.Nation);
         Write(Standing(), 17);

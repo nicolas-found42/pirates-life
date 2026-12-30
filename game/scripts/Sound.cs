@@ -21,7 +21,7 @@ public partial class Sound : Node
 
     private readonly Dictionary<string, AudioStream?> streams = [];
     private readonly AudioStreamPlayer[] voices = new AudioStreamPlayer[Voices];
-    private readonly string?[] voiceNames = new string?[Voices];
+    private AudioStreamPlayer? greeting;
     private readonly Dictionary<string, (AudioStreamPlayer Player, float Wanted, float Pitch)> loops = [];
     private readonly Dictionary<string, (AudioStreamPlayer3D Player, float Wanted, float Pitch)> spatialLoops = [];
     private readonly AudioStreamSynchronized tune = new() { StreamCount = 3 };
@@ -268,7 +268,16 @@ public partial class Sound : Node
         voice.Play();
     }
 
-    private void Say(string name, float volume, float pitch)
+    // A greeting belongs to the open sheet. The same recording can also confirm an outcome
+    // that must keep playing through a close and the following prize or account sheet.
+    internal static void Greet(string name, float volume, float pitch = 1)
+    {
+        if (heard is not { } mixer || !mixer.IsNodeReady() || volume < 0.01f) return;
+        StopGreetings();
+        mixer.Say(name, volume, pitch, isGreeting: true);
+    }
+
+    private void Say(string name, float volume, float pitch, bool isGreeting = false)
     {
         if (name.EndsWith('*'))
         {
@@ -277,16 +286,22 @@ public partial class Sound : Node
             pitch *= (float)GD.RandRange(0.94, 1.06);
         }
 
-        // The same sound twice at the same moment is only louder, and not better.
+        // Do not double a cue. A greeting can be interrupted, so it must never
+        // suppress the outcome that replaces it, even when both use the same clip.
         var now = Time.GetTicksMsec();
         if (last.TryGetValue(name, out var before) && now - before < 45) return;
-        last[name] = now;
         if (Stream(name, loop: false) is not { } stream) return;
+        if (!isGreeting)
+        {
+            last[name] = now;
+            if (greeting?.Stream == stream) StopGreetings();
+        }
         if (Trace) GD.Print($"sound {Engine.GetProcessFrames()} {name}");
         var slot = Array.FindIndex(voices, v => !v.Playing);
         if (slot < 0) slot = next = (next + 1) % Voices;
         var voice = voices[slot];
-        voiceNames[slot] = name;
+        if (isGreeting) greeting = voice;
+        else if (voice == greeting) greeting = null; // The pool reused the greeting's slot.
         (voice.Stream, voice.VolumeDb, voice.PitchScale) = (stream, Mathf.LinearToDb(volume), pitch);
         Dispatched++;
         voice.Play();
@@ -314,19 +329,9 @@ public partial class Sound : Node
 
     internal static void StopGreetings()
     {
-        if (heard is not { } mixer) return;
-        // Stop any unfinished contact or audience greeting so rapid room transitions never stack voices, without clipping ui_back.
-        for (var i = 0; i < mixer.voices.Length; i++)
-        {
-            if (mixer.voices[i]?.Playing == true && mixer.voiceNames[i] is
-                "tavern_keeper" or "tavern_whisper" or "tavern_offer" or "tavern_decline"
-                or "chief_reply" or "abbot_reply" or "haven_reply"
-                or "audience_letter" or "audience_war" or "audience_peace" or "audience_rescue")
-            {
-                mixer.voices[i].Stop();
-                mixer.voiceNames[i] = null;
-            }
-        }
+        if (heard?.greeting is not { } player) return;
+        player.Stop();
+        heard.greeting = null;
     }
 
     internal static void LeavingSheet()

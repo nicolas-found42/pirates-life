@@ -7,9 +7,9 @@ public partial class AudienceOfferSheet(CareerStage stage, Mission offer) : Care
     public override void _EnterTree()
     {
         if (offer.State != Progress.Offered || Career.CannotTake(offer) is not null) return;
-        if (offer.Kind == Errand.Rescue) Sound.Play("audience_rescue", .66f);
-        else if (offer.Decree is { } decree) Sound.Play(decree.War ? "audience_war" : "audience_peace", .56f);
-        else if (offer.Kind == Errand.Envoy) Sound.Play("audience_letter", .56f);
+        if (offer.Kind == Errand.Rescue) Sound.Greet("audience_rescue", .66f);
+        else if (offer.Decree is { } decree) Sound.Greet(decree.War ? "audience_war" : "audience_peace", .56f);
+        else if (offer.Kind == Errand.Envoy) Sound.Greet("audience_letter", .56f);
     }
 
     protected override string Picture => "scenes/governor.jpg";

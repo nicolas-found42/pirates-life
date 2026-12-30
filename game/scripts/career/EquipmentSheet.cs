@@ -7,7 +7,7 @@ public partial class EquipmentSheet(CareerStage stage, bool trading = false) : C
     public override void _EnterTree()
     {
         if (!trading) return;
-        Sound.Play(Career.GearOffers().Any(offer => offer.Price <= Career.Purse) ? "tavern_offer" : "tavern_decline", .42f, 1.1f);
+        Sound.Greet(Career.GearOffers().Any(offer => offer.Price <= Career.Purse) ? "tavern_offer" : "tavern_decline", .42f, 1.1f);
     }
 
     protected override string Title => trading ? "The travelling merchant" : "Your sea chest";

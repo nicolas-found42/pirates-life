@@ -7,7 +7,7 @@ public partial class SocialPracticeSheet(CareerStage stage, PartnerProfile conta
 {
     private int beat, met;
     private bool lastCueMet;
-    public override void _EnterTree() => Sound.Play("tavern_offer", .46f, 1.16f);
+    public override void _EnterTree() => Sound.Greet("tavern_offer", .46f, 1.16f);
     private string? feedback, ending;
 
     protected override string Title => "Practise the introduction";
