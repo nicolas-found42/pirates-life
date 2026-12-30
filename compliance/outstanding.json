@@ -246,7 +246,6 @@
   {
     "method": "Private PC",
     "records": [
-      "SYT-031",
       "SYT-048"
     ],
     "required": "Run tools/compliance revalidate on the audited GOG files. Follow the specific remaining trial in the PC evidence record and retain an observable stock outcome or a bounded negative result for that exact build."

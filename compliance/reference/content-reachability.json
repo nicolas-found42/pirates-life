@@ -27,11 +27,11 @@
     },
     {
       "id": "SYT-031",
-      "status": "unresolved",
-      "edition": "Supplied mapped PC listing and image",
-      "observed": "The 004f0560 device-prompt function is called from 004f0320 at 004f0391. The Player 2 section needs a nonzero second device slot at 008cabac. The listing and direct-address scan did not establish a populated second slot from stock Windows menus. This does not rule out indirect writes or a separate platform build.",
-      "references": ["004f0320 at listing lines 431608–431635", "image call at 004f0391", "004f0560 at listing lines 108505–108657", "normal update call at listing lines 178499–178512"],
-      "nextTest": "Trace direct and indirect writes to the second slot during controller enumeration on an isolated retail profile. Establish both controllers independently on the first slot as a positive control. Then test the evidenced join route if a second slot can be populated."
+      "status": "platform_remnant_in_audited_gog",
+      "edition": "Offline English GOG Windows 1.0.2.0 (30927) under Wine",
+      "observed": "The dispatcher skips removal and arrival. Startup activates only slot zero. The three WinMM calls pass ID zero, and the sampled polling gates stayed inactive. Two virtual devices worked separately and together in the Windows APIs. The title, sailing and combat showed no second actor or reconnect prompt during removal and return. Keyboard play and save re-entry worked. The current game accepts synthetic actions from both IDs at one helm.",
+      "references": ["004f02c0 startup", "004f0338 and 004f03a8 skips", "004f0976 second assignment", "00468221, 0047763f and 004f0bd5 joystick calls", "docs/research/second-controller.md"],
+      "nextTest": "Verify native Windows WinMM enumeration and real unplug and replug with two physical controllers. Other driver stacks and editions need separate controls."
     },
     {
       "id": "SYT-048",

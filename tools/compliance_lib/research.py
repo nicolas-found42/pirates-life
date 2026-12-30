@@ -369,15 +369,80 @@ def _language(image, gog, listing):
     }
 
 
+def _joystick_calls(text):
+    """Locate every direct operand for the audited WinMM import, including unexpected uses."""
+    operand = struct.pack("<I", 0x6C0434)
+    sites = [TEXT + match.start() - 2 for match in re.finditer(re.escape(operand), text)]
+    _require(sites == [0x468221, 0x47763F, 0x4F0BD5], "WinMM joystick call sites")
+    for site in sites:
+        offset = site - TEXT
+        _require(text[offset:offset + 2] == b"\xff\x15", f"WinMM indirect call {site:#x}")
+        if site == 0x468221:
+            # EAX is zero through structure initialization and is then pushed as the ID.
+            setup = bytes.fromhex("33 c0 c7 44 24 44 34 00 00 00 c7 44 24 48 ff 00 00 00 "
+                                  "b9 0b 00 00 00 8d 7c 24 4c f3 ab 8d 4c 24 44 51 50")
+        else:
+            setup = b"\x6a\x00"  # push 0
+        _require(text[offset - len(setup):offset] == setup, f"WinMM device zero at {site:#x}")
+    return sites
+
+
+def _joystick_import(gog):
+    # Only the installed file retains the import descriptors and unresolved thunks.
+    pe_offset, = struct.unpack_from("<I", gog, 0x3C)
+    directory, size = struct.unpack_from("<II", gog, pe_offset + 24 + 104)  # PE32 import directory
+    _require((directory, size) == (0x314D18, 0x118), "GOG import directory")
+    # WINMM is last. An earlier terminator would hide the descriptor from the loader.
+    descriptors = list(struct.iter_unpack("<5I", reference._pe_section(gog, BASE + directory, size)))
+    _require(all(row[3] for row in descriptors[:-1]) and not any(descriptors[-1]), "WinMM descriptor order")
+    names, _, _, dll, slots = descriptors[-2]
+    _require((names, slots) == (0x315250, 0x2C0420), "WinMM lookup and address tables")
+    _require(reference._pe_section(gog, BASE + dll, 10) == b"WINMM.dll\0", "WinMM library")
+    length = 0x6C0434 - (BASE + slots) + 4
+    entries = reference._pe_section(gog, BASE + names, length)
+    _require(entries == reference._pe_section(gog, BASE + slots, length), "WinMM import thunks")
+    lookup = struct.unpack("<6I", entries)
+    _require(all(lookup), "WinMM lookup terminated early")
+    name_rva = lookup[-1]
+    _require(reference._pe_section(gog, BASE + name_rva + 2, 12) == b"joyGetPosEx\0", "WinMM import")
+
+
 def _controller(image, gog, listing, text):
     _require(_direct_references(text, 0x4F0560) == [0x4F0391], "known reconnect routine x86 call sites")
     _require(_direct_references(text, 0x4F0320) == [0x4ACA92], "known reconnect dispatcher x86 call sites")
-    _require(
-        _matched_bytes(image, gog, 0x4F0338, 4) == bytes.fromhex("33 c0 74 6c"),
-        "unconditional skip over call at 0x4f0391",
-    )
-    _matched_bytes(image, gog, 0x4F0391, 5)
-    _matched_bytes(image, gog, 0x4ACA92, 5)
+    for site, signature in (
+        (0x7253C0, "00 07 0d 0b 0c 0e 08"),  # seven title choices
+        (0x4ACA6A, "8a 0d a8 e1 8e 00 b8 01 00 00 00 84 c8 75 10 09 05 a8 e1 8e 00 e8 3c 38 04 00"),
+        (0x4ACA89, "a0 c1 ac 8c 00 84 c0 75 0a e8 89 38 04 00"),  # dispatch outside reconnect
+        # Clear four 100-byte records. Only (1 << index) & 1 activates a record.
+        (0x4F02C4, "33 f6 bb 38 a3 8c 00 bd 04 00 00 00 33 c0 b9 19 00 00 00 8b fb f3 ab "
+                   "b8 01 00 00 00 8b ce d3 e0 a8 01 74 26"),
+        (0x4F0300, "c7 03 01 00 00 00"),
+        (0x4F030E, "46 83 c3 64 4d 75 bb"),
+        (0x4F0338, "33 c0 74 6c"),  # skip removal
+        (0x4F0391, "e8 ca 01 00 00"),  # skipped call
+        (0x4F03A8, "33 c0 74 37"),  # skip arrival
+        (0x4F03E3, "8b 85 38 a3 8c 00 85 c0 74 0b 8d b5 3c a3 8c 00 e8 a8 07 00 00"),
+        (0x4F0976, "39 2d ac ab 8c 00 0f 84 f8 00 00 00"),  # second assignment
+        (0x4F09D7, "68 20 04 71 00"),
+        (0x4F0A10, "68 fc 03 71 00"),
+        # Title clears analog input. Sailing and combat test the same flag.
+        (0x42B825, "33 db 89 1d 58 a1 85 00 89 1d 5c a1 85 00"),
+        (0x4681EC, "39 3d 5c a1 85 00 66 a3 1c 43 81 00 0f 84 d5 00 00 00"),
+        (0x47760E, "a1 5c a1 85 00 85 c0 0f 84 ba 00 00 00"),
+        (0x47761B, "33 c0 c7 44 24 14 34 00 00 00 c7 44 24 18 ff 00 00 00 "
+                   "b9 0b 00 00 00 8d 7c 24 1c f3 ab 8d 44 24 14 50"),
+        (0x7264C8, "a7 00 00 00"),  # nonzero bypasses the generic poll
+        (0x4F0BB1, "a1 c8 64 72 00 85 c0 c7 44 24 04 34 00 00 00 c7 44 24 08 ff 08 00 00 5f 0f 85 a0 01 00 00"),
+        (0x4F0BDB, "85 c0 0f 85 8c 01 00 00"),  # nonzero WinMM result
+    ):
+        expected = bytes.fromhex(signature)
+        _require(_matched_bytes(image, gog, site, len(expected)) == expected, f"controller dispatch {site:#x}")
+    _joystick_import(gog)
+    sites = _joystick_calls(text)
+    for site in sites:
+        start = 0x4681FE if site == 0x468221 else site - 2
+        _matched_bytes(image, gog, start, site + 6 - start)
     _require("DAT_008cabac != 0" in _function(listing, 0x4F0560), "second player guard")
     for address in (0x7103FC, 0x710420):
         _require(_matched_bytes(image, gog, address, 12).startswith(b"Player 2"), "second player message")
@@ -388,7 +453,12 @@ def _controller(image, gog, listing, text):
         "skip_destination": "0x4f03a8",
         "skipped_call": "0x4f0391",
         "reconnect_entry": "0x4f0560",
-        "remaining_test": "Look for an independent indirect join path in the stock Windows shell. If one is found, independently enumerate two physical or virtual controllers and verify separate actor actions through a disconnect. The disabled reconnect path says nothing about other platform builds.",
+        "arrival_skip": "0x4f03a8 to 0x4f03e3",
+        "active_startup_slots": [0],
+        "winmm_id_zero_calls": [hex(site) for site in sites],
+        "generic_poll_guard": "0x7264c8 = 0xa7",
+        "analog_title_setting": "0x85a15c = 0",
+        "remaining_test": "Repeat with physical WinMM devices on native Windows. See docs/research/second-controller.md for the separate Wine trials.",
     }
 
 

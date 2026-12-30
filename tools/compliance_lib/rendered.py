@@ -38,7 +38,7 @@ def run(root: Path, args: list[str], log: Path, *, size="1650x1150", timeout=150
 
 
 def capture(root: Path, output: Path, fixtures: Path, name: str, fixture: str,
-            keys: str, times: tuple[float, ...]) -> list[dict]:
+            keys: str, times: tuple[float, ...], *, trace_pads=False) -> list[dict]:
     saves = output / f"{name}-saves"
     saves.mkdir()
     shutil.copyfile(fixtures / f"{fixture}.career", saves / f"{fixture}.career")
@@ -46,7 +46,7 @@ def capture(root: Path, output: Path, fixtures: Path, name: str, fixture: str,
     manifest = prefix.with_suffix(".json")
     run(root, ["tools/capture", str(prefix), "--scene=career", f"--open={fixture}",
                f"--saves={saves}", f"--observe-ui={manifest}", "--movie-fps=30",
-               f"--options={OPTIONS}", f"--keys={keys}",
+               f"--options={OPTIONS}", f"--keys={keys}", *(["--trace-pads=1"] if trace_pads else []),
                "--shots=" + ",".join(map(str, times))], prefix.with_suffix(".log"))
     frames = json.loads(manifest.read_text())
     if not isinstance(frames, list) or len(frames) != len(times):
@@ -230,6 +230,31 @@ def journal_and_controls(root: Path, output: Path, fixtures: Path):
     )
 
 
+def shared_helm(frames, log):
+    # A correct sailing display alone would also pass if every event defaulted to device zero.
+    events = [line.removeprefix("pad-event ") for line in log.splitlines() if line.startswith("pad-event ")]
+    reef = ["17 DpadDown down", "17 DpadDown up"]
+    hoist = ["29 DpadUp down", "29 DpadUp up"]
+    yield observation(
+        "SYT-031.ui.helm.delivery", events,
+        [*reef, *hoist, "29 disconnected", *reef, "29 connected", *hoist],
+        "Godot received the button edges and synthetic connection signals. No OS device was attached or removed.",
+    )
+    sails = []
+    for frame in frames:
+        visible = [label["text"] for label in frame["labels"] if label["inView"]]
+        sails.append([text.partition("  ·  ")[0] for text in visible if " sail  ·  " in text])
+    yield observation(
+        "SYT-031.ui.helm.response",
+        {"sail": sails, "flagship": all(label_present(frame, "Good Intent") for frame in frames),
+         "pad_hints": all(frame["controller"] for frame in frames[1:])},
+        {"sail": [["Full sail"], *([["Reduced sail"], ["Changing sail"], ["Full sail"]] * 2)],
+         "flagship": True, "pad_hints": True},
+        "Seed 7 outside Tortuga. Device 17 reefs and 29 sets full sail on Good Intent. Repeat with 29 absent "
+        "during reefing and reconnected for full sail. This tests shared helm control in one career.",
+    )
+
+
 def observe(root: Path, output: Path):
     rendered = output / "rendered"
     rendered.mkdir()
@@ -238,4 +263,9 @@ def observe(root: Path, output: Path):
                str(root / "game" / "data"), str(fixtures)], rendered / "fixtures.log")
     yield from amnesty(root, rendered, fixtures)
     yield from journal_and_controls(root, rendered, fixtures)
+    frames = capture(root, rendered, fixtures, "shared-helm", "journal",
+                     "pad.17.DpadDown@0.8,pad.29.DpadUp@1.65,pad.29.unplug@4.9,"
+                     "pad.17.DpadDown@5.45,pad.29.replug@6.2,pad.29.DpadUp@6.9",
+                     (0.55, 1.4, 2.15, 4.55, 5.9, 7.45, 10.15), trace_pads=True)
+    yield from shared_helm(frames, (rendered / "shared-helm.log").read_text())
     yield from silver_convoy(root, rendered, fixtures)
