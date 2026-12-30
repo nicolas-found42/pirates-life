@@ -114,9 +114,7 @@
       "COM-094",
       "COM-095",
       "COM-099",
-      "COM-103",
-      "PLT-048",
-      "PLT-051"
+      "COM-103"
     ],
     "required": "Capture the actual conversation and its journal or map effect. Change only the speaker, relationship, prior visit, target route or dated rumor. Check both the trigger and its absence on return."
   },
@@ -159,14 +157,6 @@
       "NAV-097"
     ],
     "required": "Use mixed fleets and a friendly port. Capture the pre-attack screen, choose the ship, enemy and support, and follow through to battle, boarding or refuge. Verify actual participants and persistent ownership."
-  },
-  {
-    "method": "Simulation",
-    "records": [
-      "PLT-014",
-      "PLT-027"
-    ],
-    "required": "Trace an actual scheduled launch or political transition, its preconditions and the dated report. Repeat without the triggering condition. A formatter or a direct injection alone cannot establish autonomous generation."
   },
   {
     "method": "Scene",

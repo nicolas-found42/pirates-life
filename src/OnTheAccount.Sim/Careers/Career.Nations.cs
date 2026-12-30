@@ -198,6 +198,7 @@ public sealed partial class Career
             if (pact.Heard == pact.War || Town(key).Nation != pact.A && Town(key).Nation != pact.B && Day - pact.Since < Rules.Data.Diplomacy.NewsDays) continue;
             pact.Heard = pact.War;
             (pact.HeardOn, pact.HeardUntil) = (Day, pact.Local is not null ? pact.Until : null);
+            pact.NewlyHeard = true;
             var until = pact.Local is not null ? $" The governors here arranged it, and it holds until {ReportDay(pact.Until):MMMM yyyy}." : "";
             Note(LogKind.Nation, $"{Of(pact.A)} and {The(pact.B)} are at {(pact.War ? "war" : "peace")}.{until}");
         }
@@ -249,8 +250,10 @@ public sealed partial class Career
         var tuning = Rules.Data.Standing;
         var service = With(nation);
         var loss = points;
+        var pardonBroken = false;
         if (rewardEnemies && HasPardon(nation))
         {
+            pardonBroken = true;
             service.PardonUntil = 0;
             // Only the raid earns thanks from enemies or forgiveness when peace comes.
             loss += Rules.Data.Amends.Broken;
@@ -282,11 +285,11 @@ public sealed partial class Career
             }
 
         var thanks = pleased.Count == 0 ? "" : $" {string.Join(pleased.Count == 2 ? " and " : ", ", pleased)} {(pleased.Count == 1 ? "thinks" : "think")} better of you.";
-        Lower(nation, loss, why, friend: true, aside: thanks, figures: string.Join(", ", figures));
+        Lower(nation, loss, why, friend: true, aside: thanks, figures: string.Join(", ", figures), baseOffense: points, pardonBroken: pardonBroken);
     }
 
     /// <param name="friend">True for real harm, which counts double against as much goodwill as there was.</param>
-    private void Lower(Nation nation, double points, string why, bool quiet = false, bool friend = false, string aside = "", string figures = "")
+    private void Lower(Nation nation, double points, string why, bool quiet = false, bool friend = false, string aside = "", string figures = "", double? baseOffense = null, bool pardonBroken = false)
     {
         if (!IsCrown(nation)) return;
         var (before, hostile) = (State.Standing[nation], Rules.Data.Standing.Hostile);
@@ -297,9 +300,15 @@ public sealed partial class Career
         var service = With(nation);
         service.Why = $"Worse. {why}.";
         var shut = before > hostile && now <= hostile;
+        var offensePrefix = baseOffense is { } basePts
+            ? $"base −{basePts:0.##}{(pardonBroken ? $" + pardon breach −{Rules.Data.Amends.Broken:0}" : "")}; "
+            : "";
         if (!quiet || shut)
+        {
+            if (now < before - 1e-6) RecordServiceNote(service, favorable: false, why, now - before);
             Note(LogKind.Nation, $"{Of(nation)}: worse. {why}.{(shut ? " Its ports are shut to you and its warships will hunt you." : "")}{aside}",
-                $"{before:0} to {now:0} of 100{(figures == "" ? "" : $"; {figures}")}");
+                $"{offensePrefix}{before:0} to {now:0} of 100{(figures == "" ? "" : $"; {figures}")}");
+        }
         if (service.Rank == 0 || now > Rules.Data.Service.Revoked) return;
         Note(LogKind.Nation, $"{Of(nation)}: your commission as {Rules.Data.Service.Ranks[service.Rank - 1].Title} is revoked.");
         service.Rank = 0;
@@ -322,12 +331,14 @@ public sealed partial class Career
         if (!plain && before > 0) points *= 1 - before / 150;
         var now = Math.Min(100, before + points);
         State.Standing[nation] = now;
-        if (now - before < 0.5) return (before, now);
-        With(nation).Why = $"Better. {why}.";
         if (NextRank(nation) is { } next && before < next.Standing && now >= next.Standing && WhyNoHonour(nation) is null)
             Note(LogKind.Nation, GovernorRecommendation(nation) is { } port
                 ? $"Call at {PlaceName(port)}. {State.Ports[port].Governor} can make you {next.Title}."
                 : $"A governor of {The(nation)} can make you {next.Title} when you find an open harbour.");
+        if (now - before < 0.5) return (before, now);
+        var service = With(nation);
+        service.Why = $"Better. {why}.";
+        RecordServiceNote(service, favorable: true, why, now - before);
         return (before, now);
     }
 
@@ -359,9 +370,15 @@ public sealed partial class Career
     {
         if (NextRank(nation) is not { } next) return "There is no higher rank out here.";
         var now = State.Standing[nation];
-        if (now < next.Standing) return $"{next.Title} at {next.Standing:0}. You stand at {now:0}.";
+        if (now < next.Standing)
+        {
+            var shown = Math.Abs(now - Math.Truncate(now)) < 1e-9
+                ? $"{now:0}"
+                : $"{Math.Min(Math.Floor(now * 10) / 10, next.Standing - 0.1):0.#}";
+            return $"{next.Title} at {next.Standing:0}. You stand at {shown}.";
+        }
         return With(nation).Rank >= Rules.Data.Service.Capped && Rival(nation) is { } rival
-            ? $"{Of(nation)} won't raise a {RankOf(rival)!.Title} of {The(rival)} any further while they are at war." : null;
+            ? $"{Of(nation)} caps a {RankOf(rival)!.Title} of {The(rival)} at {Rules.Data.Service.Ranks[Rules.Data.Service.Capped - 1].Title} while they are at war." : null;
     }
 
     /// <summary>A nation at war with this one that already holds you high.</summary>
@@ -489,6 +506,7 @@ public sealed partial class Career
 
     /// <summary>Why you can't name the governor of a port. Null when you can.</summary>
     public string? NoNaming(string port) => Here is not { } town || !IsCrown(town.Nation) || With(town.Nation).Rank < Rules.Data.Service.Ranks.Length ? "Only a Lieutenant-Governor is asked."
+        : !IsActivePort(port) ? "There is no operating harbour there in this era."
         : Town(port).Nation != town.Nation ? "It belongs to somebody else."
         : With(town.Nation).NameAfter > Day ? $"You have had your say until {ReportDay(With(town.Nation).NameAfter):MMMM yyyy}." : null;
 

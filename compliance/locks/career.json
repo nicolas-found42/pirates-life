@@ -1,5 +1,5 @@
 {
-  "assertions": "6a38d01edeec07210ef4573801e644ba48422b97439fb721f24286485abfd992",
+  "assertions": "c060af9b91d9a834a763e8e5696ec6ca56563a84f308dc5cda81b8e7795ad35b",
   "differences": {
     "CAR-003.career.default-year": 1690,
     "CAR-003.career.opening-years": [
@@ -125,6 +125,7 @@
     "PLT-011.career.rank-fitting-quotes",
     "PLT-012.career.rank-merchant-spread",
     "PLT-013.career.support-warship",
+    "PLT-014.career.scheduled-diplomacy-and-retry",
     "PLT-015.career.local-war-expiry",
     "PLT-016.career.coastal-versus-distant-prize",
     "PLT-017.career.lawful-thanks-above-neutral",
@@ -138,6 +139,7 @@
     "PLT-024.career.accepted-diplomatic-cargo",
     "PLT-025.career.escort-arrival-credit",
     "PLT-026.career.escort-draws-existing-raiders",
+    "PLT-027.career.blockade-launch-and-relief",
     "PLT-028.career.false-colors-discovered",
     "PLT-029.career.first-hail-odds",
     "PLT-031.career.staged-classic-rivals",
@@ -148,8 +150,10 @@
     "PLT-041.career.witnesses-and-alliance",
     "PLT-042.career.rank-does-not-affect-recruiting",
     "PLT-043.career.kidd-live-hull",
+    "PLT-048.career.governor-visit-recap",
     "PLT-049.career.next-rank-standing-report",
     "PLT-050.career.briefing-does-not-create-prize",
+    "PLT-051.career.wounded-novice-fencing-practice",
     "PLT-052.career.blockade-holds-station",
     "PLT-053.career.hunt-names-physical-target",
     "PLT-054.career.new-rival-hold",

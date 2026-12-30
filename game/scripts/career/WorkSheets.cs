@@ -78,7 +78,7 @@ public partial class NamingSheet(CareerStage stage) : CareerSheet(stage)
             Send(Leaning.Friend, "A friend of yours\nHis work pays a quarter more");
         }
         else
-            foreach (var key in Career.State.Ports.Keys.Where(k => Career.RulerOf(k) == Career.Here!.Nation).OrderBy(Career.PlaceName))
+            foreach (var key in Career.ActivePorts.Where(k => Career.RulerOf(k) == Career.Here!.Nation).OrderBy(Career.PlaceName))
             {
                 var now = Career.State.Ports[key];
                 Choice($"{Career.PlaceName(key)}\n{now.Governor}{now.Leaning switch { Leaning.Trader => ", a merchant", Leaning.Soldier => ", a soldier", Leaning.Friend => ", a friend of yours", _ => "" }}", () =>

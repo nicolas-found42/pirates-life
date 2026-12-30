@@ -249,6 +249,8 @@ public sealed partial class Career
         var before = State.Standing[Nation.England];
         State.Standing[Nation.England] = Math.Min(before, Math.Max(-100, Rules.Data.Standing.Hostile - 8));
         service.Why = "Worse. You refused the king’s pardon.";
+        if (State.Standing[Nation.England] < before - 1e-6)
+            RecordServiceNote(service, favorable: false, "You refused the king’s pardon", State.Standing[Nation.England] - before);
         service.PardonUntil = 0;
         service.HunterAfter = Day;
         service.Seen = new Sighting(Player.Position, Day);

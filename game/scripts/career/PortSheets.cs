@@ -254,7 +254,7 @@ public partial class MerchantSheet(CareerStage stage) : CareerSheet(stage)
         var refusal = Career.MerchantRefusal(harbour);
         Write(Career.MerchantTerms(harbour), 16, refusal is null ? Ui.Green : Ui.Red);
         if (Career.LocalMerchantMarginReduction > 0)
-            Write($"Rank waives {Career.LocalMerchantMarginReduction:P0} of the merchant's remaining margin.", 16, Ui.Green);
+            Write($"Rank waives {Career.LocalMerchantMarginReduction:P0} of the merchant's remaining margin. Sales still stop at the merchant's live purse.", 16, Ui.Green);
         if (Career.State.Profile.Specialty == Specialty.Charm)
             Write("Charm lowers the merchant’s remaining buying margin by 25%.", 16, Ui.Green);
         Section(name);
@@ -332,8 +332,8 @@ public partial class TavernSheet(CareerStage stage) : CareerSheet(stage)
         var deck = Math.Min(Career.Willing, Math.Max(0, (int)Math.Floor(Career.BerthLimit - Career.Player.Crew)));
         var plan = Career.PlanRecruitment(int.MaxValue);
         Section("Signing hands");
-        Write($"{Career.Willing} willing · {Career.State.Ports[Career.State.InPort!].Men:0} in the local pool. Pay reputation, morale and standing matter. Private savings do not buy a better reputation.", 17);
-        if (Career.LocalRecruitingMultiplier > 1) Write($"Crown rank · Recruiting ×{Career.LocalRecruitingMultiplier:0.##} before the local pool limit.", 16, Ui.Faded);
+        Write($"{Career.Willing} willing · {Career.State.Ports[Career.State.InPort!].Men:0} in the local pool. Pay reputation, morale, standing, Word and crown rank matter (Top Ten ordinal and private savings do not add recruits).", 17);
+        if (Career.LocalRecruitingMultiplier > 1) Write($"Crown rank · Recruiting ×{Career.LocalRecruitingMultiplier:0.##} on the local pool (rounded down).", 16, Ui.Faded);
         if (Career.State.Profile.Specialty == Specialty.Charm) Write("Charm · Recruiting appeal ×1.20.", 16, Ui.Green);
         Recruit(Career.PlanRecruitment(deck), "Deck crew", deck > 0 ? null :
             Career.Willing == 0 ? "Nobody will sign with you right now." : "The fighting berths are full.");
@@ -456,6 +456,10 @@ public partial class YardSheet(CareerStage stage) : CareerSheet(stage)
 
 public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
 {
+    private bool audienceOpened;
+    private IReadOnlyList<ServiceNote> visitRecap = [];
+    private string[] newlyReportedRelations = [];
+
     private TownData Town => Career.Here!;
 
     protected override string Picture => "scenes/governor.jpg";
@@ -476,7 +480,7 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
         if (Career.Day < port.MalariaUntil) Write("Malaria outbreak — population and trade suffer until vital medicines arrive.", 17, Ui.Red);
         if (port.SugarBonus > 0.01) Write($"Expanded sugar plantations (+{port.SugarBonus:0.##} t/day).", 17, Ui.Green);
         if (port.HasHolyRelic) Write("The parish guards a delivered holy relic.", 17, Ui.Green);
-        if (Career.Day < port.TreatyUntil) Write($"Trade treaty in force for another {Math.Ceiling(port.TreatyUntil - Career.Day)} days.", 17, Ui.Green);
+        if (Career.Day < port.TreatyUntil) Write($"Trade treaty in force for another {Math.Ceiling(port.TreatyUntil - Career.Day)} days (lowers port duties and spread; does not create a defense pact).", 17, Ui.Green);
         Rule();
         if (Career.WelcomeHere is { } welcome) Write(welcome, 17, Ui.Green);
         if (Town.Independent)
@@ -556,16 +560,44 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
     private void Service()
     {
         var nation = Town.Nation;
-        var (foes, friends) = Career.ReportedRelations(nation);
-        Write($"{Career.Of(nation)} is {(foes.Length == 0 ? "at peace" : $"at war with {Listed(foes)}")}{(friends.Length == 0 ? "" : $", and allied with {Listed(friends)}")}.", 18);
+        if (!audienceOpened)
+        {
+            audienceOpened = true;
+            visitRecap = Career.ConsumeAudienceRecap(nation);
+            newlyReportedRelations = Career.ReadGovernorRelations(nation, acknowledge: true).NewlyReported;
+        }
+        var (_, knownRelations, allianceNote) = Career.ReadGovernorRelations(nation, acknowledge: false);
+        foreach (var fresh in newlyReportedRelations) Write(fresh, 18, Ui.Green);
+        Write(knownRelations, 18);
+        if (allianceNote is not null) Write(allianceNote, 16, Ui.Faded);
+        if (visitRecap.Count > 0)
+        {
+            Write("Recent record before this crown", 17);
+            foreach (var note in visitRecap.TakeLast(4))
+                Write(Career.FormatAudienceNote(nation, note), 16, note.Favorable ? Ui.Green : Ui.Red);
+        }
         if (Career.RankOf(nation) is { } rank) Write($"You are {rank.Title} of {Career.The(nation)}. {rank.Benefit}.", 18, Ui.Green);
+        if (Career.ServiceCapNotice(nation) is { } capNotice) Write(capNotice, 16, Ui.Red);
         Write(Career.HarbourTerms(Career.State.InPort!), 16, Ui.Faded);
         Choice("Ranks, fees and privileges", () => Pile.Open(new CrownRanksSheet(Stage, nation)));
+        if (Career.CanPracticeFencing)
+            Choice("Bout with the fencing master\nThe governor offers a safe practice bout while you recover from your wound", () =>
+            {
+                var reply = Career.BeginFencingPractice();
+                if (reply.Done && Career.Scene is not null)
+                {
+                    Pile.CloseAll();
+                    return;
+                }
+                Say(reply);
+            });
         if (Career.With(nation).Rank > 0)
         {
             if (Career.CommissionTarget(nation) is { } target)
                 Choice($"Chart {Career.PlaceName(target)}\n{Career.Of(nation)} reports war with {Career.The(Career.RulerOf(target))}. A lawful privateering target under this commission.", () => Pile.Open(new ChartSheet(Stage, destination: target)));
             else Write("No reported enemy harbour is available under this commission and your current promises.", 16, Ui.Faded);
+            if (Career.CommissionMerchantLead(nation) is { } lead)
+                Write($"Live privateer lead · The {lead.Name} ({Career.Sort(lead)}) was reported off {Career.Nearest(lead.Position)}, bound for {Career.PlaceName(lead.To)}.", 16, Ui.Green);
         }
         var crownAcres = Career.With(nation).LandAcres;
         if (crownAcres > 0 || Career.TotalLandAcres > 0)

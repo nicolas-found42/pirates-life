@@ -266,7 +266,7 @@ public sealed partial class Career
         scene.Choose(choice);
         if (scene.Now is not null) return;
         Scene = null;
-        if (FinishSubscriberFaceOff(scene) || FinishRivalFaceOff(scene)) return;
+        if (FinishSubscriberFaceOff(scene) || FinishRivalFaceOff(scene) || FinishFencingPractice(scene)) return;
         switch (scene)
         {
             case Boarding boarding: Settle(boarding.Result!); break;

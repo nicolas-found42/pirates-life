@@ -203,7 +203,8 @@ public sealed partial class Career
                 Please(crown, capture * 1.25, $"{Of(crown)} thanks you for winning {place}", plain: true);
                 break;
             default:
-                outcome = $"You withdrew from {place} without taking it";
+                outcome = result is { Won: false, Withdrew: false } ? $"The garrison repulsed your assault on {place}"
+                    : $"You withdrew from {place} without taking it";
                 break;
         }
 

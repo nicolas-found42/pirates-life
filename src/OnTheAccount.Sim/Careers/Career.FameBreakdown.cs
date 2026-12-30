@@ -29,7 +29,7 @@ public sealed partial class Career
         "Rank" => (string.Join(" · ", State.Service.Select(entry => $"{Of(entry.Key)} rank {entry.Value.Rank}, {entry.Value.LandAcres:N0} acres")),
             $"Only your highest rank counts here, with {Rules.Data.Service.Ranks.Length} ranks to reach. Land from all crowns contributes to Wealth."),
         "Rivals" => ($"{State.Fame.SettledCaptains.Count} historical captains settled.",
-            "Capture, a killing, a deal, an alliance or recruitment qualifies. The base award is capped at five distinct historical captains."),
+            "A capture, killing, deal, alliance or recruitment settles a captain once. A joint cruise with an ally adds no extra credit. Five distinct historical captains earn the full base award."),
         "Treasure and legends" => ($"{State.Treasures.Count(t => t.Solved)} recoveries · {State.RivalCaches.Count(c => c.Hunt.Solved)} rival caches · {State.LostCities.Count(c => c.Discovered)} Lost Cities ({20.0 * State.LostCities.Count(c => c.Discovered) / TreasureHunt.Count:0.##} base points before the shared cap).",
             $"A recovery or cache earns one find. A Lost City earns two. The category caps at {TreasureHunt.Count} finds."),
         "Relationships and officers" => ($"Best active relationship {(State.Partners.Select(Bond).DefaultIfEmpty().Max()):P0} · {State.Officers.Count(o => o.Quest == OfficerQuest.Fulfilled)} fulfilled officer quests.",

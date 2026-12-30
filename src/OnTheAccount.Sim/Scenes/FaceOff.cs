@@ -21,7 +21,8 @@ public sealed record FaceOffSituation(
     int SwordTier = 0,
     int PistolTier = 0,
     int ArmorTier = 0,
-    int JacketTier = 0);
+    int JacketTier = 0,
+    bool Practice = false);
 
 public sealed record FaceOffResult(
     FaceOffEnd End,
@@ -49,13 +50,16 @@ public sealed class FaceOff : IScene<FaceOffResult>
         protection = new SimRandom(seed ^ 0x94D049BB133111EBUL);
         (last, repetitions) = (situation.LastApproach, situation.Repetitions);
         var face = situation.Known ? $"You know how {situation.Opponent} thinks: {situation.Temperament.ToString().ToLowerInvariant()}." : "You have no sure reading of your opponent yet.";
-        var opening = situation.Subscriber
+        var opening = situation.Practice
+            ? $"{situation.Opponent} salutes with a blunted blade and takes guard."
+            : situation.Subscriber
             ? $"{situation.Opponent} reaches for the accounts. {(situation.LastChance ? "This is your last chance." : "If they escape, you have one more chance.")}"
             : $"{situation.Opponent} stands their ground while the fighting falls quiet.";
         Now = Exchange($"{opening} {face}");
     }
 
-    public string Title => $"Face-off with {situation.Opponent}";
+    public bool Practice => situation.Practice;
+    public string Title => situation.Practice ? $"Practice bout · {situation.Opponent}" : $"Face-off with {situation.Opponent}";
     public SceneStep? Now { get; private set; }
     public FaceOffResult? Result { get; private set; }
     public int Won { get; private set; }
@@ -106,7 +110,9 @@ public sealed class FaceOff : IScene<FaceOffResult>
         {
             var (label, detail) = approach switch
             {
-                FaceOffApproach.Strike => ("Strike", "Close the distance before they can move. You risk taking a wound if you miss."),
+                FaceOffApproach.Strike => ("Strike", situation.Practice
+                    ? "Close the distance with blunted steel. No real injury in practice."
+                    : "Close the distance before they can move. You risk taking a wound if you miss."),
                 FaceOffApproach.Bluff => ("Bluff", "Let them think you have men or a weapon they cannot see."),
                 _ => ("Bargain", "Offer a way out and see what they give up to take it."),
             };
@@ -164,7 +170,7 @@ public sealed class FaceOff : IScene<FaceOffResult>
         else
         {
             Lost++;
-            if (approach == FaceOffApproach.Strike)
+            if (approach == FaceOffApproach.Strike && !situation.Practice)
             {
                 warded = situation.ArmorTier > 0 && protection.Chance(.25 * situation.ArmorTier);
                 wounded |= !warded;
@@ -176,10 +182,16 @@ public sealed class FaceOff : IScene<FaceOffResult>
             Finish(FaceOffEnd.Escape);
             return;
         }
+        if (Won == 2 && situation.Practice)
+        {
+            Finish(FaceOffEnd.Release);
+            return;
+        }
 
         var line = (approach, won) switch
         {
             (FaceOffApproach.Strike, true) => "Your blade knocks theirs aside and drives them back.",
+            (FaceOffApproach.Strike, false) when situation.Practice => "They turn your blade and tap your guard with the blunted point.",
             (FaceOffApproach.Strike, false) when warded => "They turn your blade, but your armor takes the blow.",
             (FaceOffApproach.Strike, false) => "They turn your blade and draw blood.",
             (FaceOffApproach.Bluff, true) => "They look for the danger behind them and give ground.",

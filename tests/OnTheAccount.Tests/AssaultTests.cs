@@ -115,6 +115,59 @@ public class AssaultTests
         Assert.Contains("on its guard", restored.BeginAssault(Target).Text);
     }
 
+    [Theory]
+    [InlineData("press", 3)]
+    [InlineData("withdraw", 2)]
+    public void A_repulse_and_a_voluntary_retreat_charge_only_the_opening_offence(string action, int casualties)
+    {
+        var career = AtTown(garrison: 10, seed: 8);
+        var men = career.Men;
+        var chest = career.Company.Chest;
+        var day = career.Day;
+        var choice = SendBoats(career, guardRetreat: false);
+        // At this gate, demanding the treasury keys risks an actual fight.
+        Assert.NotNull(choice.Choices.Single(c => c.Key == "press").Chance);
+        Assert.Equal(-7.5, career.State.Standing[Nation.Spain]);
+        career.Choose(action);
+        Assert.Equal("Back to the ships", career.Scene!.Now!.Heading);
+        career.Choose("return");
+
+        Assert.Null(career.LastTownVictory);
+        Assert.Equal(men - casualties, career.Men);
+        Assert.Equal(chest, career.Company.Chest);
+        Assert.Equal(Nation.Spain, career.RulerOf(Target));
+        Assert.Equal(day + 1, career.Day);
+        Assert.Equal(-7.5 + career.Rules.Data.Standing.FadePerMonth / 30, career.State.Standing[Nation.Spain], 8);
+        Assert.Equal(day + 21, career.State.Ports[Target].AssaultAlarmUntil);
+        Assert.Equal(day + 90, career.State.Ports[Target].AssaultUntil);
+    }
+
+    [Theory]
+    [InlineData(20, false, 0)]
+    [InlineData(21, false, 7.5)]
+    [InlineData(20, true, 37.5)]
+    [InlineData(21, true, 37.5)]
+    public void A_repeat_landing_checks_the_exact_alarm_deadline_and_breaks_an_active_pardon(int days, bool pardon, double loss)
+    {
+        // An earlier bombardment raised the alarm without starting the 90-day landing recovery.
+        var career = AtTown();
+        var town = career.State.Ports[Target];
+        var alarm = career.Day + 21;
+        town.AssaultAlarmUntil = alarm;
+        career.State.Standing[Nation.Spain] = -7.5;
+        career.Pass(days);
+        if (pardon) career.With(Nation.Spain).PardonUntil = career.Day + 100;
+        var before = career.State.Standing[Nation.Spain];
+        var word = career.State.Renown.Word;
+
+        SendBoats(career, guardRetreat: false);
+
+        Assert.Equal(loss, before - career.State.Standing[Nation.Spain], 8);
+        Assert.Equal(pardon ? 20 : 0, word - career.State.Renown.Word, 8);
+        Assert.False(career.HasPardon(Nation.Spain));
+        Assert.Equal(loss == 0 ? alarm : career.Day + 21, town.AssaultAlarmUntil);
+    }
+
     [Fact]
     public void An_existing_assault_alarm_does_not_hide_a_new_breach_of_pardon()
     {
