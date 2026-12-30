@@ -1,5 +1,5 @@
 {
-  "assertions": "241f3efe33be41c35ef8941a9c8e37968086f5ab138cc9cf205ff5123af28434",
+  "assertions": "bd302ec100465dba06602d278216ebca8d0c772753f94e957c34de66041f88c6",
   "differences": {
     "SYT-028.content.rendered-log-count": 80
   },
@@ -40,6 +40,10 @@
     "SYT-031.ui.helm.delivery",
     "SYT-031.ui.helm.response",
     "SYT-033.ui.f11-quest-log",
+    "SYT-048.ui.governor.report",
+    "SYT-048.ui.neutral.report",
+    "SYT-048.ui.reload.report",
+    "SYT-048.ui.seedling.report",
     "WLD-050.ui.aged-convoy.report",
     "WLD-050.ui.sea-convoy.pursuit",
     "WLD-050.ui.sea-convoy.report",

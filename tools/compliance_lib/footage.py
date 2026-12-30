@@ -15,6 +15,7 @@ SCENES = {
     "content-book": "SYT-018 SYT-019 SYT-021",
     "content-sailing-guide": "SYT-027.ui",
     **{f"speech-{case}": f"SYT-030.ui.{case}" for case in ("ordinary", "large", "rank")},
+    **{f"market-{case}": f"SYT-048.ui.{case}" for case in ("neutral", "governor", "seedling", "reload")},
     "content-options": "PRS-028 SYT-011 SYT-014 SYT-016",
     "content-log": "SYT-028.content",
     "presentation/signup": "PRS-001",

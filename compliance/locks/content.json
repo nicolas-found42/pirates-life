@@ -1,5 +1,5 @@
 {
-  "assertions": "4079e8adddbfaae3822960faba317b62783bb02304e2a9b2005d8c0610572360",
+  "assertions": "863178cfebc1a254a6bd33e2ccd0db85f7689e8bd3452ff28af6537de8e528d6",
   "differences": {
     "PRS-013.content.governor-score-files": {
       "durationRange": [
@@ -530,6 +530,14 @@
     "SYT-044.content.war-and-peace-entries",
     "SYT-046.content.dated-silver-convoy-log",
     "SYT-047.content.hunted-offense-entry",
+    "SYT-048.content.governor.market",
+    "SYT-048.content.governor.news",
+    "SYT-048.content.loss.market",
+    "SYT-048.content.loss.news",
+    "SYT-048.content.neutral.market",
+    "SYT-048.content.neutral.news",
+    "SYT-048.content.seedling.market",
+    "SYT-048.content.seedling.news",
     "SYT-049.content.seedlings-delivery-news",
     "SYT-050.content.governor-arrived",
     "SYT-050.content.governor-captainlog",
