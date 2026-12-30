@@ -188,6 +188,9 @@ public partial class PortSheet(CareerStage stage) : CareerSheet(stage)
         if (port.TidingsUntil > Career.Day) Write(port.Tidings + ".", 18, Ui.Green);
         var assessment = Career.AssessPort(key);
         Write($"{assessment.SettlementClass} · {assessment.WealthLabel} · {assessment.ArrivalNote}", 17, Ui.Ink);
+        if (key == "portRoyal" && Career.PortRoyalReliefOpen)
+            Choice($"Port Royal earthquake relief · 400 pesos\nLand 10 tons of provisions through {Career.PortRoyalReliefDeadline:d MMM yyyy} in the chronicle",
+                () => Pile.Open(new HistorySheet(Stage)));
         Write(Town.Story, 17, Ui.Faded);
         if (Career.HasCrewStashHere)
             Choice("Reunite with crew's saved property\nLoyal hands hid gold, fittings, cargo or a ship while you were imprisoned",
@@ -536,14 +539,19 @@ public partial class GovernorSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         HarbourSeal(Town.Nation);
-        var port = Career.State.Ports[Career.State.InPort!];
-        var assessment = Career.AssessPort(Career.State.InPort!);
+        var key = Career.State.InPort!;
+        var port = Career.State.Ports[key];
+        var assessment = Career.AssessPort(key);
         Write($"{port.Population:N0} people   ·   Wealth {port.Wealth:N0} pesos", 19);
-        if (!Town.Independent) Write($"Garrison {port.Garrison}   ·   Fort {port.Fort}/100", 18);
+        if (!Town.Independent) Write($"Garrison {port.Garrison}   ·   Fort {port.Fort}/100   ·   Readiness {Career.DefenceReadiness(key):P0}", 18);
+        Write($"Merchant purse {port.Purse:N0} pesos   ·   Recruit pool {port.Men:0}", 17, Ui.Soft);
+        if (port.Leaning != Leaning.None) Write($"Governor’s policy · {Career.LeaningSummary(port.Leaning)}.", 17, Ui.Green);
         Write($"{assessment.SettlementClass} · {assessment.Inhabitants} inhabitants · {assessment.WealthLabel} economy", 17, Ui.Soft);
         Write(assessment.Drivers + ".", 16, Ui.Faded);
         if (Career.Day < port.TidingsUntil) Write(port.Tidings + ".", 17, Ui.Green);
         if (Career.Day < port.MalariaUntil) Write("Malaria outbreak — population and trade suffer until vital medicines arrive.", 17, Ui.Red);
+        if (Career.Day < port.StormUntil) Write($"Storm damage on the quays — provisions disrupted for another {Math.Ceiling(port.StormUntil - Career.Day):0} days.", 17, Ui.Red);
+        if (Career.PortTradeWeight(key) < 0.999) Write($"Harbour rebuilding — merchant traffic at {Career.PortTradeWeight(key):P0} of normal.", 17, Ui.Faded);
         if (port.SugarBonus > 0.01) Write($"Expanded sugar plantations (+{port.SugarBonus:0.##} t/day).", 17, Ui.Green);
         if (port.HasHolyRelic) Write("The parish guards a delivered holy relic.", 17, Ui.Green);
         if (Career.Day < port.TreatyUntil) Write($"Trade treaty in force for another {Math.Ceiling(port.TreatyUntil - Career.Day)} days (lowers port duties and spread; does not create a defense pact).", 17, Ui.Green);

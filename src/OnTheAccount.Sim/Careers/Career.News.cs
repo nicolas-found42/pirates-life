@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace OnTheAccount.Sim;
 
 public enum Consignment
@@ -7,9 +9,36 @@ public enum Consignment
     Treasure, Smuggler,
 }
 
+public enum PortChartEventKind { OngoingCondition, DatedIncident }
+
+/// <summary>What the captain actually knows for the chart Events overlay — never leaks unobserved live port state.</summary>
+public sealed record PortChartNotice(
+    PortChartEventKind Kind,
+    bool Malaria,
+    bool Storm,
+    bool Treaty,
+    string? Incident,
+    int ReportDay,
+    string Source,
+    bool Stale,
+    bool Live)
+{
+    public bool HasOngoingCondition => Malaria || Storm || Treaty;
+    public bool HasDatedIncident => !string.IsNullOrWhiteSpace(Incident);
+    public string ConditionSummary => string.Join(", ", new[]
+    {
+        Malaria ? "malaria outbreak" : null,
+        Storm ? "storm damage" : null,
+        Treaty ? "trade treaty" : null,
+    }.Where(text => text is not null));
+}
+
 /// <summary>A letter is written at departure. No reference into the living market may escape with it.</summary>
 public sealed record Report(string Origin, string Source, int Day, int Population, int Garrison, int Fort,
-    int Wealth, string Governor, string Event, Dictionary<Good, int> Prices, bool Approximate = false);
+    int Wealth, string Governor, string Event, Dictionary<Good, int> Prices, bool Approximate = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Malaria = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Storm = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Treaty = false);
 public sealed record Overdue(double Day, string Ship, string Purpose, Good[] Goods, Consignment Defence = Consignment.None,
     Nation? Recipient = null, Consignment LostKind = Consignment.None, string? SourceMark = null, string? TargetMark = null);
 public sealed record Dispatch(string Destination, Consignment Purpose, Report? Letter, Decree? Decree = null, Leaning Leaning = Leaning.None,
@@ -33,7 +62,10 @@ public sealed partial class Career
     {
         var port = State.Ports[key];
         return new Report(key, source, (int)Day, port.Population, port.Garrison, port.Fort, (int)port.Wealth, port.Governor,
-            port.TidingsUntil > Day ? port.Tidings : "", Goods.ToDictionary(g => g, g => (int)Math.Round(PriceAt(key, g, port.Stores[g]))));
+            port.TidingsUntil > Day ? port.Tidings : "", Goods.ToDictionary(g => g, g => (int)Math.Round(PriceAt(key, g, port.Stores[g]))),
+            Malaria: port.MalariaUntil > Day,
+            Storm: port.StormUntil > Day,
+            Treaty: port.TreatyUntil > Day);
     }
 
     private static void Keep(Dictionary<string, Report> book, Report letter)
@@ -45,6 +77,28 @@ public sealed partial class Career
     public Report? Knows(string key) => State.InPort == key ? WriteReport(key, "Your own visit") : State.Notebook.GetValueOrDefault(key);
     public DateOnly ReportDate(Report letter) => new DateOnly(StartYear, 3, 1).AddDays(letter.Day);
     public bool Stale(Report letter) => Day - letter.Day > 90;
+
+    /// <summary>Projects only the port conditions and dated incident the captain can know from visits or received letters.</summary>
+    public PortChartNotice? ChartEventFor(string key)
+    {
+        if (!IsActivePort(key) || Knows(key) is not { } report) return null;
+        var hasCondition = report.Malaria || report.Storm || report.Treaty;
+        var incident = string.IsNullOrWhiteSpace(report.Event) ? null : report.Event;
+        if (!hasCondition && incident is null) return null;
+        var live = State.InPort == key;
+        return new PortChartNotice(
+            hasCondition ? PortChartEventKind.OngoingCondition : PortChartEventKind.DatedIncident,
+            report.Malaria, report.Storm, report.Treaty, incident,
+            report.Day, report.Source, !live && Stale(report), live);
+    }
+
+    public static string LeaningSummary(Leaning leaning) => leaning switch
+    {
+        Leaning.Trader => "Merchant (raises town wealth)",
+        Leaning.Soldier => "Soldier (builds garrison and fort)",
+        Leaning.Friend => "Friend (higher mission pay)",
+        _ => "Ordinary administration",
+    };
 
     private void CallOnContacts(string key)
     {
@@ -323,7 +377,7 @@ public sealed partial class Career
                 Note(LogKind.Nation, $"{vessel.Name} reported for six months of patrol duty at {PlaceName(vessel.To)}.");
                 break;
             case Consignment.Soldiers:
-                port.Garrison = Math.Min((int)town.Purse / 8, port.Garrison + 45);
+                port.Garrison = Math.Max(port.Garrison, Math.Min((int)town.Purse / 8, port.Garrison + 45));
                 port.Fort = Math.Min(100, port.Fort + 4);
                 RestoreDefence(port, DefenceWeight(mail.Purpose));
                 break;
@@ -486,7 +540,7 @@ public sealed partial class Career
                 if (port.MalariaUntil > Day)
                 {
                     port.MalariaUntil = Math.Max(port.MalariaUntil, Day + 45);
-                    port.Population = Math.Max(100, port.Population - 35);
+                    port.Population = Math.Max(Math.Min(port.Population, 100), port.Population - 35);
                     Record(port, $"The {late.Ship} was lost with vital medicines — malaria worsens");
                 }
                 else

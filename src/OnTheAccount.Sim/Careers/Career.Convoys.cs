@@ -335,11 +335,9 @@ public sealed partial class Career
         vessel.To = destination;
         // Letters and cargo ride the same passage as the silver. Her vault
         // stays aboard through every stop and is taken only once.
+        if (vessel.Trade == Trade.Merchant) ChooseCargo(vessel, destination);
         if (IsPort(destination))
-        {
-            if (vessel.Trade == Trade.Merchant) ChooseCargo(vessel, destination);
             vessel.Dispatch = new Dispatch(destination, Consignment.None, IsPort(vessel.From) ? WriteReport(vessel.From, vessel.Name) : null);
-        }
         BeginVoyage(vessel);
         if (State.SilverConvoy is { } activeConvoy) activeConvoy.DepartAt[vessel.Id] = Day + staggerDays;
         if (State.SilverConvoy?.Year == FleetLost.Year && vessel.Trade == Trade.Merchant &&

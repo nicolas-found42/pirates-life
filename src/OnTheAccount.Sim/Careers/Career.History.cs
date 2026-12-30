@@ -30,6 +30,19 @@ public sealed partial class Career
     private bool HasRoyalPardon => Rules.Data.Towns.Values.Any(t => t.Nation == Nation.England);
 
     public bool PardonPending => !Retired && State.RoyalPardon == RoyalPardonAnswer.Unanswered && Date >= PardonIssued && Date < PardonEnds && HasRoyalPardon;
+    public DateOnly RoyalPardonDeadline => PardonEnds.AddDays(-1);
+    public DateOnly PortRoyalReliefDeadline => Earthquake.AddDays(ReliefDays - 1);
+    public bool PortRoyalReliefOpen => !Retired && HasEarthquake && !State.PortRoyalReliefDelivered && Date >= Earthquake && Date < Earthquake.AddDays(ReliefDays);
+    public double PortTradeWeight(string port) => HistoricalTradeWeight(port);
+    internal bool IsEarthquakeFoodDisruption(string key, Good good)
+    {
+        if (key != PortRoyal || good != Good.Provisions || Date < Earthquake) return false;
+        if (Date < Earthquake.AddDays(90)) return true;
+        if (Date > Earthquake.AddDays(90)) return false;
+        var quakeDay = Earthquake.DayNumber - OpeningDate(StartYear).DayNumber;
+        var raidUntil = State.Ports[key].RaidUntil.GetValueOrDefault(good);
+        return raidUntil > Day && raidUntil < quakeDay + 91;
+    }
 
     /// <summary>A local witness can point the captain to a recent report in the chronicle.</summary>
     public HistoryReport? TavernReport()

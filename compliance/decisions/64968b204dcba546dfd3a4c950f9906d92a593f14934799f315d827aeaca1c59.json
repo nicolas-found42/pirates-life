@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 27 new WorldAudit219To224Tests, tools/compliance check --fast, and rendered suite (67/67) with 0 regressions closing WLD-075.",
+  "files": [
+    "actions.json",
+    "fixtures.json"
+  ],
+  "issue": 219,
+  "reason": "Close remaining unmeasured WLD-075 with 10 deterministic ActionCompliance probes and resolve world, civic escort, aid, chart events, silver convoy, and disaster audit issues #219-#224."
+}

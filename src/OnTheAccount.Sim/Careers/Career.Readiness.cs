@@ -5,7 +5,7 @@ public sealed partial class Career
     private const double WorstDefenceLoss = .5;
     private const double DailyDefenceRecovery = .003;
 
-    private double DefenceReadiness(string port) => 1 - State.Ports[port].DefenceLoss;
+    public double DefenceReadiness(string port) => 1 - State.Ports[port].DefenceLoss;
 
     private static double DefenceWeight(Consignment purpose) => purpose switch
     {

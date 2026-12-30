@@ -28,6 +28,7 @@ internal static partial class Program
         BoardingAndInfiltration();
         Geography();
         Amnesty();
+        WorldAudit219To224();
         if (Results.Count == 0 || Results.Select(row => row.Id).Distinct().Count() != Results.Count)
             throw new InvalidOperationException("Empty or duplicate action observations.");
         File.WriteAllText(args[0], JsonSerializer.Serialize(Results, new JsonSerializerOptions

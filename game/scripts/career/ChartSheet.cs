@@ -578,11 +578,29 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
                         DrawRect(new Rect2(at - Vector2.One * (outer + 7.5f), Vector2.One * (outer + 7.5f) * 2), new Color("1f3248", 0.82f), false, 1.2f);
                     }
                 }
+                if (filters.Events && Career.ChartEventFor(key) is { } notice)
+                {
+                    var alpha = notice.Stale ? 0.45f : 0.92f;
+                    if (notice.HasOngoingCondition)
+                    {
+                        var ring = notice.Malaria ? new Color(Ui.Red, alpha)
+                            : notice.Storm ? new Color("b35c1e", alpha)
+                            : new Color("216979", alpha);
+                        DrawArc(at, outer + 7.5f, 0, Mathf.Tau, 24, ring, 2.2f, true);
+                        if (notice.HasDatedIncident)
+                            DrawCircle(at + new Vector2(outer + 5.5f, -(outer + 5.5f)), 2.5f, new Color(Ui.Ink, alpha));
+                    }
+                    else if (notice.HasDatedIncident)
+                    {
+                        var ink = new Color("4a3826", notice.Stale ? 0.35f : 0.72f);
+                        for (var seg = 0; seg < 4; seg++)
+                        {
+                            var a0 = seg * Mathf.Pi / 2f + 0.18f;
+                            DrawArc(at, outer + 7.5f, a0, a0 + Mathf.Pi / 2f - 0.36f, 8, ink, 1.8f, true);
+                        }
+                    }
+                }
             }
-            if (Career.State.Ports.TryGetValue(key, out var pState) && filters.Events &&
-                (known is not null && !string.IsNullOrEmpty(known.Event) ||
-                 Career.State.InPort == key && (pState.MalariaUntil > Career.Day || pState.TidingsUntil > Career.Day || pState.TreatyUntil > Career.Day)))
-                DrawArc(at, outer + 7.5f, 0, Mathf.Tau, 24, pState.MalariaUntil > Career.Day ? Ui.Red : new Color("216979"), 2.0f, true);
             DrawCircle(at, outer, Ui.Ink);
             DrawCircle(at, outer - 1.1f, Ui.Paper);
             DrawCircle(at, outer - 2.1f, dot);
@@ -993,8 +1011,9 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
         var suffix = harbour.Inland is null ? "" : " · landing";
         Letter(info.Name + suffix, at + new Vector2(70, 2), 24);
         var eta = info.PassageDays < 1 ? "In the roadstead" : $"Est. {Career.Date.AddDays((int)Math.Ceiling(info.PassageDays)):d MMM yyyy} · {info.PassageDays:0} d";
-        Letter($"{eta} · {info.Access} · {info.YardSummary}", at + new Vector2(0, 30), 16);
         var detail = at + new Vector2(frame.Size.X * .45f, 0);
+        var leftMax = Math.Max(120f, detail.X - at.X - 12f);
+        Letter(FitText($"{eta} · {info.Access} · {info.YardSummary}", leftMax, 14), at + new Vector2(0, 30), 14);
         if (info.Report is not { } report)
         {
             Letter($"{info.Approach}", at + new Vector2(0, 54), 15, faint: true);
@@ -1004,9 +1023,24 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
             Letter(hint, detail + new Vector2(0, 30), 16, faint: true);
             return;
         }
+        var notice = Career.ChartEventFor(port);
         Letter(Career.FormatReportHeader(report), at + new Vector2(0, 53), 14, faint: !info.Stale);
         var status = info.Assessment!;
-        Letter($"{status.SettlementClass} · Pop {report.Population:N0} · {report.Garrison} men · Fort {report.Fort}/100", at + new Vector2(0, 74), 14, faint: info.Stale);
+        var statusLine = $"{status.SettlementClass} · Pop {report.Population:N0} · {report.Garrison} men · Fort {report.Fort}/100";
+        Letter(statusLine, at + new Vector2(0, 74), 14, faint: info.Stale);
+        if (notice is not null)
+        {
+            var tag = notice.Live ? "current" : $"as of {Career.ReportDate(report):d MMM}";
+            var summary = notice.HasOngoingCondition && notice.HasDatedIncident
+                ? $"Condition ({tag}): {notice.ConditionSummary} · Incident: {notice.Incident!}"
+                : notice.HasOngoingCondition
+                    ? $"Condition ({tag}): {notice.ConditionSummary}"
+                    : $"Incident ({Career.ReportDate(report):d MMM}): {notice.Incident!}";
+            var statusWidth = Ui.Heading.GetStringSize(statusLine, HorizontalAlignment.Left, -1, Ui.Points(14)).X;
+            var noticeX = Math.Max(detail.X, at.X + statusWidth + 16f);
+            var noticeMax = Math.Max(80f, frame.End.X - noticeX);
+            Letter(FitText(summary, noticeMax, 14), new Vector2(noticeX, at.Y + 74), 14, faint: notice.Stale);
+        }
         var index = 0;
         foreach (var good in Career.Goods)
         {
@@ -1015,6 +1049,22 @@ public partial class ChartView(CareerStage stage, ChartFilterState filters) : Co
             Letter($"{name}  {(report.Approximate ? "≈" : "")}{report.Prices[good]}", cell, 16, faint: info.Stale);
             index++;
         }
+    }
+
+    private static string FitText(string text, float maxWidth, int size)
+    {
+        var pts = Ui.Points(size);
+        if (Ui.Heading.GetStringSize(text, HorizontalAlignment.Left, -1, pts).X <= maxWidth) return text;
+        var limit = text.Length;
+        while (limit > 1 && Ui.Heading.GetStringSize(text[..limit].TrimEnd() + "…", HorizontalAlignment.Left, -1, pts).X > maxWidth)
+            limit--;
+        var cut = text[..limit].TrimEnd();
+        if (limit < text.Length && !char.IsWhiteSpace(text[limit]))
+        {
+            var lastSpace = cut.LastIndexOf(' ');
+            if (lastSpace > cut.Length / 2) cut = cut[..lastSpace].TrimEnd();
+        }
+        return cut + "…";
     }
 
     private void DrawAtlasFrame(Rect2 frame)
