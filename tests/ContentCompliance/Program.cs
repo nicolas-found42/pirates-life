@@ -28,6 +28,7 @@ var warrants = Warrants(rules);
 var result = new
 {
     EncyclopediaBook.Categories, Articles = articles, Journal = journal, Warrants = warrants,
+    Conversation = Conversation(rules, Path.ChangeExtension(args[1], ".speech.career")),
     PortNews = PortNews(rules),
     StoryJournal = StoryJournal(rules),
     PoliticalJournal = PoliticalJournal(rules),
@@ -39,6 +40,28 @@ File.WriteAllText(args[1], JsonSerializer.Serialize(result, new JsonSerializerOp
 }));
 
 T Read<T>(string filename) => DataFile.Load<T>(Path.Combine(dataPath, filename));
+
+static object Conversation(CareerRules rules, string savePath)
+{
+    // Match --seed=3 --call=antigua and save before asking for the introduction.
+    var career = new Career(rules, 3);
+    if (career.State.InPort is not null) Require(career.LeavePort());
+    career.Stand(rules.Chart.Places["antigua"], 0);
+    Require(career.EnterPort());
+    var saved = career.Save();
+    File.WriteAllText(savePath, saved);
+    var first = career.BartenderCourtship();
+    var repeat = career.BartenderCourtship();
+    var reopened = Career.Load(rules, saved, "Tavern probe");
+    var loaded = reopened.BartenderCourtship();
+    return new
+    {
+        Advice = first,
+        Repeated = first is not null && first == repeat && first == loaded,
+        Unchanged = career.Save() == saved,
+        Journal = career.Log.SequenceEqual(reopened.Log),
+    };
+}
 
 static object Journal(CareerRules rules, string savePath)
 {

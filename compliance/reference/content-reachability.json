@@ -19,11 +19,11 @@
     },
     {
       "id": "SYT-030",
-      "status": "conditional-code-path",
-      "edition": "Supplied mapped PC listing and image",
-      "observed": "The 004ce3d0 text routine exits early unless byte 008cac15 is set. Otherwise it searches and replaces words. For eligible longer strings it may insert one of four interjections based on a rolling text accumulator. The 004ce5c0 handler sets that same flag when its mode field lies in 6 through 11 and GetLocalTime reports September 19. The text accumulator is local to the presentation routine. No conclusion about stored journal content or whether stock navigation invokes the handler has been established.",
-      "references": ["image 004ce3d0–004ce5bf", "GetLocalTime branch in 004ce5c0 at listing lines 262669–262688", "handler pointer at image 0070db8c", "flag read during scene setup at listing line 410085"],
-      "nextTest": "In an isolated matching retail profile, use September 18 and 19 and capture the same conversation, journal entry and menu label from the same save. Keep operating system and localization fixed and verify the relevant callback runs."
+      "status": "reachable_on_september_19",
+      "edition": "Offline English GOG Windows 1.0.2.0 (30927), US English 1033",
+      "observed": "The formatter checks effective locale IDs 6–11 and Windows local September 19. With the same 24 April 1660 Guadeloupe save, the tavern question changed you to ye on both visits, the options label changed Your to Yer and two Lolita journal entries gained a prefix. The Guadeloupe line stayed unchanged. Wording followed the new process date in both cross-load directions. Eight shared 28-byte arrival records were identical. The PC trial used process-local calendar instrumentation and ordinary elapsed time.",
+      "references": ["004ce5c0 date callback", "004ce3d0 formatter", "004ce53c interjection operand", "006bafaf replacement initializer operand", "docs/research/pirate-speech.md"],
+      "nextTest": "For another localization, confirm the active game locale and matching resources before repeating the September 18 and 19 pair. A different Windows preference alone can fall back to English."
     },
     {
       "id": "SYT-031",

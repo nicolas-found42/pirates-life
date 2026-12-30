@@ -1,0 +1,6 @@
+{
+  "issue": 161,
+  "files": ["content.json", "fixtures.json", "rendered.json"],
+  "reason": "Record the observed English GOG date trigger and give SYT-030 its first current-game controls. Remove only this record from the unmeasured list. Protect authored advice, its chart destination, menu and saved journal across repeat visits and a text size change, with rank as a positive control. These controls do not measure PC parity. All prior exceptions remain unchanged.",
+  "evidence": "See docs/research/pirate-speech.md. Identical arrival bytes produced different prompts, menu wording and journal prefixes on September 18 and 19. Both cross-load directions followed Windows local time. All 22 current-game frames were captured. Independently changing the greeting, choice wording, enabled state, visibility or destination estimate in captured UI data failed the corresponding assertion."
+}

@@ -1,5 +1,5 @@
 {
-  "assertions": "7e64b1d73678fb0b16948ccd86965cb720fe52ed472802c3d3611f60c89e3ccf",
+  "assertions": "6119c7ab2473ab162a187b63f33edace65c2887c479c1ecba1e58e30de60a5dc",
   "differences": {
     "SYT-028.content.rendered-log-count": 80
   },
@@ -34,6 +34,9 @@
     "SYT-028.content.rendered-log-count",
     "SYT-028.content.rendered-log-range",
     "SYT-028.ui.journal-window",
+    "SYT-030.ui.large.conversation",
+    "SYT-030.ui.ordinary.conversation",
+    "SYT-030.ui.rank.greeting",
     "SYT-033.ui.f11-quest-log",
     "WLD-050.ui.aged-convoy.report",
     "WLD-050.ui.sea-convoy.pursuit",
