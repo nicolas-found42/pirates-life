@@ -122,7 +122,7 @@ internal static partial class Probe
 
     private static IEnumerable<Observation> PoliticalScenarios() =>
         CrownService().Concat(StandingAtSea()).Concat(HunterDispatch()).Concat(RivalPolitics())
-            .Concat(Ensigns()).Concat(ContractPolitics());
+            .Concat(Ensigns()).Concat(ContractPolitics()).Concat(PoliticsAudit());
 
     private static IEnumerable<Observation> CrownService()
     {

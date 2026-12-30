@@ -3,7 +3,7 @@ namespace OnTheAccount.Sim;
 public enum RivalClueSource { Tavern, Contacts, Prisoners, Officers, Sighted }
 
 public sealed record RivalIntel(Vec2 At, double Day, string Source, FaceOffTemperament? Temperament, string Hint, RivalStatus ReportedStatus,
-    int? EstimatedGold = null, string? ReportedDestination = null, bool HasSighting = true);
+    int? EstimatedGold = null, string? ReportedDestination = null, bool HasSighting = true, string? ReportedOrigin = null);
 public sealed record RivalAction(string Key, string Title, string? Closed = null);
 
 public sealed class RivalEncounters
@@ -79,7 +79,7 @@ public sealed partial class Career
 
     private string? RivalSource(Rival rival, RivalClueSource source)
     {
-        if (!State.Rivals.Contains(rival)) return null;
+        if (Retired || !State.Rivals.Contains(rival)) return null;
         var ship = RivalShip(rival);
         var port = State.InPort;
         if (source == RivalClueSource.Officers)
@@ -111,6 +111,7 @@ public sealed partial class Career
         if (RivalSource(rival, source) is not { } witness) return Reply.No("Nobody here knows enough to tell you.");
         Vec2? report = null;
         string? destination = null;
+        string? origin = null;
         int? gold = null;
         bool hearsReports = source is RivalClueSource.Tavern or RivalClueSource.Contacts;
         if (hearsReports && (State.InPort ?? (VisitingSettlement is { Kind: SettlementKind.Haven } haven ? MajorHavenFor(haven) : null)) is { } here)
@@ -122,15 +123,20 @@ public sealed partial class Career
             if (RivalShip(rival) is { } ship && (ship.Position - from).Length < NewsDistance)
             {
                 report = ship.Lying ? ship.Position : new Vec2(Math.Round(ship.Position.X / 100) * 100, Math.Round(ship.Position.Z / 100) * 100);
+                origin = !ship.Lying && Rules.Chart.Places.ContainsKey(ship.From) ? ship.From : null;
                 destination = !ship.Lying && Rules.Chart.Places.ContainsKey(ship.To) ? ship.To : null;
                 gold = EstimateRivalGold(rival);
             }
         }
-        LearnRivalClue(rival, source, witness, report, hearsReports ? rival.Status : null, gold, destination);
+        LearnRivalClue(rival, source, witness, report, hearsReports ? rival.Status : null, gold, destination, origin);
         var notes = ClueOf(rival, source);
         if (hearsReports && RivalIntel(rival) is { } intel)
         {
-            var route = intel.ReportedDestination is { } dest ? $" Bound for {PlaceName(dest)}." : "";
+            var route = intel.ReportedDestination is { } dest
+                ? intel.ReportedOrigin is { } prev && prev != dest
+                    ? $" Out of {PlaceName(prev)}, bound for {PlaceName(dest)}."
+                    : $" Bound for {PlaceName(dest)}."
+                : "";
             var aboard = intel.ReportedStatus == RivalStatus.Active && intel.EstimatedGold is { } g ? $" About {g:N0} pesos aboard, excluding shore wealth." : "";
             notes += $" Report dated {ReportDay(intel.Day):d MMM yyyy}.{route}{aboard}";
         }
@@ -138,7 +144,7 @@ public sealed partial class Career
     }
 
     private void LearnRivalClue(Rival rival, RivalClueSource source, string witness, Vec2? report = null, RivalStatus? status = null,
-        int? estimatedGold = null, string? destination = null)
+        int? estimatedGold = null, string? destination = null, string? origin = null)
     {
         var known = rival.Encounters.Intel;
         var fresh = report.HasValue || status is { } latest && latest != known?.ReportedStatus;
@@ -146,6 +152,7 @@ public sealed partial class Career
         var notes = ClueOf(rival, source);
         var gold = estimatedGold ?? (fresh ? null : known?.EstimatedGold);
         var bound = report.HasValue ? destination : known?.ReportedDestination;
+        var departed = report.HasValue ? origin : known?.ReportedOrigin;
         rival.Encounters.Intel = new RivalIntel(
             report ?? known?.At ?? Player.Position,
             fresh ? Day : known?.Day ?? Day,
@@ -154,7 +161,7 @@ public sealed partial class Career
             notes,
             status ?? known?.ReportedStatus ?? rival.Status,
             gold,
-            bound, report.HasValue || known?.HasSighting == true);
+            bound, report.HasValue || known?.HasSighting == true, departed);
         if (learned) Note(LogKind.Name, $"{witness} on {Profile(rival).Name}: {notes}");
     }
 
@@ -178,13 +185,32 @@ public sealed partial class Career
         var known = rival.Encounters.Intel;
         var ship = RivalShip(rival);
         var bound = destination ?? (ship is { Lying: false } && Rules.Chart.Places.ContainsKey(ship.To) ? ship.To : null);
+        var origin = ship is { Lying: false } && Rules.Chart.Places.ContainsKey(ship.From) ? ship.From : null;
         var gold = estimatedGold ?? (rival.Status == RivalStatus.Active ? EstimateRivalGold(rival) : known?.EstimatedGold);
         rival.Encounters.Intel = new RivalIntel(position, Day, source, known?.Temperament, known?.Hint ?? ClueOf(rival, RivalClueSource.Sighted),
-            rival.Status, gold, bound);
+            rival.Status, gold, bound, HasSighting: true, ReportedOrigin: origin);
+    }
+
+    private bool TookRivalCache(Rival rival) =>
+        State.RivalCaches.Any(c => c.Rival == rival.Id && c.Hunt.Solved);
+
+    /// <summary>Contextual parley remark reflecting cache theft and/or overtaking the rival on the Top Ten board.</summary>
+    public string? RivalParleyRemark(Rival rival)
+    {
+        if (NoParley(rival) is not null) return null;
+        var name = Profile(rival).Name;
+        var lines = new List<string>();
+        if (TookRivalCache(rival) && !rival.Encounters.Allied)
+            lines.Add($"{name} has heard you dug up their buried cache and eyes your crew coldly.");
+        if (RivalNotorietyRank(rival) is { } rank && PlayerPirateRank < rank
+            && RivalChoices(rival).Any(action => action is { Key: "befriend" or "recruit", Closed: null }))
+            lines.Add($"{name} remarks that your voyages have put you ahead in the standings.");
+        return lines.Count == 0 ? null : string.Join(" ", lines);
     }
 
     private string? NoParley(Rival rival)
     {
+        if (Retired) return "Your career has ended.";
         if (!State.Rivals.Contains(rival) || rival.Status != RivalStatus.Active || RivalShip(rival) is not { } ship) return "The captain is no longer at liberty.";
         if (Scene is not null || Spoils is not null || World.Engagement is not null) return "You cannot speak freely in a fight.";
         if (State.InPort is { } here) return ship.Lying && ship.From == here ? null : "The captain is not in this harbour.";
@@ -194,7 +220,7 @@ public sealed partial class Career
 
     public IReadOnlyList<RivalAction> RivalChoices(Rival rival)
     {
-        if (!State.Rivals.Contains(rival) || rival.Encounters.Intel is null && NoParley(rival) is not null) return [];
+        if (Retired || !State.Rivals.Contains(rival) || rival.Encounters.Intel is null && NoParley(rival) is not null) return [];
         var choices = new List<RivalAction>();
         foreach (var (source, key, title) in new[]
         {
@@ -216,14 +242,15 @@ public sealed partial class Career
         var parley = NoParley(rival);
         if (rival.Encounters.Allied)
         {
-            choices.Add(new("recruit", $"Ask their ship to sail with you for {CruiseDays} days", parley ?? NoRivalCruise(rival)));
+            choices.Add(new("recruit", $"Recruit their ship for a {CruiseDays}-day joint cruise", parley ?? NoRivalCruise(rival)));
             choices.Add(new("betray", "Break your agreement", parley));
         }
         else
         {
             var refuse = RivalRefusesTerms(rival) ? "Vane refuses your terms."
-                : rival.Encounters.Betrayed || rival.ToPlayer.Grudge >= 36 ? "They remember what you did." : null;
-            choices.Add(new("befriend", $"Offer friendship and {PeaceGift} pesos for their ship", parley ?? refuse
+                : rival.Encounters.Betrayed ? "They remember what you did."
+                : rival.ToPlayer.Grudge >= 36 ? (TookRivalCache(rival) ? "They have not forgotten their plundered cache." : "They remember what you did.") : null;
+            choices.Add(new("befriend", $"Offer {PeaceGift} pesos for an alliance · safe passage", parley ?? refuse
                 ?? (Purse < PeaceGift ? "You do not have the money." : null)));
         }
 
@@ -268,8 +295,10 @@ public sealed partial class Career
                 rival.Encounters.CanSailAfter = Day + CruiseDays + 90;
                 ship.Position = Player.Position;
                 ReportRival(rival, ship.Position, "In your company");
-                Note(LogKind.Name, $"{name} and the {ship.Name} will sail with you for {CruiseDays} days.");
-                return Reply.Yes($"{name} agrees to sail with you.");
+                var agreement = $"{name} signed the {ship.Name} on for a {CruiseDays}-day joint cruise until {ReportDay(State.Consort.Until):d MMM yyyy}.";
+                ReportRival(rival, agreement);
+                Note(LogKind.Name, agreement);
+                return Reply.Yes(agreement);
             case "betray":
                 BreakWithRival(rival);
                 return Reply.Yes($"{name} knows the agreement is broken.");
@@ -410,6 +439,7 @@ public sealed partial class Career
                      !Enum.IsDefined(intel.ReportedStatus) ||
                      intel.EstimatedGold is < 0 ||
                      intel.ReportedDestination is { } dest && !Rules.Chart.Places.ContainsKey(dest) ||
+                     intel.ReportedOrigin is { } orig && !Rules.Chart.Places.ContainsKey(orig) ||
                      intel.Temperament is { } temper &&
                          (record.Clues.Count < 2 || temper != RivalTemperament(rival))) ||
                 rival.CitiesSacked < 0 ||

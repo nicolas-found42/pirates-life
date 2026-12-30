@@ -20,6 +20,8 @@ public sealed class Pact
     public bool Heard { get; set; }
     public double? HeardOn { get; set; }
     public double? HeardUntil { get; set; }
+    /// <summary>True when a war/peace change has been reported to the captain but not yet briefed in an audience.</summary>
+    public bool NewlyHeard { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore] public bool War => Local ?? Crown;
     public bool Between(Nation a, Nation b) => A == a && B == b || A == b && B == a;
@@ -39,6 +41,9 @@ public sealed record Divided(Nation A, Nation B, double Until, bool Told = false
 /// <summary>Where a nation last heard of you.</summary>
 public sealed record Sighting(Vec2 At, double Day);
 
+/// <summary>A standing-changing action remembered for the crown's next governor audience recap.</summary>
+public sealed record ServiceNote(double Day, bool Favorable, string Action, double Delta);
+
 /// <summary>What is between you and one nation, apart from its opinion of you.</summary>
 public sealed class Service
 {
@@ -53,6 +58,9 @@ public sealed class Service
 
     /// <summary>What last changed its mind about you.</summary>
     public string Why { get; set; } = "";
+
+    /// <summary>Standing-changing merits and offenses logged since the last governor audience for this crown.</summary>
+    public List<ServiceNote> PendingNotes { get; init; } = [];
 
     /// <summary>Points lost in lawful raids, some of which peace forgives.</summary>
     public double Lawful { get; set; }

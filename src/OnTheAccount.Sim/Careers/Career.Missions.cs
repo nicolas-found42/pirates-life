@@ -424,7 +424,12 @@ public sealed partial class Career
             raider.To = Homes(raider.Nation).MinBy(h => (Rules.Chart.Places[h] - raider.Position).Length)!;
             raider.Way = Rules.Chart.RouteFrom(raider.Position, raider.To);
             raider.Along = 0;
-            if (World.Captains.FirstOrDefault(c => c.Ship.Id == raider.Ship) is { } captain) captain.Bound = raider.To;
+            if (World.Captains.FirstOrDefault(c => c.Ship.Id == raider.Ship) is { } captain)
+            {
+                captain.Bound = raider.To;
+                captain.Quarry = null;
+                captain.Behaviour = Behaviour.Trader;
+            }
         }
     }
 
@@ -543,10 +548,12 @@ public sealed partial class Career
         var escort = mission.Kind != Errand.Escort ? "" :
             $" She sails her own course from {PlaceName(mission.From)} to {PlaceName(mission.To)}. Stay within {EscortRange(mission):0} m for more than half her sailing distance and be within that range at arrival. " +
             $"An arrival without those conditions earns {Work.WithoutYou:P0} of cash and standing. Losing her nearby counts more heavily than a loss out of sight. Taking her yourself counts as breaking the promise.";
+        var blockade = mission.Kind != Errand.Blockade ? "" :
+            $" You hold station yourself within {Work.Station:0} m of {PlaceName(mission.To)} for {Work.StationDays:0} days. Leaving the zone pauses progress, and completion costs {The(mission.Against!.Value)} {Work.Errands[Errand.Blockade].Standing:0} standing.";
         var terms = mission.Decree is { } decree
             ? $" {mission.Ship} carries these terms only if you take this order and sail. {DecreeTerms(decree)}. Delivery changes the crowns' relations. A lost dispatch may be reissued."
             : "";
-        return lead + mission.Story + escort + terms;
+        return lead + mission.Story + escort + blockade + terms;
     }
 
     /// <summary>Both chart and nearby ships cover ground. Time spent waiting doesn't count.</summary>
@@ -737,7 +744,9 @@ public sealed partial class Career
         {
             Errand.Escort => ConvoyReport(m),
             Errand.Hunt or Errand.Intercept => $"The {m.Ship} was last seen off {Nearest(m.Spot!.Value)}, {(Day - m.SpotDay is >= 1 and var days ? $"{days:0} days ago" : "today")}, bound for {PlaceName(m.To)}.",
-            Errand.Blockade => m.Along > 0 ? $"{m.Along:0} of {Work.StationDays:0} days on station." : "Not on station yet.",
+            Errand.Blockade => m.Along > 0
+                ? $"{m.Along:0} of {Work.StationDays:0} days on station (hold within {Work.Station:0} m of {PlaceName(m.To)})."
+                : $"Not on station yet (hold within {Work.Station:0} m of {PlaceName(m.To)} for {Work.StationDays:0} days).",
             Errand.Supply => $"{Math.Min(m.Tons, Company.Cargo[m.Cargo!.Value]):0} of {m.Tons:0} tons aboard.",
             Errand.Rescue => m.Along >= 1 ? $"{m.Tons:0} people aboard, bound for home." : $"They are ashore at {PlaceName(m.To)}.",
             Errand.Envoy => $"The papers are in your cabin. {PlaceName(m.To)} will let you in.",

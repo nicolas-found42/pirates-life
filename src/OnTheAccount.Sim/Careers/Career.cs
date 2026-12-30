@@ -523,7 +523,8 @@ public sealed partial class Career
             throw new InvalidDataException("A harbour has invalid records.");
 
         if (State.Pacts.Count != 6 || State.Pacts.Any(p => !IsCrown(p.A) || !IsCrown(p.B) || p.A == p.B) || State.Pacts.Select(p => (Math.Min((int)p.A, (int)p.B), Math.Max((int)p.A, (int)p.B))).Distinct().Count() != 6 ||
-            !State.Service.Keys.ToHashSet().SetEquals(Crowns) || State.Service.Values.Any(s => s.Rank < 0 || s.Rank > rules.Data.Service.Ranks.Length) ||
+            !State.Service.Keys.ToHashSet().SetEquals(Crowns) || State.Service.Values.Any(s => s.Rank < 0 || s.Rank > rules.Data.Service.Ranks.Length ||
+                s.PendingNotes.Any(n => !double.IsFinite(n.Day) || n.Day < 0 || n.Day > Day || string.IsNullOrWhiteSpace(n.Action) || !double.IsFinite(n.Delta))) ||
             State.History < 0 || State.History > rules.Data.Diplomacy.History.Length ||
             State.Decrees.Select(d => d.Decree).Concat(State.Vessels.Select(v => v.Dispatch?.Decree).OfType<Decree>()).Concat(State.Missions.Select(m => m.Decree).OfType<Decree>()).Any(d => !IsCrown(d.By) || !IsCrown(d.With) || d.By == d.With) ||
             State.Divided is { } split && (!IsCrown(split.A) || !IsCrown(split.B)) ||

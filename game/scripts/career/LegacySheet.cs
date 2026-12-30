@@ -179,6 +179,8 @@ public partial class EpilogueSheet(CareerStage stage) : CareerSheet(stage)
     protected override void Fill()
     {
         Write($"Final fame  ·  {Ending.Score:0.#}", 26, Ui.Green);
+        if (Career.State.Fame.SettledCaptains.Count > 0)
+            Write($"Rival fame {Career.State.Fame.Rivals.Earned:0.##}  ·  Historical captains settled {Career.State.Fame.SettledCaptains.Count}  ·  Classic nine {Career.PiratesDefeatedCount}/9", 17, Ui.Faded);
         if (Ending.Occupation is { Length: > 0 } occupation)
         {
             Section("Life ashore");

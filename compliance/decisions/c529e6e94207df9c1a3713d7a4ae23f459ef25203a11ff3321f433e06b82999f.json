@@ -1,0 +1,9 @@
+{
+  "evidence": "Verified dotnet build (0 warnings), full xUnit suite including 38 new PoliticsAudit171To178Tests, and tools/compliance check --fast with 0 regressions closing all 4 remaining PLT unmeasured records (PLT-014, PLT-027, PLT-048, PLT-051).",
+  "files": [
+    "career.json",
+    "fixtures.json"
+  ],
+  "issue": 171,
+  "reason": "Close unmeasured PLT-014, PLT-027, PLT-048, and PLT-051 with deterministic CareerCompliance probes and resolve politics, crown, diplomacy, and rivals audit issues #171-#178."
+}

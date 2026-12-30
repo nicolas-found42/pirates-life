@@ -68,7 +68,11 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
     private void ShowTopTen()
     {
         var standings = Career.TopTenPirates();
-        Write("Active captains fill the table first, with historical names given preference. Older records and unsighted captains fill vacant places. Nine Rivals keeps the full named list.", 16, Ui.Faded);
+        var opponents = standings.Where(entry => !entry.IsPlayer).ToArray();
+        var activeCount = opponents.Count(entry => entry.Status == RivalStatus.Active);
+        var inactiveCount = opponents.Count(entry => entry.Status is { } st && st != RivalStatus.Active);
+        var projectedCount = opponents.Count(entry => entry.Status is null);
+        Write($"Active captains fill the table first, with historical names given preference ({activeCount} active · {inactiveCount} inactive · {projectedCount} projected alongside you). Nine Rivals keeps the full named list.", 16, Ui.Faded);
         Write("Score · present fortune ÷ 120, +18 per captured ship, +45 per sacked town, +15 per held rank, +35 per chart find, +20 per romance and +4 per showmanship point. Ties sort by higher present fortune, then name.", 16, Ui.Faded);
         Write("Your treasure count covers recovered personal and rival caches. Lost Cities and equipment have their own records. Opponent rank, cache and romance values are estimates based on patronage, known caches and reputed showmanship.", 16, Ui.Faded);
         Rule();
@@ -76,7 +80,7 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
         {
             var estimate = entry.IsPlayer ? "" : "≈";
             var stats = entry.Status is null && !entry.IsPlayer
-                ? $"Projected score {entry.Notoriety:0.##} · Awaiting a verified encounter"
+                ? $"Projected score {entry.Notoriety:0.##} · Est. fortune {entry.Gold:N0} · Est. ships {entry.Prizes} · Towns {entry.CitiesSacked} · Ranks ≈{entry.RanksHeld} · Chart finds ≈{entry.TreasuresFound} · Romances ≈{entry.Romances} · Awaiting a verified encounter"
                 : $"Score {entry.Notoriety:0.##} · Present fortune {entry.Gold:N0} · Ships taken {entry.Prizes} · Towns sacked {entry.CitiesSacked} · Ranks {estimate}{entry.RanksHeld} · Chart finds {estimate}{entry.TreasuresFound} · Romances {estimate}{entry.Romances} · Showmanship {entry.Showmanship}";
             if (entry.IsPlayer)
             {
@@ -105,7 +109,7 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
         Write(Career.Retired
             ? $"At retirement, {slots.Count(s => s.Defeated)} of 9 were settled."
             : $"A total of {slots.Count - closed} of 9 is still possible. {closed} closed without your credit.", 16, Ui.Faded);
-        Write("Battles, terms, alliances and recruitment can settle a captain. Historical-rival fame is a separate milestone capped at five.", 16, Ui.Faded);
+        Write($"Battles, terms, alliances and recruitment can settle a captain. A joint cruise with an ally adds no second credit. Historical-rival fame · {Career.State.Fame.SettledCaptains.Count} historical {(Career.State.Fame.SettledCaptains.Count == 1 ? "captain" : "captains")} settled (base fame caps at 5, including nonclassic historical captains).", 16, Ui.Faded);
         Rule();
         foreach (var slot in slots)
         {
@@ -141,11 +145,9 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
         var profile = Career.Profile(captain);
         Write($"{profile.Ship} · {Career.RivalFlagshipClass(captain)}", 19);
         if (Career.RivalNotorietyRank(captain) is { } rank)
-        {
             Write($"Top Ten Standing · #{rank} most notorious pirate", 18, Ui.Green);
-            if (Career.PlayerPirateRank < rank && Career.RivalChoices(captain).Any(action => action is { Key: "befriend" or "recruit", Closed: null }))
-                Write($"{profile.Name} remarks that your voyages have put you ahead in the standings.", 16, Ui.Faded);
-        }
+        if (Career.RivalParleyRemark(captain) is { } remark)
+            Write(remark, 16, Ui.Faded);
         Write(Career.RivalCredit(captain), 16, Ui.Faded);
         Choice($"Home haven · {Career.PlaceName(captain.Home)}", () => Pile.Open(new ChartSheet(Stage, destination: captain.Home)));
         if (Career.State.InPort == captain.Home)
@@ -159,7 +161,7 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
             if (RivalsLedger.DestinationLine(Career, captain) is { } destLine)
                 Write(destLine, 18, Ui.Green);
             if (intel.EstimatedGold is { } gold && intel.ReportedStatus == RivalStatus.Active)
-                Write(gold > 0 ? $"Estimated gold aboard · ~{gold:N0} pesos" : "Estimated gold aboard · Sailing light", 18, Ui.Ink);
+                Write(gold > 0 ? $"Estimated gold aboard (cargo intelligence, excluding shore wealth) · ~{gold:N0} pesos" : "Estimated gold aboard (excluding shore wealth) · Sailing light", 18, Ui.Ink);
             var label = intel.ReportedStatus == RivalStatus.Active ? "Location report" : "Fate report";
             Write($"{label} · {intel.Source}", 16, Ui.Faded);
             if (intel.Hint.Length > 0) Write(intel.Hint, 18);
@@ -183,11 +185,11 @@ public partial class RivalsSheet(CareerStage stage, Rival? opened = null, int in
             Write(profile.Description, 18);
         }
 
-        if (captain.Encounters.Allied)
+        if (!Career.Retired && captain.Encounters.Allied)
             Write(captain.Vessel is { } vessel && Career.State.Consort?.Vessel == vessel
                 ? "Their ship is sailing with you under your agreement."
                 : "You have their word to leave your ship in peace.", 17, Ui.Green);
-        if (captain.Encounters.Captive)
+        if (!Career.Retired && captain.Encounters.Captive)
             Write("You have this captain under guard.", 17, Ui.Red);
         var actions = Career.RivalChoices(captain);
         if (actions.Count > 0)
@@ -265,7 +267,11 @@ internal static class RivalsLedger
     }
 
     public static string? DestinationLine(Career career, Rival rival) =>
-        career.RivalReportedDestination(rival) is { } dest ? $"Reported destination · Bound for {career.PlaceName(dest)}" : null;
+        career.RivalReportedDestination(rival) is { } dest
+            ? career.RivalReportedOrigin(rival) is { } origin && origin != dest
+                ? $"Reported leg · Out of {career.PlaceName(origin)}, bound for {career.PlaceName(dest)}"
+                : $"Reported destination · Bound for {career.PlaceName(dest)}"
+            : null;
 
     public static string Summary(Career career, Rival rival)
     {
@@ -292,7 +298,7 @@ internal static class RivalsLedger
         RivalStatus.Captured => "Taken prisoner",
         RivalStatus.Lost => "Reported lost",
         RivalStatus.Retired => "Retired from the sea",
-        RivalStatus.Recruited => "Sailing in your service",
+        RivalStatus.Recruited => "Gave up command to join your company",
         _ => status.ToString(),
     };
 }

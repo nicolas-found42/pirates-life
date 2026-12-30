@@ -246,10 +246,11 @@ public sealed partial class Career
             var live = State.Rivals.FirstOrDefault(r => (r.ProfileKey ?? r.Id) == id);
             var recorded = State.Fame.RivalMilestones.GetValueOrDefault(id);
             var how = recorded?.Settlement ?? (live is null ? "Settled at sea" : RivalSettlement(live));
+            var cruise = live is not null && CruiseRecord(live) is { } signed ? $" {signed}." : "";
             items.Add(new AchievementRecap(
                 "Rivals",
                 $"{profile.Name} ({profile.Ship})",
-                $"{profile.Name} · {how}{(recorded is null ? "" : $" near {recorded.Place}")}.",
+                $"{profile.Name} · {how}{(recorded is null ? "" : $" near {recorded.Place}")}.{cruise}",
                 recorded?.Date));
         }
 

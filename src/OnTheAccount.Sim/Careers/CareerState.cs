@@ -175,6 +175,8 @@ public sealed partial class CareerState
 {
     public List<Officer> Officers { get; init; } = [];
     [Limits(0, 365)] public double Wound { get; set; }
+    /// <summary>True once the wounded-novice governor fencing-master bout has been completed.</summary>
+    public bool FencingPracticeDone { get; set; }
     public required string Captain { get; init; }
     public required string Flagship { get; set; }
     public int StartYear { get; init; }

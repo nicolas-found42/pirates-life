@@ -8,7 +8,7 @@ internal readonly record struct LandingParty(int Walls, int Treasury, int Retrea
     public int Total => Walls + Treasury + Retreat;
 }
 
-internal readonly record struct LandingResult(LandingParty Party, int Casualties, int GarrisonLosses, bool Won)
+internal readonly record struct LandingResult(LandingParty Party, int Casualties, int GarrisonLosses, bool Won, bool Withdrew = false)
 {
     public int Survivors => Party.Total - Casualties;
 
@@ -174,13 +174,13 @@ internal sealed class TownLanding(
 
     private LandingResult Resolve(LandingParty division, bool won, double protection, bool withdrew)
     {
-        if (garrison == 0) return new(division, 0, 0, won);
+        if (garrison == 0) return new(division, 0, 0, won, withdrew);
         var cover = Cover(division.Retreat);
         var pressure = Math.Clamp(Defence / Math.Max(1, division.Walls * strength), 0, 1.8);
         var exposed = division.Walls + division.Treasury * 0.65;
         var losses = exposed * pressure * protection * (won ? 0.12 - cover * 0.05 : 0.35 - cover * 0.16);
         var casualties = Math.Clamp((int)Math.Round(losses), won ? 0 : 1, division.Total - 1);
         var theirLosses = Math.Min(garrison, (int)Math.Round(division.Walls * (won ? 0.24 : withdrew ? 0.04 : 0.08) / Math.Max(0.5, protection)));
-        return new(division, casualties, theirLosses, won);
+        return new(division, casualties, theirLosses, won, withdrew);
     }
 }

@@ -25,7 +25,8 @@ public partial class CrownRanksSheet(CareerStage stage, Nation nation) : CareerS
     {
         var service = Career.With(nation);
         Write(Career.WhyNoHonour(nation) ?? $"Eligible for {Career.NextRank(nation)!.Title} at an open harbour.", 17);
-        Write("Local heat can close an audience. Rank eligibility uses crown standing and commitments.", 16, Ui.Faded);
+        if (Career.ServiceCapNotice(nation) is { } capNotice) Write(capNotice, 16, Ui.Red);
+        Write("Local heat can close an audience. Rank eligibility uses crown standing and commitments. Land grants are one-time per crown milestone; further service at Lieutenant-Governor earns standing and contract pay.", 16, Ui.Faded);
         if (Career.GovernorRecommendation(nation) is { } port)
             Choice($"{Career.State.Ports[port].Governor} · {Career.PlaceName(port)}", () => Pile.Open(new ChartSheet(Stage, destination: port)));
         if (service.Rank == 0) Write($"Letter of marque · {Career.LetterPrice(nation):N0} pesos. Cost depends on your other commissions.", 16);

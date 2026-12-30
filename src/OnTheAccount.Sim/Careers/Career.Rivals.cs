@@ -24,7 +24,7 @@ public sealed partial class Career
     public string RivalReport(Rival rival) => rival.Status switch
     {
         RivalStatus.Captured => "Taken captive.",
-        RivalStatus.Recruited => "Sailing with your company.",
+        RivalStatus.Recruited => "Gave up command to join your company.",
         RivalStatus.Lost => "Lost at sea.",
         RivalStatus.Retired => "Left the sea.",
         _ when rival.Port is { } port => $"{RivalPurpose(rival)} near {PlaceName(port)}.",
@@ -47,11 +47,29 @@ public sealed partial class Career
         : rival.Encounters.Dealt ? "Made terms with you" : rival.Status == RivalStatus.Recruited ? "Recruited"
         : rival.Encounters.Allied ? "Allied with you" : "Previously settled";
 
+    // Only signing a joint cruise sets CanSailAfter. It survives dismissal and the trimming of old stories.
+    private static string? CruiseRecord(Rival rival) => rival.Encounters.CanSailAfter > 0
+        ? $"Signed for a {CruiseDays}-day joint cruise" : null;
+
+    private string RivalSettlementHistory(string key, Rival? rival)
+    {
+        var recorded = State.Fame.RivalMilestones.GetValueOrDefault(key)?.Settlement;
+        if (rival is null) return recorded ?? "Settled";
+        var history = recorded ?? RivalSettlement(rival);
+        if (!Retired && State.Consort is { } consort && rival.Vessel == consort.Vessel)
+            return $"{history} · {CruiseDays}-day joint cruise until {ReportDay(consort.Until):d MMM yyyy}";
+        if (CruiseRecord(rival) is { } cruise) history += $" · {cruise}";
+        if (rival.Encounters.Betrayed) history += " · Pact broken";
+        if (rival.Status == RivalStatus.Retired) history += " · Retired";
+        if (rival.Status == RivalStatus.Recruited) history += " · Gave up command";
+        return history;
+    }
+
     public string RivalCredit(Rival rival)
     {
         if (!IsRivalDefeated(rival)) return "No settlement credit earned";
         var key = rival.ProfileKey ?? rival.Id;
-        var how = State.Fame.RivalMilestones.GetValueOrDefault(key)?.Settlement ?? RivalSettlement(rival);
+        var how = RivalSettlementHistory(key, rival);
         var list = ClassicNineOrder.Contains(key) ? "Nine Rivals credit" : "Outside the Nine Rivals list";
         var fame = State.Fame.SettledCaptains.Contains(key) ? "Recorded for historical-rival fame (five captains fill its base allowance)" : "No historical-rival fame recorded";
         return $"{how} · {list} · {fame}";

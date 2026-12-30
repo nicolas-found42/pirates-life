@@ -66,6 +66,15 @@ public sealed partial class Career
         return null;
     }
 
+    /// <summary>Reported departure port of an active rival ship on a known leg.</summary>
+    public string? RivalReportedOrigin(Rival rival)
+    {
+        if (RivalIntel(rival) is { ReportedStatus: RivalStatus.Active, ReportedOrigin: { } known } &&
+            Rules.Chart.Places.ContainsKey(known))
+            return known;
+        return null;
+    }
+
     /// <summary>Live Top Ten pirate standings comparing the player against nine competing captains.</summary>
     public IReadOnlyList<PirateStanding> TopTenPirates()
     {
@@ -164,10 +173,12 @@ public sealed partial class Career
             var live = State.Rivals.FirstOrDefault(r => r.Id == id);
             var defeated = live is not null && IsRivalDefeated(live) || State.Fame.SettledCaptains.Contains(id);
             var status = defeated
-                ? State.Fame.RivalMilestones.GetValueOrDefault(id)?.Settlement ?? (live is null ? "Settled" : RivalSettlement(live))
+                ? RivalSettlementHistory(id, live)
+                : Retired && live is null ? "Had yet to sail at retirement"
                 : live is null ? Date.Year < RivalArrivalYear(profile) ? $"Expected from {RivalArrivalYear(profile)}" : "Due to arrive · awaiting a ship"
                 : live.Status switch
                 {
+                    RivalStatus.Active when Retired => "Still active at retirement",
                     RivalStatus.Active => RivalIntel(live) is { ReportedStatus: RivalStatus.Active } ? "Active · see the dossier for the last report" : "Active · ask at a tavern or haven",
                     RivalStatus.Captured => "Captured by another captain",
                     RivalStatus.Lost => "Lost at sea",
