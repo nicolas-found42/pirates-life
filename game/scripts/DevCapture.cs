@@ -7,7 +7,8 @@ namespace OnTheAccount.Game;
 /// Development helper for checking the game without a person at the keyboard.
 /// `-- --scene=handling --keys=D@1-3,S@4 --shots=2,5 --capture=/path/shot` holds D from 1 to 3 seconds,
 /// taps S at 4, saves /path/shot-1.png and /path/shot-2.png, prints the frame rate and quits.
-/// `pad.A` and `pad.LeftX-` press a controller button or push a stick instead, and `unplug` drops the controller.
+/// `pad.A` and `pad.LeftX-` use device 0. `pad.17.A` selects a synthetic event ID.
+/// `unplug`, `pad.17.unplug` and `pad.17.replug` emit connection signals without changing OS devices.
 /// `click.720.600` clicks a viewport position. `focus.Custom%20flag` moves focus to a visible menu item by prefix.
 /// Add `--speed=5` to run the game five times faster.
 /// </summary>
@@ -36,6 +37,7 @@ public static class DevCapture
     {
         if (Argument("capture") is not { } path) return;
         if (StillsOnly) RenderingServer.RenderLoopEnabled = false;
+        if (Argument("trace-pads") == "1") tree.Root.CallDeferred(Node.MethodName.AddChild, new CapturePadTrace());
         foreach (var press in (Argument("keys") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Press(tree, press);
 
         if (Argument("speed") is { } speed) Engine.TimeScale = speed.ToFloat();
@@ -140,18 +142,29 @@ public static class DevCapture
             else button.GrabFocus();
             return;
         }
-        if (key == "unplug")
+        if (key == "unplug") key = "pad.unplug";
+        var device = 0;
+        if (key.StartsWith("pad."))
         {
-            Input.Singleton.EmitSignal(Input.SignalName.JoyConnectionChanged, 0, false);
-            return;
+            var parts = key.Split('.');
+            if (parts.Length == 3)
+            {
+                device = int.Parse(parts[1], System.Globalization.NumberStyles.None);
+                key = $"pad.{parts[2]}";
+            }
+            if (key is "pad.unplug" or "pad.replug")
+            {
+                Input.Singleton.EmitSignal(Input.SignalName.JoyConnectionChanged, device, key == "pad.replug");
+                return;
+            }
         }
 
-        Input.ParseInputEvent(Event(key, true));
+        Input.ParseInputEvent(Event(key, true, device));
         await Until(tree, began + (times.Length > 1 ? times[1].ToFloat() : times[0].ToFloat() + 0.1) * 1000);
-        Input.ParseInputEvent(Event(key, false));
+        Input.ParseInputEvent(Event(key, false, device));
     }
 
-    private static InputEvent Event(string name, bool pressed)
+    private static InputEvent Event(string name, bool pressed, int device)
     {
         if (name.StartsWith("click."))
         {
@@ -167,12 +180,28 @@ public static class DevCapture
 
         name = name[4..];
         return name[^1] is '+' or '-'
-            ? new InputEventJoypadMotion { Axis = Enum.Parse<JoyAxis>(name[..^1]), AxisValue = !pressed ? 0 : name[^1] == '-' ? -1 : 1 }
-            : new InputEventJoypadButton { ButtonIndex = Enum.Parse<JoyButton>(name), Pressed = pressed };
+            ? new InputEventJoypadMotion { Device = device, Axis = Enum.Parse<JoyAxis>(name[..^1]), AxisValue = !pressed ? 0 : name[^1] == '-' ? -1 : 1 }
+            : new InputEventJoypadButton { Device = device, ButtonIndex = Enum.Parse<JoyButton>(name), Pressed = pressed };
     }
 
     private static async Task Until(SceneTree tree, double milliseconds)
     {
         while (Now < milliseconds) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+    }
+}
+
+// Observe delivery through Godot independently of the script that requested each input.
+internal partial class CapturePadTrace : Node
+{
+    public override void _Ready() => Input.JoyConnectionChanged += Connection;
+    public override void _ExitTree() => Input.JoyConnectionChanged -= Connection;
+
+    private static void Connection(long device, bool connected) =>
+        GD.Print($"pad-event {device} {(connected ? "connected" : "disconnected")}");
+
+    public override void _Input(InputEvent input)
+    {
+        if (input is InputEventJoypadButton button)
+            GD.Print($"pad-event {button.Device} {button.ButtonIndex} {(button.Pressed ? "down" : "up")}");
     }
 }

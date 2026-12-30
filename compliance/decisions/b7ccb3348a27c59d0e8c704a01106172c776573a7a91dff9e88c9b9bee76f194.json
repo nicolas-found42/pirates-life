@@ -1,0 +1,6 @@
+{
+  "issue": 162,
+  "files": ["fixtures.json", "rendered.json"],
+  "reason": "Record the English Windows GOG platform remnant and add two current-game controls for SYT-031. Retire only this ID from the unmeasured list. Distinguish the events Godot received from the visible sail response of one flagship. Both observations remain partial and all previous expectations and exceptions are unchanged.",
+  "evidence": "See docs/research/second-controller.md. Two virtual devices delivered overlapping input to Wine without a join or reconnect prompt. The current game accepted two synthetic IDs at one helm. Six edits to a recorded trial independently exposed a collapsed device ID, absent disconnect, wrong reconnect, failed reef, changed ship and hidden sail readout."
+}

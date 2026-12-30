@@ -6,6 +6,7 @@ from engine import dump
 # Prefixes of DevCapture manifests. Some scenes share a single sequence of inputs.
 SCENES = {
     "rendered/controller": "SYT-005",
+    "rendered/shared-helm": "SYT-031.ui.helm",
     "rendered/keyboard": "SYT-028.ui SYT-033",
     "rendered/silver-convoy": "WLD-050.ui.sea-convoy",
     "rendered/silver-convoy-aged": "WLD-050.ui.aged-convoy",
