@@ -199,11 +199,28 @@ internal static partial class Program
         var midWeight = c.PortTradeWeight("portRoyal");
         JumpTo(c, new DateOnly(1694, 5, 29)); // 721 days after 7 June 1692
         var recoveredWeight = c.PortTradeWeight("portRoyal");
+
+        // The two disruptions can expire hours apart on the same calendar day.
+        var fractional = WorldCareer();
+        JumpTo(fractional, new DateOnly(1692, 6, 6));
+        fractional.Pass(0.20);
+        fractional.Pass(1);
+        var quakeExpiry = fractional.Day + 90;
+        JumpTo(fractional, new DateOnly(1692, 9, 5));
+        fractional.Pass(0.05);
+        var lastHours = fractional.Ask("portRoyal", Good.Provisions).Why;
+        var raided = Career.Load(fractional.Rules, fractional.Save(), "Port Royal after plunder");
+        raided.State.Ports["portRoyal"].RaidUntil[Good.Provisions] = quakeExpiry + 0.30;
+        raided.Pass(0.25);
+        var raidOnly = raided.Ask("portRoyal", Good.Provisions).Why;
         WorldMeasure(113, "quake.disruption-wording-and-trade-weight-recovery",
             Math.Abs(beforeWeight - 1.0) < 1e-6 &&
             why.Contains("Earthquake food disruption", StringComparison.Ordinal) &&
             !why.Contains("Raided shipping", StringComparison.Ordinal) &&
             why.Contains("Harbour rebuilding", StringComparison.Ordinal) &&
+            lastHours.Contains("Earthquake food disruption", StringComparison.Ordinal) &&
+            raidOnly.Contains("Raided shipping", StringComparison.Ordinal) &&
+            !raidOnly.Contains("Earthquake food disruption", StringComparison.Ordinal) &&
             Math.Abs(quakeWeight - 0.35) < 1e-6 &&
             Math.Abs(midWeight - 0.675) < 1e-3 &&
             Math.Abs(recoveredWeight - 1.0) < 1e-6,

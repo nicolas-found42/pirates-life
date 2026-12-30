@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace OnTheAccount.Sim;
 
 public sealed record HistoryReport(string Title, string Text, DateOnly Date, string? Place = null,
@@ -8,6 +10,8 @@ public enum RoyalPardonAnswer { Unanswered, Accepted, Refused, Expired }
 public sealed partial class CareerState
 {
     public bool PortRoyalReliefDelivered { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? EarthquakeFoodUntil { get; set; }
     public RoyalPardonAnswer RoyalPardon { get; set; }
     public TreasureHunt? EarthquakeWreck { get; set; }
     public TreasureHunt? FleetWreck { get; set; }
@@ -34,14 +38,13 @@ public sealed partial class Career
     public DateOnly PortRoyalReliefDeadline => Earthquake.AddDays(ReliefDays - 1);
     public bool PortRoyalReliefOpen => !Retired && HasEarthquake && !State.PortRoyalReliefDelivered && Date >= Earthquake && Date < Earthquake.AddDays(ReliefDays);
     public double PortTradeWeight(string port) => HistoricalTradeWeight(port);
-    internal bool IsEarthquakeFoodDisruption(string key, Good good)
+    private bool IsEarthquakeFoodDisruption(string key, Good good, double raidUntil)
     {
         if (key != PortRoyal || good != Good.Provisions || Date < Earthquake) return false;
-        if (Date < Earthquake.AddDays(90)) return true;
-        if (Date > Earthquake.AddDays(90)) return false;
-        var quakeDay = Earthquake.DayNumber - OpeningDate(StartYear).DayNumber;
-        var raidUntil = State.Ports[key].RaidUntil.GetValueOrDefault(good);
-        return raidUntil > Day && raidUntil < quakeDay + 91;
+        // Older saves only recorded the calendar date. A later raid can extend the shared
+        // price timer by just a few hours, so it cannot supply the earthquake's expiry.
+        if (State.EarthquakeFoodUntil is not { } expiry) return Date < Earthquake.AddDays(90);
+        return Day < expiry && raidUntil <= expiry;
     }
 
     /// <summary>A local witness can point the captain to a recent report in the chronicle.</summary>
@@ -213,7 +216,9 @@ public sealed partial class Career
         town.Men *= .40;
         foreach (var good in Goods) town.Stores[good] *= good == Good.Provisions ? .10 : .28;
         town.StormUntil = Math.Max(town.StormUntil, Day + 45);
-        town.RaidUntil[Good.Provisions] = Math.Max(town.RaidUntil.GetValueOrDefault(Good.Provisions), Day + 90);
+        var foodUntil = Day + 90;
+        State.EarthquakeFoodUntil = foodUntil;
+        town.RaidUntil[Good.Provisions] = Math.Max(town.RaidUntil.GetValueOrDefault(Good.Provisions), foodUntil);
 
         foreach (var ship in State.Vessels.Where(v => v.From == PortRoyal && v.Trade == Trade.Merchant && Idle(v)))
             ship.SailsOn = Math.Max(ship.SailsOn, Day + 14);
@@ -318,6 +323,11 @@ public sealed partial class Career
 
     private bool ValidHistory()
     {
+        if (State.EarthquakeFoodUntil is { } expiry)
+        {
+            var firstExpiry = Earthquake.DayNumber - OpeningDate(StartYear).DayNumber + 90;
+            if (!HasEarthquake || Date < Earthquake || expiry < firstExpiry || expiry >= firstExpiry + 1) return false;
+        }
         if (!Enum.IsDefined(State.RoyalPardon) || State.RoyalPardon != RoyalPardonAnswer.Unanswered && (!HasRoyalPardon || Date < PardonIssued) ||
             State.PortRoyalReliefDelivered && (!HasEarthquake || Date < Earthquake)) return false;
         return Valid(State.EarthquakeWreck, TreasureHunt.QuakeId, HasEarthquake, Earthquake) &&

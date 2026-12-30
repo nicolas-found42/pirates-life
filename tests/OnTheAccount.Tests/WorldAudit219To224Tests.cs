@@ -2212,6 +2212,46 @@ public sealed class WorldAudit219To224Tests
     }
 
     [Fact]
+    public void Issue224_C4_Plunder_outlasting_the_quake_by_hours_remains_a_raid_after_reload()
+    {
+        var c = NewAtSea();
+        var quake = new DateOnly(1692, 6, 7);
+        Jump(c, quake.AddDays(-1));
+        c.Pass(0.20);
+        c.Pass(1);
+        var town = c.State.Ports["portRoyal"];
+        var quakeExpiry = town.RaidUntil[Good.Provisions];
+
+        // Plunder on day 65.50 expires on day 90.50, just after the quake expires on day 90.20.
+        Jump(c, quake.AddDays(65));
+        c.Pass(0.50);
+        var harbour = GameData.Chart.Map.Harbours["portRoyal"];
+        c.Player.MoveTo(harbour.Anchorage(), harbour.Seaward, 0);
+        town.Fort = 0;
+        town.Garrison = 5;
+        Assert.True(c.BeginAssault("portRoyal").Done);
+        foreach (var prefix in new[] { "walls-", "treasury-" })
+            c.Choose(c.Scene!.Now!.Choices.Last(choice => choice.Key.StartsWith(prefix, StringComparison.Ordinal)).Key);
+        c.Choose("land");
+        c.Choose(c.Scene!.Now!.Choices.Where(choice => choice.Chance.HasValue).MaxBy(choice => choice.Chance)!.Key);
+        Assert.Equal("Set terms", c.Scene!.Now!.Heading);
+        c.Choose("plunder");
+        Assert.Equal(quakeExpiry + 0.30, town.RaidUntil[Good.Provisions], 6);
+
+        var restored = Career.Load(GameData.Rules, c.Save(), "plunder-after-quake");
+        Assert.Equal(quakeExpiry, restored.State.EarthquakeFoodUntil);
+        Jump(restored, quake.AddDays(90));
+        restored.Pass(0.30);
+        var why = restored.Ask("portRoyal", Good.Provisions).Why;
+        Assert.Contains("Raided shipping", why);
+        Assert.DoesNotContain("Earthquake food disruption", why);
+        restored.Pass(0.20);
+        var cleared = restored.Ask("portRoyal", Good.Provisions).Why;
+        Assert.DoesNotContain("Raided shipping", cleared);
+        Assert.DoesNotContain("Earthquake food disruption", cleared);
+    }
+
+    [Fact]
     public void Issue224_C4_Fractional_day_90_earthquake_food_disruption_is_not_mislabelled_as_raid()
     {
         // Regression test: when 7 June 1692 is crossed at a fractional Day (e.g. +0.20), RaidUntil[Provisions]
@@ -2226,6 +2266,13 @@ public sealed class WorldAudit219To224Tests
         var quakeDay = new DateOnly(1692, 6, 7).DayNumber - Career.OpeningDate(1690).DayNumber;
         Assert.InRange(pr.RaidUntil[Good.Provisions] - quakeDay, 90.15, 90.25);
 
+        // A pre-change save has only the shared market timer. It still opens without replaying damage.
+        var legacy = System.Text.Json.Nodes.JsonNode.Parse(c.Save())!;
+        Assert.True(legacy["career"]!.AsObject().Remove("earthquakeFoodUntil"));
+        var loaded = Career.Load(GameData.Rules, legacy.ToJsonString(), "legacy-quake");
+        Assert.Equal(pr.Population, loaded.State.Ports["portRoyal"].Population);
+        Assert.Contains("Earthquake food disruption", loaded.Ask("portRoyal", Good.Provisions).Why);
+
         // Advance to 5 September 1692 morning (quakeDay + 90.05 < RaidUntil): must STILL say Earthquake food disruption!
         c.Pass(89.85);
         Assert.Equal(new DateOnly(1692, 9, 5), c.Date);
@@ -2233,6 +2280,8 @@ public sealed class WorldAudit219To224Tests
         var day90Morning = c.Ask("portRoyal", Good.Provisions).Why;
         Assert.Contains("Earthquake food disruption", day90Morning);
         Assert.DoesNotContain("Raided shipping", day90Morning);
+        var reloaded = Career.Load(GameData.Rules, c.Save(), "day90-quake");
+        Assert.Equal(day90Morning, reloaded.Ask("portRoyal", Good.Provisions).Why);
 
         // Negative control 1: a genuine raid extending RaidUntil past quakeDay + 91 reports "Raided shipping".
         var raided = Career.Load(GameData.Rules, c.Save(), "day90-real-raid");
