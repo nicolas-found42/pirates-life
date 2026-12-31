@@ -274,6 +274,12 @@ public partial class OptionsSheet(string hull = "sloop") : Sheet
 public partial class ControlsSheet : Sheet
 {
     private (string Action, bool Pad)? asking;
+    private int controlsVersion;
+
+    public override void _Process(double delta)
+    {
+        if (Visible && controlsVersion != Controls.Version) Refresh();
+    }
 
     /// <summary>A press is only heard once the one that asked for it is over.</summary>
     private ulong from;
@@ -285,6 +291,7 @@ public partial class ControlsSheet : Sheet
 
     protected override void Fill()
     {
+        controlsVersion = Controls.Version;
         var compact = Options.Now.CompactKeyboard;
         Section(compact ? "Compact keyboard" : "Full keyboard");
         Write("Full uses F4 (Log), F5 (Treasure), F8 (Pirate-o-pedia), F11 (Quest log) and Enter to land. Compact puts these on Shift+O, Shift+T, Shift+P, Shift+J and B, with R, C and G for ammunition. Your own bindings take priority.", 17);
@@ -301,7 +308,7 @@ public partial class ControlsSheet : Sheet
             foreach (var pad in (bool[])[false, true])
             {
                 var waiting = asking == (action, pad);
-                var button = row.Button(waiting ? pad ? "Press a button…" : "Press a key…" : pad ? Controls.PadName(action) : Controls.KeyName(action), () =>
+                var button = row.Button(waiting ? pad ? "Press a button…" : "Press a key…" : pad ? Controls.PadName(action, describe: true) : Controls.KeyName(action), () =>
                 {
                     (asking, from) = ((action, pad), Time.GetTicksMsec() + 250);
                     Refresh();

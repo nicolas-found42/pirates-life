@@ -21,19 +21,42 @@ public static class Controls
     /// <summary>Goes up whenever a control changes, so hints know to look again.</summary>
     public static int Version { get; private set; }
 
-    /// <summary>Swaps {A}, {R1} and so on for the names printed on the connected controller.</summary>
-    public static string Named(string hint)
+    private enum Layout { PlayStation, DualSense, Letters }
+    private static Layout layout;
+
+    internal static void UseController(string name)
     {
-        var name = Input.GetConnectedJoypads() is [var first, ..] ? Input.GetJoyName(first) : "";
-        var sony = !name.Contains("Xbox") && !name.Contains("Nintendo") && !name.Contains("Joy-Con");
-        foreach (var (token, playStation, other) in Names) hint = hint.Replace(token, sony ? playStation : other);
+        bool Has(string part) => name.Contains(part, StringComparison.OrdinalIgnoreCase);
+        var next = Has("DualSense") || Has("PS5 Controller") ? Layout.DualSense
+            : Has("Xbox") || Has("Nintendo") || Has("Joy-Con") ? Layout.Letters
+            : Layout.PlayStation;
+        if (layout == next) return;
+        layout = next;
+        Version++;
+    }
+
+    /// <summary>Use the symbols on a DualSense. Keep the spoken names beside them when assigning controls.</summary>
+    public static string Named(string hint, bool describe = false)
+    {
+        foreach (var (token, playStation, other, symbol) in Names)
+        {
+            if (!hint.Contains(token)) continue;
+            var label = layout == Layout.Letters ? other : playStation;
+            if (layout == Layout.DualSense && symbol is not null)
+                label = describe ? $"{symbol}  {playStation}" : symbol;
+            hint = hint.Replace(token, label);
+        }
         return hint;
     }
 
-    private static readonly (string Token, string PlayStation, string Other)[] Names =
+    private static readonly (string Token, string PlayStation, string Other, string? Symbol)[] Names =
     [
-        ("{A}", "Cross", "A"), ("{B}", "Circle", "B"), ("{X}", "Square", "X"), ("{Y}", "Triangle", "Y"),
-        ("{L1}", "L1", "LB"), ("{L3}", "L3", "left stick press"), ("{R3}", "R3", "right stick press"), ("{R1}", "R1", "RB"), ("{R2}", "R2", "RT"), ("{L2}", "L2", "LT"), ("{Menu}", "Options", "Menu"), ("{View}", "Create", "View"),
+        ("{A}", "Cross", "A", "✕"), ("{B}", "Circle", "B", "○"),
+        ("{X}", "Square", "X", "□"), ("{Y}", "Triangle", "Y", "△"),
+        ("{L1}", "L1", "LB", null), ("{R1}", "R1", "RB", null),
+        ("{L2}", "L2", "LT", null), ("{R2}", "R2", "RT", null),
+        ("{L3}", "L3", "left stick press", null), ("{R3}", "R3", "right stick press", null),
+        ("{Menu}", "Options", "Menu", null), ("{View}", "Create", "View", null),
     ];
 
     private sealed record Act(string Action, string[] Keys, JoyButton[] Buttons, (JoyAxis Axis, float Way)[] Axes);
@@ -270,8 +293,11 @@ public static class Controls
         return KeyBindingFormat.Format(baseName, key.ShiftPressed);
     }
 
-    public static string PadName(string action)
+    public static string PadName(string action, bool describe = false)
     {
+        var (left, right, up, down) = layout == Layout.DualSense
+            ? ("←", "→", "↑", "↓") : ("left", "right", "up", "down");
+
         var press = InputMap.ActionGetEvents(action).FirstOrDefault(e => e is InputEventJoypadButton or InputEventJoypadMotion);
         return Named(press switch
         {
@@ -279,16 +305,20 @@ public static class Controls
             {
                 JoyButton.A => "{A}", JoyButton.B => "{B}", JoyButton.X => "{X}", JoyButton.Y => "{Y}", JoyButton.LeftShoulder => "{L1}", JoyButton.RightShoulder => "{R1}",
                 JoyButton.LeftStick => "{L3}", JoyButton.RightStick => "{R3}", JoyButton.Back => "{View}", JoyButton.Start => "{Menu}",
-                JoyButton.DpadUp => "D-pad up", JoyButton.DpadDown => "D-pad down", JoyButton.DpadLeft => "D-pad left", JoyButton.DpadRight => "D-pad right", var other => other.ToString(),
+                JoyButton.DpadUp => $"D-pad {up}", JoyButton.DpadDown => $"D-pad {down}",
+                JoyButton.DpadLeft => $"D-pad {left}", JoyButton.DpadRight => $"D-pad {right}",
+                var other => other.ToString(),
             },
             InputEventJoypadMotion motion => motion.Axis switch
             {
-                JoyAxis.LeftX => motion.AxisValue < 0 ? "Left stick left" : "Left stick right", JoyAxis.LeftY => motion.AxisValue < 0 ? "Left stick up" : "Left stick down",
-                JoyAxis.RightX => motion.AxisValue < 0 ? "Right stick left" : "Right stick right", JoyAxis.RightY => motion.AxisValue < 0 ? "Right stick up" : "Right stick down",
+                JoyAxis.LeftX => $"Left stick {(motion.AxisValue < 0 ? left : right)}",
+                JoyAxis.LeftY => $"Left stick {(motion.AxisValue < 0 ? up : down)}",
+                JoyAxis.RightX => $"Right stick {(motion.AxisValue < 0 ? left : right)}",
+                JoyAxis.RightY => $"Right stick {(motion.AxisValue < 0 ? up : down)}",
                 JoyAxis.TriggerLeft => "{L2}", _ => "{R2}",
             },
             _ => "none",
-        });
+        }, describe);
     }
 
     /// <summary>True on the frame an action is pressed with exact modifier match so Shift+Key bindings never trigger unshifted actions (UI-10).</summary>
@@ -310,15 +340,41 @@ public static class Controls
 /// <summary>Notices which device was used last. Lives for as long as the game does.</summary>
 public partial class DeviceWatch : Node
 {
+    private int active = -1;
+
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
-        Use(Input.GetConnectedJoypads().Count > 0);
+        Input.JoyConnectionChanged += Connection;
+        Select(Input.GetConnectedJoypads().FirstOrDefault(-1));
+        Use(active >= 0);
+    }
+
+    public override void _ExitTree() => Input.JoyConnectionChanged -= Connection;
+
+    private void Connection(long device, bool connected)
+    {
+        if (connected && active < 0) Select((int)device);
+        if (!connected && active == device)
+        {
+            Select(Input.GetConnectedJoypads().FirstOrDefault(id => id != device, -1));
+            if (active < 0) Use(false);
+        }
+    }
+
+    private void Select(int device)
+    {
+        active = device;
+        Controls.UseController(active >= 0 ? Input.GetJoyName(active) : "");
     }
 
     public override void _Input(InputEvent input)
     {
-        if (input is InputEventJoypadButton || input is InputEventJoypadMotion motion && Mathf.Abs(motion.AxisValue) > 0.5f) Use(true);
+        if (input is InputEventJoypadButton { Pressed: true } || input is InputEventJoypadMotion motion && Mathf.Abs(motion.AxisValue) > 0.5f)
+        {
+            if (active != input.Device) Select(input.Device);
+            Use(true);
+        }
         else if (input is InputEventKey or InputEventMouseButton || input is InputEventMouseMotion moved && moved.Relative.Length() > 6) Use(false);
     }
 
