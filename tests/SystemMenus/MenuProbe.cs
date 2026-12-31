@@ -17,6 +17,7 @@ public partial class MenuProbe : Node
             Prototypes.Show(Tree, new OnTheAccount.Game.Main());
             await Layout();
             var title = Tree.CurrentScene.FindChildren("*", "CanvasLayer", true, false).OfType<Sheets>().Single();
+            await CheckControllerPrompts(title);
             title.Open(new NewCareerSheet());
             await Layout();
             var saving = Button(title.Top!, "Saving").Text;
@@ -35,6 +36,52 @@ public partial class MenuProbe : Node
         if (failures.Count > 0) GD.PushError(string.Join(" | ", failures));
         if (failures.Count == 0) GD.Print("Menu checks passed.");
         Sound.Finish(Tree, failures.Count == 0 ? 0 : 1);
+    }
+
+    private async Task CheckControllerPrompts(Sheets pile)
+    {
+        var prior = Controls.Pad;
+        var sheet = new ControlsSheet();
+        var hint = new HintLabel("[fire] Fire", "[fire] Fire");
+        Tree.Root.AddChild(hint);
+        pile.Open(sheet);
+        try
+        {
+            Controls.Pad = true;
+            Controls.UseController("DualSense Wireless Controller");
+            await Layout();
+            Check(Controls.Named("{A}{B}{X}{Y}") == "✕○□△" && hint.Text == "✕ Fire", "DualSense face symbols");
+            Check("✕○□△←→↑↓".All(c => Ui.Body.HasChar(c) && Ui.BodySemi.HasChar(c)), "Missing prompt glyph");
+            Check(Button(sheet, "✕").Text.Contains("Cross") && Button(sheet, "△").Text.Contains("Triangle"),
+                "Bindings need symbols and readable names");
+            Check(Controls.Fill("[target] [helm_port] {L1} {R2}") == "D-pad → Left stick ← L1 R2", "DualSense directions");
+            Controls.Change("fire", null, "RightStick");
+            await Layout();
+            Check(hint.Text == "R3 Fire", "Remap retained default face symbol");
+            Controls.Change("fire", null, null);
+            await Layout();
+            Check(hint.Text == "✕ Fire", "Reset failed to recover the symbol");
+
+            Controls.UseController("Xbox Wireless Controller");
+            await Layout();
+            Check(hint.Text == "A Fire" && Controls.Named("{A}{B}{X}{Y} {L1}") == "ABXY LB", "Stale pad symbols");
+            Check(Button(sheet, "D-pad right").Text == "D-pad right", "Open bindings did not follow device change");
+            Controls.UseController("DualShock 4");
+            await Layout();
+            Check(hint.Text == "Cross Fire", "Changed legacy controller layout");
+            Controls.UseController("DualSense Edge Wireless Controller");
+            Controls.Pad = false;
+            await Layout();
+            Check(hint.Text == "Space Fire", "Keyboard inherited controller icons");
+        }
+        finally
+        {
+            Controls.Pad = prior;
+            Controls.UseController(Input.GetConnectedJoypads() is [var first, ..] ? Input.GetJoyName(first) : "");
+            pile.Close(sheet);
+            hint.QueueFree();
+        }
+        await Layout();
     }
 
     private async Task CheckArticle(Sheets pile)
