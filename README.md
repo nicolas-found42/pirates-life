@@ -32,12 +32,16 @@ Choose **Treasure and legends** under **Contacts and leads** to compare a torn c
 
 ## Platform and language support
 
-- **Supported release target:** macOS 13.0 or later on Apple Silicon (`arm64`), built and verified as a self-contained app bundle.
+- The standalone release requires **macOS 27.3 or later** on Apple silicon (`arm64`).
 - **Additional operating systems or architectures:** Not claimed or published as supported until they pass a clean-install and first-career verification on that target.
 - **Language coverage:** English only. The game pins invariant English formatting at startup so dates, numbers, menus and logs stay consistently in English even on non-English host profiles, with no partial or mixed-language UI.
 - **Safe display recovery:** If a display setting prevents reaching **Options**, launch with `-- --safe-window` (restores a 1280×720 window at ordinary text size) or `-- --safe-mode` (also enables the low-cost graphics preset).
 
-## Set up (macOS, Apple Silicon)
+## Play the standalone release
+
+Unzip the download in Finder and open **On the Account.app**. Choose **New career**, then **Set sail**. The app includes its own runtime. You only need Godot and the .NET SDK to build from source.
+
+## Set up for development (macOS, Apple silicon)
 
 1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 2. Download **Godot 4.8 – .NET** from the [official site](https://godotengine.org/download/macos/) and move `Godot_mono.app` to `/Applications` or `~/Applications`.
@@ -75,7 +79,7 @@ tools/mac/package "$HOME/Applications/On the Account.app"
 tools/mac/verify "$HOME/Applications/On the Account.app"
 ```
 
-The arm64 bundle carries its own runtime, rules, illustrations and audio. It is signed locally. The verifier runs a muted session in a disposable directory, saves and quits, then opens a copy with an accented filename in a second process. Opening a `.career` document imports a private copy. You can also launch the executable in the bundle with `-- --open-file="/path/to/Captain.career"`.
+The arm64 bundle carries its own runtime, rules, illustrations and audio. It is signed locally. The verifier checks the signature and the minimum macOS version in the bundle against the export preset. It starts a new career from the title screen in a muted, disposable profile, saves and quits, then opens a copy with an accented filename in a second process. Opening a `.career` document imports a private copy. You can also launch the executable in the bundle with `-- --open-file="/path/to/Captain.career"`.
 
 At sea, **Tab** chooses a target, **F** pursues and **Space** fires. **V** or the right shoulder changes camera. **I** or right-stick click toggles the figures. Direct career-record shortcuts: **F4** for the captain’s log, **F5** for active treasures, **F8** for Pirate-o-pedia and **F11** for the quest log (**Shift+O**, **Shift+T**, **Shift+P** and **Shift+J** on the compact keyboard). Options includes a command keypad, full/compact control previews, a flag and sail fitting room and a reversible low-cost preset.
 

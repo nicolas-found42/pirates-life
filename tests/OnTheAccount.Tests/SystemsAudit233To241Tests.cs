@@ -74,9 +74,9 @@ public sealed class SystemsAudit233To241Tests : IDisposable
 
         Assert.Contains("platform=\"macOS\"", exportPresets, StringComparison.Ordinal);
         Assert.Contains("binary_format/architecture=\"arm64\"", exportPresets, StringComparison.Ordinal);
-        Assert.Contains("application/min_macos_version_arm64=\"13.0\"", exportPresets, StringComparison.Ordinal);
+        Assert.Contains("application/min_macos_version_arm64=\"27.3\"", exportPresets, StringComparison.Ordinal);
         Assert.DoesNotContain("locale/translations=PackedStringArray(\"", projectGodot, StringComparison.Ordinal);
-        Assert.Contains("macOS 13.0", readme, StringComparison.Ordinal);
+        Assert.Contains("macOS 27.3", readme, StringComparison.Ordinal);
         Assert.Contains("clean-install", readme, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("English only", readme, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("CultureInfo.InvariantCulture", mainCs, StringComparison.Ordinal);
